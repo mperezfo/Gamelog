@@ -12,7 +12,6 @@ import type { User } from '../types/auth'
 import { Button } from './Button'
 import { DiscardPrompt } from './DiscardPrompt'
 import { GamePanel } from './GamePanel'
-import { HomeLink } from './HomeLink'
 import { MenuIcon } from './icons'
 import { OfflineBanner } from './OfflineBanner'
 import { Sidebar } from './Sidebar'
@@ -102,7 +101,10 @@ function LibraryShell({ user, children }: AppShellProps) {
             <Button variant="ghost" className="px-2" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
               <MenuIcon />
             </Button>
-            <HomeLink className="p-1 text-sm font-semibold tracking-tight text-ink">Gamelog</HomeLink>
+            {/* Plain text, not a link to the dashboard like the drawer's own
+                name: right next to the menu button, a tap that just misses
+                the button would leave the page. */}
+            <span className="ml-1 text-sm font-semibold tracking-tight text-ink">Gamelog</span>
           </div>
         </div>
 
