@@ -1,12 +1,12 @@
 import { useEffect, useState, type FocusEvent, type MouseEvent, type ReactElement } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
 import { useHealth } from '../hooks/useHealth'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../hooks/useOffline'
-import { requestScrollToTop } from '../hooks/useScrollToTop'
+import { useSectionLink } from '../hooks/useSectionLink'
 import { useLogout } from '../hooks/useSession'
 import type { User } from '../types/auth'
 import type { Game } from '../types/game'
@@ -14,6 +14,7 @@ import { LOOKUP_FILTER_PARAM } from '../types/lookup'
 import { Avatar } from './Avatar'
 import { Button } from './Button'
 import { GlobalSearch } from './GlobalSearch'
+import { HomeLink } from './HomeLink'
 import { Logo } from './Logo'
 import {
   BriefcaseIcon,
@@ -144,25 +145,7 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
 
   const unsaved = useUnsavedChangesContext()
   const navigate = useNavigate()
-  const { pathname } = useLocation()
-
-  /** Leaving a section with unsaved changes in it asks first (see
-   * unsavedChanges), the link's own navigation held back until the answer.
-   * A link opened in another tab leaves this one, changes included, where
-   * it is, and one back to the same page leaves nothing behind. */
-  function guardLeave(event: MouseEvent<HTMLAnchorElement>, to: string) {
-    const newTab = event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
-    if (newTab || !unsaved.dirty || to === pathname) return
-    event.preventDefault()
-    unsaved.requestLeave(() => navigate(to))
-  }
-
-  /** A link to the page already open takes it back to its top, besides
-   * whatever else the click does (a link to Games still clears its
-   * filters). */
-  function scrollIfCurrent(to: string) {
-    if (to === pathname) requestScrollToTop()
-  }
+  const { guardLeave, scrollIfCurrent } = useSectionLink()
 
   /** Collapsing has to clear the hover and focus the click itself just
    * created, or the rail stays open on its own account: the button keeps
@@ -235,8 +218,23 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
         ].join(' ')}
       >
         <div className="flex h-12 shrink-0 items-center gap-2 px-5 text-ink">
-          <Logo className="size-4 shrink-0" />
-          {showFull && <span className="truncate text-sm font-semibold tracking-tight">Gamelog</span>}
+          {/* The version tag stays outside, plain text. The link's 4px of
+              padding is taken back by its margin, so the logo sits exactly
+              where it did and the focus ring has room around it. It never
+              gets narrower than the logo (min-w-6): while the rail widens,
+              only the name gives way, and the version tag cannot slide over
+              the logo and take the click meant for it. */}
+          <HomeLink
+            className="-m-1 min-w-6 p-1"
+            onClick={(event) => {
+              onClose()
+              blurAfterClick(event)
+            }}
+            onAuxClick={blurAfterClick}
+          >
+            <Logo className="size-4 shrink-0" />
+            {showFull && <span className="truncate text-sm font-semibold tracking-tight">Gamelog</span>}
+          </HomeLink>
           {showFull && <VersionTag />}
         </div>
 
