@@ -121,13 +121,20 @@ function IgdbLinks({ links }: { links: IgdbLinkSet }) {
   if (!capabilities.data?.identify) {
     return (
       <span className="inline-flex shrink-0 items-start text-ink-faint">
-        <IgdbLink kind={kind} id={ids[0]} tooltip={ids.length === 1 ? names.get(ids[0]) : undefined} />
+        <IgdbLink kind={kind} id={ids[0]} name={ids.length === 1 ? names.get(ids[0]) : undefined} />
         {count}
       </span>
     )
   }
 
-  const label = ids.length === 1 ? 'Linked to IGDB' : `Linked to ${ids.length} IGDB ${IGDB_NOUN[kind].many}`
+  // One link is named, as everywhere else an IGDB link shows; several are
+  // counted, and named in the menu.
+  const name = ids.length === 1 ? names.get(ids[0]) : undefined
+  const label = name
+    ? `${name} on IGDB`
+    : ids.length === 1
+      ? 'Linked to IGDB'
+      : `Linked to ${ids.length} IGDB ${IGDB_NOUN[kind].many}`
 
   return (
     <span className="inline-flex shrink-0">
@@ -665,7 +672,7 @@ function LookupForm({
                         <IgdbLink
                           kind={links.kind}
                           id={id}
-                          tooltip={igdbNames.get(id)}
+                          name={igdbNames.get(id)}
                           className="text-ink-muted tabular-nums [&_svg]:-translate-y-px"
                         >
                           {id}

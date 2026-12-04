@@ -265,11 +265,11 @@ func backfillCompanyCountries(ctx context.Context, db *gorm.DB, client *igdb.Cli
 	}
 }
 
-// fillIGDBNames names the IGDB companies and platforms linked to that the
+// fillIGDBNames names the IGDB companies, platforms and games linked to that the
 // server has no name for yet (see service.FillIGDBNames). In the background
 // and after the countries, on the same client, for the same reasons.
 func fillIGDBNames(ctx context.Context, db *gorm.DB, client *igdb.Client) {
-	named, err := service.FillIGDBNames(ctx, db, client.Companies, client.Platforms)
+	named, err := service.FillIGDBNames(ctx, db, client.Companies, client.Platforms, client.GameNames)
 	if err != nil {
 		slog.Warn("could not name the IGDB records the libraries link to", "error", err)
 		return

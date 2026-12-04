@@ -84,6 +84,8 @@ function patchGame(game: Game, input: GameInput): Game {
     logged_date: input.logged_date ?? null,
     platform_id: input.platform_id ?? null,
     igdb_id: input.igdb_id ?? null,
+    // Only the server names an IGDB game: another one waits for its answer.
+    igdb_name: (input.igdb_id ?? null) === game.igdb_id ? game.igdb_name : null,
   }
 }
 

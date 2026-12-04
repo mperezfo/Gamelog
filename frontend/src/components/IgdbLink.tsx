@@ -9,7 +9,8 @@ import { ExternalLinkIcon } from './icons'
  * A record's link to IGDB (a game, a developer, publisher or platform): the
  * external-link glyph, which opens the record's page there in a new tab.
  * Without IGDB credentials the API cannot find that page, so the glyph only
- * says the link exists.
+ * says the link exists. Either way its tooltip names the record, when its
+ * name is known, so that which one it is shows without leaving for IGDB.
  *
  * A click on it goes no further, so that one inside something clickable (a
  * row of the Games table, say) opens IGDB without opening the game too.
@@ -19,7 +20,7 @@ export function IgdbLink({
   id,
   className = '',
   'aria-label': ariaLabel,
-  tooltip = 'View on IGDB',
+  name,
   children,
 }: {
   kind: IgdbKind
@@ -27,12 +28,13 @@ export function IgdbLink({
   className?: string
   /** For a glyph with no text beside it. */
   'aria-label'?: string
-  /** What hovering the link says, where there is more to say than that it
-   * opens IGDB (the name IGDB gives the record, say). */
-  tooltip?: string
+  /** What IGDB calls the record, for its tooltip, when it is known. */
+  name?: string | null
   children?: ReactNode
 }) {
   const capabilities = useMetadataCapabilities()
+  const canOpen = Boolean(capabilities.data?.identify)
+  const tooltip = name ? `${name} on IGDB` : canOpen ? 'View on IGDB' : 'Linked to IGDB'
   const content = (
     <>
       {children}
@@ -40,11 +42,11 @@ export function IgdbLink({
     </>
   )
 
-  if (!capabilities.data?.identify) {
+  if (!canOpen) {
     return (
       <span
-        data-tooltip="Linked to IGDB"
-        aria-label={ariaLabel && 'Linked to IGDB'}
+        data-tooltip={tooltip}
+        aria-label={ariaLabel && tooltip}
         role={ariaLabel ? 'img' : undefined}
         className={`inline-flex items-center gap-1 ${className}`}
       >

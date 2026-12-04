@@ -378,11 +378,27 @@ func TestCompanies(t *testing.T) {
 	}
 }
 
+func TestGameNames(t *testing.T) {
+	fake := newFakeIGDB(t, `[{"id": 26192, "name": "Resident Evil 4"}, {"id": 7346, "name": "The Legend of Zelda: Breath of the Wild"}]`)
+
+	names, err := fake.client().GameNames(context.Background(), []uint64{7346, 1, 26192})
+	if err != nil {
+		t.Fatalf("GameNames: %v", err)
+	}
+	if !strings.Contains(fake.queries[0], "fields name;") || !strings.Contains(fake.queries[0], "where id = (7346,1,26192);") {
+		t.Errorf("query = %q, want the names of the three ids", fake.queries[0])
+	}
+	want := []GameName{{7346, "The Legend of Zelda: Breath of the Wild"}, {26192, "Resident Evil 4"}}
+	if !slices.Equal(names, want) {
+		t.Errorf("names = %v, want %v, in the order asked for and without the unknown 1", names, want)
+	}
+}
+
 func TestReleaseDates(t *testing.T) {
 	// 1798675200 is 2026-12-31, 1814313600 2027-06-30, at midnight UTC.
 	fake := newFakeIGDB(t, `[
 		{"id": 2, "first_release_date": 1814313600, "release_dates": [{"date": 1814313600, "date_format": 4}]},
-		{"id": 1, "first_release_date": 1798675200, "release_dates": [
+		{"id": 1, "name": "Ōkami 2", "first_release_date": 1798675200, "release_dates": [
 			{"date": 1830211200, "date_format": 2},
 			{"date": 1798675200, "date_format": 0}
 		]},
@@ -394,7 +410,7 @@ func TestReleaseDates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReleaseDates: %v", err)
 	}
-	if !strings.Contains(fake.queries[0], "fields first_release_date,release_dates.date,release_dates.date_format;") ||
+	if !strings.Contains(fake.queries[0], "fields name,first_release_date,release_dates.date,release_dates.date_format;") ||
 		!strings.Contains(fake.queries[0], "where id = (1,2,3,4,5);") {
 		t.Errorf("query = %q, want the release dates of the five ids", fake.queries[0])
 	}
@@ -405,6 +421,9 @@ func TestReleaseDates(t *testing.T) {
 	day := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
 	if len(dates) != 4 || dates[0].GameID != 1 || dates[0].Date == nil || !dates[0].Date.Equal(day) {
 		t.Fatalf("dates = %+v, want 2026-12-31 for game 1 first", dates)
+	}
+	if dates[0].Name != "Ōkami 2" || dates[1].Name != "" {
+		t.Errorf("names = %q, %q, want Ōkami 2 and none", dates[0].Name, dates[1].Name)
 	}
 	for _, date := range dates[1:] {
 		if date.Date != nil {

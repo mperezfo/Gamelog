@@ -55,6 +55,9 @@ export interface Game {
   platform?: Lookup | null
   /** The IGDB game it was identified as, or null. */
   igdb_id: number | null
+  /** What IGDB calls that game, from the server's copy: null (or missing,
+   * in a copy on the device from before it existed) while there is none. */
+  igdb_name?: string | null
   genres?: Lookup[]
   developers?: Lookup[]
   publishers?: Lookup[]

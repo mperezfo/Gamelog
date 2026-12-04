@@ -47,8 +47,10 @@ export interface CompanyResolution {
 /** What Apply hands back to the form: every field present replaces what the
  * form holds, and every field left out is kept. */
 export interface IdentifyResult {
-  /** The IGDB game picked, when it is not the one the form is linked to. */
+  /** The IGDB game picked, when it is not the one the form is linked to,
+   * and its name there. */
   igdbId?: number
+  igdbName?: string
   title?: string
   /** yyyy-mm-dd, the form's own date shape. */
   releaseDate?: string
@@ -398,7 +400,10 @@ function IdentifyConfirm({
 
   const result: IdentifyResult = {}
   // Picking a game is saying that this is the game, switches or not.
-  if (candidate.igdb_id !== current.igdbId) result.igdbId = candidate.igdb_id
+  if (candidate.igdb_id !== current.igdbId) {
+    result.igdbId = candidate.igdb_id
+    result.igdbName = candidate.name
+  }
   if (applyTitle && igdbTitle && igdbTitle !== currentTitle) result.title = igdbTitle
   if (applyDate && igdbDate && igdbDate !== current.releaseDate) result.releaseDate = igdbDate
   if (applyPlatform && platformResolution && changesPlatform(platformResolution, current.platformId)) {
@@ -408,7 +413,8 @@ function IdentifyConfirm({
   if (applyDevelopers && !isEmpty(developerResolution)) result.developers = developerResolution
   if (applyPublishers && !isEmpty(publisherResolution)) result.publishers = publisherResolution
   const changesSomething = Object.keys(result).length > 0
-  const onlyLinks = result.igdbId !== undefined && Object.keys(result).length === 1
+  const onlyLinks =
+    result.igdbId !== undefined && Object.keys(result).every((key) => key === 'igdbId' || key === 'igdbName')
 
   const date = (value: string) => formatDate(value, dateFormat)
 

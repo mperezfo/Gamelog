@@ -211,6 +211,9 @@ func (r *GameRepository) Get(ctx context.Context, id uint64) (*models.Game, erro
 	if err != nil {
 		return nil, translate(err)
 	}
+	if err := r.attachIGDBNames(ctx, []*models.Game{&game}); err != nil {
+		return nil, err
+	}
 	return &game, nil
 }
 
@@ -226,6 +229,9 @@ func (r *GameRepository) GetBySlug(ctx context.Context, gameSlug string) (*model
 		First(&game).Error
 	if err != nil {
 		return nil, translate(err)
+	}
+	if err := r.attachIGDBNames(ctx, []*models.Game{&game}); err != nil {
+		return nil, err
 	}
 	return &game, nil
 }
@@ -397,7 +403,39 @@ func (r *GameRepository) List(ctx context.Context, filter GameFilter) ([]models.
 	if err != nil {
 		return nil, translate(err)
 	}
+	linked := make([]*models.Game, 0, len(games))
+	for i := range games {
+		linked = append(linked, &games[i])
+	}
+	if err := r.attachIGDBNames(ctx, linked); err != nil {
+		return nil, err
+	}
 	return games, nil
+}
+
+// attachIGDBNames fills in the name of the IGDB game each game is linked
+// to, for those igdb_names has one for (see migration 00025), so that a
+// read hands it back along with the id.
+func (r *GameRepository) attachIGDBNames(ctx context.Context, games []*models.Game) error {
+	var ids []uint64
+	for _, game := range games {
+		if game.IGDBID != nil {
+			ids = append(ids, *game.IGDBID)
+		}
+	}
+	names, err := igdbNamesOf(ctx, r.db, IGDBGame, dedupe(ids))
+	if err != nil {
+		return err
+	}
+	for _, game := range games {
+		if game.IGDBID == nil {
+			continue
+		}
+		if name, ok := names[*game.IGDBID]; ok {
+			game.IGDBName = &name
+		}
+	}
+	return nil
 }
 
 // CountByPlatform returns how many games the owner has on each platform,

@@ -333,8 +333,8 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 		Summary:     "Read release dates from IGDB",
 		Description: "Returns the release dates IGDB has now for games, by IGDB id, such as those of " +
 			"unreleased games of the library (see a game's igdb_id), whose dates move until they are out. " +
-			"Nothing is written: comparing them with the library's own dates, and applying one, is up to the " +
-			"client.",
+			"Nothing of the library is written: comparing them with its own dates, and applying one, is up to " +
+			"the client. The server's copy of the games' names (see a game's igdb_name) is brought up to date.",
 		Tags: []string{"Metadata"},
 		Errors: []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusFailedDependency,
 			http.StatusNotImplemented},
@@ -352,9 +352,15 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 
 		out := &listIGDBReleaseDatesOutput{}
 		out.Body.Games = make([]igdbReleaseDate, 0, len(dates))
+		names := make([]models.IGDBName, 0, len(dates))
 		for _, date := range dates {
 			out.Body.Games = append(out.Body.Games, igdbReleaseDate{IGDBID: date.GameID, ReleaseDate: date.Date})
+			names = append(names, models.IGDBName{ID: date.GameID, Name: date.Name})
 		}
+		// A game that is not out yet is the one whose name may still change
+		// (a working title), so its name is brought up to date along with
+		// its date.
+		rememberIGDBNames(ctx, db, repository.IGDBGame, names)
 		return out, nil
 	})
 
@@ -424,13 +430,15 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 	}
 }
 
-// rememberSearchNames keeps the names of the companies and platforms a
-// search came back with, so that whichever of them a game write then links
-// to is named from the start.
+// rememberSearchNames keeps the names of the games, companies and
+// platforms a search came back with, so that whichever of them a game write
+// then links to is named from the start.
 func rememberSearchNames(ctx context.Context, db *gorm.DB, results []igdb.Game) {
+	var games []models.IGDBName
 	var companies []models.IGDBName
 	var platforms []models.IGDBName
 	for _, result := range results {
+		games = append(games, models.IGDBName{ID: result.ID, Name: result.Name})
 		for _, company := range slices.Concat(result.Developers, result.Publishers) {
 			companies = append(companies, models.IGDBName{ID: company.ID, Name: company.Name})
 		}
@@ -438,6 +446,7 @@ func rememberSearchNames(ctx context.Context, db *gorm.DB, results []igdb.Game) 
 			platforms = append(platforms, models.IGDBName{ID: platform.ID, Name: platform.Name})
 		}
 	}
+	rememberIGDBNames(ctx, db, repository.IGDBGame, games)
 	rememberIGDBNames(ctx, db, repository.IGDBCompany, companies)
 	rememberIGDBNames(ctx, db, repository.IGDBPlatform, platforms)
 }

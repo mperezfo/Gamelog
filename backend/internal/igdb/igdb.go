@@ -244,9 +244,32 @@ func (c *Client) Platforms(ctx context.Context, ids []uint64) ([]Platform, error
 	return platforms, nil
 }
 
+// GameName is what IGDB calls a game.
+type GameName struct {
+	ID   uint64
+	Name string
+}
+
+// GameNames returns the names of the games with the given ids, in the order
+// asked for. An id IGDB does not know is left out.
+func (c *Client) GameNames(ctx context.Context, ids []uint64) ([]GameName, error) {
+	results, err := byID[apiGameName](ctx, c, "games", "name", ids)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]GameName, 0, len(results))
+	for _, result := range results {
+		names = append(names, GameName(result))
+	}
+	return names, nil
+}
+
 // ReleaseDate is when a game comes out, as IGDB knows it now.
 type ReleaseDate struct {
 	GameID uint64
+	// Name is what IGDB calls the game now, which may still change for one
+	// that is not out yet.
+	Name string
 	// Date is the game's first release date, at midnight UTC. Nil when IGDB
 	// does not know it to the day: a month, a quarter, a year or nothing at
 	// all, whose placeholder date (the last day of the period) is no date to
@@ -257,20 +280,20 @@ type ReleaseDate struct {
 // ReleaseDates returns the release dates of the games with the given ids, in
 // the order asked for. An id IGDB does not know is left out.
 func (c *Client) ReleaseDates(ctx context.Context, ids []uint64) ([]ReleaseDate, error) {
-	results, err := byID[apiGameDate](ctx, c, "games", "first_release_date,release_dates.date,release_dates.date_format", ids)
+	results, err := byID[apiGameDate](ctx, c, "games", "name,first_release_date,release_dates.date,release_dates.date_format", ids)
 	if err != nil {
 		return nil, err
 	}
 	dates := make([]ReleaseDate, 0, len(results))
 	for _, result := range results {
-		dates = append(dates, ReleaseDate{GameID: result.ID, Date: result.exactDate()})
+		dates = append(dates, ReleaseDate{GameID: result.ID, Name: result.Name, Date: result.exactDate()})
 	}
 	return dates, nil
 }
 
 // identified is a record of the API, which byID reads by its id.
 type identified interface {
-	apiCompany | apiPlatform | apiGameDate
+	apiCompany | apiPlatform | apiGameName | apiGameDate
 	id() uint64
 }
 
@@ -495,9 +518,18 @@ func (p apiPlatform) platform() Platform {
 // (YYYYMMDD); the others are a month, a year, a quarter, or TBD.
 const dateFormatDay = 0
 
-// apiGameDate is a game's release dates as the API returns them.
+// apiGameName is a game's name as the API returns it.
+type apiGameName struct {
+	ID   uint64 `json:"id"`
+	Name string `json:"name"`
+}
+
+func (g apiGameName) id() uint64 { return g.ID }
+
+// apiGameDate is a game's name and release dates as the API returns them.
 type apiGameDate struct {
 	ID               uint64 `json:"id"`
+	Name             string `json:"name"`
 	FirstReleaseDate *int64 `json:"first_release_date"`
 	ReleaseDates     []struct {
 		Date       *int64 `json:"date"`
