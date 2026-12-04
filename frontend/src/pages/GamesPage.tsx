@@ -325,6 +325,7 @@ export function GamesPage() {
                   <IgdbLink
                     kind="games"
                     id={game.igdb_id}
+                    name={game.igdb_name}
                     aria-label={`View ${game.title} on IGDB`}
                     className="-m-1.5 shrink-0 p-1.5 text-ink-faint"
                   />

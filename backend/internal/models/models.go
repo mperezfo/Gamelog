@@ -58,6 +58,10 @@ type Game struct {
 	// IGDBID is the IGDB game this game was identified as, or nil. See
 	// migration 00017.
 	IGDBID *uint64 `gorm:"column:igdb_id" json:"igdb_id"`
+	// IGDBName is the name IGDB gives that game, when the server has seen
+	// it (see migration 00025), or nil. Filled in by GameRepository's reads
+	// only, never written through here.
+	IGDBName *string `gorm:"-" json:"igdb_name"`
 
 	Genres     []Genre     `gorm:"many2many:game_genres" json:"genres,omitempty"`
 	Developers []Developer `gorm:"many2many:game_developers" json:"developers,omitempty"`
