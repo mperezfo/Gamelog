@@ -765,13 +765,22 @@ func TestGamesCarryIGDBName(t *testing.T) {
 	// not out yet is the one whose name still changes.
 	expectStatus(t, request(t, handler, http.MethodGet, "/api/metadata/release-dates?ids=1", nil),
 		http.StatusOK, "reading release dates")
+	if got := nameOf(sequel); got == nil || *got != "Project Kestrel" {
+		t.Errorf("Kestrel reads with igdb_name %v, want the name the release dates came with", got)
+	}
+
+	// A listing carries the names as a read of one game does.
 	rec := request(t, handler, http.MethodGet, "/api/games", nil)
 	expectStatus(t, rec, http.StatusOK, "listing games")
 	var listed []models.Game
 	decode(t, rec, &listed)
+	named := map[uint64]string{}
 	for _, game := range listed {
-		if game.ID == sequel && (game.IGDBName == nil || *game.IGDBName != "Project Kestrel") {
-			t.Errorf("Kestrel lists igdb_name %v, want the name the release dates came with", game.IGDBName)
+		if game.IGDBName != nil {
+			named[game.ID] = *game.IGDBName
 		}
+	}
+	if named[re4] != "Resident Evil 4" || named[sequel] != "Project Kestrel" {
+		t.Errorf("the listing names %v, want RE4 and Kestrel by their IGDB names", named)
 	}
 }

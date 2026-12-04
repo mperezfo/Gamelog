@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/mperezfo/gamelog/internal/igdb"
@@ -136,6 +137,26 @@ func TestFillIGDBNamesNamesWhatIsMissing(t *testing.T) {
 		t.Errorf("second run named %d (%v), want nothing", named, err)
 	}
 	if len(askedCompanies) != 1 || len(askedCompanies[0]) != 1 || askedCompanies[0][0] != 5 || len(askedPlatforms) != 0 || len(askedGames) != 0 {
-		t.Errorf("second run asked about companies %v and platforms %v, want only 5", askedCompanies, askedPlatforms)
+		t.Errorf("second run asked about companies %v, platforms %v and games %v, want only company 5",
+			askedCompanies, askedPlatforms, askedGames)
+	}
+
+	// A kind whose lookup fails is reported, and the others are named all
+	// the same.
+	kestrelID := uint64(1)
+	kestrel := models.Game{Title: "Kestrel", Status: models.StatusWishlist, IGDBID: &kestrelID}
+	if err := games.Create(ctx, &kestrel, repository.GameRelations{}); err != nil {
+		t.Fatalf("creating Kestrel: %v", err)
+	}
+	failing := func(context.Context, []uint64) ([]igdb.Company, error) { return nil, errors.New("IGDB is down") }
+	kestrelName := func(_ context.Context, ids []uint64) ([]igdb.GameName, error) {
+		return []igdb.GameName{{ID: 1, Name: "Project Kestrel"}}, nil
+	}
+	named, err = service.FillIGDBNames(ctx, db, failing, lookupPlatforms, kestrelName)
+	if err == nil || named != 1 {
+		t.Errorf("run with companies failing named %d (%v), want Kestrel and the error", named, err)
+	}
+	if got, err := games.Get(ctx, kestrel.ID); err != nil || got.IGDBName == nil || *got.IGDBName != "Project Kestrel" {
+		t.Errorf("Kestrel reads with igdb_name %v (%v), want Project Kestrel despite the companies failing", got.IGDBName, err)
 	}
 }

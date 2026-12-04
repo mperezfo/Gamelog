@@ -113,10 +113,10 @@ export function GameForm({
   const [loggedDate, setLoggedDate] = useState(dateValue(game?.logged_date))
   const [platformId, setPlatformId] = useState(game?.platform_id ? String(game.platform_id) : '')
   const [igdbId, setIgdbId] = useState(game?.igdb_id ?? null)
-  // What IGDB calls the game the link under the title is about, when it is
-  // known: the server's copy, or the name of the game Identify picked. Kept
-  // through Unlink, which still shows the link struck through.
-  const [igdbName, setIgdbName] = useState(game?.igdb_name ?? null)
+  // The IGDB game Identify picked, by id and name, for the link under the
+  // title to name it before it is saved (the saved one is named by the
+  // server's copy, see shownIgdbName).
+  const [pickedIgdb, setPickedIgdb] = useState<{ id: number; name: string } | null>(null)
   // The IGDB game Unlink just took off, for Undo to put back.
   const [unlinkedIgdbId, setUnlinkedIgdbId] = useState<number | null>(null)
   const [genreIds, setGenreIds] = useState((game?.genres ?? []).map((g) => g.id))
@@ -230,7 +230,7 @@ export function GameForm({
 
     if (result.igdbId !== undefined) {
       setIgdbId(result.igdbId)
-      setIgdbName(result.igdbName ?? null)
+      setPickedIgdb(result.igdbName ? { id: result.igdbId, name: result.igdbName } : null)
       setUnlinkedIgdbId(null)
     }
     if (result.title) setTitle(result.title)
@@ -278,6 +278,12 @@ export function GameForm({
   // What the link under the title is about: the IGDB game, or the one just
   // unlinked while Undo can still bring it back.
   const shownIgdbId = igdbId ?? unlinkedIgdbId
+  // What IGDB calls it: read from the game itself rather than kept from
+  // when the form opened, so that a name a refetch brings shows at once.
+  const shownIgdbName =
+    (shownIgdbId === pickedIgdb?.id ? pickedIgdb.name : undefined) ??
+    (shownIgdbId === game?.igdb_id ? game.igdb_name : undefined) ??
+    null
 
   // How many games each platform has, for Identify to put the platforms
   // the library uses most first.
@@ -458,7 +464,7 @@ export function GameForm({
           {shownIgdbId !== null && (
             <IgdbGameLink
               id={shownIgdbId}
-              name={igdbName}
+              name={shownIgdbName}
               unlinked={igdbId === null}
               canOpen={Boolean(capabilities.data?.identify)}
               onUnlink={() => {
