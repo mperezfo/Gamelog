@@ -16,6 +16,7 @@ type IGDBKind string
 const (
 	IGDBCompany  IGDBKind = "company"
 	IGDBPlatform IGDBKind = "platform"
+	IGDBGame     IGDBKind = "game"
 )
 
 // maxIGDBName is the longest name igdb_names holds, in characters. IGDB's
@@ -73,11 +74,15 @@ func UnnamedIGDBLinks(ctx context.Context, db *gorm.DB, kind IGDBKind) ([]uint64
 		}
 	case IGDBPlatform:
 		sources = []struct{ table, column string }{{"platform_igdb_platforms", "igdb_platform_id"}}
+	case IGDBGame:
+		sources = []struct{ table, column string }{{"games", "igdb_id"}}
 	}
 
 	selects := make([]string, 0, len(sources))
 	for _, source := range sources {
-		selects = append(selects, "SELECT "+source.column+" AS igdb_id FROM "+source.table)
+		// Only a game's column can be null, for a game linked to none.
+		selects = append(selects, "SELECT "+source.column+" AS igdb_id FROM "+source.table+
+			" WHERE "+source.column+" IS NOT NULL")
 	}
 
 	var ids []uint64
@@ -88,4 +93,23 @@ func UnnamedIGDBLinks(ctx context.Context, db *gorm.DB, kind IGDBKind) ([]uint64
 		kind,
 	).Scan(&ids).Error
 	return ids, translate(err)
+}
+
+// igdbNamesOf returns the names igdb_names has for the given records of one
+// kind, by id. A record it has no name for is left out.
+func igdbNamesOf(ctx context.Context, db *gorm.DB, kind IGDBKind, ids []uint64) (map[uint64]string, error) {
+	names := make(map[uint64]string, len(ids))
+	if len(ids) == 0 {
+		return names, nil
+	}
+	var rows []models.IGDBName
+	err := db.WithContext(ctx).Table("igdb_names").Select("igdb_id AS id, name").
+		Where("kind = ? AND igdb_id IN ?", kind, ids).Scan(&rows).Error
+	if err != nil {
+		return nil, translate(err)
+	}
+	for _, row := range rows {
+		names[row.ID] = row.Name
+	}
+	return names, nil
 }

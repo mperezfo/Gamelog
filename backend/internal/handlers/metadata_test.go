@@ -110,7 +110,7 @@ func (f *fakeSearcher) Images(_ context.Context, id uint64) ([]igdb.Image, error
 }
 
 // ReleaseDates knows Resident Evil 4 (26192), out on 2023-03-24, and a game
-// (1) whose date it only knows to the year.
+// (1) whose date it only knows to the year, under a working title.
 func (f *fakeSearcher) ReleaseDates(_ context.Context, ids []uint64) ([]igdb.ReleaseDate, error) {
 	if f.err != nil {
 		return nil, f.err
@@ -120,9 +120,9 @@ func (f *fakeSearcher) ReleaseDates(_ context.Context, ids []uint64) ([]igdb.Rel
 		switch id {
 		case 26192:
 			date := time.Date(2023, 3, 24, 0, 0, 0, 0, time.UTC)
-			dates = append(dates, igdb.ReleaseDate{GameID: id, Date: &date})
+			dates = append(dates, igdb.ReleaseDate{GameID: id, Name: "Resident Evil 4", Date: &date})
 		case 1:
-			dates = append(dates, igdb.ReleaseDate{GameID: id})
+			dates = append(dates, igdb.ReleaseDate{GameID: id, Name: "Project Kestrel"})
 		}
 	}
 	return dates, nil
@@ -721,5 +721,57 @@ func TestLookupsCarryIGDBNames(t *testing.T) {
 	decode(t, rec, &read)
 	if len(read.IGDBNames) != 1 || read.IGDBNames[0].Name != "Capcom" {
 		t.Errorf("Capcom reads with igdb_names %+v, want Capcom", read.IGDBNames)
+	}
+}
+
+func TestGamesCarryIGDBName(t *testing.T) {
+	db := testsupport.NewDatabase(t)
+	searcher := &fakeSearcher{games: []igdb.Game{{ID: 26192, Name: "Resident Evil 4"}}}
+	handler := signedIn(t, newMetadataRouter(db, searcher), db, "player", false)
+
+	create := func(title string, igdbID uint64) uint64 {
+		t.Helper()
+		rec := request(t, handler, http.MethodPost, "/api/games", map[string]any{
+			"title": title, "status": models.StatusWishlist, "position": 1, "igdb_id": igdbID,
+		})
+		expectStatus(t, rec, http.StatusCreated, "creating "+title)
+		var created models.Game
+		decode(t, rec, &created)
+		return created.ID
+	}
+	nameOf := func(id uint64) *string {
+		t.Helper()
+		rec := request(t, handler, http.MethodGet, itemPath("/api/games", id), nil)
+		expectStatus(t, rec, http.StatusOK, "reading a game")
+		var game models.Game
+		decode(t, rec, &game)
+		return game.IGDBName
+	}
+
+	// A search keeps the names of the games it came back with, so that the
+	// one a write then links to is named from the start. Game 1 was in no
+	// search, and is not.
+	searchMetadata(t, handler)
+	re4 := create("RE4", 26192)
+	sequel := create("Kestrel", 1)
+	if got := nameOf(re4); got == nil || *got != "Resident Evil 4" {
+		t.Errorf("RE4 reads with igdb_name %v, want Resident Evil 4 as the search named it", got)
+	}
+	if got := nameOf(sequel); got != nil {
+		t.Errorf("Kestrel reads with igdb_name %q, want none for a game never seen", *got)
+	}
+
+	// Reading release dates brings the names up to date too, since a game
+	// not out yet is the one whose name still changes.
+	expectStatus(t, request(t, handler, http.MethodGet, "/api/metadata/release-dates?ids=1", nil),
+		http.StatusOK, "reading release dates")
+	rec := request(t, handler, http.MethodGet, "/api/games", nil)
+	expectStatus(t, rec, http.StatusOK, "listing games")
+	var listed []models.Game
+	decode(t, rec, &listed)
+	for _, game := range listed {
+		if game.ID == sequel && (game.IGDBName == nil || *game.IGDBName != "Project Kestrel") {
+			t.Errorf("Kestrel lists igdb_name %v, want the name the release dates came with", game.IGDBName)
+		}
 	}
 }

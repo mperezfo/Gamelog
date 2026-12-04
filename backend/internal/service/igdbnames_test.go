@@ -59,7 +59,18 @@ func TestFillIGDBNamesNamesWhatIsMissing(t *testing.T) {
 		t.Fatalf("naming 900: %v", err)
 	}
 
-	var askedCompanies, askedPlatforms [][]uint64
+	// One game linked to IGDB game 26192 and one to none.
+	games := repository.NewGameRepository(db, owners[1])
+	re4ID := uint64(26192)
+	re4 := models.Game{Title: "RE4", Status: models.StatusWishlist, IGDBID: &re4ID}
+	if err := games.Create(ctx, &re4, repository.GameRelations{}); err != nil {
+		t.Fatalf("creating RE4: %v", err)
+	}
+	if err := games.Create(ctx, &models.Game{Title: "Unlinked", Status: models.StatusWishlist}, repository.GameRelations{}); err != nil {
+		t.Fatalf("creating an unlinked game: %v", err)
+	}
+
+	var askedCompanies, askedPlatforms, askedGames [][]uint64
 	companies := func(_ context.Context, ids []uint64) ([]igdb.Company, error) {
 		askedCompanies = append(askedCompanies, ids)
 		out := []igdb.Company{}
@@ -75,13 +86,17 @@ func TestFillIGDBNamesNamesWhatIsMissing(t *testing.T) {
 		askedPlatforms = append(askedPlatforms, ids)
 		return []igdb.Platform{{ID: 6, Name: "PC (Microsoft Windows)"}}, nil
 	}
+	gameNames := func(_ context.Context, ids []uint64) ([]igdb.GameName, error) {
+		askedGames = append(askedGames, ids)
+		return []igdb.GameName{{ID: 26192, Name: "Resident Evil 4"}}, nil
+	}
 
-	named, err := service.FillIGDBNames(ctx, db, companies, lookupPlatforms)
+	named, err := service.FillIGDBNames(ctx, db, companies, lookupPlatforms, gameNames)
 	if err != nil {
 		t.Fatalf("naming: %v", err)
 	}
-	if named != 2 {
-		t.Errorf("named %d records, want 70 and 6", named)
+	if named != 3 {
+		t.Errorf("named %d records, want 70, 6 and 26192", named)
 	}
 	if len(askedCompanies) != 1 || len(askedCompanies[0]) != 2 ||
 		askedCompanies[0][0] != 5 || askedCompanies[0][1] != 70 {
@@ -89,6 +104,16 @@ func TestFillIGDBNamesNamesWhatIsMissing(t *testing.T) {
 	}
 	if len(askedPlatforms) != 1 || len(askedPlatforms[0]) != 1 {
 		t.Errorf("asked IGDB about platforms %v, want once about 6", askedPlatforms)
+	}
+	if len(askedGames) != 1 || len(askedGames[0]) != 1 || askedGames[0][0] != 26192 {
+		t.Errorf("asked IGDB about games %v, want once about 26192, and not about the unlinked game", askedGames)
+	}
+	gotGame, err := games.Get(ctx, re4.ID)
+	if err != nil {
+		t.Fatalf("reading RE4: %v", err)
+	}
+	if gotGame.IGDBName == nil || *gotGame.IGDBName != "Resident Evil 4" {
+		t.Errorf("RE4 reads with igdb_name %v, want Resident Evil 4", gotGame.IGDBName)
 	}
 
 	got, err := developers.Get(ctx, nintendo.ID)
@@ -105,12 +130,12 @@ func TestFillIGDBNamesNamesWhatIsMissing(t *testing.T) {
 
 	// With everything named that IGDB knows, a second run only asks about
 	// the record it does not.
-	askedCompanies, askedPlatforms = nil, nil
-	named, err = service.FillIGDBNames(ctx, db, companies, lookupPlatforms)
+	askedCompanies, askedPlatforms, askedGames = nil, nil, nil
+	named, err = service.FillIGDBNames(ctx, db, companies, lookupPlatforms, gameNames)
 	if err != nil || named != 0 {
 		t.Errorf("second run named %d (%v), want nothing", named, err)
 	}
-	if len(askedCompanies) != 1 || len(askedCompanies[0]) != 1 || askedCompanies[0][0] != 5 || len(askedPlatforms) != 0 {
+	if len(askedCompanies) != 1 || len(askedCompanies[0]) != 1 || askedCompanies[0][0] != 5 || len(askedPlatforms) != 0 || len(askedGames) != 0 {
 		t.Errorf("second run asked about companies %v and platforms %v, want only 5", askedCompanies, askedPlatforms)
 	}
 }

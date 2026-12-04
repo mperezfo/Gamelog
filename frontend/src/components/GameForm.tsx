@@ -113,6 +113,10 @@ export function GameForm({
   const [loggedDate, setLoggedDate] = useState(dateValue(game?.logged_date))
   const [platformId, setPlatformId] = useState(game?.platform_id ? String(game.platform_id) : '')
   const [igdbId, setIgdbId] = useState(game?.igdb_id ?? null)
+  // What IGDB calls the game the link under the title is about, when it is
+  // known: the server's copy, or the name of the game Identify picked. Kept
+  // through Unlink, which still shows the link struck through.
+  const [igdbName, setIgdbName] = useState(game?.igdb_name ?? null)
   // The IGDB game Unlink just took off, for Undo to put back.
   const [unlinkedIgdbId, setUnlinkedIgdbId] = useState<number | null>(null)
   const [genreIds, setGenreIds] = useState((game?.genres ?? []).map((g) => g.id))
@@ -226,6 +230,7 @@ export function GameForm({
 
     if (result.igdbId !== undefined) {
       setIgdbId(result.igdbId)
+      setIgdbName(result.igdbName ?? null)
       setUnlinkedIgdbId(null)
     }
     if (result.title) setTitle(result.title)
@@ -453,6 +458,7 @@ export function GameForm({
           {shownIgdbId !== null && (
             <IgdbGameLink
               id={shownIgdbId}
+              name={igdbName}
               unlinked={igdbId === null}
               canOpen={Boolean(capabilities.data?.identify)}
               onUnlink={() => {
@@ -677,6 +683,8 @@ function ActionsBar({ target, children }: { target: HTMLElement | null | undefin
 
 interface IgdbGameLinkProps {
   id: number
+  /** What IGDB calls the game, when it is known. */
+  name: string | null
   /** Unlinked on this form, not saved yet: shown struck through, with Undo. */
   unlinked: boolean
   /** Whether the API can find the page, which needs IGDB credentials. */
@@ -687,24 +695,29 @@ interface IgdbGameLinkProps {
 
 /**
  * The game's link to IGDB, under its title: the page there, and a way to
- * drop the link. Dropping it waits for Save like any other field, and reads
- * struck through until then, the way Identify shows what goes away.
+ * drop the link. Which game it is there shows on hover (a long press on a
+ * phone), when its name is known, so that the line itself stays quiet.
+ * Dropping it waits for Save like any other field, and reads struck through
+ * until then, the way Identify shows what goes away.
  */
-function IgdbGameLink({ id, unlinked, canOpen, onUnlink, onUndo }: IgdbGameLinkProps) {
+function IgdbGameLink({ id, name, unlinked, canOpen, onUnlink, onUndo }: IgdbGameLinkProps) {
+  const named = name ? `${name} on IGDB` : undefined
   const label =
     canOpen && !unlinked ? (
       <a
         href={igdbPage('games', id)}
         target="_blank"
         rel="noopener noreferrer"
-        data-tooltip="View on IGDB"
+        data-tooltip={named ?? 'View on IGDB'}
         className="inline-flex items-center gap-1 transition-colors duration-75 hover:text-ink"
       >
         Linked to IGDB
         <ExternalLinkIcon className="size-3 shrink-0" />
       </a>
     ) : (
-      <span className={unlinked ? 'line-through decoration-ink-faint' : undefined}>Linked to IGDB</span>
+      <span data-tooltip={named} className={unlinked ? 'line-through decoration-ink-faint' : undefined}>
+        Linked to IGDB
+      </span>
     )
 
   return (
