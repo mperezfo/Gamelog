@@ -1,9 +1,12 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 
 interface SlidingThumbProps {
   /** The value the toggle has selected, so that the thumb moves when it
    * changes. Which button that is, it reads from `data-selected`. */
   selected: unknown
+  /** The thumb element, for a toggle that also moves it by hand, as
+   * LibraryTabs does while a swipe is under way. */
+  thumbRef?: RefObject<HTMLSpanElement | null>
 }
 
 /**
@@ -19,8 +22,9 @@ interface SlidingThumbProps {
  * The options also carry `data-no-tap`: the slide is their touch feedback,
  * and the ripple useTapFeedback would draw on top of it hides it on a phone.
  */
-export function SlidingThumb({ selected }: SlidingThumbProps) {
-  const ref = useRef<HTMLSpanElement>(null)
+export function SlidingThumb({ selected, thumbRef }: SlidingThumbProps) {
+  const ownRef = useRef<HTMLSpanElement>(null)
+  const ref = thumbRef ?? ownRef
   const placed = useRef(false)
 
   useLayoutEffect(() => {
@@ -59,7 +63,7 @@ export function SlidingThumb({ selected }: SlidingThumbProps) {
     observer.observe(container)
     for (const child of container.children) if (child !== thumb) observer.observe(child)
     return () => observer.disconnect()
-  }, [selected])
+  }, [selected, ref])
 
   return (
     <span

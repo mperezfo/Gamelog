@@ -11,11 +11,17 @@ const INERT = ':disabled, [aria-disabled="true"], [data-no-tap]'
  * scroll, and those end in a `pointercancel` well inside this window, so a
  * scroll does not flash a ripple on everything it started over. */
 const SCROLL_GRACE_MS = 70
+/** How far a touch can travel and still be a tap. Past it, it is a swipe or
+ * a drag (such as swiping between the Library's tabs), which the browser
+ * does not cancel the way it cancels a scroll. */
+const TAP_SLOP_PX = 10
 const GROW_MS = 380
 const FADE_MS = 300
 
 interface Press {
   element: HTMLElement
+  x: number
+  y: number
   started: boolean
   startedAt: number
   grow: number
@@ -93,6 +99,8 @@ export function useTapFeedback(): void {
 
       const current: Press = {
         element,
+        x: event.clientX,
+        y: event.clientY,
         started: false,
         startedAt: 0,
         grow: reducedMotion.matches ? 0 : GROW_MS,
@@ -113,6 +121,17 @@ export function useTapFeedback(): void {
       release(current)
     }
 
+    function handleMove(event: PointerEvent) {
+      const current = press
+      if (!current || !event.isPrimary) return
+      if (Math.hypot(event.clientX - current.x, event.clientY - current.y) <= TAP_SLOP_PX) return
+      press = null
+      // Like a scroll: no ripple if it had not shown yet, and one already
+      // showing fades out rather than staying on through the gesture.
+      if (!current.started) abandon(current)
+      else release(current)
+    }
+
     function handleCancel(event: PointerEvent) {
       const current = press
       if (!current || !event.isPrimary) return
@@ -128,10 +147,12 @@ export function useTapFeedback(): void {
     }
 
     document.addEventListener('pointerdown', handleDown, { passive: true })
+    document.addEventListener('pointermove', handleMove, { passive: true })
     document.addEventListener('pointerup', handleUp, { passive: true })
     document.addEventListener('pointercancel', handleCancel, { passive: true })
     return () => {
       document.removeEventListener('pointerdown', handleDown)
+      document.removeEventListener('pointermove', handleMove)
       document.removeEventListener('pointerup', handleUp)
       document.removeEventListener('pointercancel', handleCancel)
       if (press) abandon(press)
