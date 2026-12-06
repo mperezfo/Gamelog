@@ -7,6 +7,7 @@ import { ChevronLeftIcon, XIcon } from '../components/icons'
 import { Notice } from '../components/Notice'
 import { PlayedChart } from '../components/PlayedChart'
 import { ScoreHistogram } from '../components/ScoreHistogram'
+import { SlidingThumb } from '../components/SlidingThumb'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useFilterParams } from '../hooks/useFilterParams'
 import { useGameModal } from '../hooks/useGameModal'
@@ -218,11 +219,12 @@ export function Stats() {
                       <div
                         inert={!isCompanyKind(kind)}
                         className={[
-                          'flex items-center gap-0.5 rounded-control bg-sunken p-0.5',
+                          'relative flex items-center gap-0.5 rounded-control bg-sunken p-0.5',
                           'transition-opacity duration-200 ease-out motion-reduce:transition-none',
                           isCompanyKind(kind) ? 'opacity-100' : 'opacity-0',
                         ].join(' ')}
                       >
+                        <SlidingThumb selected={byCountry} />
                         {[
                           { value: false, label: 'Companies' },
                           { value: true, label: 'Countries' },
@@ -231,14 +233,16 @@ export function Stats() {
                             key={option.label}
                             type="button"
                             aria-pressed={byCountry === option.value}
+                            data-selected={byCountry === option.value}
+                            data-no-tap
                             onClick={() => {
                               setByCountry(option.value)
                               setPreview(null)
                             }}
                             className={[
-                              'rounded-[3px] px-2.5 py-1 text-xs font-medium transition-colors duration-75',
+                              'relative rounded-[3px] px-2.5 py-1 text-xs font-medium transition-colors duration-75',
                               byCountry === option.value
-                                ? 'bg-surface text-ink shadow-thumb'
+                                ? 'text-ink'
                                 : 'text-ink-faint hover:text-ink-muted',
                             ].join(' ')}
                           >
@@ -248,19 +252,22 @@ export function Stats() {
                       </div>
                     }
                   >
-                    <div className="flex items-center gap-0.5 self-start overflow-x-auto rounded-control bg-sunken p-0.5">
+                    <div className="relative flex items-center gap-0.5 self-start overflow-x-auto rounded-control bg-sunken p-0.5">
+                      <SlidingThumb selected={kind} />
                       {(Object.keys(BREAKDOWN_LABELS) as BreakdownKind[]).map((value) => (
                         <button
                           key={value}
                           type="button"
                           aria-pressed={kind === value}
+                          data-selected={kind === value}
+                          data-no-tap
                           onClick={() => {
                             setKind(value)
                             setPreview(null)
                           }}
                           className={[
-                            'shrink-0 rounded-[3px] px-2.5 py-1 text-xs font-medium transition-colors duration-75',
-                            kind === value ? 'bg-surface text-ink shadow-thumb' : 'text-ink-faint hover:text-ink-muted',
+                            'relative shrink-0 rounded-[3px] px-2.5 py-1 text-xs font-medium transition-colors duration-75',
+                            kind === value ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
                           ].join(' ')}
                         >
                           {BREAKDOWN_LABELS[value]}

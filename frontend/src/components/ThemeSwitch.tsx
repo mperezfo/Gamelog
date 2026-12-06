@@ -1,5 +1,6 @@
 import { THEMES, type Theme } from '../theme/theme'
 import { MonitorIcon, MoonIcon, SunIcon } from './icons'
+import { SlidingThumb } from './SlidingThumb'
 
 const LABELS: Record<Theme, string> = {
   light: 'Light',
@@ -31,8 +32,9 @@ export function ThemeSwitch({ theme, onChange }: ThemeSwitchProps) {
       // p-0.5 (2px) either side of two size-8 (32px) buttons is 36px total —
       // the same height as Select/Field's h-9, so the two line up wherever
       // they sit side by side (see Account's Appearance section).
-      className="flex h-9 items-center gap-0.5 rounded-control bg-sunken p-0.5"
+      className="relative flex h-9 items-center gap-0.5 rounded-control bg-sunken p-0.5"
     >
+      <SlidingThumb selected={theme} />
       {THEMES.map((option) => {
         const Glyph = ICONS[option]
         const selected = option === theme
@@ -44,12 +46,14 @@ export function ThemeSwitch({ theme, onChange }: ThemeSwitchProps) {
             data-tooltip={LABELS[option]}
             aria-label={LABELS[option]}
             aria-pressed={selected}
+            data-selected={selected}
+            data-no-tap
             onClick={() => onChange(option)}
             className={[
-              'flex size-8 items-center justify-center rounded-[3px] transition-colors duration-75',
+              'relative flex size-8 items-center justify-center rounded-[3px] transition-colors duration-75',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50',
               selected
-                ? 'bg-surface text-ink shadow-thumb'
+                ? 'text-ink'
                 : 'text-ink-faint enabled:hover:text-ink-muted',
             ].join(' ')}
           >

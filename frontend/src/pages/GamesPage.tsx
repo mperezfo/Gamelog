@@ -16,6 +16,7 @@ import { GridIcon, PlusIcon, SearchIcon, TableIcon, XIcon } from '../components/
 import { Notice } from '../components/Notice'
 import { Pill } from '../components/Pill'
 import { PlatformBadge } from '../components/PlatformBadge'
+import { SlidingThumb } from '../components/SlidingThumb'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameModal } from '../hooks/useGameModal'
@@ -486,15 +487,18 @@ export function GamesPage() {
 
         <FilterBar fields={filterFields} values={filters} onChange={(key, value) => setFilter(key as keyof typeof filters, value)} />
 
-        <div className="order-5 ml-auto flex items-center gap-0.5 rounded-control bg-sunken p-0.5 sm:order-none">
+        <div className="relative order-5 ml-auto flex items-center gap-0.5 rounded-control bg-sunken p-0.5 sm:order-none">
+          <SlidingThumb selected={view} />
           <button
             type="button"
             onClick={() => setFilter('view', 'table')}
             aria-label="Table view"
             aria-pressed={view === 'table'}
+            data-selected={view === 'table'}
+            data-no-tap
             className={[
               'flex size-7 items-center justify-center rounded-[3px] transition-colors duration-75',
-              view === 'table' ? 'bg-surface text-ink shadow-thumb' : 'text-ink-faint hover:text-ink-muted',
+              view === 'table' ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
             ].join(' ')}
           >
             <TableIcon className="size-4" />
@@ -504,9 +508,11 @@ export function GamesPage() {
             onClick={() => setFilter('view', 'grid')}
             aria-label="Grid view"
             aria-pressed={view === 'grid'}
+            data-selected={view === 'grid'}
+            data-no-tap
             className={[
               'flex size-7 items-center justify-center rounded-[3px] transition-colors duration-75',
-              view === 'grid' ? 'bg-surface text-ink shadow-thumb' : 'text-ink-faint hover:text-ink-muted',
+              view === 'grid' ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
             ].join(' ')}
           >
             <GridIcon className="size-4" />

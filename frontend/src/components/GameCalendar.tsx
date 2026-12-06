@@ -12,6 +12,7 @@ import { ChevronDownIcon, ChevronUpIcon } from './icons'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
 import { Popover } from './Popover'
+import { SlidingThumb } from './SlidingThumb'
 
 type DateField = 'release_date' | 'logged_date'
 
@@ -96,15 +97,18 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-0.5 self-start rounded-control bg-sunken p-0.5">
+      <div className="relative flex items-center gap-0.5 self-start rounded-control bg-sunken p-0.5">
+        <SlidingThumb selected={field} />
         {(Object.keys(FIELD_LABELS) as DateField[]).map((value) => (
           <button
             key={value}
             type="button"
+            data-selected={field === value}
+            data-no-tap
             onClick={() => setField(value)}
             className={[
-              'rounded-[3px] px-2.5 py-1 text-xs font-medium transition-colors duration-75',
-              field === value ? 'bg-surface text-ink shadow-thumb' : 'text-ink-faint hover:text-ink-muted',
+              'relative rounded-[3px] px-2.5 py-1 text-xs font-medium transition-colors duration-75',
+              field === value ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
             ].join(' ')}
           >
             {FIELD_LABELS[value]}
