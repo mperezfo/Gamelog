@@ -1,5 +1,5 @@
 # The database for developing Gamelog: backend and frontend run natively and
-# this only brings up MariaDB — compose.override.yaml adds what that loop
+# this only brings up MariaDB; compose.override.yaml adds what that loop
 # needs. To self-host the app, see the compose example in the README.
 
 services:

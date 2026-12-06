@@ -159,7 +159,7 @@ func (r *GameRepository) Create(ctx context.Context, game *models.Game, rel Game
 // a game names belongs to this repository's user, returning ErrInvalidReference
 // otherwise. Since migration 00013 these four are one account's own records
 // rather than shared, so a stray id from another account must be rejected the
-// same way a nonexistent one already is — an id that exists but is not yours
+// same way a nonexistent one already is: an id that exists but is not yours
 // is, as far as your library is concerned, no id at all.
 func (r *GameRepository) checkOwnership(tx *gorm.DB, platformID *uint64, rel GameRelations) error {
 	if platformID != nil {
@@ -251,7 +251,7 @@ func (r *GameRepository) Resolve(ctx context.Context, ref string) (uint64, error
 }
 
 // assignSlug computes a unique slug for a title, scoped to this repository's
-// user — two accounts on the same deployment are free to both have a game
+// user: two accounts on the same deployment are free to both have a game
 // that folds to the same slug. excludeID lets Update recompute a game's own
 // slug without colliding with the row it is already on.
 func (r *GameRepository) assignSlug(ctx context.Context, tx *gorm.DB, title string, excludeID uint64) (string, error) {

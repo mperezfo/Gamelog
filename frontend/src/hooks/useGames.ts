@@ -63,7 +63,7 @@ function invalidateSavedGame(queryClient: ReturnType<typeof useQueryClient>, inp
 
 /** The fields `Game` and `GameInput` share by name and type. A PUT always
  * replaces every one of them (see `position` above), so patching all of
- * them here from `input` exactly mirrors what the server is about to save —
+ * them here from `input` exactly mirrors what the server is about to save:
  * everything except the four relation arrays, which don't share `Game`'s
  * own shape (full lookup objects, not ids) and are left for the following
  * invalidate/refetch to settle. */
@@ -88,7 +88,7 @@ function patchGame(game: Game, input: GameInput): Game {
   }
 }
 
-/** Every cached list-of-games query, regardless of filter — as opposed to a
+/** Every cached list-of-games query, regardless of filter, as opposed to a
  * single-game or stats query, which also start with `['games', ...]` but
  * hold a different shape. */
 function isGamesListQuery(queryKey: readonly unknown[]) {
@@ -106,7 +106,7 @@ export function useCreateGame() {
 
 /** A drag-and-drop reorder or status change on the Dashboard board is the
  * main caller here, often several in a row (see Dashboard's duplicate-
- * position renumbering) — waiting for each PUT's round trip before
+ * position renumbering): waiting for each PUT's round trip before
  * updating the board made a drop visibly snap back to its old spot for a
  * beat before jumping to its new one. Patching the cached list immediately
  * (`onMutate`) and only rolling it back if the request actually fails is
@@ -118,7 +118,7 @@ export function useUpdateGame() {
     mutationFn: ({ id, input }: { id: number; input: GameInput }) => updateGame(id, input),
     onMutate: async ({ id, input }) => {
       // The cache write happens before `cancelQueries` is awaited, not
-      // after — it has to land in the same microtask as the drop itself
+      // after: it has to land in the same microtask as the drop itself
       // (before dnd-kit's own drop animation samples the destination
       // card's DOM position on the next animation frame) or the ghost
       // card animates to where the card *used* to be, one frame of

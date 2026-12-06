@@ -130,7 +130,7 @@ func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service
 			"equivalents. Fields the format knows nothing about are ignored rather than " +
 			"rejected. Statuses are read the same way: `backlog`, `in progress`, `finished` " +
 			"and the like land on one of the four the application has.\n\n" +
-			"Records are matched by name — by title, for a game — ignoring case and accents, so " +
+			"Records are matched by name (by title, for a game), ignoring case and accents, so " +
 			"importing the same file twice updates the same records instead of duplicating " +
 			"them. Within a game, a field the document leaves out keeps the value the library " +
 			"holds, while a field sent empty clears it.\n\n" +
@@ -171,7 +171,7 @@ func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service
 		Path:        "/api/backup",
 		Summary:     "Export a full backup",
 		Description: "Returns your whole account as a .zip: the same library GET /api/export " +
-			"writes, plus your profile — name, picture and password — and every cover and " +
+			"writes, plus your profile (name, picture and password) and every cover and " +
 			"avatar image the library uses, so the file needs nothing else to be restored " +
 			"elsewhere.\n\n" +
 			"Restoring it (POST /api/backup) forces a password change before anything else " +
@@ -208,8 +208,8 @@ func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service
 			"publishers survive), replaces your name, picture and password, and restores every " +
 			"image the archive carries.\n\n" +
 			"Because the file carries your password hash as it was at export time, restoring it " +
-			"ends every session the account had, this browser's included — a fresh one opens in " +
-			"its place — and nothing but changing your password works until you do.",
+			"ends every session the account had, this browser's included (a fresh one opens in " +
+			"its place), and nothing but changing your password works until you do.",
 		Tags:   []string{portabilityTag},
 		Errors: []int{http.StatusUnauthorized, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *importBackupInput) (*importBackupOutput, error) {

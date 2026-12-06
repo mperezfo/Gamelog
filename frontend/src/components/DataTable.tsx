@@ -15,7 +15,7 @@ interface DataTableProps<T> {
 
 /**
  * A Notion-style table: thin row dividers, no zebra striping, sort by
- * clicking a header. Sorting happens client-side — a personal game library is
+ * clicking a header. Sorting happens client-side: a personal game library is
  * a few hundred rows at most, not a dataset that needs the server's help.
  *
  * The table instance itself (data, columns, sorting state) lives with the

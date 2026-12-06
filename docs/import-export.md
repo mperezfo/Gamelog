@@ -70,7 +70,7 @@ The export is served with a `Content-Disposition` header, so opening `/api/expor
 
 ## What the import accepts
 
-The reader is deliberately forgiving, because the files worth importing were written by something else — a Notion export, a spreadsheet, another tracker.
+The reader is deliberately forgiving, because the files worth importing were written by something else: a Notion export, a spreadsheet, another tracker.
 
 - **Any subset of the sections.** A file holding only genres imports only genres. The `games` section on its own is a complete import: the platforms, genres, developers and publishers a game names are created as they come up.
 - **A bare array of games** as the whole body, which is what a single database exported on its own looks like.
@@ -83,7 +83,7 @@ The reader is deliberately forgiving, because the files worth importing were wri
 
 ## What it does with them
 
-Records are matched by name — by title, for a game — ignoring case and accents, which is how the database compares them. Importing the same file twice updates the same records instead of duplicating them.
+Records are matched by name (by title, for a game), ignoring case and accents, which is how the database compares them. Importing the same file twice updates the same records instead of duplicating them.
 
 | Query | Default | What it does |
 | --- | --- | --- |
@@ -93,7 +93,7 @@ Records are matched by name — by title, for a game — ignoring case and accen
 
 Within a game, a field the document leaves out keeps whatever the library holds, and a field sent empty (`""`, or `[]` for a relation) clears it. So a spreadsheet of nothing but titles and new scores is an update of two columns, not a wipe of everything else.
 
-The whole import is one transaction: a document either lands completely or not at all. Entries it cannot read do not fail it, though — they are skipped, and the answer says exactly which and why, along with everything the importer had to interpret:
+The whole import is one transaction: a document either lands completely or not at all. Entries it cannot read do not fail it, though: they are skipped, and the answer says exactly which and why, along with everything the importer had to interpret:
 
 ```json
 {
@@ -153,4 +153,4 @@ curl -s -b cookies.txt -X POST "https://gamelog.example.com/api/import?mode=repl
 
 ## Full backups
 
-The JSON document is the library alone. `GET /api/backup` — the download on the **Account** page — wraps that same document, your profile and every cover and avatar image it names into a `.zip`, and `POST /api/backup` restores one, replacing your library the way `mode=replace` does. It is meant for moving to a new deployment or recovering from a lost one, not for combining two libraries.
+The JSON document is the library alone. `GET /api/backup` (the download on the **Account** page) wraps that same document, your profile and every cover and avatar image it names into a `.zip`, and `POST /api/backup` restores one, replacing your library the way `mode=replace` does. It is meant for moving to a new deployment or recovering from a lost one, not for combining two libraries.

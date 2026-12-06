@@ -26,7 +26,7 @@ CREATE TABLE sessions (
     -- SHA-256 of the session token. The token itself is never stored: it only
     -- ever exists in the cookie, so a leaked backup of this table does not
     -- hand over live sessions. A plain hash is the right one here because the
-    -- token is already 32 random bytes — there is no guessing to slow down.
+    -- token is already 32 random bytes: there is no guessing to slow down.
     token_hash   BINARY(32) NOT NULL,
     user_id      BIGINT UNSIGNED NOT NULL,
     created_at   DATETIME(3) NOT NULL,

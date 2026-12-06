@@ -12,7 +12,7 @@ import (
 // integrity hashes, the same content security policy and the same three-column
 // layout. The only thing added is a stylesheet, and the only thing in the
 // stylesheet is the rule that hides the mark the renderer leaves in its
-// footer — which is the whole reason this page exists, since Huma offers no
+// footer, which is the whole reason this page exists, since Huma offers no
 // way in for one.
 //
 // The page is a desktop page. Elements is hard to use on a phone and the ways

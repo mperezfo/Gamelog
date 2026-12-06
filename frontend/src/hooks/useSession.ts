@@ -54,7 +54,7 @@ export function useLogout() {
       //
       // Clearing the rest of the cache is deferred to a fresh macrotask
       // rather than done right here, so it runs only after that unmount has
-      // actually committed — doing it in the same tick raced React's commit:
+      // actually committed. Doing it in the same tick raced React's commit:
       // a still-mounted observer would see its query removed, refetch it
       // straight away, get a 401, and throw before ever getting the chance
       // to unmount, which is what made logging out look like it needed a

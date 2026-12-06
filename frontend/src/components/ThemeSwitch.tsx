@@ -29,7 +29,7 @@ export function ThemeSwitch({ theme, onChange }: ThemeSwitchProps) {
     <div
       role="group"
       aria-label="Theme"
-      // p-0.5 (2px) either side of two size-8 (32px) buttons is 36px total —
+      // p-0.5 (2px) either side of two size-8 (32px) buttons is 36px total,
       // the same height as Select/Field's h-9, so the two line up wherever
       // they sit side by side (see Account's Appearance section).
       className="relative flex h-9 items-center gap-0.5 rounded-control bg-sunken p-0.5"

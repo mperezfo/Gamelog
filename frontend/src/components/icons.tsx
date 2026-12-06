@@ -304,7 +304,7 @@ export function PencilIcon(props: IconProps) {
   )
 }
 
-/** A two-pane layout — the standard "toggle sidebar" glyph most apps with a
+/** A two-pane layout: the standard "toggle sidebar" glyph most apps with a
  * collapsible left nav use. Always drawn the same way regardless of state
  * (see Sidebar's own pin/unpin button): the action it performs is what
  * changes, conveyed by its tooltip, not the icon itself. */

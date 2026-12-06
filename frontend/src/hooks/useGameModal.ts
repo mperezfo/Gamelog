@@ -4,7 +4,7 @@ import type { Game } from '../types/game'
 import { useGames } from './useGames'
 
 /** Query parameter the open game/new-game panel is reflected in, so that
- * reloading the page — or following a link built by hand — reopens it. See
+ * reloading the page (or following a link built by hand) reopens it. See
  * AppShell's LibraryShell, the one place that reads this to render the
  * panel: every page that can open one goes through this hook instead of
  * keeping its own local state, so there is only ever one panel on screen. */

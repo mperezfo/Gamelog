@@ -25,7 +25,7 @@ interface DateFieldProps {
 
 type SegmentKind = 'd' | 'm' | 'y'
 
-/** Which order day/month/year are typed in, and what separates them —
+/** Which order day/month/year are typed in, and what separates them,
  * matching how the account's date format reads: "31 Dec 2023" is day,
  * month, year, space-separated; the three numeric formats are slash-
  * separated in whichever order they name. */
@@ -48,16 +48,16 @@ function pad2(n: number): string {
 const MONTH_OPTIONS = MONTH_ABBREVIATIONS.map((abbr, index) => ({ value: pad2(index + 1), label: abbr }))
 
 /**
- * A date field built from three plain number inputs (day, month, year —
+ * A date field built from three plain number inputs (day, month, year,
  * ordered to match the account's date format) rather than one
  * `<input type="date">`.
  *
  * A native date input was tried first, its own text hidden behind a span
- * showing the date in the chosen format instead — the browser always
+ * showing the date in the chosen format instead: the browser always
  * renders a date input's text in the OS locale, format setting or not, so
  * hiding it was the only way to show anything else. But hiding it took the
  * browser's own highlight of the segment currently being typed with it,
- * which made editing hard to follow — and the segment a click landed on
+ * which made editing hard to follow, and the segment a click landed on
  * still followed the browser's own (locale) order, not this field's, so a
  * click on what displayed as the day could start editing the month. Three
  * real inputs fix both at once: each carries the normal text selection
@@ -66,7 +66,7 @@ const MONTH_OPTIONS = MONTH_ABBREVIATIONS.map((abbr, index) => ({ value: pad2(in
  *
  * 'long' writes its month as a name ("Dec"), not a number, so its month
  * segment is a Dropdown of the same twelve abbreviations formatDate uses
- * (see MONTH_ABBREVIATIONS) instead of a text box — the only place this
+ * (see MONTH_ABBREVIATIONS) instead of a text box: the only place this
  * field's three segments aren't all the same shape.
  *
  * The calendar icon opens DatePicker, the app's own month calendar, rather
@@ -97,7 +97,7 @@ export function DateField({ label, value, onChange, info, suggestToday = false }
   const [year, setYear] = useState(initialYear)
 
   // Re-splits the segments whenever `value` changes for a reason other than
-  // our own typing — switching to another game, the calendar picker, a
+  // our own typing: switching to another game, the calendar picker, a
   // discard. `syncedFrom` is what tells the two apart: commit() (below)
   // advances it to match the value it just sent up, so the props round-trip
   // back here without re-splitting over a segment mid-keystroke; anything
@@ -105,8 +105,8 @@ export function DateField({ label, value, onChange, info, suggestToday = false }
   // above already covers the very first render, so this only ever fires for
   // a later change.
   //
-  // Done during render rather than in an effect — React's own documented
-  // way to adjust state for a prop change — so the segments never paint a
+  // Done during render rather than in an effect (React's own documented
+  // way to adjust state for a prop change), so the segments never paint a
   // stale value for a frame first.
   const [syncedFrom, setSyncedFrom] = useState(value)
   if (value !== syncedFrom) {
@@ -127,7 +127,7 @@ export function DateField({ label, value, onChange, info, suggestToday = false }
   const refs: Record<SegmentKind, RefObject<HTMLInputElement | null>> = { d: dayRef, m: monthRef, y: yearRef }
 
   /** Writes a date out once all three segments are complete, or clears it
-   * once all three are empty — a partial combination (typing the day, not
+   * once all three are empty; a partial combination (typing the day, not
    * the month yet) commits nothing either way. */
   function commit(next: Record<SegmentKind, string>) {
     if (next.d.length === 2 && next.m.length === 2 && next.y.length === 4) {
@@ -176,8 +176,8 @@ export function DateField({ label, value, onChange, info, suggestToday = false }
     if (nextKind) focusSegment(nextKind)
   }
 
-  /** Zero-pads a segment left with a single digit in it once it loses focus
-   * — typing "3" and tabbing or clicking away without a second digit left
+  /** Zero-pads a segment left with a single digit in it once it loses focus:
+   * typing "3" and tabbing or clicking away without a second digit left
    * it as "3" forever, which never satisfies commit()'s two-digit check
    * (see above), so the date silently never saved. Only day/month need
    * this: year commits at four digits and isn't padded.
@@ -186,7 +186,7 @@ export function DateField({ label, value, onChange, info, suggestToday = false }
    * `VALUES[kind]`/component state: typing a segment's second digit calls
    * focusSegment() to auto-advance in the same tick, and that focus() call
    * fires this segment's blur *synchronously*, before React has re-rendered
-   * with the just-typed digit — so the closure here still has the state
+   * with the just-typed digit, so the closure here still has the state
    * from before that keystroke, one digit short, and would wrongly treat a
    * completed two-digit segment ("12") as a lone "1" and pad it down to
    * "01". The DOM input's own value is never stale like that: the browser

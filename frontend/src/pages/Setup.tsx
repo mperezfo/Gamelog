@@ -17,8 +17,8 @@ interface SetupProps {
  * First run: choosing the admin password.
  *
  * This screen exists only while the deployment has no accounts at all. The
- * name is not asked for — there is one management account and it is called
- * whatever the backend says — so there is a single thing to decide here.
+ * name is not asked for (there is one management account and it is called
+ * whatever the backend says), so there is a single thing to decide here.
  */
 export function Setup({ adminUsername }: SetupProps) {
   useDocumentTitle('Set up')

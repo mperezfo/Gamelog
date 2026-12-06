@@ -12,7 +12,7 @@ import (
 // recreates the account as it was, not just its games.
 //
 // It has no business in the plain JSON format GET /api/export writes and
-// POST /api/import reads — that format is meant to be read by hand, by a
+// POST /api/import reads: that format is meant to be read by hand, by a
 // spreadsheet, or by another tracker, and a password hash is none of those
 // things' concern. AccountEntry only ever travels inside a backup .zip; see
 // handlers.registerPortability.

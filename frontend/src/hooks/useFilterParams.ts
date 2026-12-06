@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router-dom'
  * string, alongside whatever else lives there (like GamePanel's `?modal=`).
  *
  * `defaults` doubles as the shape of the returned object and as what a key
- * reads as once removed from the URL entirely — a value equal to its
+ * reads as once removed from the URL entirely: a value equal to its
  * default is dropped rather than written out, so a page's URL stays as
  * plain as what is actually non-default about it.
  *

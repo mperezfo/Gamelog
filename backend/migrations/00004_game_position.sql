@@ -2,7 +2,7 @@
 -- Manual order within a status column, for the dashboard's drag-and-drop
 -- board. It only ever breaks a tie: the board's primary order is
 -- release_date descending, so this matters only among games that share a
--- date or have none at all — see the dashboard's sort comparator.
+-- date or have none at all: see the dashboard's sort comparator.
 --
 -- A float rather than an integer: reordering by drag-and-drop only ever needs
 -- to place a card between its two new neighbours, which a float does by

@@ -60,9 +60,9 @@ volumes:
   db-data:
 ```
 
-`db`'s healthcheck matters here, not just for monitoring: without `condition: service_healthy`, `depends_on` only waits for the container to start, not for MariaDB to be ready to accept connections — which takes a few seconds — so `gamelog` would still race it and crash on its first try.
+`db`'s healthcheck matters here, not just for monitoring: without `condition: service_healthy`, `depends_on` only waits for the container to start, not for MariaDB to be ready to accept connections (which takes a few seconds), so `gamelog` would still race it and crash on its first try.
 
-`gamelog-data` is where uploaded covers and avatars are kept (see `GAMELOG_IMAGES_DIR` below) — back it up like the database.
+`gamelog-data` is where uploaded covers and avatars are kept (see `GAMELOG_IMAGES_DIR` below): back it up like the database.
 
 Updating a deployment is:
 
@@ -136,13 +136,13 @@ volumes:
   db-data:
 ```
 
-`gamelog` needs both networks — `proxy` is how the reverse proxy in front of it reaches it, `backend` is how it reaches `db` — a service that lists `networks:` stops joining Compose's implicit default network, so without `backend` here `db` would be unreachable by name, which is exactly the bug that produces `lookup db: no such host` in the logs.
+`gamelog` needs both networks (`proxy` is how the reverse proxy in front of it reaches it, `backend` is how it reaches `db`): a service that lists `networks:` stops joining Compose's implicit default network, so without `backend` here `db` would be unreachable by name, which is exactly the bug that produces `lookup db: no such host` in the logs.
 
-Swap `gamelog.example.com` for the real hostname, and `letsencrypt` for whatever certresolver your Traefik instance defines — both are placeholders for values only your setup knows.
+Swap `gamelog.example.com` for the real hostname, and `letsencrypt` for whatever certresolver your Traefik instance defines; both are placeholders for values only your setup knows.
 
 ### Caddy
 
-For a Caddy instance you run yourself with a static Caddyfile, `gamelog` needs no labels, only to sit on the same `proxy` network as that Caddy container — the same Compose file as above without the `labels:` block, for the same reasons — and a site block in that Caddyfile, reaching `gamelog` by its service name:
+For a Caddy instance you run yourself with a static Caddyfile, `gamelog` needs no labels, only to sit on the same `proxy` network as that Caddy container (the same Compose file as above without the `labels:` block, for the same reasons), and a site block in that Caddyfile, reaching `gamelog` by its service name:
 
 ```
 gamelog.example.com {
@@ -230,7 +230,7 @@ Each account has a library of its own. Two people sharing a deployment are, in p
 
 There are no roles. There is one account named `admin` that creates and removes the others and owns no library, and everybody else owns a library and manages nothing but their own profile and password. There is no self-registration: accounts exist because the admin created them.
 
-**The first run.** While the database has no accounts, the application shows a "choose the admin password" form instead of a login screen, and it stops showing it the moment any account exists. For an unattended install, set `GAMELOG_ADMIN_PASSWORD` and the admin is created at startup instead — at the cost of a password sitting in a file.
+**The first run.** While the database has no accounts, the application shows a "choose the admin password" form instead of a login screen, and it stops showing it the moment any account exists. For an unattended install, set `GAMELOG_ADMIN_PASSWORD` and the admin is created at startup instead, at the cost of a password sitting in a file.
 
 **Sessions** are a random token in an `HttpOnly` cookie, stored hashed. They last a year by default (`GAMELOG_SESSION_LIFETIME`) and renew themselves while they are used, so in practice nobody is ever signed out. They are rows rather than self-contained tokens precisely so that they can be revoked: deleting an account ends its sessions immediately, and changing a password ends every session but the one that changed it.
 
@@ -252,7 +252,7 @@ It reads the new password from stdin and ends every session the account had.
 
 ## Backups
 
-The **Account** page can download a full backup of your account as a `.zip` — every game, genre, developer, publisher and platform, your profile, plus every cover and avatar they use — and restore one, replacing what is there. It covers one account at a time; see [Import and export](import-export.md) for the details.
+The **Account** page can download a full backup of your account as a `.zip` (every game, genre, developer, publisher and platform, your profile, plus every cover and avatar they use) and restore one, replacing what is there. It covers one account at a time; see [Import and export](import-export.md) for the details.
 
 To back up a whole deployment, back up both volumes: the database (`db-data`, or a `mariadb-dump`) and `gamelog-data`, which holds the images.
 

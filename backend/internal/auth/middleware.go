@@ -91,8 +91,8 @@ func Middleware(api huma.API, service *Service) func(huma.Context, func(huma.Con
 		}
 
 		// A password restored from a backup is not one the account chose just
-		// now, so nothing but the operations about the session itself —
-		// checking who is signed in, changing the password, signing out —
+		// now, so nothing but the operations about the session itself
+		// (checking who is signed in, changing the password, signing out)
 		// work until a new one replaces it.
 		if user.MustChangePassword && access != AccessAny {
 			huma.WriteErr(api, ctx, http.StatusForbidden,

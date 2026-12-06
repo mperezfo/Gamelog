@@ -7,7 +7,7 @@
 -- Nullable rather than backfilled here for the same reason as the game
 -- slug: generating one needs the collision-avoidance logic that lives in Go
 -- (LookupRepository.assignSlug), not a SQL migration. Existing rows are
--- assigned one at startup — see backfillSlugs in cmd/server/main.go.
+-- assigned one at startup: see backfillSlugs in cmd/server/main.go.
 --
 -- Unique globally rather than per-owner: unlike a game, these four are
 -- shared across every account on the deployment.
