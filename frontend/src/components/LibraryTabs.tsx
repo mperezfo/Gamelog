@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useRef, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useLibraryTab } from '../hooks/useLibraryTab'
@@ -42,23 +42,63 @@ export function LibraryTabs({ byStatus, onOpenGame }: LibraryTabsProps) {
   // played now. A full-width cover per Played game made ten of them several
   // screens long.
   const compact = tab !== 'playing'
+  const tabRefs = useRef<Partial<Record<GameStatus, HTMLButtonElement | null>>>({})
+
+  // The arrow keys move between the tabs, wrapping around, and Home and End
+  // jump to the first and last: only the selected tab is in the Tab order.
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const index = GAME_STATUSES.indexOf(tab)
+    const last = GAME_STATUSES.length - 1
+    const next =
+      event.key === 'ArrowRight'
+        ? (index + 1) % GAME_STATUSES.length
+        : event.key === 'ArrowLeft'
+          ? (index + last) % GAME_STATUSES.length
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? last
+              : null
+    if (next === null) return
+    event.preventDefault()
+    const status = GAME_STATUSES[next]
+    setTab(status)
+    tabRefs.current[status]?.focus()
+  }
 
   return (
     <div className="flex flex-col gap-3">
-      <div role="tablist" aria-label="Status" className="flex items-center gap-0.5 rounded-control bg-sunken p-0.5">
+      <div
+        role="tablist"
+        aria-label="Status"
+        onKeyDown={handleKeyDown}
+        className="flex items-center gap-0.5 rounded-control bg-sunken p-0.5"
+      >
         {GAME_STATUSES.map((status) => {
           const selected = status === tab
           return (
             <button
               key={status}
+              ref={(element) => {
+                tabRefs.current[status] = element
+              }}
               id={`${id}-${status}`}
               type="button"
               role="tab"
               aria-selected={selected}
               aria-controls={`${id}-panel`}
+              tabIndex={selected ? 0 : -1}
               onClick={() => setTab(status)}
               className={[
-                'flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-[3px] px-1 text-xs font-medium transition-colors duration-75',
+                // Sized to their labels (flex-auto) rather than equal, so that
+                // a long count takes room from the short labels and not from
+                // its own. Whatever is left over is shared out evenly, so the
+                // padding only shows once that runs out, on the narrowest
+                // phones.
+                // The pseudo-element stretches the 32px tab to a 44px touch
+                // target without changing how it looks.
+                'relative flex h-8 min-w-0 flex-auto items-center justify-center gap-1 rounded-[3px] px-0.5 text-xs font-medium transition-colors duration-75',
+                'before:absolute before:inset-x-0 before:-inset-y-1.5',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                 selected ? 'bg-surface text-ink shadow-thumb' : 'text-ink-faint hover:text-ink-muted',
               ].join(' ')}
