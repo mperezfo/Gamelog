@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { useLibraryTab } from '../hooks/useLibraryTab'
 import { GAME_STATUSES, STATUS_LABELS, type Game, type GameStatus } from '../types/game'
+import { Empty } from './Empty'
 import { GameCard } from './GameCard'
 import { ChevronRightIcon } from './icons'
 
@@ -112,7 +113,7 @@ export function LibraryTabs({ byStatus, onOpenGame }: LibraryTabsProps) {
 
       <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="flex flex-col gap-1.5">
         {games.length === 0 ? (
-          <p className="px-1.5 py-3 text-xs text-ink-faint">Nothing here.</p>
+          <Empty>Nothing here.</Empty>
         ) : (
           <div className="grid grid-cols-1 gap-1.5 min-[480px]:grid-cols-2">
             {games.slice(0, VISIBLE_GAMES).map((game) => (

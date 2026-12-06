@@ -18,6 +18,7 @@ import { CSS } from '@dnd-kit/utilities'
 
 import { errorMessage } from '../api/client'
 import { Button } from '../components/Button'
+import { Empty } from '../components/Empty'
 import { GameCard } from '../components/GameCard'
 import { GameCoverCard } from '../components/GameCoverCard'
 import { Gallery } from '../components/Gallery'
@@ -469,7 +470,7 @@ export function Dashboard() {
                     sensors={sensors}
                     collisionDetection={closestCenter}
                     // dnd-kit's default auto-scroll hunts for the nearest
-                    // scrollable ancestor of whatever the pointer is over —
+                    // scrollable ancestor of whatever the pointer is over,
                     // which, mid-drag, is often a column's own internal
                     // scroll area (`BoardColumn`'s `overflow-y-auto`), not
                     // the page. That produced a disorienting, hard-to-predict
@@ -477,7 +478,7 @@ export function Dashboard() {
                     // do with reaching a viewport edge. Every column is
                     // already height-capped to fit the calendar (see
                     // `boardColumnHeight`), so nothing here actually needs
-                    // auto-scrolling — off.
+                    // auto-scrolling: off.
                     autoScroll={false}
                     onDragStart={handleDragStart}
                     onDragOver={handleDragOver}
@@ -699,8 +700,4 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       {children}
     </section>
   )
-}
-
-function Empty({ children }: { children: ReactNode }) {
-  return <p className="px-1.5 py-3 text-xs text-ink-faint">{children}</p>
 }
