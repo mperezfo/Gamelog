@@ -19,6 +19,7 @@ import { Notice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { PlatformBadge } from '../components/PlatformBadge'
 import { Popover } from '../components/Popover'
+import { SlidingThumb } from '../components/SlidingThumb'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useFilterParams } from '../hooks/useFilterParams'
@@ -313,15 +314,18 @@ export function LookupPage({ kind, title }: LookupPageProps) {
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-medium text-ink-faint select-none">Sort by</span>
-            <div className="flex h-8 items-center rounded-control bg-sunken">
+            <div className="relative flex h-8 items-center gap-0.5 rounded-control bg-sunken p-0.5">
+              <SlidingThumb selected={sortMode} />
               <button
                 type="button"
                 onClick={() => setSortMode('count')}
                 aria-pressed={sortMode === 'count'}
+                data-selected={sortMode === 'count'}
+                data-no-tap
                 data-tooltip="Sort by number of games"
                 className={[
-                  'h-full rounded-control px-2.5 text-xs font-medium transition-colors duration-75',
-                  sortMode === 'count' ? 'bg-surface text-ink shadow-thumb' : 'text-ink-faint hover:text-ink-muted',
+                  'relative h-full rounded-[3px] px-2.5 text-xs font-medium transition-colors duration-75',
+                  sortMode === 'count' ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
                 ].join(' ')}
               >
                 Count
@@ -330,10 +334,12 @@ export function LookupPage({ kind, title }: LookupPageProps) {
                 type="button"
                 onClick={() => setSortMode('name')}
                 aria-pressed={sortMode === 'name'}
+                data-selected={sortMode === 'name'}
+                data-no-tap
                 data-tooltip="Sort alphabetically"
                 className={[
-                  'h-full rounded-control px-2.5 text-xs font-medium transition-colors duration-75',
-                  sortMode === 'name' ? 'bg-surface text-ink shadow-thumb' : 'text-ink-faint hover:text-ink-muted',
+                  'relative h-full rounded-[3px] px-2.5 text-xs font-medium transition-colors duration-75',
+                  sortMode === 'name' ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
                 ].join(' ')}
               >
                 Name
