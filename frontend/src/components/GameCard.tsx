@@ -8,10 +8,9 @@ import { LookupIcon } from './LookupIcon'
 interface GameCardProps {
   game: Game
   onClick: () => void
-  /** Shrinks the cover art down to a small thumbnail in a single-line row,
-   * for the wishlist/pending columns — see Dashboard, where those two hold
-   * far more games at once than playing/played and benefit from more
-   * fitting in view at once. */
+  /** Shrinks the cover art down to a small thumbnail in a single-line row:
+   * for the board's Wishlist and Pending columns, which hold far more games
+   * than the other two, and for every tab but Playing in LibraryTabs. */
   compact?: boolean
 }
 
@@ -38,7 +37,7 @@ export function GameCard({ game, onClick, compact = false }: GameCardProps) {
         type="button"
         onClick={onClick}
         onPointerEnter={preload}
-        className={`flex w-full max-w-[420px] items-center gap-2 rounded-control bg-raised py-1 pr-2.5 pl-1 shadow-card text-left transition-colors duration-75 hover:bg-hover ${unreleased ? UNRELEASED_RING : ''}`}
+        className={`flex w-full items-center gap-2 rounded-control bg-raised py-1 pr-2.5 pl-1 shadow-card text-left transition-colors duration-75 hover:bg-hover ${unreleased ? UNRELEASED_RING : ''}`}
       >
         <CoverImage
           url={game.cover_image_url}
@@ -58,7 +57,7 @@ export function GameCard({ game, onClick, compact = false }: GameCardProps) {
       type="button"
       onClick={onClick}
       onPointerEnter={preload}
-      className={`flex w-full max-w-[420px] flex-col gap-2 rounded-control bg-raised p-2 text-left shadow-card transition-colors duration-75 hover:bg-hover ${unreleased ? UNRELEASED_RING : ''}`}
+      className={`flex w-full flex-col gap-2 rounded-control bg-raised p-2 text-left shadow-card transition-colors duration-75 hover:bg-hover ${unreleased ? UNRELEASED_RING : ''}`}
     >
       <CoverImage
         url={game.cover_image_url}
