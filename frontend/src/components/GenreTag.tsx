@@ -2,7 +2,7 @@ import type { Lookup } from '../types/lookup'
 import { Emoji } from './Emoji'
 import { LookupIcon } from './LookupIcon'
 
-/** A genre's emoji and name, inline — no pill, no border: the emoji already
+/** A genre's emoji and name, inline. No pill, no border: the emoji already
  * does the work of setting it apart from plain text. */
 export function GenreTag({ genre }: { genre: Lookup }) {
   return (

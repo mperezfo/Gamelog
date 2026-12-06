@@ -185,8 +185,8 @@ interface LookupPageProps {
   title: string
 }
 
-/** The ids a game carries for one kind — a platform is a single id, the
- * other three are lists — normalised to an array so both shapes can be
+/** The ids a game carries for one kind (a platform is a single id, the
+ * other three are lists), normalised to an array so both shapes can be
  * counted the same way. */
 function idsOf(kind: LookupKind, game: Game): number[] {
   switch (kind) {
@@ -236,13 +236,13 @@ export function LookupPage({ kind, title }: LookupPageProps) {
 
   // N opens the create form, unless a form is open already.
   useShortcut('n', () => setEditing('new'), !offline && editing === null)
-  // Kept in the URL, same as GamesPage's own sort — a link built or bookmarked
+  // Kept in the URL, same as GamesPage's own sort: a link built or bookmarked
   // with one of these open reproduces the same order, and each of the four
   // routes this page serves (genres, developers, publishers, platforms) gets
   // its own independent `?sort=` since they're separate paths.
   //
-  // An explicit click always writes its mode out in full — `?sort=count`
-  // included — rather than treating "count" as the unwritten default the
+  // An explicit click always writes its mode out in full (`?sort=count`
+  // included) rather than treating "count" as the unwritten default the
   // way most filters here do. Only the truly unvisited state (no `sort` at
   // all) falls back to count; once a link carries `?sort=count`, it keeps
   // meaning count even if a future change picks a different default.

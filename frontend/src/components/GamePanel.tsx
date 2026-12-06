@@ -16,7 +16,7 @@ interface GamePanelProps {
   onClose: () => void
 }
 
-/** How long the slide takes, in ms — kept in one place since the exit timer
+/** How long the slide takes, in ms, kept in one place since the exit timer
  * has to match the CSS transition duration below. */
 const TRANSITION_MS = 200
 
@@ -27,7 +27,7 @@ type PendingDiscard = 'close' | 'fullPage'
 /**
  * The slide-over used to create or edit a game without leaving the dashboard
  * or the table underneath it. `/games/:id` renders the same `GameForm` full
- * page for a direct link or a search result — this is the quick path.
+ * page for a direct link or a search result; this is the quick path.
  *
  * `onClose` is expected to unmount this component: the slide-out only reads
  * as an animation if the panel is still there to animate while it plays, so
@@ -44,7 +44,7 @@ export function GamePanel({ game, onClose }: GamePanelProps) {
   const unsaved = useUnsavedChangesContext()
   useDocumentTitle(game ? game.title : 'New game')
 
-  // Starts off-screen and slides in on the next frame — starting `visible`
+  // Starts off-screen and slides in on the next frame: starting `visible`
   // true would skip the transition, since there would be nothing to animate
   // from.
   useEffect(() => {
@@ -90,7 +90,7 @@ export function GamePanel({ game, onClose }: GamePanelProps) {
   // back to that page.
   useEffect(() => () => clearTimeout(closeTimer.current), [])
 
-  // Closes for good, skipping the confirmation — for the paths where there
+  // Closes for good, skipping the confirmation, for the paths where there
   // is nothing left to lose: a successful save or delete.
   function closeNow() {
     setVisible(false)

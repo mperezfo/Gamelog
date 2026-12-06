@@ -15,7 +15,7 @@ export const STATUS_LABELS: Record<GameStatus, string> = {
   played: 'Played',
 }
 
-/** A small dot of color per status — the dashboard board and the global
+/** A small dot of color per status: the dashboard board and the global
  * search results share this so a status reads the same wherever it's shown. */
 export const STATUS_DOT: Record<GameStatus, string> = {
   wishlist: 'bg-ink-faint',
@@ -28,11 +28,11 @@ export const STATUS_DOT: Record<GameStatus, string> = {
 export interface Game {
   id: number
   title: string
-  /** Derived from the title and kept in sync with it — /games/{slug} uses
+  /** Derived from the title and kept in sync with it: /games/{slug} uses
    * this, not the id. Renaming a game changes its URL. */
   slug: string
   status: GameStatus
-  /** Manual order within its status column on the dashboard board — only a
+  /** Manual order within its status column on the dashboard board, only a
    * tiebreaker among games sharing a logged_date (or with none). */
   position: number
   score: number | null

@@ -15,7 +15,7 @@ import { Emoji } from '../components/Emoji'
  */
 export function GameDetail() {
   // Named "id" in the route for history's sake, but it is really a slug now
-  // (or, for an old bookmark, still a numeric id — the API accepts either).
+  // (or, for an old bookmark, still a numeric id: the API accepts either).
   const params = useParams<{ id: string }>()
   const navigate = useNavigate()
 

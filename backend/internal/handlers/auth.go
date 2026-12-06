@@ -67,7 +67,7 @@ type userOutput struct {
 // logoutInput reads the cookie directly rather than taking it from the
 // middleware, because ending a session needs the token and not the account.
 //
-// The name has to be spelled out here — a struct tag cannot hold a constant —
+// The name has to be spelled out here (a struct tag cannot hold a constant),
 // so it is auth.CookieName written twice. A divergence does not go unnoticed:
 // logging out would then find no token to delete and the session would survive
 // it, which is what the test around logging out checks.
@@ -282,7 +282,7 @@ func registerAuth(api huma.API, service *auth.Service) {
 		Path:        "/api/auth/profile",
 		Summary:     "Update your own profile",
 		Description: "Changes the name and profile picture shown in the application. " +
-			"The username used to sign in is unaffected — there is no self-service way to " +
+			"The username used to sign in is unaffected: there is no self-service way to " +
 			"change it.",
 		Tags:     []string{authTag},
 		Metadata: auth.Require(auth.AccessAny),

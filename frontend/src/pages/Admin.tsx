@@ -180,7 +180,7 @@ function DeleteUser({ user, onCancel }: { user: User; onCancel: () => void }) {
     <div className="flex flex-col gap-3 pb-4 sm:max-w-[420px]">
       <p className="text-[13px] leading-relaxed text-ink-muted">
         Deleting <span className="font-medium text-ink">{user.username}</span> removes everything
-        that was only ever theirs — games, genres, developers, publishers and platforms — and
+        that was only ever theirs (games, genres, developers, publishers and platforms) and
         cannot be undone.
       </p>
       {remove.isError && <Notice tone="error">{errorMessage(remove.error)}</Notice>}

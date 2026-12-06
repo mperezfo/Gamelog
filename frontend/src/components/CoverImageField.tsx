@@ -275,7 +275,7 @@ export function CoverImageField({
   }
 
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
-    // Required for onDrop to fire at all — a plain dragover is rejected by
+    // Required for onDrop to fire at all: a plain dragover is rejected by
     // the browser as "not a drop target" otherwise.
     event.preventDefault()
   }
@@ -295,12 +295,12 @@ export function CoverImageField({
     setCropping(true)
   }
 
-  // draftX/draftY are not "where the pointer is over the image" — they're
+  // draftX/draftY are not "where the pointer is over the image"; they're
   // how far the crop window has travelled across its range of motion (0 =
   // window's left/top edge pinned to the image's, 1 = its right/bottom edge
   // pinned to the image's), which is what the preview-rect math below needs.
   // So a pointer position has to be converted via the crop window's own
-  // size, by placing the window's *centre* under the pointer and clamping —
+  // size, by placing the window's *centre* under the pointer and clamping;
   // otherwise the window moves by a fraction of the pointer's travel instead
   // of matching it 1:1 on screen.
   function pickPoint(clientX: number, clientY: number) {
@@ -598,7 +598,7 @@ export function CoverImageField({
           {/* A real border painted as the last child, not a CSS outline on
               the container itself: an outline with a negative offset sits
               inside the box, and Chromium then treats it as clipped content
-              rather than chrome drawn above everything — with a cover image
+              rather than chrome drawn above everything: with a cover image
               filling the box, that made the highlight invisible instead of
               merely faint. Being last in the DOM guarantees this paints over
               the image and the hover overlay regardless. */}

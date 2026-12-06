@@ -11,7 +11,7 @@ interface AvatarFieldProps {
   onChange: (url: string) => void
 }
 
-/** A circular profile picture upload — CoverImageField's shape, for a face
+/** A circular profile picture upload: CoverImageField's shape, for a face
  * instead of a box art. */
 export function AvatarField({ value, onChange }: AvatarFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null)

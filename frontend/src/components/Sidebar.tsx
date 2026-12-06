@@ -51,12 +51,12 @@ const LIBRARY_ITEMS: NavItem[] = [
 ]
 
 /** Every nav-style row (the main/library links, the account link) shares
- * this exact, unconditional padding — see the component doc comment for
+ * this exact, unconditional padding: see the component doc comment for
  * why it never changes between collapsed and expanded.
  *
  * A fixed `h-8` rather than vertical padding, deliberately: padding would
  * size the row to its tallest child, and a label's 20px line box is taller
- * than the 16px icon — so every row grew by 4px the moment labels appeared,
+ * than the 16px icon, so every row grew by 4px the moment labels appeared,
  * shoving the whole list down. A fixed height is the same 32px either way,
  * which also keeps a collapsed row's highlight an exact 32×32 square. */
 const NAV_ROW_CLASS = 'h-8 w-full items-center gap-2 rounded-control px-2'
@@ -67,7 +67,7 @@ interface SidebarProps {
   onClose: () => void
   onSelectGame: (game: Game) => void
   /** Whether the sidebar stays fully open (today's behaviour) or collapses
-   * to an icon rail that expands on hover/focus — see useSidebarPinned.
+   * to an icon rail that expands on hover/focus: see useSidebarPinned.
    * Only affects `sm` and up: the mobile drawer (`open`, toggled from
    * AppShell's top bar) always shows the full sidebar regardless, since
    * there is nothing beside it for a rail to save room from. */
@@ -79,7 +79,7 @@ interface SidebarProps {
  * The permanent left rail: where every view lives.
  *
  * Fixed and overlaying on a phone (toggled from the top bar in AppShell),
- * static and always visible from `sm` up — a sidebar with nothing to hide
+ * static and always visible from `sm` up: a sidebar with nothing to hide
  * behind a hamburger on a screen wide enough for it.
  *
  * From `sm` up it also has two modes: pinned (today's behaviour, always the
@@ -87,18 +87,18 @@ interface SidebarProps {
  * full width on hover or keyboard focus, the same pattern most apps with a
  * persistent left nav use.
  *
- * Every row's padding is a *constant* (see NAV_ROW_CLASS) — deliberately
+ * Every row's padding is a *constant* (see NAV_ROW_CLASS), deliberately
  * never conditioned on whether the rail is collapsed. The collapsed rail's
  * own width (`w-14`) is chosen so that padding, alone, centers a plain icon
  * exactly: container padding + row padding + icon width already sums to
  * the rail's width, with nothing left over. That means an icon never has
- * to jump between a "centered" layout and a "left-aligned" one — it never
+ * to jump between a "centered" layout and a "left-aligned" one: it never
  * moves at all. The only thing that changes on hover/focus is whether a
  * label is *rendered* next to it, which the row's own `overflow-hidden`
  * (from the `<aside>` down) simply reveals or hides as the width
  * transitions, rather than something jumping or flickering into place.
  * An earlier version toggled `justify-center` on and off instead, which
- * is a discrete, unanimatable change — exactly what produced the flicker
+ * is a discrete, unanimatable change, exactly what produced the flicker
  * this was rewritten to avoid.
  */
 export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePinned }: SidebarProps) {
@@ -133,7 +133,7 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
   }
 
   // A click's own focus otherwise lingers on the link it landed on, which
-  // kept the rail pinned open — by mouse-independent `:focus-within` — until
+  // kept the rail pinned open (by mouse-independent `:focus-within`) until
   // something else happened to be clicked. Blurring right after navigating
   // lets the rail retract on its own the moment the pointer also leaves,
   // same as it would have if the click had never focused anything.
@@ -178,7 +178,7 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
         content: that is what keeps its own height independent of how tall
         the page is, so a long dashboard never drags the sidebar's scroll
         along with it. AppShell offsets the content by its collapsed-or-not
-        resting width instead — the wider hover/focus reveal is
+        resting width instead: the wider hover/focus reveal is
         deliberately not reserved, so it overlaps the page like a flyout
         rather than shoving content sideways every time the pointer
         crosses it.
@@ -197,7 +197,7 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
           // than an inset one: a real border is part of the box model even
           // under border-box sizing (it quietly ate 1px off the content
           // width), while an inset line is painted over the last pixel of
-          // the sidebar's own surface — so the surface a centred icon can
+          // the sidebar's own surface, so the surface a centred icon can
           // actually sit in was 55px wide while everything was centred in
           // 56px, leaving every icon a pixel closer to the divider than to
           // the left edge. Painted outside the box, the full 56px is
@@ -239,12 +239,12 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
         </div>
 
         {/* The real search box can never actually shrink down to icon
-            size — its own left/right padding (for the icon and the text)
+            size: its own left/right padding (for the icon and the text)
             already adds up to more than the whole collapsed rail, so
             nothing could make it fit there no matter how this is styled.
             It stays mounted and in its normal place regardless (only
             faded to invisible), so the page's "f" shortcut can still
-            focus it — the icon shown in its place is purely decorative
+            focus it; the icon shown in its place is purely decorative
             (`pointer-events-none`), so a click anywhere on it passes
             straight through to the real, currently-invisible input
             underneath rather than needing a separate click handler of its
@@ -314,7 +314,7 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
  * than showing a placeholder that would just be replaced a moment later.
  *
  * The backend reports "dev" when it has no git tag or commit hash to report
- * instead — i.e. running locally under `air`, not a real deployment — so
+ * instead (i.e. running locally under `air`, not a real deployment), so
  * that one value gets a loud red pill instead of the quiet version string,
  * as a standing reminder this isn't prod. */
 function VersionTag() {
@@ -359,7 +359,7 @@ function NavGroup({
   return (
     <div className="flex flex-col gap-0.5">
       {/* The heading's box is always here, at the same height, whether or
-          not there is room to read it — it used to appear only once
+          not there is room to read it: it used to appear only once
           expanded, which shoved every row under it down by its own height
           the instant the sidebar was hovered. Collapsed, it holds a
           hairline instead, which is what a section heading amounts to when
@@ -445,7 +445,7 @@ function SidebarFooter({
           {({ isActive }) => (
             <>
               {/* The active mark is a ring around just the photo, not a
-                  rectangle behind the whole row — a photo is already
+                  rectangle behind the whole row: a photo is already
                   circular, so a rectangular highlight around it always
                   read as an odd, mismatched shape. */}
               <span className={`flex shrink-0 items-center justify-center rounded-full p-0.5 ${isActive ? 'ring-2 ring-accent/50' : ''}`}>

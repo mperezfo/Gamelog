@@ -1,8 +1,8 @@
 #!/bin/sh
 # Runs the two processes the image bundles: the Go backend and Caddy, which
 # serves the frontend and reverse-proxies /api/* to the backend (see
-# Caddyfile). Both are expected to run forever, so if either one exits —
-# a crash, a database that was not ready yet — the container exits too,
+# Caddyfile). Both are expected to run forever, so if either one exits (a
+# crash, a database that was not ready yet), the container exits too,
 # rather than leaving the other running on its own (Caddy reverse-proxying to
 # a backend that is no longer there, say). That way `restart: unless-stopped`
 # brings the whole container back up instead of it limping along half-alive.

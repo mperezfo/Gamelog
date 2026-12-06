@@ -9,8 +9,8 @@ import { Notice } from './Notice'
  * Exporting and restoring the whole account as one .zip: games, catalogues,
  * profile and password, plus every cover and avatar image they use.
  *
- * Restoring is a replace, not a merge — it is meant for moving to a new
- * deployment or recovering from one lost, not for combining two libraries —
+ * Restoring is a replace, not a merge (it is meant for moving to a new
+ * deployment or recovering from one lost, not for combining two libraries),
  * so a file picked here is held back for a confirmation before anything is
  * written.
  */

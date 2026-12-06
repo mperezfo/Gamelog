@@ -6,8 +6,8 @@
 --
 -- Existing rows are attributed to whoever already plays a game that names
 -- them (a genre used by several games keeps a single owner: the one with the
--- lowest id). A row nothing points at — including every one of these four
--- tables on a deployment with no games yet — has nobody to attribute it to,
+-- lowest id). A row nothing points at (including every one of these four
+-- tables on a deployment with no games yet) has nobody to attribute it to,
 -- so it goes to the first non-admin account, the same fallback migration
 -- 00002 uses for a game that predates authentication; if somehow only the
 -- admin exists, it goes there instead rather than fail the migration.

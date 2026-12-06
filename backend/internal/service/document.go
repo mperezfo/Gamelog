@@ -254,7 +254,7 @@ func (Number) Schema(huma.Registry) *huma.Schema {
 // Names is a list of related records, written by name.
 //
 // An export always writes an array of strings. An import also takes a single
-// string, a comma-separated one, and objects carrying a name — the three
+// string, a comma-separated one, and objects carrying a name: the three
 // shapes a multi-value column turns into when it leaves another tool.
 type Names []string
 

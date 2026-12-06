@@ -47,7 +47,7 @@ function PlayedOnly() {
   return <span className="shrink-0 text-xs font-normal text-ink-faint">(played only)</span>
 }
 
-/** Every field a game can be missing, and how to tell it's missing — the
+/** Every field a game can be missing, and how to tell it's missing: the
  * options behind the "Missing" filter below. Checked against `games.data`
  * client-side, same as every other GamesPage filter. */
 const MISSING_FIELDS: Record<string, { label: string; test: (game: Game) => boolean; marker?: ReactNode }> = {
@@ -114,8 +114,8 @@ export function GamesPage() {
   // following a link somebody else built by hand (say, "metroidvanias in
   // grid view"), reproduces exactly this screen. `view` defaults to '' here
   // rather than to a concrete layout: an empty URL is what falls back to the
-  // signed-in account's own preference below, while an explicit `?view=` —
-  // typed by hand or set by clicking a toggle — always wins.
+  // signed-in account's own preference below, while an explicit `?view=`
+  // (typed by hand or set by clicking a toggle) always wins.
   const [filters, setFilter, setFilters] = useFilterParams({
     q: '',
     exact: '',
@@ -151,7 +151,7 @@ export function GamesPage() {
   const view = filters.view === 'grid' || filters.view === 'table' ? filters.view : defaultView
 
   // Sorting lives in the URL rather than component state, same as every
-  // other filter here — the point being that it survives a switch between
+  // other filter here, the point being that it survives a switch between
   // table and grid view (both read the same sorted `rows` below) instead of
   // resetting to title order every time, which is what a `useState` scoped
   // to <DataTable> used to do.
@@ -177,7 +177,7 @@ export function GamesPage() {
   // The search box is local state, not `filters.q` directly: a value bound
   // straight to the URL snaps back to it on every re-render, and a fast
   // typist outruns how quickly a search-param update round-trips through
-  // the router — dropping characters. Typed text is source of truth locally;
+  // the router, dropping characters. Typed text is source of truth locally;
   // `filters.q` only seeds it once (so a reload or a hand-built link still
   // works) and is written back debounced, same as the filtering below.
   const [search, setSearch] = useState(filters.q)
@@ -185,7 +185,7 @@ export function GamesPage() {
 
   useEffect(() => {
     setFilter('q', debouncedSearch)
-    // Only the debounced value should push to the URL — filters.q itself is
+    // Only the debounced value should push to the URL: filters.q itself is
     // deliberately not a dependency, or a change to any *other* filter
     // (which also updates `filters`) would re-fire this and re-set `q` to
     // whatever it already is, which is harmless but pointless churn.
@@ -235,7 +235,7 @@ export function GamesPage() {
   )
 
   // Genre, developer, publisher and platform filters hold a comma-joined
-  // list of slugs rather than one — a game can carry several genres or
+  // list of slugs rather than one: a game can carry several genres or
   // developers, and matching "any of" the selected values (not "all of") is
   // what makes multi-selecting them useful.
   const genreSlugs = useMemo(() => (genreSlug ? genreSlug.split(',') : []), [genreSlug])

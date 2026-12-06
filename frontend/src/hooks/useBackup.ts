@@ -23,8 +23,8 @@ export function useExportBackup() {
 
 /** Restores a full account backup.
  *
- * Everything the previous account read — games, catalogues, the session
- * itself — is stale after this, so the whole cache is dropped rather than
+ * Everything the previous account read (games, catalogues, the session
+ * itself) is stale after this, so the whole cache is dropped rather than
  * patched. Re-reading the session is what makes the application notice the
  * account now needs a fresh password.
  */

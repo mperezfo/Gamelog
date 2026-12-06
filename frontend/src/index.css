@@ -505,7 +505,7 @@
   }
 
   /* A click leaves whatever it hit focused, and the browser's own default
-   * outline does not know the difference between that and a Tab press — so
+   * outline does not know the difference between that and a Tab press, so
    * a clicked button or dropdown was staying ringed until something else was
    * clicked. :focus-visible is the browser's own answer to "was this
    * keyboard-driven", so this clears the outline for everything else
@@ -537,8 +537,8 @@
 
   /* Thin, unobtrusive scrollbars everywhere, hidden entirely until they're
    * actually wanted: a container's thumb only shows up while the pointer is
-   * over it or it was scrolled a moment ago (the `.gl-scrolling` class —
-   * see useScrollbarFade — since keyboard/programmatic scrolling has no
+   * over it or it was scrolled a moment ago (the `.gl-scrolling` class,
+   * see useScrollbarFade, since keyboard/programmatic scrolling has no
    * pointer to hover with), fading in and out rather than snapping.
    *
    * The one exception is `.scrollbar-persistent`: the page's own main
@@ -546,7 +546,7 @@
    * visible scrollbar so the page never reads as unscrollable.
    *
    * `scrollbar-color` covers Firefox and `::-webkit-scrollbar-thumb` covers
-   * Chromium and Safari — the two don't share a mechanism, so both are
+   * Chromium and Safari: the two don't share a mechanism, so both are
    * written. The standard properties are kept to Firefox alone: since
    * Chromium 121, an element with either of them set draws the browser's
    * own scrollbar, little arrow buttons at both ends included, and ignores

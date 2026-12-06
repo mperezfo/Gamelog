@@ -111,7 +111,7 @@ func registerLookups(api huma.API, db *gorm.DB) {
 }
 
 // lookupRepo returns the repository for one entity, scoped to the account
-// making the request — built per request, like library(), because a lookup
+// making the request, built per request, like library(), because a lookup
 // repository is now scoped to an owner the same way a game repository is
 // (see migration 00013).
 func lookupRepo[T repository.Lookup](ctx context.Context, db *gorm.DB) (*repository.LookupRepository[T], error) {

@@ -2,7 +2,7 @@
 #
 # This is not a flake for NixOS or for production: it only pins the versions of
 # the development tools. It works on any system with Nix (Linux, macOS, WSL),
-# NixOS or not, and it is entirely optional — the README also documents the
+# NixOS or not, and it is entirely optional: the README also documents the
 # classic route with Go and Node installed by hand.
 #
 #   nix develop

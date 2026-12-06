@@ -22,7 +22,7 @@ export function ChipMultiSelect({
   options,
   selectedIds,
   onChange,
-  emptyMessage = 'None yet — add one from its own page first.',
+  emptyMessage = 'None yet: add one from its own page first.',
 }: ChipMultiSelectProps) {
   function toggle(id: number) {
     onChange(selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id])
