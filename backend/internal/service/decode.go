@@ -166,7 +166,7 @@ type ImportGame struct {
 
 	Position      *Number `json:"position,omitempty" doc:"Manual order within its status column on the dashboard board, among the games logged on the same date (or with none): lower comes first. Left out or empty, an existing game keeps its own and a new one gets 0."`
 	Score         *Number `json:"score,omitempty" doc:"Personal score from 0 to 10, rounded to one decimal."`
-	Tagline       *string `json:"tagline,omitempty" nullable:"true" doc:"Very short personal description." example:"Lonely bug, big map"`
+	Tagline       *string `json:"tagline,omitempty" nullable:"true" doc:"Very short personal description, the old \"Four words\" field. Added to the start of the notes, unless their first line is that already." example:"Lonely bug, big map"`
 	Notes         *string `json:"notes,omitempty" nullable:"true" doc:"Free-form notes."`
 	CoverImageURL *string `json:"cover_image_url,omitempty" nullable:"true" doc:"URL of the cover image."`
 	CoverFocalX   *Number `json:"cover_focal_x,omitempty" doc:"Horizontal focal point of the cover, from 0 to 1, used to crop it in portrait. Left out or null centres it."`

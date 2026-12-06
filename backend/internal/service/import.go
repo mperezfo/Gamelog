@@ -92,10 +92,9 @@ type textLimit struct {
 }
 
 var (
-	titleLimit   = textLimit{max: 255}
-	taglineLimit = textLimit{max: 255}
-	notesLimit   = textLimit{max: 65535, bytes: true}
-	urlLimit     = textLimit{max: 2048}
+	titleLimit = textLimit{max: 255}
+	notesLimit = textLimit{max: 65535, bytes: true}
+	urlLimit   = textLimit{max: 2048}
 	// nameLimit is the API's own limit for the four simple entities (see
 	// handlers.lookupBody), the shortest of their columns.
 	nameLimit = textLimit{max: 100}
@@ -472,7 +471,6 @@ func (r *importRun) buildGame(
 		game.Status = current.Status
 		game.Position = current.Position
 		game.Score = current.Score
-		game.Tagline = current.Tagline
 		game.Notes = current.Notes
 		game.CoverImageURL = current.CoverImageURL
 		game.CoverFocalX = current.CoverFocalX
@@ -523,8 +521,7 @@ func (r *importRun) buildGame(
 		}
 	}
 
-	game.Tagline = r.applyText(index, title, "tagline", taglineLimit, entry.Tagline, game.Tagline)
-	game.Notes = r.applyText(index, title, "notes", notesLimit, entry.Notes, game.Notes)
+	game.Notes = r.applyText(index, title, "notes", notesLimit, foldTagline(entry.Tagline, entry.Notes, game.Notes), game.Notes)
 	game.CoverImageURL = r.applyText(index, title, "cover_image_url", urlLimit, entry.CoverImageURL, game.CoverImageURL)
 
 	game.CoverFocalX = r.applyUnitFraction(index, title, "cover_focal_x", entry.CoverFocalX, game.CoverFocalX)
@@ -660,6 +657,40 @@ func currentRelations(game *models.Game) repository.GameRelations {
 	}
 
 	return relations
+}
+
+// foldTagline returns the notes an entry sets once its tagline, which has no
+// field of its own any more (see migration 00026), is added to them: as the
+// first line, with a blank line before the rest, the same as the migration
+// did. Without a tagline, the entry's notes are returned as they are.
+//
+// With no notes in the entry, the tagline goes in front of the stored ones.
+// Notes whose first line is the tagline already are left as they are, so that
+// importing the same document twice, or an export from before the tagline
+// was folded in, does not add it again.
+func foldTagline(tagline, notes, current *string) *string {
+	if tagline == nil || strings.TrimSpace(*tagline) == "" {
+		return notes
+	}
+	line := strings.TrimSpace(*tagline)
+
+	base := ""
+	switch {
+	case notes != nil:
+		base = strings.TrimSpace(*notes)
+	case current != nil:
+		base = strings.TrimSpace(*current)
+	}
+	if base == "" {
+		return &line
+	}
+
+	first, _, _ := strings.Cut(base, "\n")
+	if strings.TrimSpace(first) == line {
+		return &base
+	}
+	folded := line + "\n\n" + base
+	return &folded
 }
 
 // applyText writes a text field: absent keeps what is stored, empty clears it,

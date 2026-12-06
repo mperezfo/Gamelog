@@ -1,8 +1,7 @@
 import type { Lookup } from './lookup'
 
-/** The longest title and tagline the API takes, in characters. */
+/** The longest title the API takes, in characters. */
 export const MAX_TITLE = 255
-export const MAX_TAGLINE = 255
 
 /** Lifecycle stage of a game, in the order the dashboard columns follow. */
 export type GameStatus = 'wishlist' | 'pending' | 'playing' | 'played'
@@ -37,7 +36,6 @@ export interface Game {
    * tiebreaker among games sharing a logged_date (or with none). */
   position: number
   score: number | null
-  tagline: string | null
   notes: string | null
   cover_image_url: string | null
   /** Where a portrait crop of the cover should be centred, as a fraction of
@@ -74,7 +72,6 @@ export interface GameInput {
    * deliberately reordering. */
   position: number
   score?: number | null
-  tagline?: string | null
   notes?: string | null
   cover_image_url?: string | null
   cover_focal_x?: number | null

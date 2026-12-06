@@ -9,7 +9,7 @@ import { Emoji } from './Emoji'
 interface GameCoverCardProps {
   game: Game
   onClick: () => void
-  /** A small line under the title — a genre, a tagline. */
+  /** A small line under the title, such as a genre. */
   caption?: string
   /** Overrides the fixed width the horizontal galleries use, for a card
    * that instead fills a grid cell. */

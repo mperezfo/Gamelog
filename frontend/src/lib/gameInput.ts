@@ -9,7 +9,6 @@ export function gameInput(game: Game, changes: Partial<GameInput> = {}): GameInp
     status: game.status,
     position: game.position,
     score: game.score,
-    tagline: game.tagline,
     notes: game.notes,
     cover_image_url: game.cover_image_url,
     cover_focal_x: game.cover_focal_x,
