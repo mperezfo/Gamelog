@@ -72,7 +72,7 @@ const MISSING_FIELDS: Record<string, { label: string; test: (game: Game) => bool
   platform: { label: 'No platform', test: (g) => !g.platform },
   genres: { label: 'No genres', test: (g) => !g.genres || g.genres.length === 0 },
   developers: { label: 'No developers', test: (g) => !g.developers || g.developers.length === 0 },
-  publishers: { label: 'No publisher', test: (g) => !g.publishers || g.publishers.length === 0 },
+  publishers: { label: 'No publishers', test: (g) => !g.publishers || g.publishers.length === 0 },
   // Games never identified through the game form's Identify button.
   igdb: { label: 'No IGDB link', test: (g) => g.igdb_id == null },
 }
