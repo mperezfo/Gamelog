@@ -10,7 +10,7 @@ function pad2(n: number): string {
 }
 
 /** Today, as a date-only string in the same "YYYY-MM-DD" shape release_date
- * is stored in — local time, since that's what "today" means to whoever is
+ * is stored in: local time, since that's what "today" means to whoever is
  * looking at the screen. */
 function todayIso(): string {
   const now = new Date()
@@ -19,7 +19,7 @@ function todayIso(): string {
 
 /** release_date comes back from the API as a full RFC3339 timestamp at
  * midnight UTC ("2026-12-03T00:00:00Z"), not the bare "YYYY-MM-DD" it's
- * edited as — the calendar date it names is always the first 10
+ * edited as: the calendar date it names is always the first 10
  * characters, regardless of the viewer's own timezone (unlike
  * `new Date(iso).getDate()`, which reads it back in local time and can
  * land on the day before for anyone west of UTC). Every comparison below
@@ -30,7 +30,7 @@ function dateOnly(iso: string): string {
 }
 
 /** A game counts as upcoming exactly when its release date is later than
- * today — string comparison is enough since both sides are zero-padded
+ * today. String comparison is enough since both sides are zero-padded
  * "YYYY-MM-DD". A game releasing today is already out. */
 export function isUnreleased(game: Pick<Game, 'release_date'>): boolean {
   return game.release_date != null && dateOnly(game.release_date) > todayIso()
@@ -72,7 +72,7 @@ export function upcomingGames(games: Game[]): Game[] {
 }
 
 /** The dashed outline every unreleased game gets wherever it's shown, so it
- * reads at a glance as "not out yet" — Games, every dashboard panel,
+ * reads at a glance as "not out yet": Games, every dashboard panel,
  * Library, the calendar. Pair with `UNRELEASED_IMAGE` on the cover art
  * itself where there is one. */
 export const UNRELEASED_RING = 'outline outline-dashed outline-1 outline-offset-1 outline-ink-faint/60'

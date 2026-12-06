@@ -7,7 +7,7 @@ const FADE_DELAY_MS = 900
 
 /**
  * Marks whatever was just scrolled with `.gl-scrolling`, briefly, so its
- * scrollbar can fade in for that even without the pointer over it — a
+ * scrollbar can fade in for that even without the pointer over it: a
  * keyboard scroll (Page Down) or a programmatic one has no hover to key off.
  *
  * One listener for the whole app rather than one per scroll container: a

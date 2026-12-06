@@ -88,7 +88,7 @@ func (r *SessionRepository) DeleteForUser(ctx context.Context, userID uint64) (i
 }
 
 // DeleteExpired removes the sessions that are already dead. Nothing depends on
-// it for correctness — Resolve ignores expired rows — it only keeps the table
+// it for correctness (Resolve ignores expired rows); it only keeps the table
 // from growing forever.
 func (r *SessionRepository) DeleteExpired(ctx context.Context, now time.Time) (int64, error) {
 	result := r.db.WithContext(ctx).

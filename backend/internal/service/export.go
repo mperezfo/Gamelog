@@ -28,7 +28,7 @@ func NewExporter(db *gorm.DB, userID uint64) *Exporter {
 // Nothing is paged: the point of an export is to hand back the whole thing,
 // and a personal game library is small enough that one pass over it costs less
 // than the machinery for reading it in slices. Everything written is this
-// exporter's user's own — nothing here can leak another account's records.
+// exporter's user's own: nothing here can leak another account's records.
 func (e *Exporter) Export(ctx context.Context) (*Document, error) {
 	document := &Document{
 		Version:    FormatVersion,

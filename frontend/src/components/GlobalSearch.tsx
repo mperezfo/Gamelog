@@ -100,7 +100,7 @@ export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
     setOpen(false)
     // The option's onMouseDown preempts the default focus move (so a click
     // doesn't blur the input mid-selection), which otherwise leaves the box
-    // looking selected — ring and all — under the modal it just opened.
+    // looking selected (ring and all) under the modal it just opened.
     inputRef.current?.blur()
   }
 

@@ -58,12 +58,12 @@ export function Dashboard() {
   // is over the column's own empty space, not over one of its cards) so the
   // whole column reads as the target regardless of where in it the pointer
   // is. This never touches a SortableContext's items, just a status value,
-  // so — unlike an earlier attempt at a live reordering preview — it cannot
+  // so (unlike an earlier attempt at a live reordering preview) it cannot
   // fight dnd-kit's own internal transform bookkeeping.
   const [hoveredColumn, setHoveredColumn] = useState<GameStatus | null>(null)
 
   /** Where a same-column reorder would land, for the blue line drawn between
-   * cards during a drag — `beforeId: null` means "at the end of the
+   * cards during a drag: `beforeId: null` means "at the end of the
    * column". Only ever set while hovering a valid reorder target (same
    * column, same tie group as the dragged card, see sameDateGroup); a drag
    * that would just change status, or that crosses into a different date
@@ -72,13 +72,13 @@ export function Dashboard() {
   const [dropIndicator, setDropIndicator] = useState<{ status: GameStatus; beforeId: number | null } | null>(null)
 
   // The library board is only capped to the calendar's height from `xl` up,
-  // where the two sit side by side (see the comment further down) — below
+  // where the two sit side by side (see the comment further down); below
   // that they stack, and each keeps its own natural height instead.
   //
   // This is measured and applied in plain pixels rather than through CSS
   // alone (`items-stretch` etc.) on purpose: stretching only ever grows a
   // shorter flex item up to match a taller one, it never shrinks the taller
-  // one down — and CSS Grid's own row tracks size to a row's tallest item's
+  // one down, and CSS Grid's own row tracks size to a row's tallest item's
   // *content* height by default regardless, so nothing about this layout
   // naturally caps the four board columns to the calendar's height without
   // a real, resolved pixel number.
@@ -86,7 +86,7 @@ export function Dashboard() {
   const gridRef = useRef<HTMLDivElement>(null)
   const calendarRef = useRef<HTMLDivElement>(null)
   const [calendarHeight, setCalendarHeight] = useState<number | null>(null)
-  // Distance from the top of the row to the top of the column grid — i.e.
+  // Distance from the top of the row to the top of the column grid, i.e.
   // the height the "Library" heading itself takes up, which each column's
   // available height has to be reduced by.
   const [headerOffset, setHeaderOffset] = useState(0)
@@ -128,7 +128,7 @@ export function Dashboard() {
     isWideLayout && calendarHeight != null ? Math.max(calendarHeight - headerOffset, 0) : undefined
 
   // Drag-and-drop fights the browser's own touch scrolling on a coarse
-  // (touch) pointer — the board ends up either impossible to scroll or
+  // (touch) pointer: the board ends up either impossible to scroll or
   // dragging cards by accident. Rather than tune activation constraints
   // around that, it is simplest to just not offer dragging at all when
   // there is no fine pointer to use it with.
@@ -238,12 +238,12 @@ export function Dashboard() {
   }
 
   /** The pointer's live vertical position, derived from where the drag
-   * started (`activatorEvent`, a PointerEvent — the only sensor in use is
+   * started (`activatorEvent`, a PointerEvent: the only sensor in use is
    * PointerSensor) plus how far it has moved since (`delta`).
    *
    * Used instead of the dragged card's own rect for above/below math: that
-   * rect's height is the dragged card's — full cover art and all when it has
-   * one — so comparing it against a target's midpoint made the threshold
+   * rect's height is the dragged card's (full cover art and all when it has
+   * one), so comparing it against a target's midpoint made the threshold
    * swing with whichever card happened to be dragged, and made landing at
    * the very top of a column (where there is no card above to grab the
    * midpoint from) unreliable specifically for image cards. The pointer
@@ -254,11 +254,11 @@ export function Dashboard() {
     return activator.clientY + event.delta.y
   }
 
-  /** Where a drop right now would insert `dragged` — the single source of
+  /** Where a drop right now would insert `dragged`: the single source of
    * truth for both the live blue-line preview (handleDragMove) and the
    * actual commit (handleDragEnd). Deliberately not restricted to the
    * dragged card's own column: dragging straight into another column and
-   * landing at a precise spot in one motion is the whole point — a second
+   * landing at a precise spot in one motion is the whole point; a second
    * drag, just to reorder within the column it just arrived in, is exactly
    * what this avoids.
    *
@@ -286,7 +286,7 @@ export function Dashboard() {
       // the layout (just invisible) while dragging rather than removing it,
       // so dragging back over its own original spot collides with itself,
       // not a neighboring card. Treating that as "hovering empty space"
-      // (below) would always resolve to "drop at the end" — landing there
+      // (below) would always resolve to "drop at the end", while landing there
       // should instead put it right back where it already is, before
       // whatever card originally followed it.
       const draggedIndex = column.findIndex((g) => g.id === dragged.id)
@@ -297,7 +297,7 @@ export function Dashboard() {
     if (!target) {
       // Hovering the column's own empty space rather than a card. Only
       // worth a "drop at the end" cue if dragged's tie group actually has
-      // members here to land after — otherwise there is no reorder to
+      // members here to land after; otherwise there is no reorder to
       // preview, just a plain status change once dropped.
       const hasGroupHere = column.some((g) => g.id !== dragged.id && sameDateGroup(g, dragged))
       return hasGroupHere ? { status, beforeId: null } : null
@@ -315,7 +315,7 @@ export function Dashboard() {
   }
 
   /** Recomputes the drop-line preview on every pointer move, not just when
-   * `over` changes (onDragOver) — the target card stays the same as the
+   * `over` changes (onDragOver): the target card stays the same as the
    * pointer crosses its own vertical midpoint, but which side of it the
    * card would land on flips, and that has to track the pointer live. */
   function handleDragMove(event: DragMoveEvent) {
@@ -338,11 +338,11 @@ export function Dashboard() {
     if (!destStatus) return
 
     // Recomputed fresh from this event's own position rather than read back
-    // from state — see resolveDropIndicator's doc comment.
+    // from state: see resolveDropIndicator's doc comment.
     const indicator = resolveDropIndicator(dragged, over, pointerY(event))
 
     // No usable reorder cue for this drop (a different tie group, or an
-    // empty column with no matching group to land among) — status is the
+    // empty column with no matching group to land among): status is the
     // only thing decided here; position settles on its own via the date
     // sort, same as dropping anywhere in a column normally would.
     if (!indicator || indicator.status !== destStatus) {
@@ -355,7 +355,7 @@ export function Dashboard() {
     droppedRef.current = { id: dragged.id, status: destStatus }
 
     // The destination tie group with dragged inserted exactly where the
-    // drop-line indicator showed it landing — the same computation whether
+    // drop-line indicator showed it landing, the same computation whether
     // dragged already belonged here (an ordinary same-column reorder) or is
     // arriving fresh from another column, which is what lets one drag both
     // change status and land in the right spot at once.
@@ -367,8 +367,8 @@ export function Dashboard() {
     // the same position, most commonly 0) breaks the plain midpoint move
     // below: averaging two equal neighbors' positions reproduces the same
     // value, so the drag silently fails to change anything. Detecting that
-    // and renumbering the whole group to plain 0..n-1 — the order this very
-    // drag just produced — fixes it in one pass and, since every position
+    // and renumbering the whole group to plain 0..n-1 (the order this very
+    // drag just produced) fixes it in one pass and, since every position
     // in the group is then distinct, keeps future drags in it cheap again.
     const hasCollision = new Set(ordered.map((g) => g.position)).size !== ordered.length
     if (hasCollision) {
@@ -419,7 +419,7 @@ export function Dashboard() {
 
           {/* Side by side from `xl` up, like the Notion board this replaces.
               On a wide screen, extra room past both panels' preferred
-              widths (`xl:basis-[...]` below) is split evenly between them —
+              widths (`xl:basis-[...]` below) is split evenly between them:
               both carry a plain `xl:grow`, so the board keeps gaining
               columns' worth of breathing room and the calendar keeps
               gaining cell size together, rather than one soaking up every
@@ -430,8 +430,8 @@ export function Dashboard() {
               `xl:min-w-[520px]` (roughly what four legible columns need),
               before the calendar loses anything past its own preferred
               width. Only once library is already pinned at that floor does
-              the calendar start shrinking too, down to `xl:min-w-[320px]`
-              — enough that its month grid still functions. That ordering
+              the calendar start shrinking too, down to `xl:min-w-[320px]`,
+              enough that its month grid still functions. That ordering
               comes from `xl:basis-[720px] xl:shrink-[3]` on library against
               `xl:basis-[420px] xl:shrink` on the calendar: flexbox assigns
               shrinkage in proportion to basis × shrink-factor, so library's
@@ -455,8 +455,8 @@ export function Dashboard() {
               unreadable; `xl:min-w-[520px]` on the wrapper is that floor.
 
               From `xl` up each of the four columns is also capped to
-              `boardColumnHeight` — the calendar's measured height, minus the
-              "Library" heading — so the board reaches all the way down to
+              `boardColumnHeight` (the calendar's measured height, minus the
+              "Library" heading), so the board reaches all the way down to
               the calendar's bottom edge and scrolls internally instead of
               stopping short (a gap) or growing to fit every pending game (no
               scrolling at all, just a very tall page). See the comment by
@@ -605,7 +605,7 @@ function revealCard(card: HTMLElement) {
   card.scrollIntoView({ block: 'nearest' })
 }
 
-/** A status column's drop target — its own droppable, so a column with no
+/** A status column's drop target: its own droppable, so a column with no
  * cards (or space below the last one) still accepts a drag.
  *
  * Highlighting comes from `isHovered` (Dashboard's own dragOver tracking)
@@ -659,7 +659,7 @@ function BoardColumn({
  * `draggable` is false on touch devices (see `isTouchDevice` in Dashboard):
  * dragging fights the browser's own touch scrolling there, so cards fall
  * back to being plain, non-draggable list items. `touch-none` is skipped
- * along with the drag handlers themselves — it exists only to keep a touch
+ * along with the drag handlers themselves: it exists only to keep a touch
  * drag from also scrolling the page, and would otherwise block scrolling
  * the column entirely once dragging itself is gone. */
 function SortableGameCard({

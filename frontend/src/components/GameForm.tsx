@@ -38,7 +38,7 @@ function dateValue(iso: string | null | undefined): string {
 
 /**
  * The reverse: what the API accepts. It stores only the date, but the field
- * is a Go `time.Time` under the hood, which only (un)marshals full RFC 3339 —
+ * is a Go `time.Time` under the hood, which only (un)marshals full RFC 3339:
  * a bare "2024-05-17" is rejected as not a valid date-time.
  */
 function toApiDate(value: string): string | null {
@@ -64,7 +64,7 @@ interface GameFormProps {
   focusTitle?: boolean
 }
 
-/** Same members, regardless of order — good enough for genre/developer/
+/** Same members, regardless of order: good enough for genre/developer/
  * publisher id lists, which come out of a multi-select in whatever order
  * they were toggled. */
 function sameIds(a: number[], b: number[]): boolean {
@@ -337,7 +337,7 @@ export function GameForm({
     const input: GameInput = {
       title: title.trim(),
       status,
-      // Untouched by this form — carried through as-is so a regular edit
+      // Untouched by this form: carried through as-is so a regular edit
       // never disturbs the dashboard board's manual order.
       position: game?.position ?? Date.now(),
       score: score === '' ? null : Number(score),
@@ -373,7 +373,7 @@ export function GameForm({
   }
 
   // Enter is easy to hit by accident while typing a title, and this form
-  // has no undo — a save should be a deliberate click on the
+  // has no undo, so a save should be a deliberate click on the
   // button, not a keystroke. Buttons and the notes textarea keep their own
   // Enter behaviour (activating the focused button, adding a newline).
   function guardEnter(event: KeyboardEvent<HTMLFormElement>) {

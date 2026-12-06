@@ -45,13 +45,13 @@ export function AppShell({ user, children }: AppShellProps) {
 
 /**
  * The sidebar is static from `sm` up. Below that it overlays, opened from a
- * slim top bar that exists on mobile only — there is nothing to make room for
+ * slim top bar that exists on mobile only: there is nothing to make room for
  * on desktop, so the bar does not render there at all.
  */
 function LibraryShell({ user, children }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarPinned, setSidebarPinned] = useSidebarPinned()
-  // The single instance of the game panel for the whole shell — every page
+  // The single instance of the game panel for the whole shell: every page
   // and the sidebar search open it through the same `?modal=` state (see
   // useGameModal), so there is never more than one on screen at once.
   const modal = useGameModal()
@@ -91,7 +91,7 @@ function LibraryShell({ user, children }: AppShellProps) {
 
       {/* The sidebar is fixed and out of flow, so its width is reserved
           here by hand instead of by a flex row sharing height with it.
-          Only its resting width (16rem pinned, 3.5rem collapsed) — the wider
+          Only its resting width (16rem pinned, 3.5rem collapsed): the wider
           hover/focus reveal a collapsed sidebar gets is deliberately not
           reserved, so it overlaps the page like a flyout instead of
           shoving content sideways every time the pointer crosses it. */}
@@ -120,7 +120,7 @@ function LibraryShell({ user, children }: AppShellProps) {
         )}
 
         {/* min-h-0 is what lets a flex item actually shrink to this bounded
-            height instead of growing to fit its content — without it, a tall
+            height instead of growing to fit its content; without it, a tall
             page silently pushes main past the viewport instead of scrolling
             inside it. A page like GamesPage that manages its own internal
             scroll region sets h-full and never triggers this one at all. */}

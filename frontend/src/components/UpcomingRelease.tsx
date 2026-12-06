@@ -23,7 +23,7 @@ interface UpcomingReleaseProps {
  * is still to come queued up in a small scrolling box beside it.
  *
  * That box always matches "Next up"'s own height exactly and scrolls
- * internally rather than growing with however many games are left — but
+ * internally rather than growing with however many games are left, but
  * flexbox's `items-stretch` only ever grows a shorter sibling to match a
  * taller one, never the reverse, so sizing it that way would have dragged
  * "Next up" itself taller to match a long list instead. The box's height is
@@ -75,7 +75,7 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
   }
 
   if (upcoming.length === 0) {
-    return <p className="px-1.5 py-3 text-xs text-ink-faint">Nothing on the horizon — set a release date on a game to see it here.</p>
+    return <p className="px-1.5 py-3 text-xs text-ink-faint">Nothing on the horizon. Set a release date on a game to see it here.</p>
   }
 
   const [next, ...rest] = upcoming

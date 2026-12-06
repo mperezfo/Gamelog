@@ -23,7 +23,7 @@ var diacritics = transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), n
 // Make turns a title into a slug: lowercase, ASCII, hyphen-separated, with
 // diacritics folded rather than dropped ("Pokémon" -> "pokemon").
 //
-// It is not guaranteed unique on its own — two titles can fold to the same
+// It is not guaranteed unique on its own: two titles can fold to the same
 // slug, and the same title can appear twice in a library. The repository is
 // what makes the stored value unique, by appending "-2", "-3", ... the way a
 // filesystem avoids overwriting a file of the same name.

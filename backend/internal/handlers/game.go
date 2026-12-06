@@ -188,7 +188,7 @@ func (b gameBody) model(id uint64) (*models.Game, repository.GameRelations) {
 // gameIDInput is the path of the single-game operations.
 //
 // Ref is a string rather than a uint64 because it accepts either the game's
-// numeric id or its slug (see internal/slug) — resolveGame turns it into an
+// numeric id or its slug (see internal/slug): resolveGame turns it into an
 // id before anything touches the repository's id-keyed methods.
 type gameIDInput struct {
 	Ref string `path:"id" doc:"Id or slug of the game." example:"hollow-knight"`

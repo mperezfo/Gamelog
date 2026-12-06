@@ -8,7 +8,7 @@ import { Button } from './Button'
 import { Field } from './Field'
 import { Notice } from './Notice'
 
-/** Name and profile picture — what the application shows, as opposed to the
+/** Name and profile picture: what the application shows, as opposed to the
  * username the login screen asks for. */
 export function ProfileForm({ user }: { user: User }) {
   const [name, setName] = useState(user.name)

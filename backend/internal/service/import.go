@@ -141,7 +141,7 @@ func NewImporter(db *gorm.DB, userID uint64) *Importer {
 //
 // The whole import is one transaction: a document either lands completely or
 // not at all, so a file that fails halfway cannot leave the library holding
-// half of it. Entries the importer cannot make sense of are not failures —
+// half of it. Entries the importer cannot make sense of are not failures:
 // they are skipped and named in the report, which is what lets a file of a
 // thousand games load despite three broken rows.
 func (i *Importer) Import(ctx context.Context, document ImportDocument, options ImportOptions) (*ImportReport, error) {
@@ -911,8 +911,8 @@ func CleanOptional(value *string) *string {
 }
 
 // cacheKey is how a name is remembered within one import. The database has the
-// last word on which names are the same record — its collation ignores case
-// and accents — so this only has to be a key two spellings of the same typing
+// last word on which names are the same record (its collation ignores case
+// and accents), so this only has to be a key two spellings of the same typing
 // agree on.
 func cacheKey(name string) string {
 	return strings.ToLower(strings.TrimSpace(name))

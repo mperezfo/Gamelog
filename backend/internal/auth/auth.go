@@ -1,7 +1,7 @@
 // Package auth is everything about who is making a request: passwords,
 // sessions, and the middleware that turns a cookie into an account.
 //
-// The design it implements is deliberately small — one library per user, an
+// The design it implements is deliberately small: one library per user, an
 // opaque session token in a cookie, and a single is_admin boolean instead of a
 // role system. The authentication section of the spec explains why each of
 // those is the way it is.
@@ -261,7 +261,7 @@ func (s *Service) SetPassword(ctx context.Context, userID uint64, password strin
 }
 
 // RestoreAccount writes the profile and password hash a backup carries, and
-// ends every session the account had — the same as SetPassword, and for the
+// ends every session the account had, the same as SetPassword, and for the
 // same reason: the hash just written is not one the account chose just now,
 // so nothing that was signed in before this moment should stay that way.
 //
@@ -278,7 +278,7 @@ func (s *Service) RestoreAccount(ctx context.Context, userID uint64, name string
 //
 // HttpOnly keeps the token out of reach of any script on the page, SameSite
 // Lax is what stops another site from making a browser use the session, and
-// MaxAge rather than a session cookie is what survives closing the browser —
+// MaxAge rather than a session cookie is what survives closing the browser,
 // which is the whole point of a year-long session.
 func (s *Service) Cookie(session Session) http.Cookie {
 	return http.Cookie{

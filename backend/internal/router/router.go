@@ -147,7 +147,7 @@ func openAPIConfig() huma.Config {
 		"reading it on.\n\n" +
 		"Everything but logging in and the first-run setup needs a session. A " +
 		"session is an `HttpOnly` cookie that `POST /api/auth/login` sets, which a " +
-		"browser then sends on its own — including from the console on this page, " +
+		"browser then sends on its own, including from the console on this page, " +
 		"once you have logged in through it. Each account sees only its own: games, " +
 		"and the genres, developers, publishers and platforms it created."
 

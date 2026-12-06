@@ -78,7 +78,7 @@ func (r *UserRepository) Create(ctx context.Context, user *models.User) error {
 //
 // The count is taken FOR UPDATE inside the same transaction as the insert. On
 // an empty table that takes a gap lock over the whole index, which is what
-// makes two simultaneous first runs serialise instead of both succeeding —
+// makes two simultaneous first runs serialise instead of both succeeding,
 // a race that is unlikely and would hand out a second admin account.
 func (r *UserRepository) CreateFirst(ctx context.Context, user *models.User) error {
 	user.Username = NormaliseUsername(user.Username)
@@ -203,7 +203,7 @@ func (r *UserRepository) RestoreAccount(ctx context.Context, id uint64, name str
 }
 
 // UpdateProfile replaces the name and avatar an account shows in the
-// application — never the username, which is a separate, admin-only change
+// application, never the username, which is a separate, admin-only change
 // (there is none exposed: it is what signs the account in, so changing it
 // belongs with the rest of account management, not self-service).
 func (r *UserRepository) UpdateProfile(ctx context.Context, id uint64, name string, avatarURL *string) (*models.User, error) {

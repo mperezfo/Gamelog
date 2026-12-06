@@ -7,7 +7,7 @@ function pad2(n: number): string {
   return String(n).padStart(2, '0')
 }
 
-/** The twelve month abbreviations 'long' is written with — index 0 is
+/** The twelve month abbreviations 'long' is written with: index 0 is
  * January, matching `Date#getMonth()`. Fixed in English regardless of the
  * viewer's own browser locale: the project is English-only, and
  * `toLocaleDateString` with no explicit locale was reading whatever locale
@@ -66,7 +66,7 @@ function earliestAndLatest(dates: (string | null | undefined)[]): [string, strin
 }
 
 /** The span from the earliest to the latest of a set of dates, as the two
- * dates themselves — "Jan 2020 – Mar 2022" — or null when none of them have
+ * dates themselves ("Jan 2020 – Mar 2022"), or null when none of them have
  * one set. Meant for a tooltip: see `dateRangeSpan` for the number-of-time
  * form shown by default. */
 export function dateRange(dates: (string | null | undefined)[], format: DateFormat = 'long'): string | null {
@@ -82,8 +82,8 @@ function pluralize(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 
-/** How much time elapsed between two dates — "2 years", "15 years and 3
- * months", "3 months", "6 days" — rounded down to whichever pair of units
+/** How much time elapsed between two dates ("2 years", "15 years and 3
+ * months", "3 months", "6 days"), rounded down to whichever pair of units
  * reads best, the way a human would describe it rather than an exact
  * duration. */
 export function formatDurationSpan(fromIso: string, toIso: string, format: DateFormat = 'long'): string {
@@ -110,7 +110,7 @@ export function formatDurationSpan(fromIso: string, toIso: string, format: DateF
 }
 
 /** The span from the earliest to the latest of a set of dates, as an elapsed
- * duration — "2 years" — or null when none of them have one set. */
+ * duration ("2 years"), or null when none of them have one set. */
 export function dateRangeSpan(dates: (string | null | undefined)[], format: DateFormat = 'long'): string | null {
   const range = earliestAndLatest(dates)
   return range ? formatDurationSpan(range[0], range[1], format) : null

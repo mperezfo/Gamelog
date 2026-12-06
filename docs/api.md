@@ -2,7 +2,7 @@
 
 The frontend is a client of a REST API under `/api`, and nothing it does is out of reach of any other client.
 
-The API describes itself. Every operation is registered with [Huma](https://huma.rocks), which derives an OpenAPI 3.1 document from the same Go types that validate the requests and serialise the responses — so there are no annotations to keep in sync, no generated file in the repository and no codegen step in the build.
+The API describes itself. Every operation is registered with [Huma](https://huma.rocks), which derives an OpenAPI 3.1 document from the same Go types that validate the requests and serialise the responses, so there are no annotations to keep in sync, no generated file in the repository and no codegen step in the build.
 
 | Path | What it is |
 | --- | --- |
@@ -18,7 +18,7 @@ The page is served by the backend rather than by Huma, but it is the page Huma w
 
 It is a desktop page. Elements is awkward on a phone, and ships no dark theme. From a phone, read `/api/openapi.yaml`, which is legible anywhere.
 
-Its assets are loaded from unpkg by the browser showing the page, not by the server, so a deployment with no outbound internet access serves it fine — but a browser that cannot reach unpkg (an air-gapped client, a blocked CDN) will render it blank. The document at `/api/openapi.yaml` stays readable either way.
+Its assets are loaded from unpkg by the browser showing the page, not by the server, so a deployment with no outbound internet access serves it fine, but a browser that cannot reach unpkg (an air-gapped client, a blocked CDN) will render it blank. The document at `/api/openapi.yaml` stays readable either way.
 
 The console writes to the real database of whatever it is served from, with whatever session the browser showing it holds: log in through the application first and its requests go out as you, exactly like the frontend's. Set `GAMELOG_DOCS=false` to take the page away anyway; the OpenAPI document stays served either way, since it describes the API without granting access to it.
 
@@ -96,11 +96,11 @@ See [Import and export](import-export.md) for the export document and what the i
 
 Everything but `/api/health`, `/api/setup` and logging in needs a session, and everything but the account management needs a regular one: the admin is refused from the games, the lookups and the import and export. Every record belongs to one account, and another account's records behave as if they did not exist.
 
-Failures come back as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details: `401` without a session, `403` when the account is the wrong kind, `404` for a missing record — including one belonging to somebody else — `409` for a name already taken and for deleting a record some game still uses, and `422` for a body or a parameter the schema rejects and for ids pointing at rows that do not exist.
+Failures come back as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details: `401` without a session, `403` when the account is the wrong kind, `404` for a missing record (including one belonging to somebody else), `409` for a name already taken and for deleting a record some game still uses, and `422` for a body or a parameter the schema rejects and for ids pointing at rows that do not exist.
 
 ## Adding an operation
 
-Write the input and output types, then register the operation — the documentation follows from that, with nothing else to update:
+Write the input and output types, then register the operation, and the documentation follows from that, with nothing else to update:
 
 ```go
 type listGamesInput struct {
@@ -120,4 +120,4 @@ huma.Register(api, huma.Operation{
 
 Validation tags (`minimum`, `maxLength`, `enum`, `format`, ...) are enforced before the handler runs and are what the documentation shows. Where a rule already exists in Go, it is reused instead of repeated: the `status` enum is built from `models.Statuses()`, and a test checks that the `sort` values match `repository.SortFields()`.
 
-An operation that says nothing about authentication gets a regular account's session. The default is fail-closed on purpose: a route added without a thought about who may call it ends up protected rather than open. Say otherwise with `Metadata: auth.Require(auth.AccessPublic)` — or `AccessAdmin`, or `AccessAny` for something about the session itself — and read the account the request was authenticated as with `currentUser(ctx)`.
+An operation that says nothing about authentication gets a regular account's session. The default is fail-closed on purpose: a route added without a thought about who may call it ends up protected rather than open. Say otherwise with `Metadata: auth.Require(auth.AccessPublic)` (or `AccessAdmin`, or `AccessAny` for something about the session itself), and read the account the request was authenticated as with `currentUser(ctx)`.

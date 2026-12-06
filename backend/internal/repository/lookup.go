@@ -87,7 +87,7 @@ func (r *LookupRepository[T]) List(ctx context.Context) ([]T, error) {
 // a request body cannot move a record to another account, and recomputes its
 // slug from the new name the same way a game's is recomputed on a rename.
 // Select("*") makes GORM write every column, including the zero values it
-// would otherwise skip — so clearing an icon actually clears it.
+// would otherwise skip, so clearing an icon actually clears it.
 func (r *LookupRepository[T]) Update(ctx context.Context, entity *T) error {
 	setUserID(entity, r.userID)
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -120,7 +120,7 @@ func (r *LookupRepository[T]) Update(ctx context.Context, entity *T) error {
 }
 
 // assignSlug computes a unique slug for a name, scoped to this repository's
-// owner — like a game's, since these four entities are now one account's own
+// owner. Like a game's, since these four entities are now one account's own
 // records rather than shared, two accounts are free to both have a genre
 // that folds to the same slug. excludeID lets Update recompute an entity's
 // own slug without colliding with the row it is already on.
@@ -175,7 +175,7 @@ func (r *LookupRepository[T]) BackfillSlugs(ctx context.Context) (int, error) {
 
 // nameOf, idOf, setName, setSlug and setUserID reach into the few fields the
 // methods in this file need from a type they only know as a member of the
-// Lookup type set, which — being a union of plain structs rather than a method interface —
+// Lookup type set, which (being a union of plain structs rather than a method interface)
 // gives no other way to read or write a field generically. All four share
 // every one of these field names, so this is safe.
 func nameOf[T any](entity *T) string {
@@ -284,7 +284,7 @@ func (r *LookupRepository[T]) Delete(ctx context.Context, id uint64) error {
 //
 // The comparison is the database's, not Go's: the name columns use a case-
 // and accent-insensitive collation, so "pokemon" finds "Pokémon". That is what
-// makes the JSON import idempotent — importing the same file twice does not
+// makes the JSON import idempotent: importing the same file twice does not
 // end up with the same genre stored under two spellings.
 func (r *LookupRepository[T]) FindByName(ctx context.Context, name string) (*T, error) {
 	var entity T

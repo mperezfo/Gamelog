@@ -33,7 +33,7 @@ export interface FilterField {
 
 interface FilterBarProps {
   fields: FilterField[]
-  /** The full filters object a page keeps in the URL — only the keys named
+  /** The full filters object a page keeps in the URL; only the keys named
    * in `fields` are read, so a page can pass its whole filter state as-is. */
   values: Record<string, string>
   onChange: (key: string, value: string) => void
@@ -53,7 +53,7 @@ function focusOnMount(element: HTMLElement | null) {
   element?.focus({ preventScroll: true })
 }
 
-/** How a field's current value(s) read on its pill — up to two option
+/** How a field's current value(s) read on its pill: up to two option
  * labels, then a "+N" for the rest, rather than every one spelled out. */
 function valueSummary(field: FilterField, raw: string): string {
   if (field.summary) return field.summary(raw)
@@ -202,7 +202,7 @@ function FilterRangeEditor({
 
 /** The "+ Filter" trigger: picks a not-yet-active field, then immediately
  * shows that field's value list in the same popover (a small back arrow
- * returns to the field list) — Notion's own add-filter flow. The two are
+ * returns to the field list), Notion's own add-filter flow. The two are
  * steps of one menu (see MenuSteps): the field list is the step with no
  * key. */
 function AddFilterButton({ fields, values, onChange }: FilterBarProps) {
@@ -352,7 +352,7 @@ function FilterPill({
  * Notion-style filters: a "+ Filter" button to add one, each active filter
  * as a removable pill rather than every field shown as its own always-on
  * control. Keeps the filter bar to one line until it's actually holding
- * something, which is what makes it work on a phone — see GamesPage.
+ * something, which is what makes it work on a phone: see GamesPage.
  */
 export function FilterBar({ fields, values, onChange }: FilterBarProps) {
   const active = fields.filter((f) => values[f.key])

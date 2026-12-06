@@ -8,12 +8,12 @@ import type { Theme } from './theme'
 /**
  * Makes the theme choice available to everything below it, and keeps it in
  * sync with the account: once the session loads, its stored theme (which may
- * differ from what this browser had cached — see theme.ts) wins, and any
+ * differ from what this browser had cached: see theme.ts) wins, and any
  * further change a signed-in account makes is written back.
  *
  * Not signed in yet (the login screen), the local cache is all there is, and
- * a change made there — there is nowhere in the UI to make one before
- * signing in, but nothing stops it structurally — is simply not persisted.
+ * a change made there (there is nowhere in the UI to make one before
+ * signing in, but nothing stops it structurally) is simply not persisted.
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { theme, setTheme } = useTheme()
@@ -21,7 +21,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const updatePreferences = useUpdatePreferences()
 
   // Only once per signed-in account, not on every render this theme happens
-  // to differ from the account's own — otherwise a change made here would
+  // to differ from the account's own; otherwise a change made here would
   // immediately be overwritten back to what the account had on the last page
   // load.
   const syncedUserID = useRef<number | null>(null)

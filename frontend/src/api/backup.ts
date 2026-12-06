@@ -1,8 +1,8 @@
 import type { ImportReport } from '../types/backup'
 import { apiBlob, apiFetch, TRANSFER_TIMEOUT_MS } from './client'
 
-/** Downloads a full account backup — library, catalogues, profile, password
- * and every image they use — as a .zip. */
+/** Downloads a full account backup (library, catalogues, profile, password
+ * and every image they use) as a .zip. */
 export function exportBackup(): Promise<Blob> {
   return apiBlob('/backup', undefined, TRANSFER_TIMEOUT_MS)
 }

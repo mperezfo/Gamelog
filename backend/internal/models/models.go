@@ -2,8 +2,8 @@
 //
 // The database schema is owned by the migrations in backend/migrations, not by
 // these structs: GORM's AutoMigrate is deliberately disabled. The tags below
-// therefore only carry what GORM needs at runtime — primary keys, column names
-// and relations — and never duplicate the DDL, so there is a single source of
+// therefore only carry what GORM needs at runtime (primary keys, column names
+// and relations) and never duplicate the DDL, so there is a single source of
 // truth for the schema.
 package models
 
@@ -20,7 +20,7 @@ type Game struct {
 	UserID *uint64 `gorm:"column:user_id" json:"-"`
 
 	Title string `gorm:"column:title" json:"title"`
-	// Slug is derived from Title and kept in sync with it — see internal/slug
+	// Slug is derived from Title and kept in sync with it: see internal/slug
 	// and GameRepository.assignSlug. It is never set directly by a caller.
 	Slug   string   `gorm:"column:slug" json:"slug"`
 	Status Status   `gorm:"column:status" json:"status"`
@@ -74,10 +74,10 @@ type Genre struct {
 	ID uint64 `gorm:"column:id;primaryKey" json:"id"`
 	// UserID is the owner: like a game, this is one account's own record, not
 	// shared with anybody else. Not part of the JSON for the same reason as
-	// Game.UserID — a caller only ever sees their own. See migration 00013.
+	// Game.UserID: a caller only ever sees their own. See migration 00013.
 	UserID uint64 `gorm:"column:user_id" json:"-"`
 	Name   string `gorm:"column:name" json:"name"`
-	// Slug is derived from Name and kept in sync with it — see internal/slug
+	// Slug is derived from Name and kept in sync with it: see internal/slug
 	// and LookupRepository.assignSlug. It is never set directly by a caller,
 	// and it is the only one of the two other code should ever put in a URL:
 	// the id is purely internal. See migration 00011.

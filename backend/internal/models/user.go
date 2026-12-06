@@ -12,7 +12,7 @@ type User struct {
 	// Username is unique, compared ignoring case and accents like every other
 	// name column in the schema, and is what signs an account in.
 	Username string `gorm:"column:username" json:"username"`
-	// Name is what the application shows instead — free to change without it
+	// Name is what the application shows instead, free to change without it
 	// reading as a different account, unlike the username.
 	Name string `gorm:"column:name" json:"name"`
 	// AvatarURL points at an uploaded image the same way a game's

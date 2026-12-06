@@ -84,7 +84,7 @@ func zipEntryNames(t *testing.T, archive []byte) []string {
 }
 
 // A full backup round trip: exporting bundles the account and its images
-// alongside the library, and restoring it recreates all three — while
+// alongside the library, and restoring it recreates all three, while
 // forcing a password change, since the restored hash is not one the account
 // chose just now.
 func TestBackupExportAndImportRoundTrip(t *testing.T) {
@@ -211,8 +211,8 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 		t.Fatal("restoring a backup did not hand back a fresh session")
 	}
 
-	// The backup carries a password hash, so every session the account had —
-	// including the one that just restored it — is ended in favour of the
+	// The backup carries a password hash, so every session the account had
+	// (including the one that just restored it) is ended in favour of the
 	// fresh cookie above.
 	expectStatus(t, requestAs(t, bare, otherSession, http.MethodGet, "/api/auth/me", nil),
 		http.StatusUnauthorized, "an older session after restoring a backup")

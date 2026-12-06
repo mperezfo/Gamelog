@@ -4,8 +4,8 @@
  * The account is the source of truth (see models.User.Theme on the backend),
  * so the choice follows a person across devices and is part of the backup.
  * A copy still lives in localStorage purely as a paint cache: it is read
- * before the session has, which is what lets the very first paint — and the
- * login screen, before there is an account to read a theme from — apply the
+ * before the session has, which is what lets the very first paint (and the
+ * login screen, before there is an account to read a theme from) apply the
  * last-known theme instead of flashing light and then repainting dark.
  */
 
@@ -16,7 +16,7 @@ export type { Theme }
  *
  * This is now a cache of the account's own theme (see models.User.Theme on
  * the backend) rather than the source of truth: it exists so the very first
- * paint — before the session has even loaded — does not flash the wrong
+ * paint (before the session has even loaded) does not flash the wrong
  * theme, and so the choice still applies on the login screen, before there
  * is an account to read it from at all. */
 const STORAGE_KEY = 'gamelog.theme'
@@ -58,8 +58,8 @@ export function isDark(theme: Theme): boolean {
  * Applies a choice to the document.
  *
  * `color-scheme` is set alongside the class so that the parts of the page the
- * application does not paint — scrollbars, form controls, the canvas behind a
- * bounce scroll — follow the theme too. `theme-color` does the same for the
+ * application does not paint (scrollbars, form controls, the canvas behind a
+ * bounce scroll) follow the theme too. `theme-color` does the same for the
  * browser UI around the page, such as the status bar on Android.
  */
 export function applyTheme(theme: Theme): void {

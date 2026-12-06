@@ -6,7 +6,7 @@ export interface Lookup {
   id: number
   name: string
   /** Derived from the name and kept in sync with it. The id is purely
-   * internal — this is what belongs in a URL. */
+   * internal: this is what belongs in a URL. */
   slug: string
   /** An emoji shown beside the name. Genres only. */
   icon?: string | null

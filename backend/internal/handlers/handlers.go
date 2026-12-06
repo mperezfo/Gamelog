@@ -4,7 +4,7 @@
 // from the Go types in this package: the parameters, schemas and status codes
 // in the published documentation are the ones the code actually validates and
 // returns, so documentation and behaviour cannot drift apart. There is no
-// generated file to keep in sync and no build step — the spec is built from
+// generated file to keep in sync and no build step: the spec is built from
 // the same types at startup.
 package handlers
 

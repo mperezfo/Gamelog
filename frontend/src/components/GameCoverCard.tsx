@@ -17,8 +17,8 @@ interface GameCoverCardProps {
 }
 
 /** A poster: cover art first, everything else underneath in small text.
- * The gallery unit for "Top rated" and "Best of each genre", and — sized
- * wider — the Games page's grid view. */
+ * The gallery unit for "Top rated" and "Best of each genre", and (sized
+ * wider) the Games page's grid view. */
 export function GameCoverCard({ game, onClick, caption, className = 'w-32 shrink-0' }: GameCoverCardProps) {
   const unreleased = isUnreleased(game)
   return (

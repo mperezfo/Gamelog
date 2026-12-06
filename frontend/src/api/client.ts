@@ -102,8 +102,8 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
  * Reads the explanation out of a failed response.
  *
  * The API answers errors as RFC 9457 problem details, whose `detail` is a
- * sentence written for a person. Anything else — a proxy's HTML error page,
- * say — falls back to naming the status, which is at least true.
+ * sentence written for a person. Anything else (a proxy's HTML error page,
+ * say) falls back to naming the status, which is at least true.
  */
 async function readError(response: Response, path: string): Promise<ApiError> {
   let detail = `${path} responded ${response.status}`

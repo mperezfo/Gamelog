@@ -33,7 +33,7 @@ interface MultiSelectDropdownProps {
  * A searchable dropdown rather than a wall of chips: developers and
  * publishers can run into the hundreds (an imported library easily does),
  * where every name shown at once stops being a picker and starts being a
- * list to scroll past. Genres stay chips (see ChipMultiSelect) — there are a
+ * list to scroll past. Genres stay chips (see ChipMultiSelect): there are a
  * few dozen of those at most, short enough to scan in one go.
  */
 export function MultiSelectDropdown({

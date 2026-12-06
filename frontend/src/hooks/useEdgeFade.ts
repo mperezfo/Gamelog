@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 
 /** Fades a scroll container's edges out instead of cutting the content at
- * the boundary flush — only on whichever side there is currently more to
+ * the boundary flush, only on whichever side there is currently more to
  * scroll to, so a fully-scrolled edge (nothing hidden past it) stays crisp.
  * `axis` picks which pair of edges to track: `'y'` for top/bottom, `'x'` for
  * left/right.

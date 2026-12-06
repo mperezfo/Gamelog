@@ -23,7 +23,7 @@ export function gameStats(filter: GameFilter = {}): Promise<GameStats> {
   return apiFetch<GameStats>(`/games/stats${query(filter)}`)
 }
 
-/** ref is a game's numeric id or its slug — the API accepts either. */
+/** ref is a game's numeric id or its slug: the API accepts either. */
 export function getGame(ref: number | string): Promise<Game> {
   return apiFetch<Game>(`/games/${ref}`)
 }

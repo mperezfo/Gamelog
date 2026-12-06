@@ -51,8 +51,8 @@ func (d *ImportDocument) UnmarshalJSON(data []byte) error {
 func (ImportDocument) Schema(r huma.Registry) *huma.Schema {
 	schema := &huma.Schema{
 		Title: "ImportDocument",
-		Description: "A library to import. Either an object with a section per entity — the " +
-			"shape an export writes — or, as a shortcut, an array holding nothing but games.",
+		Description: "A library to import. Either an object with a section per entity (the " +
+			"shape an export writes) or, as a shortcut, an array holding nothing but games.",
 		OneOf: []*huma.Schema{
 			r.Schema(reflect.TypeFor[ImportLibrary](), true, "ImportLibrary"),
 			{
