@@ -18,10 +18,12 @@ import { CSS } from '@dnd-kit/utilities'
 
 import { errorMessage } from '../api/client'
 import { Button } from '../components/Button'
+import { Empty } from '../components/Empty'
 import { GameCard } from '../components/GameCard'
 import { GameCoverCard } from '../components/GameCoverCard'
 import { Gallery } from '../components/Gallery'
 import { PlusIcon } from '../components/icons'
+import { LibraryTabs } from '../components/LibraryTabs'
 import { Notice } from '../components/Notice'
 import { GameCalendar } from '../components/GameCalendar'
 import { UpcomingRelease } from '../components/UpcomingRelease'
@@ -30,6 +32,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameModal } from '../hooks/useGameModal'
 import { useShortcut } from '../hooks/useShortcut'
 import { useGames, useUpdateGame } from '../hooks/useGames'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../hooks/useOffline'
 import { compareForBoard, sameDateGroup } from '../lib/gameSort'
 import { GAME_STATUSES, STATUS_DOT, STATUS_LABELS, type Game, type GameStatus } from '../types/game'
@@ -88,6 +91,8 @@ export function Dashboard() {
   // available height has to be reduced by.
   const [headerOffset, setHeaderOffset] = useState(0)
   const [isWideLayout, setIsWideLayout] = useState(false)
+  // The four columns side by side, from `lg` up; below it, LibraryTabs.
+  const isBoardLayout = useMediaQuery('(min-width: 1024px)')
 
   useEffect(() => {
     const query = window.matchMedia('(min-width: 1280px)')
@@ -100,7 +105,8 @@ export function Dashboard() {
   useEffect(() => {
     // Refs are still null on the very first render: the whole board is
     // behind `!games.isPending` (see below), so there is nothing to measure
-    // until that flips and the elements actually mount.
+    // until that flips and the elements actually mount. The column grid
+    // also comes and goes with `isBoardLayout`.
     const calendarEl = calendarRef.current
     if (!calendarEl) return
 
@@ -116,7 +122,7 @@ export function Dashboard() {
     observer.observe(calendarEl)
     if (gridRef.current) observer.observe(gridRef.current)
     return () => observer.disconnect()
-  }, [games.isPending])
+  }, [games.isPending, isBoardLayout])
 
   const boardColumnHeight =
     isWideLayout && calendarHeight != null ? Math.max(calendarHeight - headerOffset, 0) : undefined
@@ -434,10 +440,15 @@ export function Dashboard() {
               the rest to the calendar, the only item left that can still
               give up space.
 
-              The four status columns are always laid out `lg:grid-cols-4`
+              Below `lg` the Library is LibraryTabs instead, one status at a
+              time in a list that grows with the page: four stacked columns
+              each scrolling on their own fought the page for every scroll
+              gesture.
+
+              The four status columns are always laid out four across
               from `lg` up regardless of how much width the flex row above
-              actually gives this side — Tailwind's grid-cols utilities key
-              off the viewport, not this container — so on a narrow *xl*
+              actually gives this side (`isBoardLayout` keys off the
+              viewport, not this container), so on a narrow *xl*
               window (the two sit side by side, but there isn't much row
               left after the sidebar) the columns need their own floor
               or they get squeezed arbitrarily thin, to the point titles are
@@ -454,78 +465,82 @@ export function Dashboard() {
           <div ref={rowRef} className="flex flex-col gap-8 xl:flex-row xl:items-start">
             <div className="min-w-0 xl:min-w-[520px] xl:basis-[720px] xl:shrink-[3] xl:grow">
               <Section title="Library">
-                <DndContext
-                  sensors={sensors}
-                  collisionDetection={closestCenter}
-                  // dnd-kit's default auto-scroll hunts for the nearest
-                  // scrollable ancestor of whatever the pointer is over —
-                  // which, mid-drag, is often a column's own internal
-                  // scroll area (`BoardColumn`'s `overflow-y-auto`), not
-                  // the page. That produced a disorienting, hard-to-predict
-                  // scroll jump during ordinary drags that had nothing to
-                  // do with reaching a viewport edge. Every column is
-                  // already height-capped to fit the calendar (see
-                  // `boardColumnHeight`), so nothing here actually needs
-                  // auto-scrolling — off.
-                  autoScroll={false}
-                  onDragStart={handleDragStart}
-                  onDragOver={handleDragOver}
-                  onDragMove={handleDragMove}
-                  onDragEnd={handleDragEnd}
-                  onDragCancel={() => {
-                    setActiveGame(undefined)
-                    setHoveredColumn(null)
-                    setDropIndicator(null)
-                  }}
-                >
-                  <div ref={gridRef} className="grid grid-cols-1 gap-x-4 gap-y-5 min-[480px]:grid-cols-2 lg:grid-cols-4">
-                    {GAME_STATUSES.map((status) => (
-                      <div
-                        key={status}
-                        className="flex min-w-0 flex-col gap-1.5"
-                        style={boardColumnHeight != null ? { height: boardColumnHeight } : undefined}
-                      >
-                        <p className="flex items-center gap-1.5 px-1.5 text-xs font-medium text-ink-faint">
-                          <span className={`size-1.5 rounded-full ${STATUS_DOT[status]}`} aria-hidden="true" />
-                          {STATUS_LABELS[status]} · {byStatus[status].length}
-                        </p>
-                        <SortableContext
-                          items={byStatus[status].map((g) => g.id)}
-                          strategy={verticalListSortingStrategy}
+                {isBoardLayout ? (
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    // dnd-kit's default auto-scroll hunts for the nearest
+                    // scrollable ancestor of whatever the pointer is over,
+                    // which, mid-drag, is often a column's own internal
+                    // scroll area (`BoardColumn`'s `overflow-y-auto`), not
+                    // the page. That produced a disorienting, hard-to-predict
+                    // scroll jump during ordinary drags that had nothing to
+                    // do with reaching a viewport edge. Every column is
+                    // already height-capped to fit the calendar (see
+                    // `boardColumnHeight`), so nothing here actually needs
+                    // auto-scrolling: off.
+                    autoScroll={false}
+                    onDragStart={handleDragStart}
+                    onDragOver={handleDragOver}
+                    onDragMove={handleDragMove}
+                    onDragEnd={handleDragEnd}
+                    onDragCancel={() => {
+                      setActiveGame(undefined)
+                      setHoveredColumn(null)
+                      setDropIndicator(null)
+                    }}
+                  >
+                    <div ref={gridRef} className="grid grid-cols-4 gap-x-4">
+                      {GAME_STATUSES.map((status) => (
+                        <div
+                          key={status}
+                          className="flex min-w-0 flex-col gap-1.5"
+                          style={boardColumnHeight != null ? { height: boardColumnHeight } : undefined}
                         >
-                          <BoardColumn status={status} isHovered={hoveredColumn === status}>
-                            {byStatus[status].length === 0 ? (
-                              <Empty>Nothing here.</Empty>
-                            ) : (
-                              byStatus[status].map((game) => (
-                                <Fragment key={game.id}>
-                                  {dropIndicator?.status === status && dropIndicator.beforeId === game.id && (
-                                    <DropIndicator />
-                                  )}
-                                  <SortableGameCard
-                                    game={game}
-                                    draggable={!isTouchDevice}
-                                    compact={status === 'wishlist' || status === 'pending'}
-                                    onClick={() => modal.openGame(game)}
-                                  />
-                                </Fragment>
-                              ))
-                            )}
-                            {dropIndicator?.status === status && dropIndicator.beforeId === null && <DropIndicator />}
-                          </BoardColumn>
-                        </SortableContext>
-                      </div>
-                    ))}
-                  </div>
+                          <p className="flex items-center gap-1.5 px-1.5 text-xs font-medium text-ink-faint">
+                            <span className={`size-1.5 rounded-full ${STATUS_DOT[status]}`} aria-hidden="true" />
+                            {STATUS_LABELS[status]} · {byStatus[status].length}
+                          </p>
+                          <SortableContext
+                            items={byStatus[status].map((g) => g.id)}
+                            strategy={verticalListSortingStrategy}
+                          >
+                            <BoardColumn status={status} isHovered={hoveredColumn === status}>
+                              {byStatus[status].length === 0 ? (
+                                <Empty>Nothing here.</Empty>
+                              ) : (
+                                byStatus[status].map((game) => (
+                                  <Fragment key={game.id}>
+                                    {dropIndicator?.status === status && dropIndicator.beforeId === game.id && (
+                                      <DropIndicator />
+                                    )}
+                                    <SortableGameCard
+                                      game={game}
+                                      draggable={!isTouchDevice}
+                                      compact={status === 'wishlist' || status === 'pending'}
+                                      onClick={() => modal.openGame(game)}
+                                    />
+                                  </Fragment>
+                                ))
+                              )}
+                              {dropIndicator?.status === status && dropIndicator.beforeId === null && <DropIndicator />}
+                            </BoardColumn>
+                          </SortableContext>
+                        </div>
+                      ))}
+                    </div>
 
-                  <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2, 0, 0, 1)' }}>
-                    {activeGame && (
-                      <div className="w-64 rotate-2 scale-105 opacity-95 shadow-drag">
-                        <GameCard game={activeGame} onClick={() => {}} />
-                      </div>
-                    )}
-                  </DragOverlay>
-                </DndContext>
+                    <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2, 0, 0, 1)' }}>
+                      {activeGame && (
+                        <div className="w-64 rotate-2 scale-105 opacity-95 shadow-drag">
+                          <GameCard game={activeGame} onClick={() => {}} />
+                        </div>
+                      )}
+                    </DragOverlay>
+                  </DndContext>
+                ) : (
+                  <LibraryTabs byStatus={byStatus} onOpenGame={modal.openGame} />
+                )}
               </Section>
             </div>
 
@@ -630,7 +645,7 @@ function BoardColumn({
     <div
       ref={ref}
       className={[
-        'flex max-h-80 flex-col gap-1.5 overflow-y-auto rounded-control p-1 transition-colors duration-150 lg:max-h-[540px] xl:max-h-[720px] xl:min-h-0 xl:flex-1',
+        'flex max-h-[540px] flex-col gap-1.5 overflow-y-auto rounded-control p-1 transition-colors duration-150 xl:max-h-[720px] xl:min-h-0 xl:flex-1',
         isHovered ? 'bg-hover ring-2 ring-accent/30' : '',
       ].join(' ')}
     >
@@ -685,8 +700,4 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       {children}
     </section>
   )
-}
-
-function Empty({ children }: { children: ReactNode }) {
-  return <p className="px-1.5 py-3 text-xs text-ink-faint">{children}</p>
 }
