@@ -6,6 +6,7 @@ import { GAME_STATUSES, STATUS_LABELS, type Game, type GameStatus } from '../typ
 import { Empty } from './Empty'
 import { GameCard } from './GameCard'
 import { ChevronRightIcon } from './icons'
+import { SlidingThumb } from './SlidingThumb'
 
 /** How many games a tab lists before ending in "Show all", so that a long
  * Played list never pushes the rest of the Dashboard far down the page. */
@@ -73,8 +74,9 @@ export function LibraryTabs({ byStatus, onOpenGame }: LibraryTabsProps) {
         role="tablist"
         aria-label="Status"
         onKeyDown={handleKeyDown}
-        className="flex items-center gap-0.5 rounded-control bg-sunken p-0.5"
+        className="relative flex items-center gap-0.5 rounded-control bg-sunken p-0.5"
       >
+        <SlidingThumb selected={tab} />
         {GAME_STATUSES.map((status) => {
           const selected = status === tab
           return (
@@ -87,6 +89,8 @@ export function LibraryTabs({ byStatus, onOpenGame }: LibraryTabsProps) {
               type="button"
               role="tab"
               aria-selected={selected}
+              data-selected={selected}
+              data-no-tap
               aria-controls={`${id}-panel`}
               tabIndex={selected ? 0 : -1}
               onClick={() => setTab(status)}
@@ -101,7 +105,7 @@ export function LibraryTabs({ byStatus, onOpenGame }: LibraryTabsProps) {
                 'relative flex h-8 min-w-0 flex-auto items-center justify-center gap-1 rounded-[3px] px-0.5 text-xs font-medium transition-colors duration-75',
                 'before:absolute before:inset-x-0 before:-inset-y-1.5',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                selected ? 'bg-surface text-ink shadow-thumb' : 'text-ink-faint hover:text-ink-muted',
+                selected ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
               ].join(' ')}
             >
               <span className="truncate">{STATUS_LABELS[status]}</span>
