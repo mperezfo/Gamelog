@@ -157,7 +157,7 @@ func TestGameCreateWithRelations(t *testing.T) {
 		Title:       "Tears of the Kingdom",
 		Status:      models.StatusPlayed,
 		Score:       ptr(9.5),
-		Tagline:     ptr("Build anything, break everything"),
+		Notes:       ptr("Build anything, break everything"),
 		PlatformID:  &platform.ID,
 		ReleaseDate: date(t, "2023-05-12"),
 		LoggedDate:  date(t, "2023-06-01"),

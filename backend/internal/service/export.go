@@ -92,7 +92,6 @@ func exportGame(game models.Game) GameEntry {
 		Status:        string(game.Status),
 		Position:      game.Position,
 		Score:         game.Score,
-		Tagline:       game.Tagline,
 		Notes:         game.Notes,
 		CoverImageURL: game.CoverImageURL,
 		CoverFocalX:   game.CoverFocalX,

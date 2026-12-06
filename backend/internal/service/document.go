@@ -72,7 +72,6 @@ type GameEntry struct {
 	Status        string   `json:"status" doc:"Lifecycle stage: wishlist, pending, playing or played." example:"played"`
 	Position      float64  `json:"position" doc:"Manual order within its status column on the dashboard board, among the games logged on the same date (or with none): lower comes first." example:"3"`
 	Score         *float64 `json:"score" doc:"Personal score from 0 to 10, with one decimal. Null while the game is unplayed." example:"9.2"`
-	Tagline       *string  `json:"tagline" doc:"Very short personal description." example:"Lonely bug, big map"`
 	Notes         *string  `json:"notes" doc:"Free-form notes."`
 	CoverImageURL *string  `json:"cover_image_url" doc:"URL of the cover image."`
 	CoverFocalX   *float64 `json:"cover_focal_x" doc:"Horizontal focal point of the cover, from 0 to 1, used to crop it in portrait. Null centres it."`

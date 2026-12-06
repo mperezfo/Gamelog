@@ -42,7 +42,7 @@ The same list as a table, here filtered by platform and sorted by score, with th
 
 ### Editing a game
 
-Opening a game slides in a panel over the current page, with its cover, status, score, platform, tagline, dates, genres, developers and publishers, and an Identify button that fills them in from IGDB. It can also be opened as a full page.
+Opening a game slides in a panel over the current page, with its cover, status, score, platform, dates, genres, developers and publishers, and an Identify button that fills them in from IGDB. It can also be opened as a full page.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/edit-game-dark.png">

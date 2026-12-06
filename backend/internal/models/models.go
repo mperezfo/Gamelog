@@ -32,9 +32,7 @@ type Game struct {
 	// sharing a date or with none. See migration 00004.
 	Position float64 `gorm:"column:position" json:"position"`
 
-	// Tagline is the equivalent of the "Four words" Notion field.
-	Tagline *string `gorm:"column:tagline" json:"tagline"`
-	Notes   *string `gorm:"column:notes" json:"notes"`
+	Notes *string `gorm:"column:notes" json:"notes"`
 
 	CoverImageURL *string `gorm:"column:cover_image_url" json:"cover_image_url"`
 	// CoverFocalX and CoverFocalY are where a portrait crop of the cover

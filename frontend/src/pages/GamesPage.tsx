@@ -68,7 +68,6 @@ const MISSING_FIELDS: Record<string, { label: string; test: (game: Game) => bool
     marker: <PlayedOnly />,
   },
   score: { label: 'No score', test: (g) => g.score == null },
-  tagline: { label: 'No tagline', test: (g) => !g.tagline },
   notes: { label: 'No notes', test: (g) => !g.notes },
   platform: { label: 'No platform', test: (g) => !g.platform },
   genres: { label: 'No genres', test: (g) => !g.genres || g.genres.length === 0 },

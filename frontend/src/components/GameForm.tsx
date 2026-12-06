@@ -11,7 +11,7 @@ import { useMetadataCapabilities } from '../hooks/useMetadata'
 import { useOffline } from '../hooks/useOffline'
 import { foldCase } from '../lib/fuzzy'
 import type { CompanyLink, Game, GameInput, GameStatus, NewLookup, NewPlatform, PlatformLink } from '../types/game'
-import { GAME_STATUSES, MAX_TAGLINE, MAX_TITLE, STATUS_LABELS } from '../types/game'
+import { GAME_STATUSES, MAX_TITLE, STATUS_LABELS } from '../types/game'
 import { Button } from './Button'
 import { ChipMultiSelect } from './ChipMultiSelect'
 import { CoverImageField } from './CoverImageField'
@@ -103,7 +103,6 @@ export function GameForm({
   const titleRef = useRef<HTMLInputElement>(null)
   const [status, setStatus] = useState<GameStatus>(game?.status ?? 'wishlist')
   const [score, setScore] = useState(game?.score != null ? String(game.score) : '')
-  const [tagline, setTagline] = useState(game?.tagline ?? '')
   const [notes, setNotes] = useState(game?.notes ?? '')
   const [coverImageUrl, setCoverImageUrl] = useState(game?.cover_image_url ?? '')
   const [coverFocalX, setCoverFocalX] = useState(game?.cover_focal_x ?? null)
@@ -143,7 +142,6 @@ export function GameForm({
     title: game?.title ?? '',
     status: game?.status ?? 'wishlist',
     score: game?.score != null ? String(game.score) : '',
-    tagline: game?.tagline ?? '',
     notes: game?.notes ?? '',
     coverImageUrl: game?.cover_image_url ?? '',
     coverFocalX: game?.cover_focal_x ?? null,
@@ -162,7 +160,6 @@ export function GameForm({
     title !== initial.title ||
     status !== initial.status ||
     score !== initial.score ||
-    tagline !== initial.tagline ||
     notes !== initial.notes ||
     coverImageUrl !== initial.coverImageUrl ||
     coverFocalX !== initial.coverFocalX ||
@@ -344,7 +341,6 @@ export function GameForm({
       // never disturbs the dashboard board's manual order.
       position: game?.position ?? Date.now(),
       score: score === '' ? null : Number(score),
-      tagline: tagline.trim() || null,
       notes: notes.trim() || null,
       cover_image_url: coverImageUrl.trim() || null,
       cover_focal_x: coverFocalX,
@@ -376,8 +372,8 @@ export function GameForm({
     }
   }
 
-  // Enter is easy to hit by accident while typing a title or tagline, and
-  // this form has no undo — a save should be a deliberate click on the
+  // Enter is easy to hit by accident while typing a title, and this form
+  // has no undo — a save should be a deliberate click on the
   // button, not a keystroke. Buttons and the notes textarea keep their own
   // Enter behaviour (activating the focused button, adding a newline).
   function guardEnter(event: KeyboardEvent<HTMLFormElement>) {
@@ -567,14 +563,6 @@ export function GameForm({
             ]}
           />
         </div>
-
-        <Field
-          label="Tagline"
-          placeholder="A short, witty summary"
-          maxLength={MAX_TAGLINE}
-          value={tagline}
-          onChange={(event) => setTagline(event.target.value)}
-        />
 
         <div className="grid grid-cols-2 gap-3">
           <DateField label="Release date" value={releaseDate} onChange={setReleaseDate} />

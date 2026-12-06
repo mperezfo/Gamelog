@@ -74,7 +74,6 @@ function patchGame(game: Game, input: GameInput): Game {
     status: input.status,
     position: input.position,
     score: input.score ?? null,
-    tagline: input.tagline ?? null,
     notes: input.notes ?? null,
     cover_image_url: input.cover_image_url ?? null,
     cover_focal_x: input.cover_focal_x ?? null,

@@ -199,18 +199,18 @@ func TestImportReadsListsOfNamesInEveryShape(t *testing.T) {
 // the document carries is written.
 func TestImportTellsAbsentFromEmpty(t *testing.T) {
 	absent := onlyGame(t, `{"games": [{"title": "X"}]}`)
-	if absent.Tagline != nil || absent.Genres != nil || absent.Score != nil || absent.ReleaseDate != nil {
+	if absent.Notes != nil || absent.Genres != nil || absent.Score != nil || absent.ReleaseDate != nil {
 		t.Errorf("a game carrying only a title decoded to %+v, want every other field absent", absent)
 	}
 
-	null := onlyGame(t, `{"games": [{"title": "X", "tagline": null, "genres": null}]}`)
-	if null.Tagline != nil || null.Genres != nil {
+	null := onlyGame(t, `{"games": [{"title": "X", "notes": null, "genres": null}]}`)
+	if null.Notes != nil || null.Genres != nil {
 		t.Error("null was read as a value rather than as an absent field")
 	}
 
-	empty := onlyGame(t, `{"games": [{"title": "X", "tagline": "", "genres": [], "score": "", "logged_date": ""}]}`)
-	if empty.Tagline == nil || *empty.Tagline != "" {
-		t.Errorf("tagline = %v, want an empty string that clears it", empty.Tagline)
+	empty := onlyGame(t, `{"games": [{"title": "X", "notes": "", "genres": [], "score": "", "logged_date": ""}]}`)
+	if empty.Notes == nil || *empty.Notes != "" {
+		t.Errorf("notes = %v, want an empty string that clears them", empty.Notes)
 	}
 	if empty.Genres == nil || len(empty.Genres) != 0 {
 		t.Errorf("genres = %v, want an empty list that clears the relation", empty.Genres)

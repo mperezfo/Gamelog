@@ -40,8 +40,7 @@
       "status": "played",
       "position": 3,
       "score": 9.2,
-      "tagline": "Lonely bug, big map",
-      "notes": null,
+      "notes": "Lonely bug, big map",
       "cover_image_url": null,
       "release_date": "2017-02-24",
       "logged_date": "2026-01-15",
@@ -76,6 +75,7 @@ The reader is deliberately forgiving, because the files worth importing were wri
 - **Any subset of the sections.** A file holding only genres imports only genres. The `games` section on its own is a complete import: the platforms, genres, developers and publishers a game names are created as they come up.
 - **A bare array of games** as the whole body, which is what a single database exported on its own looks like.
 - **Field names matched loosely**, ignoring case, spaces and punctuation, with the common alternatives understood: `name` for `title`, `rating` for `score`, `cover` or `image` for `cover_image_url`, `tags` for `genres`, and the Spanish equivalents (`nombre`, `nota`, `portada`, `plataforma`, `fecha`...). Fields the format knows nothing about are ignored rather than rejected.
+- **A tagline** (`tagline`, `four words`, `short description`, `cuatro palabras`), from files written before games lost that field, becomes the first line of the notes, unless the notes start with it already.
 - **Statuses read the same way**: `backlog`, `to play`, `in progress`, `finished`, `completed`, `pendiente`, `jugando`, `terminado` and the like all land on one of `wishlist`, `pending`, `playing`, `played`.
 - **Dates in several spellings**: `2017-02-24`, `24/02/2017` (day first), `24-02-2017`, `24 February 2017`, `February 24, 2017` or a full RFC 3339 instant.
 - **Numbers as numbers or as strings**, where a comma is the decimal separator, so `"9,2"` is 9.2.
@@ -139,7 +139,7 @@ The whole import is one transaction: a document either lands completely or not a
 }
 ```
 
-A value longer than Gamelog takes is left out the same way, with a note: a title over 255 characters skips its game, a tagline that long is left out of it, and so is a name over 100 characters or a platform's or a genre's colour not written as `#rrggbb`. The document can be up to 64 MiB.
+A value longer than Gamelog takes is left out the same way, with a note: a title over 255 characters skips its game, and so is a name over 100 characters or a platform's or a genre's colour not written as `#rrggbb`. The document can be up to 64 MiB.
 
 A round trip from the command line, logging in first for a session cookie:
 

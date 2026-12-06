@@ -64,7 +64,6 @@ func TestExportAndImportRoundTrip(t *testing.T) {
 		"status":          models.StatusPlayed,
 		"position":        1,
 		"score":           9.2,
-		"tagline":         "Lonely bug, big map",
 		"notes":           "One of the good ones.",
 		"cover_image_url": "https://example.com/hk.png",
 		"release_date":    "2017-02-24T00:00:00Z",
@@ -281,7 +280,6 @@ func TestImportMergeOnlyWritesWhatTheDocumentCarries(t *testing.T) {
 		"status":    models.StatusPlaying,
 		"position":  1,
 		"score":     9.2,
-		"tagline":   "Lonely bug, big map",
 		"genre_ids": []uint64{genreID},
 	})
 	expectStatus(t, created, http.StatusCreated, "creating a game")
@@ -309,9 +307,6 @@ func TestImportMergeOnlyWritesWhatTheDocumentCarries(t *testing.T) {
 	if game.Score == nil || *game.Score != 9.2 {
 		t.Errorf("score = %v, want the stored one kept", game.Score)
 	}
-	if game.Tagline == nil {
-		t.Error("the tagline was cleared by a document that said nothing about it")
-	}
 	if len(game.Genres) != 1 {
 		t.Errorf("genres = %+v, want the stored one kept", game.Genres)
 	}
@@ -321,15 +316,59 @@ func TestImportMergeOnlyWritesWhatTheDocumentCarries(t *testing.T) {
 
 	// A field sent empty, on the other hand, is a field being cleared.
 	importLibrary(t, handler, "/api/import", map[string]any{
-		"games": []map[string]any{{"title": "Hollow Knight", "tagline": "", "genres": []string{}}},
+		"games": []map[string]any{{"title": "Hollow Knight", "notes": "", "genres": []string{}}},
 	})
 
 	game = listGames(t, handler)[0]
-	if game.Tagline != nil {
-		t.Errorf("tagline = %v, want it cleared by the empty string", *game.Tagline)
+	if game.Notes != nil {
+		t.Errorf("notes = %q, want them cleared by the empty string", *game.Notes)
 	}
 	if len(game.Genres) != 0 {
 		t.Errorf("genres = %+v, want them cleared by the empty list", game.Genres)
+	}
+}
+
+// A tagline, which games no longer have a field for, is still read from a
+// document: it becomes the first line of the notes, the way migration 00026
+// folded in the ones already stored, and only once.
+func TestImportFoldsTheTaglineIntoTheNotes(t *testing.T) {
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+
+	created := request(t, handler, http.MethodPost, "/api/games", map[string]any{
+		"title":    "Hades",
+		"status":   models.StatusPlayed,
+		"position": 1,
+		"notes":    "Ran it a hundred times.",
+	})
+	expectStatus(t, created, http.StatusCreated, "creating a game")
+
+	document := map[string]any{
+		"games": []map[string]any{
+			{"title": "Hollow Knight", "tagline": " Lonely bug, big map ", "notes": "One of the good ones."},
+			{"title": "Celeste", "Four words": "Climb the mountain"},
+			{"title": "Hades", "tagline": "Die, learn, repeat"},
+			{"title": "Outer Wilds", "tagline": "Twenty-two minutes,\nthen the sun goes", "notes": "Go see the quantum moon."},
+		},
+	}
+	want := map[string]string{
+		"Hollow Knight": "Lonely bug, big map\n\nOne of the good ones.",
+		"Celeste":       "Climb the mountain",
+		"Hades":         "Die, learn, repeat\n\nRan it a hundred times.",
+		"Outer Wilds":   "Twenty-two minutes,\nthen the sun goes\n\nGo see the quantum moon.",
+	}
+
+	for _, run := range []string{"first import", "same document again"} {
+		importLibrary(t, handler, "/api/import", document)
+
+		games := listGames(t, handler)
+		if len(games) != len(want) {
+			t.Fatalf("%s: the library holds %d games, want %d", run, len(games), len(want))
+		}
+		for _, game := range games {
+			if game.Notes == nil || *game.Notes != want[game.Title] {
+				t.Errorf("%s: notes of %s = %v, want %q", run, game.Title, game.Notes, want[game.Title])
+			}
+		}
 	}
 }
 
@@ -394,23 +433,20 @@ func TestImportLeavesOutWhatDoesNotFit(t *testing.T) {
 		"genres":    []any{long[:101], map[string]any{"name": "RPG", "icon": long}},
 		"games": []map[string]any{
 			{"title": long},
-			{"title": "Celeste", "tagline": long, "genres": []string{"Platformer", long[:101]}},
+			{"title": "Celeste", "genres": []string{"Platformer", long[:101]}},
 		},
 	})
 
 	if len(report.Skipped) != 2 {
 		t.Errorf("skipped = %+v, want the genre and the game whose name and title are too long", report.Skipped)
 	}
-	if len(report.Warnings) != 4 {
-		t.Errorf("warnings = %+v, want the colour, the icon, the tagline and the genre name", report.Warnings)
+	if len(report.Warnings) != 3 {
+		t.Errorf("warnings = %+v, want the colour, the icon and the genre name", report.Warnings)
 	}
 
 	games := listGames(t, handler)
 	if len(games) != 1 {
 		t.Fatalf("the library holds %d games, want Celeste alone", len(games))
-	}
-	if games[0].Tagline != nil {
-		t.Errorf("tagline = %q, want the one too long left out", *games[0].Tagline)
 	}
 	if len(games[0].Genres) != 1 || games[0].Genres[0].Name != "Platformer" {
 		t.Errorf("genres = %+v, want Platformer alone", games[0].Genres)

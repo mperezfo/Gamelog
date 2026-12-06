@@ -41,7 +41,7 @@ func TestGameCRUD(t *testing.T) {
 		"status":        models.StatusPlaying,
 		"position":      1,
 		"score":         9.2,
-		"tagline":       "Lonely bug, big map",
+		"notes":         "Lonely bug, big map",
 		"logged_date":   "2026-01-15T00:00:00Z",
 		"platform_id":   platformID,
 		"genre_ids":     []uint64{genreID},
@@ -97,7 +97,7 @@ func TestGameCRUD(t *testing.T) {
 		t.Errorf("listed %d games of the genre, want 1", len(withGenre))
 	}
 
-	// Replacing clears what the body leaves out: the tagline here.
+	// Replacing clears what the body leaves out: the notes here.
 	replaced := request(t, handler, http.MethodPut, itemPath("/api/games", game.ID), map[string]any{
 		"title":     "Hollow Knight",
 		"status":    models.StatusPlayed,
@@ -112,8 +112,8 @@ func TestGameCRUD(t *testing.T) {
 	if updated.Status != models.StatusPlayed {
 		t.Errorf("status = %q, want %q", updated.Status, models.StatusPlayed)
 	}
-	if updated.Tagline != nil {
-		t.Errorf("tagline = %q, want it cleared", *updated.Tagline)
+	if updated.Notes != nil {
+		t.Errorf("notes = %q, want them cleared", *updated.Notes)
 	}
 	if updated.Platform != nil {
 		t.Errorf("platform = %+v, want it cleared", updated.Platform)
@@ -174,8 +174,7 @@ func TestGameTextIsStoredWithoutSurroundingBlankSpace(t *testing.T) {
 		"title":    "  Celeste ",
 		"status":   models.StatusPlayed,
 		"position": 1,
-		"tagline":  " Climb the mountain\n",
-		"notes":    " \n\t ",
+		"notes":    " Climb the mountain\n",
 	})
 	expectStatus(t, created, http.StatusCreated, "creating a game with padded text")
 
@@ -184,11 +183,22 @@ func TestGameTextIsStoredWithoutSurroundingBlankSpace(t *testing.T) {
 	if game.Title != "Celeste" {
 		t.Errorf("title = %q, want it trimmed", game.Title)
 	}
-	if game.Tagline == nil || *game.Tagline != "Climb the mountain" {
-		t.Errorf("tagline = %v, want it trimmed", game.Tagline)
+	if game.Notes == nil || *game.Notes != "Climb the mountain" {
+		t.Errorf("notes = %v, want them trimmed", game.Notes)
 	}
-	if game.Notes != nil {
-		t.Errorf("notes = %q, want none for nothing but blank space", *game.Notes)
+
+	blank := request(t, handler, http.MethodPost, "/api/games", map[string]any{
+		"title":    "Celeste 64",
+		"status":   models.StatusPlayed,
+		"position": 2,
+		"notes":    " \n\t ",
+	})
+	expectStatus(t, blank, http.StatusCreated, "creating a game with blank notes")
+
+	var blankGame models.Game
+	decode(t, blank, &blankGame)
+	if blankGame.Notes != nil {
+		t.Errorf("notes = %q, want none for nothing but blank space", *blankGame.Notes)
 	}
 }
 

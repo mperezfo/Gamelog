@@ -206,7 +206,6 @@ export function Dashboard() {
         status: changes.status ?? game.status,
         position: changes.position ?? game.position,
         score: game.score,
-        tagline: game.tagline,
         notes: game.notes,
         cover_image_url: game.cover_image_url,
         cover_focal_x: game.cover_focal_x,
