@@ -337,7 +337,7 @@ func (r *GameRepository) Update(ctx context.Context, game *models.Game, rel Game
 		game.Slug = assigned
 
 		// Select("*") writes every column, including zero values, so clearing
-		// a score or a tagline actually clears it. created_at is excluded
+		// a score or the notes actually clears them. created_at is excluded
 		// because the caller does not own it.
 		result := tx.Model(game).
 			Where("games.user_id = ?", r.userID).
