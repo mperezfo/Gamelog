@@ -347,12 +347,14 @@ func TestImportFoldsTheTaglineIntoTheNotes(t *testing.T) {
 			{"title": "Hollow Knight", "tagline": " Lonely bug, big map ", "notes": "One of the good ones."},
 			{"title": "Celeste", "Four words": "Climb the mountain"},
 			{"title": "Hades", "tagline": "Die, learn, repeat"},
+			{"title": "Outer Wilds", "tagline": "Twenty-two minutes,\nthen the sun goes", "notes": "Go see the quantum moon."},
 		},
 	}
 	want := map[string]string{
 		"Hollow Knight": "Lonely bug, big map\n\nOne of the good ones.",
 		"Celeste":       "Climb the mountain",
 		"Hades":         "Die, learn, repeat\n\nRan it a hundred times.",
+		"Outer Wilds":   "Twenty-two minutes,\nthen the sun goes\n\nGo see the quantum moon.",
 	}
 
 	for _, run := range []string{"first import", "same document again"} {

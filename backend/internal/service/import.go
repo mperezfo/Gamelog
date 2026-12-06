@@ -665,9 +665,9 @@ func currentRelations(game *models.Game) repository.GameRelations {
 // did. Without a tagline, the entry's notes are returned as they are.
 //
 // With no notes in the entry, the tagline goes in front of the stored ones.
-// Notes whose first line is the tagline already are left as they are, so that
-// importing the same document twice, or an export from before the tagline
-// was folded in, does not add it again.
+// Notes that start with the tagline already, as a line or lines of their own,
+// are left as they are, so that importing the same document twice, or an
+// export from before the tagline was folded in, does not add it again.
 func foldTagline(tagline, notes, current *string) *string {
 	if tagline == nil || strings.TrimSpace(*tagline) == "" {
 		return notes
@@ -685,8 +685,7 @@ func foldTagline(tagline, notes, current *string) *string {
 		return &line
 	}
 
-	first, _, _ := strings.Cut(base, "\n")
-	if strings.TrimSpace(first) == line {
+	if base == line || strings.HasPrefix(base, line+"\n") {
 		return &base
 	}
 	folded := line + "\n\n" + base
