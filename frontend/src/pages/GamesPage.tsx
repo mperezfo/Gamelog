@@ -497,7 +497,7 @@ export function GamesPage() {
             data-selected={view === 'table'}
             data-no-tap
             className={[
-              'flex size-7 items-center justify-center rounded-[3px] transition-colors duration-75',
+              'relative flex size-7 items-center justify-center rounded-[3px] transition-colors duration-75',
               view === 'table' ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
             ].join(' ')}
           >
@@ -511,7 +511,7 @@ export function GamesPage() {
             data-selected={view === 'grid'}
             data-no-tap
             className={[
-              'flex size-7 items-center justify-center rounded-[3px] transition-colors duration-75',
+              'relative flex size-7 items-center justify-center rounded-[3px] transition-colors duration-75',
               view === 'grid' ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
             ].join(' ')}
           >
