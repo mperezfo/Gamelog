@@ -55,10 +55,14 @@ type importOutput struct {
 }
 
 // exportBackupOutput carries a whole backup .zip and the header that makes a
-// browser save it as a file.
+// browser save it as a file. The archive is built in full before it is sent,
+// so its length is known, and spelled out: net/http would otherwise send a
+// body this large in chunks, leaving a browser no way to tell how much of the
+// download is left.
 type exportBackupOutput struct {
 	ContentType        string `header:"Content-Type"`
 	ContentDisposition string `header:"Content-Disposition"`
+	ContentLength      int    `header:"Content-Length"`
 	Body               []byte
 }
 
@@ -194,6 +198,7 @@ func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service
 		return &exportBackupOutput{
 			ContentType:        "application/zip",
 			ContentDisposition: fmt.Sprintf("attachment; filename=%q", service.BackupFilename(exportedAt)),
+			ContentLength:      archive.Len(),
 			Body:               archive.Bytes(),
 		}, nil
 	})
