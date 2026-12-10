@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 
 import { errorMessage } from '../api/client'
 import { Button } from '../components/Button'
+import { RowActions } from '../components/RowActions'
 import { ChangePassword } from '../components/ChangePassword'
 import { Field } from '../components/Field'
 import { KeyIcon, TrashIcon } from '../components/icons'
@@ -67,7 +68,7 @@ function UserRow({ user, isSelf }: { user: Account; isSelf: boolean }) {
   const unlock = useUnlockUser()
 
   return (
-    <li className="border-b border-line last:border-0">
+    <li className="group border-b border-line last:border-0">
       <div className="flex items-center justify-between gap-3 py-2.5">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm text-ink">
@@ -107,7 +108,7 @@ function UserRow({ user, isSelf }: { user: Account; isSelf: boolean }) {
             is refused by the API anyway.
           */}
           {!isSelf && (
-            <div className="flex items-center gap-0.5">
+            <RowActions name={user.username}>
               <Button
                 variant="ghost"
                 data-tooltip="Set a new password"
@@ -126,7 +127,7 @@ function UserRow({ user, isSelf }: { user: Account; isSelf: boolean }) {
               >
                 <TrashIcon />
               </Button>
-            </div>
+            </RowActions>
           )}
         </div>
       </div>
