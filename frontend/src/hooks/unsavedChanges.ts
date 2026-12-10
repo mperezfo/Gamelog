@@ -9,6 +9,9 @@ export interface UnsavedChanges {
   /** Asks before `leave` runs, which is expected to take the forms holding
    * changes off screen (a navigation to another section, say). */
   requestLeave: (leave: () => void) => void
+  /** Runs `leave`, a navigation, without asking: for a form that has asked
+   * already, or has nothing left to lose (just saved, say). */
+  leaveUnasked: (leave: () => void) => void
   /** Whether a leave is waiting on the user's answer. */
   leaving: boolean
   /** The two answers: drop the changes and go, or stay where they are. */

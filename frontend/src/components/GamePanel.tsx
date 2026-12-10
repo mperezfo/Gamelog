@@ -13,7 +13,13 @@ import { XIcon } from './icons'
 interface GamePanelProps {
   /** Undefined means creating a new game. */
   game?: Game
+  /** Takes the panel's `?modal=` out of the address, which closes it. */
   onClose: () => void
+  /** Whether it is on its way out: its `?modal=` has gone, and it slides out
+   * before AppShell takes it off screen. */
+  closing: boolean
+  /** Called once the slide-out is over. */
+  onExited: () => void
 }
 
 /** How long the slide takes, in ms, kept in one place since the exit timer
@@ -29,16 +35,15 @@ type PendingDiscard = 'close' | 'fullPage'
  * or the table underneath it. `/games/:id` renders the same `GameForm` full
  * page for a direct link or a search result; this is the quick path.
  *
- * `onClose` is expected to unmount this component: the slide-out only reads
- * as an animation if the panel is still there to animate while it plays, so
- * closing sets local state and calls `onClose` itself once the transition
- * has had time to finish, rather than unmounting immediately.
+ * Every close goes through the address, whether from the panel (its ×, a
+ * save) or from the browser's Back: the panel is open while `?modal=` is
+ * there. Once it is gone, AppShell keeps the panel on screen with `closing`
+ * for as long as it takes to slide out.
  */
-export function GamePanel({ game, onClose }: GamePanelProps) {
+export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) {
   const [visible, setVisible] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [pendingDiscard, setPendingDiscard] = useState<PendingDiscard | null>(null)
-  const closeTimer = useRef<number | undefined>(undefined)
   const navigate = useNavigate()
   const offline = useOffline()
   const unsaved = useUnsavedChangesContext()
@@ -51,6 +56,19 @@ export function GamePanel({ game, onClose }: GamePanelProps) {
     const frame = requestAnimationFrame(() => setVisible(true))
     return () => cancelAnimationFrame(frame)
   }, [])
+  const shown = visible && !closing
+
+  // Read through a ref, so that a new function from AppShell does not
+  // start the wait again.
+  const onExitedRef = useRef(onExited)
+  useEffect(() => {
+    onExitedRef.current = onExited
+  })
+  useEffect(() => {
+    if (!closing) return
+    const timer = window.setTimeout(() => onExitedRef.current(), TRANSITION_MS)
+    return () => clearTimeout(timer)
+  }, [closing])
 
   // The footer the form draws its action row into (see GameForm's
   // actionsTarget), and whether fields go on under it: more of the panel
@@ -83,18 +101,13 @@ export function GamePanel({ game, onClose }: GamePanelProps) {
     }
   }, [])
 
-  // A close still waiting out its slide-out is dropped if the panel goes away
-  // some other way first. `onClose` rewrites the query string against the
-  // page the panel was opened on, so running it late (after "Open full page"
-  // has already navigated to /games/:id, say) would send the user straight
-  // back to that page.
-  useEffect(() => () => clearTimeout(closeTimer.current), [])
-
   // Closes for good, skipping the confirmation, for the paths where there
-  // is nothing left to lose: a successful save or delete.
+  // is nothing left to lose: a successful save or delete, or changes the
+  // user chose to discard. Back's own question is skipped too: the panel
+  // has asked already where it had to.
   function closeNow() {
-    setVisible(false)
-    closeTimer.current = window.setTimeout(onClose, TRANSITION_MS)
+    if (closing) return
+    unsaved.leaveUnasked(onClose)
   }
 
   // Confirming only when there is something to lose: a blank, untouched
@@ -138,9 +151,10 @@ export function GamePanel({ game, onClose }: GamePanelProps) {
   })
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+    // Out of reach while it slides out, so that a tap goes to the page.
+    <div className="fixed inset-0 z-50 flex justify-end" inert={closing}>
       <div
-        className={`absolute inset-0 bg-black/30 transition-opacity duration-200 ${visible ? 'opacity-100' : 'opacity-0'}`}
+        className={`absolute inset-0 bg-black/30 transition-opacity duration-200 ${shown ? 'opacity-100' : 'opacity-0'}`}
         onClick={requestClose}
         aria-hidden="true"
       />
@@ -154,7 +168,7 @@ export function GamePanel({ game, onClose }: GamePanelProps) {
         className={[
           'relative flex h-full w-full flex-col bg-surface',
           'shadow-panel transition-transform duration-200 ease-out sm:w-[760px]',
-          visible ? 'translate-x-0' : 'translate-x-full',
+          shown ? 'translate-x-0' : 'translate-x-full',
         ].join(' ')}
       >
         <div

@@ -9,6 +9,7 @@ import { useSidebarPinned } from '../hooks/useSidebarPinned'
 import { useLogout } from '../hooks/useSession'
 import { useThemeChoice } from '../theme/themeContext'
 import type { User } from '../types/auth'
+import type { Game } from '../types/game'
 import { Button } from './Button'
 import { DiscardPrompt } from './DiscardPrompt'
 import { GameMenuHost } from './GameContextMenu'
@@ -58,6 +59,18 @@ function LibraryShell({ user, children }: AppShellProps) {
   const modal = useGameModal()
   const unsaved = useUnsavedChangesContext()
   const panelOpen = Boolean(modal.game || modal.creating)
+  const { pathname } = useLocation()
+
+  // What the panel showed last while open, and on which page, to keep
+  // showing as it slides out once its `?modal=` has gone: Back takes it out
+  // of the address before the panel has had a chance to move. Not on the way
+  // to another page ("Open full page"), which takes its place at once.
+  const [shownPanel, setShownPanel] = useState<{ game?: Game; pathname: string } | null>(null)
+  if (panelOpen && (shownPanel?.game !== modal.game || shownPanel?.pathname !== pathname)) {
+    setShownPanel({ game: modal.game, pathname })
+  }
+  if (!panelOpen && shownPanel && shownPanel.pathname !== pathname) setShownPanel(null)
+  const panelExiting = !panelOpen && shownPanel !== null && shownPanel.pathname === pathname
 
   // `main` is the same element whatever the route, and would otherwise keep
   // the last section's scroll: a section is entered at its top. Only on a
@@ -66,7 +79,6 @@ function LibraryShell({ user, children }: AppShellProps) {
   // run twice on mounting, as React's strict mode does, would otherwise
   // undo that.
   const mainRef = useRef<HTMLElement>(null)
-  const { pathname } = useLocation()
   const enteredPath = useRef(pathname)
   useLayoutEffect(() => {
     if (enteredPath.current === pathname) return
@@ -130,7 +142,14 @@ function LibraryShell({ user, children }: AppShellProps) {
         </main>
       </div>
 
-      {panelOpen && <GamePanel game={modal.game} onClose={modal.close} />}
+      {(panelOpen || panelExiting) && (
+        <GamePanel
+          game={panelOpen ? modal.game : shownPanel?.game}
+          onClose={modal.close}
+          closing={!panelOpen}
+          onExited={() => setShownPanel(null)}
+        />
+      )}
       {/* Every game's menu, from wherever it was asked for (see useGameMenu). */}
       <GameMenuHost />
     </div>
