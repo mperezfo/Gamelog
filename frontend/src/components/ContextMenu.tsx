@@ -112,6 +112,11 @@ export function MenuItem({ icon, onSelect, leavesPage = false, children }: MenuI
   )
 }
 
+/** A thin line between groups of a menu's entries. */
+export function MenuSeparator() {
+  return <div role="separator" className="my-1 border-t border-line" />
+}
+
 /** The entries, the same in every kind of panel. The arrow keys move
  * between them. */
 function MenuBody({ label, children }: { label: string; children: ReactNode }) {

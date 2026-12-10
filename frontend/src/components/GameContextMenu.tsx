@@ -10,10 +10,11 @@ import { coverFocalStyle } from '../lib/cover'
 import { isInstalled } from '../lib/display'
 import { closeGameMenu, useGameMenuStore } from '../lib/gameMenu'
 import type { Game } from '../types/game'
-import { ContextMenu, MenuItem } from './ContextMenu'
+import { ContextMenu, MenuItem, MenuSeparator } from './ContextMenu'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
-import { CopyIcon, ExpandIcon, ExternalLinkIcon, LinkIcon } from './icons'
+import { CopyIcon, DeviceIcon, ExpandIcon, ExternalLinkIcon, LinkIcon, TagIcon } from './icons'
+import { LookupIcon } from './LookupIcon'
 import { PlatformBadge } from './PlatformBadge'
 
 /** A box standing for a game, with its menu: for a card whose button
@@ -122,25 +123,53 @@ function GameContextMenu({
       >
         Open full page
       </MenuItem>
+      {/* The installed app has no tabs. */}
+      {!isInstalled() && (
+        <MenuItem
+          icon={<ExternalLinkIcon />}
+          onSelect={() => {
+            onLeave?.()
+            window.open(path, '_blank', 'noopener')
+          }}
+        >
+          Open in new tab
+        </MenuItem>
+      )}
+      {(game.platform || (game.genres ?? []).length > 0) && <MenuSeparator />}
+      {/* The games it has something in common with, on the Games page. */}
+      {game.platform && (
+        <MenuItem
+          icon={<DeviceIcon />}
+          onSelect={() => {
+            onLeave?.()
+            navigate(`/games?platform=${encodeURIComponent(game.platform!.slug)}`)
+          }}
+          leavesPage
+        >
+          All <Emoji value={game.platform.name} /> games
+        </MenuItem>
+      )}
+      {(game.genres ?? []).map((genre) => (
+        <MenuItem
+          key={genre.id}
+          icon={genre.icon ? <LookupIcon value={genre.icon} color={genre.color} /> : <TagIcon />}
+          onSelect={() => {
+            onLeave?.()
+            navigate(`/games?genre=${encodeURIComponent(genre.slug)}`)
+          }}
+          leavesPage
+        >
+          All <Emoji value={genre.name} /> games
+        </MenuItem>
+      ))}
+      <MenuSeparator />
       <MenuItem icon={<CopyIcon />} onSelect={() => void copyText(game.title)}>
         Copy title
       </MenuItem>
-      {/* The installed app has no tabs. */}
       {!isInstalled() && (
-        <>
-          <MenuItem
-            icon={<ExternalLinkIcon />}
-            onSelect={() => {
-              onLeave?.()
-              window.open(path, '_blank', 'noopener')
-            }}
-          >
-            Open in new tab
-          </MenuItem>
-          <MenuItem icon={<LinkIcon />} onSelect={() => void copyText(new URL(path, window.location.origin).href)}>
-            Copy link
-          </MenuItem>
-        </>
+        <MenuItem icon={<LinkIcon />} onSelect={() => void copyText(new URL(path, window.location.origin).href)}>
+          Copy link
+        </MenuItem>
       )}
     </ContextMenu>
   )
