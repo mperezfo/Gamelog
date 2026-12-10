@@ -1,10 +1,12 @@
-import { useRef, type CSSProperties, type PointerEvent } from 'react'
+import { useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 
 import { formatScore } from '../lib/format'
 import { averageScore, dayLabel, type Bucket, type Highlight } from '../lib/stats'
 import type { Game } from '../types/game'
+import { useHold } from '../hooks/useHold'
 import { useHoverPreview } from '../hooks/useHoverPreview'
 import { GamesPreview } from './GamesPreview'
+import { HeldGamesPreview } from './HeldGamesPreview'
 import { Popover } from './Popover'
 
 interface PlayedChartProps {
@@ -44,6 +46,12 @@ const LABEL_ROOM = '16px'
  */
 export function PlayedChart({ buckets, highlight, onSelect, year, onOpenGame }: PlayedChartProps) {
   const preview = useHoverPreview<string>()
+  // A bar held on a touch screen, which has no pointer to preview with: its
+  // games show under it all the same.
+  const [held, setHeld] = useState<{ key: string; anchor: HTMLElement } | null>(null)
+  const hold = useHold<HTMLDivElement>((element) => {
+    if (element.dataset.hold) setHeld({ key: element.dataset.hold, anchor: element })
+  })
   // The bar the preview hangs off, set as the pointer reaches it.
   const anchorRef = useRef<HTMLElement | null>(null)
   const max = Math.max(1, ...buckets.map((bucket) => bucket.games.length))
@@ -64,6 +72,7 @@ export function PlayedChart({ buckets, highlight, onSelect, year, onOpenGame }: 
   const dotBottom = (average: number) => `${4 + ((average - low) / (high - low || 1)) * 24}px`
 
   const previewed = columns.find((column) => column.bucket.key === preview.open)
+  const heldColumn = columns.find((column) => column.bucket.key === held?.key)
   const heading = (bucket: Bucket) =>
     [year ? `${bucket.label} ${year}` : bucket.label, highlight?.label].filter(Boolean).join(', ')
 
@@ -72,7 +81,7 @@ export function PlayedChart({ buckets, highlight, onSelect, year, onOpenGame }: 
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex h-40 items-end gap-1 border-b border-line sm:h-44 sm:gap-2" style={tint}>
+      <div className="flex h-40 items-end gap-1 border-b border-line sm:h-44 sm:gap-2" style={tint} {...hold}>
         {columns.map(({ bucket, marked }) => {
           const count = bucket.games.length
           const label = `${bucket.label}: ${tooltipCount(count, marked.length, highlight)}`
@@ -108,6 +117,7 @@ export function PlayedChart({ buckets, highlight, onSelect, year, onOpenGame }: 
                       onPointerLeave: preview.leave,
                     }
                   : {})}
+                data-hold={previewable ? bucket.key : undefined}
                 // The preview says it better while it shows.
                 data-tooltip={count > 0 && preview.open !== bucket.key ? label : undefined}
                 className={[
@@ -157,6 +167,26 @@ export function PlayedChart({ buckets, highlight, onSelect, year, onOpenGame }: 
           />
         )}
       </Popover>
+
+      {onOpenGame && (
+        <HeldGamesPreview
+          anchor={held?.anchor ?? null}
+          onClose={() => setHeld(null)}
+          aria-label={heldColumn ? `Games: ${heading(heldColumn.bucket)}` : undefined}
+        >
+          {heldColumn && (
+            <GamesPreview
+              heading={heading(heldColumn.bucket)}
+              games={heldColumn.marked}
+              detail={(game) => (game.logged_date ? dayLabel(game.logged_date) : null)}
+              onOpenGame={(game) => {
+                setHeld(null)
+                onOpenGame(game)
+              }}
+            />
+          )}
+        </HeldGamesPreview>
+      )}
 
       <div className="flex gap-1 sm:gap-2" aria-hidden="true">
         {buckets.map((bucket) => (

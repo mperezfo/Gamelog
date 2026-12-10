@@ -188,8 +188,9 @@ export function Tooltips() {
       const { clientX, clientY } = event.touches[0]
       const touched = document.elementFromPoint(clientX, clientY)
       // Something with a menu opens it on a long press instead, and the
-      // menu's header says what the tooltip would have (see useContextMenu).
-      if (touched?.closest('[data-context-menu]')) return
+      // menu's header says what the tooltip would have (see useContextMenu);
+      // the same for a row whose long press lists its games (see useHold).
+      if (touched?.closest('[data-context-menu], [data-hold]')) return
       const anchor = anchorFor(touched)
       if (!anchor) return
       const started: Press = {
