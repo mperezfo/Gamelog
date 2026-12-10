@@ -14,6 +14,9 @@ interface GamePanelProps {
   /** Undefined means creating a new game. */
   game?: Game
   onClose: () => void
+  /** Opens straight on Identify (see GameForm's `startIdentify`). */
+  identify?: boolean
+  onIdentifyStarted?: () => void
 }
 
 /** How long the slide takes, in ms, kept in one place since the exit timer
@@ -34,7 +37,7 @@ type PendingDiscard = 'close' | 'fullPage'
  * closing sets local state and calls `onClose` itself once the transition
  * has had time to finish, rather than unmounting immediately.
  */
-export function GamePanel({ game, onClose }: GamePanelProps) {
+export function GamePanel({ game, onClose, identify = false, onIdentifyStarted }: GamePanelProps) {
   const [visible, setVisible] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [pendingDiscard, setPendingDiscard] = useState<PendingDiscard | null>(null)
@@ -195,6 +198,8 @@ export function GamePanel({ game, onClose }: GamePanelProps) {
               onCancel={requestClose}
               onDirtyChange={setDirty}
               focusTitle={!game}
+              startIdentify={identify}
+              onIdentifyStarted={onIdentifyStarted}
               actionsTarget={actionsEl}
               actionsNotice={
                 pendingDiscard ? (

@@ -15,6 +15,11 @@ const PARAM = 'modal'
  * titled "New" a suffixed one (see slug.Reserved). */
 const NEW = 'new'
 
+/** Query parameter for the panel to open straight on Identify (see the game
+ * menu), dropped as soon as the panel has done so: a reload should not look
+ * the game up again. */
+const IDENTIFY = 'identify'
+
 /**
  * The game panel's open/closed state, as the `?modal=` query parameter.
  *
@@ -43,11 +48,32 @@ export function useGameModal() {
     game,
     /** Whether the panel is open for a new game. */
     creating,
-    /** Opens the panel to edit an existing game. */
-    openGame: (game: Game) => withParam((next) => next.set(PARAM, game.slug)),
+    /** Opens the panel to edit an existing game, or straight on Identify. */
+    openGame: (game: Game, { identify = false }: { identify?: boolean } = {}) =>
+      withParam((next) => {
+        next.set(PARAM, game.slug)
+        if (identify) next.set(IDENTIFY, '')
+        else next.delete(IDENTIFY)
+      }),
+    /** Whether the panel should open straight on Identify. */
+    identifying: searchParams.has(IDENTIFY),
+    /** The panel has opened on Identify. */
+    identifyStarted: () =>
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          next.delete(IDENTIFY)
+          return next
+        },
+        { replace: true },
+      ),
     /** Opens the panel for a new game. */
     openNew: () => withParam((next) => next.set(PARAM, NEW)),
     /** Closes the panel. */
-    close: () => withParam((next) => next.delete(PARAM)),
+    close: () =>
+      withParam((next) => {
+        next.delete(PARAM)
+        next.delete(IDENTIFY)
+      }),
   }
 }

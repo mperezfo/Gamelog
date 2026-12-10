@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom'
 
 import type { ContextMenuState, ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useGameMenu } from '../hooks/useGameMenu'
+import { useGameModal } from '../hooks/useGameModal'
 import { useGames } from '../hooks/useGames'
+import { useMetadataCapabilities } from '../hooks/useMetadata'
 import { NestedPanels } from '../hooks/useNestedPanel'
 import { copyText } from '../lib/clipboard'
 import { coverFocalStyle } from '../lib/cover'
@@ -14,7 +16,7 @@ import type { Game } from '../types/game'
 import { ContextMenu, MenuAction, MenuItem, MenuSeparator } from './ContextMenu'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
-import { CopyIcon, DownloadIcon, ExpandIcon, ExternalLinkIcon, LinkIcon } from './icons'
+import { CopyIcon, DownloadIcon, ExpandIcon, ExternalLinkIcon, LinkIcon, SearchIcon } from './icons'
 import { PlatformBadge } from './PlatformBadge'
 
 /** A box standing for a game, with its menu: for a card whose button
@@ -88,6 +90,8 @@ function GameContextMenu({
   onLeave?: () => void
 }) {
   const navigate = useNavigate()
+  const modal = useGameModal()
+  const capabilities = useMetadataCapabilities()
   const path = `/games/${game.slug}`
 
   return (
@@ -146,6 +150,19 @@ function GameContextMenu({
           }}
         >
           Open in new tab
+        </MenuItem>
+      )}
+      {/* For a game not linked to IGDB yet, where the server can look it
+          up: its panel, already looking it up. */}
+      {game.igdb_id === null && capabilities.data?.identify && (
+        <MenuItem
+          icon={<SearchIcon />}
+          onSelect={() => {
+            onLeave?.()
+            modal.openGame(game, { identify: true })
+          }}
+        >
+          Identify
         </MenuItem>
       )}
       <MenuSeparator />

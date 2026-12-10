@@ -130,7 +130,14 @@ function LibraryShell({ user, children }: AppShellProps) {
         </main>
       </div>
 
-      {panelOpen && <GamePanel game={modal.game} onClose={modal.close} />}
+      {panelOpen && (
+        <GamePanel
+          game={modal.game}
+          onClose={modal.close}
+          identify={modal.identifying}
+          onIdentifyStarted={modal.identifyStarted}
+        />
+      )}
       {/* Every game's menu, from wherever it was asked for (see useGameMenu). */}
       <GameMenuHost />
     </div>

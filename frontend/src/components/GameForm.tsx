@@ -62,6 +62,10 @@ interface GameFormProps {
   actionsNotice?: ReactNode
   /** Puts the cursor in Title once the form is there, for a new game. */
   focusTitle?: boolean
+  /** Opens on Identify, looking the title up, as the game's menu asks for
+   * a game not linked to IGDB yet. Told once it has. */
+  startIdentify?: boolean
+  onIdentifyStarted?: () => void
 }
 
 /** Same members, regardless of order: good enough for genre/developer/
@@ -87,6 +91,8 @@ export function GameForm({
   actionsTarget,
   actionsNotice,
   focusTitle = false,
+  startIdentify = false,
+  onIdentifyStarted,
 }: GameFormProps) {
   // Ties the Save button to the form when it is drawn in actionsTarget.
   const formId = useId()
@@ -134,8 +140,13 @@ export function GameForm({
   const [platformLink, setPlatformLink] = useState<PlatformLink | null>(null)
   // The title Identify is looking up, or null while its panel is not
   // there. It outlives identifyOpen by the length of the closing animation.
-  const [identifyTitle, setIdentifyTitle] = useState<string | null>(null)
-  const [identifyOpen, setIdentifyOpen] = useState(false)
+  const opensOnIdentify = startIdentify && Boolean(game?.title.trim())
+  const [identifyTitle, setIdentifyTitle] = useState<string | null>(opensOnIdentify ? game!.title.trim() : null)
+  const [identifyOpen, setIdentifyOpen] = useState(opensOnIdentify)
+  // The request is for this one opening, and done with once it has.
+  useEffect(() => {
+    if (startIdentify) onIdentifyStarted?.()
+  }, [startIdentify, onIdentifyStarted])
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   const [initial] = useState(() => ({
