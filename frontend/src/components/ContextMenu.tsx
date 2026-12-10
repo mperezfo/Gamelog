@@ -14,9 +14,13 @@ import type { ContextMenuState } from '../hooks/useContextMenu'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { Popover } from './Popover'
 import { useNestedPanel } from '../hooks/useNestedPanel'
-import { useSheetDrag } from '../lib/protoMenu'
 
-const CloseMenu = createContext<() => void>(() => {})
+/** How long each kind of menu takes to close: the sheet's `gl-sheet-out`
+ * and the popover's fade (see Popover). */
+const SHEET_CLOSE_MS = 180
+const POPOVER_CLOSE_MS = 100
+
+const CloseMenu = createContext<{ close: () => void; closeMs: number }>({ close: () => {}, closeMs: 0 })
 
 interface ContextMenuProps {
   menu: ContextMenuState
@@ -40,7 +44,7 @@ interface ContextMenuProps {
 export function ContextMenu({ menu, label, header, children }: ContextMenuProps) {
   if (menu.source === 'touch') {
     return (
-      <CloseMenu.Provider value={menu.close}>
+      <CloseMenu.Provider value={{ close: menu.close, closeMs: SHEET_CLOSE_MS }}>
         <Sheet menu={menu} label={label} header={header}>
           {children}
         </Sheet>
@@ -48,7 +52,7 @@ export function ContextMenu({ menu, label, header, children }: ContextMenuProps)
     )
   }
   return (
-    <CloseMenu.Provider value={menu.close}>
+    <CloseMenu.Provider value={{ close: menu.close, closeMs: POPOVER_CLOSE_MS }}>
       <AtPointer menu={menu} label={label}>
         {header && <div className="border-b border-line px-3 pt-2.5 pb-2.5">{header}</div>}
         <MenuBody label={label}>{children}</MenuBody>
@@ -60,18 +64,30 @@ export function ContextMenu({ menu, label, header, children }: ContextMenuProps)
 interface MenuItemProps {
   icon?: ReactNode
   onSelect: () => void
+  /** Only once the menu has finished closing: for an entry that leaves the
+   * page, which would otherwise take the menu away halfway down. Not for
+   * one that opens a tab, which a browser only allows straight away. */
+  afterClose?: boolean
   children: ReactNode
 }
 
-export function MenuItem({ icon, onSelect, children }: MenuItemProps) {
-  const close = useContext(CloseMenu)
+export function MenuItem({ icon, onSelect, afterClose = false, children }: MenuItemProps) {
+  const { close, closeMs } = useContext(CloseMenu)
   return (
     <button
       type="button"
       role="menuitem"
       onClick={() => {
-        onSelect()
+        if (!afterClose) {
+          // Before closing, while the menu still counts as part of a
+          // popover it was opened from (see clipboard's copyText).
+          onSelect()
+          close()
+          return
+        }
         close()
+        const wait = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : closeMs
+        setTimeout(onSelect, wait)
       }}
       className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm text-ink transition-colors duration-75 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none sm:py-2"
     >
@@ -188,8 +204,8 @@ interface DragStart {
 
 /**
  * A sheet that rises from the bottom of the screen, within a thumb's
- * reach, over a dimmed page. Dragged down by its handle and its header (or,
- * PROTOTYPE, from anywhere on it), it follows the finger, and closes once
+ * reach, over a dimmed page. Dragged down from anywhere on it, it follows
+ * the finger, and closes once
  * let go far enough down or flicked; short of that, it springs back. A
  * drag that starts on an entry does not also choose it.
  *
@@ -209,7 +225,6 @@ function Sheet({
 }) {
   const [closing, closed] = useClosing(menu.open)
   const panelRef = useModalPanel(menu)
-  const anywhere = useSheetDrag() === 'anywhere'
   const [drag, setDrag] = useState<number | null>(null)
   const [start, setStart] = useState<DragStart | null>(null)
   const draggedRef = useRef(false)
@@ -278,7 +293,7 @@ function Sheet({
       <div
         ref={panelRef}
         tabIndex={-1}
-        {...(anywhere ? dragHandlers : undefined)}
+        {...dragHandlers}
         onClickCapture={(event) => {
           if (!draggedRef.current) return
           draggedRef.current = false
@@ -290,21 +305,18 @@ function Sheet({
           setDrag(null)
           closed()
         }}
-        className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-surface pb-[max(env(safe-area-inset-bottom),0.5rem)] shadow-dialog outline-none sm:mx-auto sm:w-96 ${
-          anywhere ? 'touch-none' : ''
-        } ${
+        className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain touch-none rounded-t-2xl bg-surface pb-[max(env(safe-area-inset-bottom),0.5rem)] shadow-dialog outline-none sm:mx-auto sm:w-96 ${
           closing
-            ? 'animate-[gl-sheet-out_180ms_ease-in_forwards]'
+            ? // SHEET_CLOSE_MS
+              'animate-[gl-sheet-out_180ms_ease-in_forwards]'
             : `animate-[gl-sheet-in_240ms_cubic-bezier(0.2,0.8,0.2,1)] ${start?.dragging ? '' : 'transition-[translate] duration-200 ease-out'}`
         }`}
         style={drag ? { translate: `0 ${drag}px` } : undefined}
       >
-        <div {...(anywhere ? undefined : dragHandlers)} className="touch-none">
-          <div aria-hidden="true" className="flex h-6 items-center justify-center">
-            <div className="h-1 w-9 rounded-full bg-line-strong" />
-          </div>
-          {header && <div className="border-b border-line px-3 pt-0.5 pb-2.5">{header}</div>}
+        <div aria-hidden="true" className="flex h-6 items-center justify-center">
+          <div className="h-1 w-9 rounded-full bg-line-strong" />
         </div>
+        {header && <div className="border-b border-line px-3 pt-0.5 pb-2.5">{header}</div>}
         <MenuBody label={label}>{children}</MenuBody>
       </div>
     </div>,

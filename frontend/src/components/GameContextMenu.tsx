@@ -60,7 +60,7 @@ export function GameContextMenu({ game, menu }: { game: Game; menu: ContextMenuS
         </div>
       }
     >
-      <MenuItem icon={<ExpandIcon />} onSelect={() => navigate(path)}>
+      <MenuItem icon={<ExpandIcon />} onSelect={() => navigate(path)} afterClose>
         Open full page
       </MenuItem>
       <MenuItem icon={<CopyIcon />} onSelect={() => void copyText(game.title)}>

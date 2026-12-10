@@ -1,34 +1,23 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject, type TouchEvent } from 'react'
 
 import { LONG_PRESS_MS, PRESS_SLOP, swallowNextClick } from '../lib/longPress'
-import { holdHint, type HoldHint } from '../lib/protoMenu'
 
 /** How long a finger rests on something before it starts to change, as a
  * hint that holding it opens something: long enough that a plain tap ends
  * before it, so that only a press that is turning into a long one shows it.
- * The change then lasts until the menu opens. */
+ * The change then lasts until the menu opens, and stays until it closes. */
 const HINT_DELAY_MS = 150
 
-/** Where each kind of hint ends up (PROTOTYPE: one stays). Played with the
+/** Where the hint ends up: the element sinks in a little. Played with the
  * Web Animations API rather than a CSS transition, which the element's own
  * `transition-*` utilities would override, and from wherever the element
- * stands, so that it can play back the same way when the finger lets go. */
-function hintKeyframes(hint: HoldHint, element: HTMLElement): Keyframe[] | null {
-  switch (hint) {
-    case 'shrink':
-      return [{ scale: '0.96' }]
-    case 'lift':
-      return [{ scale: '1.03', boxShadow: '0 12px 28px rgb(0 0 0 / 0.35)' }]
-    case 'dim':
-      return [{ filter: 'brightness(0.7)' }]
-    case 'glow': {
-      const accent = getComputedStyle(element).getPropertyValue('--color-accent').trim() || 'currentColor'
-      return [{ boxShadow: `0 0 0 3px ${accent}` }]
-    }
-    case 'none':
-      return null
-  }
-}
+ * stands, so that it can play back the same way afterwards. */
+const HINT_KEYFRAMES: Keyframe[] = [{ scale: '0.96' }]
+
+/** How long after a touch ends a `contextmenu` still belongs to it: Android
+ * can send one for a long press after the touch is over, which is not a
+ * right-click. */
+const TOUCH_MENU_GRACE_MS = 1000
 
 interface Press {
   x: number
@@ -36,7 +25,6 @@ interface Press {
   long: boolean
   hint: ReturnType<typeof setTimeout>
   timer: ReturnType<typeof setTimeout>
-  animation?: Animation
 }
 
 export interface ContextMenuState<T extends HTMLElement = HTMLElement> {
@@ -57,8 +45,9 @@ export interface ContextMenuState<T extends HTMLElement = HTMLElement> {
  * place of the browser's. Spread `triggerProps` on the element and hand
  * `menu` to a ContextMenu.
  *
- * On a touch screen the element changes a little while it is held, so that
- * a press about to open something feels different from a tap, and the phone
+ * On a touch screen the element sinks in a little while it is held, so that
+ * a press about to open something feels different from a tap, and stays so
+ * under the menu until it closes; the phone
  * gives a short buzz as the menu opens, where the browser lets it. The click
  * a long press would end in is swallowed, so it never also presses the
  * element; and a tap on the element while its menu is open only closes it.
@@ -79,24 +68,14 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
   const [source, setSource] = useState<'touch' | 'mouse'>('mouse')
   const [point, setPoint] = useState({ x: 0, y: 0 })
   const pressRef = useRef<Press | null>(null)
+  const hintRef = useRef<Animation | null>(null)
+  const lastTouchRef = useRef(-Infinity)
 
-  function endPress() {
-    const press = pressRef.current
-    if (!press) return
-    clearTimeout(press.hint)
-    clearTimeout(press.timer)
-    settle(press)
-    pressRef.current = null
-  }
-
-  useEffect(() => endPress, [])
-
-  function startHint(press: Press) {
+  function startHint() {
     const element = anchorRef.current
     if (!element || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const keyframes = hintKeyframes(holdHint(), element)
-    if (!keyframes) return
-    press.animation = element.animate(keyframes, {
+    settleHint()
+    hintRef.current = element.animate(HINT_KEYFRAMES, {
       duration: LONG_PRESS_MS - HINT_DELAY_MS,
       easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
       fill: 'forwards',
@@ -104,14 +83,40 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
   }
 
   /** Plays the hint back, quicker than it came, and then drops it. */
-  function settle(press: Press) {
-    const animation = press.animation
+  function settleHint() {
+    const animation = hintRef.current
     if (!animation) return
-    press.animation = undefined
+    hintRef.current = null
     animation.playbackRate = -2
     animation.onfinish = () => animation.cancel()
     animation.play()
   }
+
+  /** Ends a press. One that opened the menu leaves the element sunk in
+   * under it until the menu closes; any other lets it back up at once. */
+  function endPress() {
+    const press = pressRef.current
+    if (!press) return
+    clearTimeout(press.hint)
+    clearTimeout(press.timer)
+    if (!press.long) settleHint()
+    pressRef.current = null
+  }
+
+  useEffect(
+    () => () => {
+      endPress()
+      hintRef.current?.cancel()
+    },
+    [],
+  )
+
+  // Back up once the menu has closed, rather than as it opens: nothing
+  // moves under the sheet while it rises, and the element it is about stays
+  // marked meanwhile.
+  useEffect(() => {
+    if (!open) settleHint()
+  }, [open])
 
   function show(from: 'touch' | 'mouse', x: number, y: number) {
     setSource(from)
@@ -123,7 +128,6 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
     if (press.long) return
     press.long = true
     clearTimeout(press.hint)
-    settle(press)
     show('touch', press.x, press.y)
     try {
       navigator.vibrate?.(10)
@@ -146,6 +150,7 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
         openFromPress(press)
         return
       }
+      if (performance.now() - lastTouchRef.current < TOUCH_MENU_GRACE_MS) return
       // The keyboard's menu key has no pointer to open at: under the
       // element's corner instead.
       if (event.clientX === 0 && event.clientY === 0 && anchorRef.current) {
@@ -169,7 +174,7 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
         x,
         y,
         long: false,
-        hint: setTimeout(() => startHint(press), HINT_DELAY_MS),
+        hint: setTimeout(startHint, HINT_DELAY_MS),
         timer: setTimeout(() => openFromPress(press), LONG_PRESS_MS),
       }
       pressRef.current = press
@@ -183,6 +188,7 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
       }
     },
     onTouchEnd(event: TouchEvent<T>) {
+      lastTouchRef.current = performance.now()
       const press = pressRef.current
       if (press?.long) {
         if (event.cancelable) event.preventDefault()
@@ -191,6 +197,7 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
       endPress()
     },
     onTouchCancel() {
+      lastTouchRef.current = performance.now()
       endPress()
     },
   }
