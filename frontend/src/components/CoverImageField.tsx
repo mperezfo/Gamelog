@@ -14,6 +14,7 @@ import { errorMessage } from '../api/client'
 import { coverFitStyle, cropSize } from '../lib/cover'
 import { SOURCE_NAMES } from '../lib/imageSources'
 import { useContextMenu } from '../hooks/useContextMenu'
+import { useHistoryLayer } from '../hooks/useHistoryLayer'
 import { isInstalled } from '../lib/display'
 import { downloadFile } from '../lib/download'
 import { Button } from './Button'
@@ -159,7 +160,9 @@ export function CoverImageField({
   const dragCounter = useRef(0)
 
   const [cropping, setCropping] = useState(false)
-  const [searching, setSearching] = useState(false)
+  // A step in history of its own, so that Back closes the search alone
+  // rather than the panel or page under it.
+  const search = useHistoryLayer()
   // An image picked in the search, shown from the thumbnail the browser
   // already has while a copy is imported, so that a pick takes effect at
   // once rather than after the download. Blurred, as it is a stand-in: a
@@ -261,7 +264,7 @@ export function CoverImageField({
   }
 
   async function handlePick(image: GameImage) {
-    setSearching(false)
+    search.hide()
     setPreview({ thumb: image.thumb_url, stored: null })
     setShowOverlay(false)
     onBusyChange?.(true)
@@ -414,7 +417,7 @@ export function CoverImageField({
         disabled={busy || !canSearch}
         onClick={() => {
           setError(null)
-          setSearching(true)
+          search.show()
         }}
       >
         <SearchIcon />
@@ -663,13 +666,14 @@ export function CoverImageField({
       {/* Outside the cover box: the dialog is drawn elsewhere, but its
           events still bubble through here, and a click in it would toggle
           the box's overlay. */}
-      {searching && imageSearch && (
+      {imageSearch && (
         <ImageSearch
+          open={search.open}
           title={imageSearch.title}
           igdbId={imageSearch.igdbId}
           sources={imageSearch.sources}
           onPick={(image) => void handlePick(image)}
-          onClose={() => setSearching(false)}
+          onClose={search.hide}
         />
       )}
 
