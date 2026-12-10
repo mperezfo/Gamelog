@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type PointerEvent,
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -52,12 +53,15 @@ export function ContextMenu({ menu, label, header, children }: ContextMenuProps)
 }
 
 interface MenuItemProps {
+  /** A small glyph before the label. */
   icon?: ReactNode
+  /** A picture before the label instead, at its own size (a cover, say). */
+  media?: ReactNode
   onSelect: () => void
   children: ReactNode
 }
 
-export function MenuItem({ icon, onSelect, children }: MenuItemProps) {
+export function MenuItem({ icon, media, onSelect, children }: MenuItemProps) {
   const close = useContext(CloseMenu)
   return (
     <button
@@ -70,6 +74,7 @@ export function MenuItem({ icon, onSelect, children }: MenuItemProps) {
       className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm text-ink transition-colors duration-75 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none sm:py-2"
     >
       {icon && <span className="flex size-4 shrink-0 items-center justify-center text-ink-muted">{icon}</span>}
+      {media}
       <span className="min-w-0 flex-1">{children}</span>
     </button>
   )
@@ -167,12 +172,45 @@ function useModalPanel(menu: ContextMenuState) {
   return panelRef
 }
 
+/** How far down the sheet's handle has to be dragged to close it, or how
+ * fast, in pixels per millisecond, for a flick. */
+const DISMISS_PX = 80
+const FLICK_SPEED = 0.5
+
 /** A sheet that rises from the bottom of the screen, within a thumb's
- * reach, over a dimmed page. */
+ * reach, over a dimmed page. Dragging its handle down closes it; let go
+ * before it has gone far enough, it springs back. */
 function Sheet({ menu, children }: { menu: ContextMenuState; children: ReactNode }) {
   const [closing, closed] = useClosing(menu.open)
   const panelRef = useModalPanel(menu)
+  const [drag, setDrag] = useState<number | null>(null)
+  const [dragStart, setDragStart] = useState<{ y: number; time: number } | null>(null)
   if (!menu.open && !closing) return null
+
+  function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setDragStart({ y: event.clientY, time: performance.now() })
+    setDrag(0)
+  }
+
+  function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
+    if (!dragStart) return
+    setDrag(Math.max(0, event.clientY - dragStart.y))
+  }
+
+  function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
+    const start = dragStart
+    if (!start) return
+    setDragStart(null)
+    const distance = Math.max(0, event.clientY - start.y)
+    const speed = distance / Math.max(1, performance.now() - start.time)
+    if (distance > DISMISS_PX || (distance > 10 && speed > FLICK_SPEED)) {
+      // It goes on down from where it was let go (see gl-sheet-out).
+      menu.close()
+    } else {
+      setDrag(null)
+    }
+  }
 
   return createPortal(
     <div className="fixed inset-0 z-[70]" inert={closing}>
@@ -187,15 +225,30 @@ function Sheet({ menu, children }: { menu: ContextMenuState; children: ReactNode
         ref={panelRef}
         tabIndex={-1}
         onAnimationEnd={(event) => {
-          if (event.animationName === 'gl-sheet-out') closed()
+          if (event.animationName !== 'gl-sheet-out') return
+          setDrag(null)
+          closed()
         }}
-        className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-surface pb-[max(env(safe-area-inset-bottom),0.5rem)] shadow-dialog outline-none sm:inset-x-auto sm:left-1/2 sm:w-96 sm:-translate-x-1/2 ${
+        className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-surface pb-[max(env(safe-area-inset-bottom),0.5rem)] shadow-dialog outline-none sm:mx-auto sm:w-96 ${
           closing
             ? 'animate-[gl-sheet-out_180ms_ease-in_forwards]'
-            : 'animate-[gl-sheet-in_240ms_cubic-bezier(0.2,0.8,0.2,1)]'
+            : `animate-[gl-sheet-in_240ms_cubic-bezier(0.2,0.8,0.2,1)] ${dragStart ? '' : 'transition-[translate] duration-200 ease-out'}`
         }`}
+        style={drag ? { translate: `0 ${drag}px` } : undefined}
       >
-        <div aria-hidden="true" className="mx-auto mt-2 mb-1 h-1 w-9 rounded-full bg-line-strong" />
+        <div
+          aria-hidden="true"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={() => {
+            setDragStart(null)
+            setDrag(null)
+          }}
+          className="flex h-6 w-full cursor-grab touch-none items-center justify-center active:cursor-grabbing"
+        >
+          <div className="h-1 w-9 rounded-full bg-line-strong" />
+        </div>
         {children}
       </div>
     </div>,

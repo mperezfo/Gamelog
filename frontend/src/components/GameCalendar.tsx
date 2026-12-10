@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
 
+import { useContextMenu } from '../hooks/useContextMenu'
+import { useGameMenu } from '../hooks/useGameMenu'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { usePreference } from '../hooks/useSession'
 import { monthGrid, monthLabel, monthNames, weekdayLabels } from '../lib/calendar'
@@ -8,10 +10,12 @@ import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming
 import type { CalendarView } from '../types/auth'
 import type { Game } from '../types/game'
 import { Button } from './Button'
+import { ContextMenu, MenuItem } from './ContextMenu'
 import { Dropdown } from './Dropdown'
 import { ChevronDownIcon, ChevronUpIcon } from './icons'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
+import { GameContextMenu } from './GameContextMenu'
 import { LookupIcon } from './LookupIcon'
 import { PlatformBadge } from './PlatformBadge'
 import { Popover } from './Popover'
@@ -74,7 +78,8 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
   // cover alone, and a day of several opens a list of them in full.
   const isPhone = !useMediaQuery('(min-width: 640px)')
   const [openDay, setOpenDay] = useState<string | null>(null)
-  const dayAnchorRef = useRef<HTMLButtonElement>(null)
+  const [dayAnchor, setDayAnchor] = useState<HTMLElement | null>(null)
+  const dayAnchorRef = useMemo(() => ({ current: dayAnchor }), [dayAnchor])
 
   function commitYearDraft() {
     if (!isValidYear(yearDraft)) {
@@ -112,56 +117,6 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
   function openGame(game: Game) {
     setOpenDay(null)
     onSelectGame(game)
-  }
-
-  /** A phone's day: its first game's cover, with a count of the rest and a
-   * strip of its platform's colour. The cover alone is the button, so that a
-   * press lights up the game rather than the whole day. */
-  function coverDay(cell: (typeof cells)[number], dayGames: Game[]) {
-    const first = dayGames[0]
-    const open = openDay === cell.key
-    const tint = first?.platform?.color ? ({ '--tint': first.platform.color } as CSSProperties) : undefined
-    return (
-      <div
-        key={cell.key}
-        className={[
-          'flex h-[76px] flex-col gap-0.5 p-1 transition-colors duration-75',
-          open ? 'bg-hover' : 'bg-surface',
-          cell.inMonth ? '' : 'opacity-40',
-        ].join(' ')}
-      >
-        <span className={cell.isToday ? 'inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] text-accent-ink' : 'text-[11px] text-ink-faint'}>
-          {cell.date.getDate()}
-        </span>
-        {first && (
-          <button
-            ref={open ? dayAnchorRef : undefined}
-            type="button"
-            // A long press shows the titles, and keeps the browser's own menu
-            // for the picture away (see Tooltips).
-            data-tooltip={dayGames.map((game) => game.title).join(', ')}
-            onPointerEnter={() => preloadImage(first.cover_image_url)}
-            onClick={() => (dayGames.length === 1 ? openGame(first) : setOpenDay(open ? null : cell.key))}
-            // White, for the press's ripple to read over the picture.
-            className={`relative flex min-h-0 w-full flex-1 rounded-[3px] text-white ${isUnreleased(first) ? UNRELEASED_RING : ''}`}
-          >
-            <CoverImage
-              url={first.cover_image_url}
-              size="sm"
-              className="size-full rounded-[3px] bg-black/10 text-ink-faint"
-              imageClassName={isUnreleased(first) ? UNRELEASED_IMAGE : ''}
-              iconClassName="size-3"
-            />
-            {dayGames.length > 1 && (
-              <span className="absolute top-0.5 right-0.5 rounded-[3px] bg-black/70 px-0.5 text-[10px] leading-3 font-medium">
-                +{dayGames.length - 1}
-              </span>
-            )}
-            {tint && <span className="tint-solid absolute inset-x-0 bottom-0 h-[3px] rounded-b-[3px]" style={tint} />}
-          </button>
-        )}
-      </div>
-    )
   }
 
   return (
@@ -316,7 +271,21 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
             phone, a day is its first game's cover (see coverDay). */}
         {cells.map((cell) => {
           const dayGames = byDay.get(cell.key) ?? []
-          if (isPhone) return coverDay(cell, dayGames)
+          if (isPhone) {
+            return (
+              <CoverDay
+                key={cell.key}
+                cell={cell}
+                dayGames={dayGames}
+                open={openDay === cell.key}
+                onToggle={(anchor) => {
+                  setDayAnchor(anchor)
+                  setOpenDay(openDay === cell.key ? null : cell.key)
+                }}
+                onOpenGame={openGame}
+              />
+            )
+          }
           const single = dayGames.length === 1
           return (
             <div
@@ -329,34 +298,9 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
               <span className={cell.isToday ? 'inline-flex size-4 items-center justify-center rounded-full bg-accent text-[11px] text-accent-ink' : 'text-[11px] text-ink-faint'}>
                 {cell.date.getDate()}
               </span>
-              {dayGames.slice(0, MAX_PER_DAY).map((game) => {
-                const unreleased = isUnreleased(game)
-                return (
-                  <button
-                    key={game.id}
-                    type="button"
-                    onClick={() => onSelectGame(game)}
-                    onPointerEnter={() => preloadImage(game.cover_image_url)}
-                    data-tooltip={game.title}
-                    className={`flex w-full items-center truncate overflow-hidden rounded-[3px] text-left font-medium transition-colors duration-75 hover:brightness-95 ${
-                      single ? 'min-h-0 flex-1 flex-col text-center' : 'gap-1 py-px pr-1 pl-0.5 text-[11px] leading-[14px]'
-                    } ${game.platform?.color ? 'tint' : 'bg-sunken text-ink hover:bg-hover'} ${unreleased ? UNRELEASED_RING : ''}`}
-                    style={game.platform?.color ? ({ '--tint': game.platform.color } as CSSProperties) : undefined}
-                  >
-                    <CoverImage
-                      url={game.cover_image_url}
-                      size="sm"
-                      className={single ? 'w-full grow basis-0 bg-black/10' : 'size-3.5 rounded-[2px] bg-black/10'}
-                      imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
-                      iconClassName={single ? 'size-3.5' : 'size-2.5'}
-                      overlay={single}
-                    />
-                    <span className={single ? 'w-full truncate px-1.5 py-0.5 text-[11px]' : 'truncate'}>
-                      <Emoji value={game.title} />
-                    </span>
-                  </button>
-                )
-              })}
+              {dayGames.slice(0, MAX_PER_DAY).map((game) => (
+                <CalendarGame key={game.id} game={game} single={single} onSelect={() => onSelectGame(game)} />
+              ))}
               {dayGames.length > MAX_PER_DAY && (
                 <span className="px-1 text-[10px] leading-3 text-ink-faint">
                   +{dayGames.length - MAX_PER_DAY} more
@@ -374,38 +318,172 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
         aria-label="Games of the day"
         className="flex w-64 flex-col gap-1 p-1.5"
       >
-        {openGames.map((game) => {
-          const unreleased = isUnreleased(game)
-          return (
-            <button
-              key={game.id}
-              type="button"
-              onClick={() => openGame(game)}
-              onPointerEnter={() => preloadImage(game.cover_image_url)}
-              className={`flex w-full items-center gap-2 rounded-control py-1 pr-2 pl-1 text-left transition-colors duration-75 hover:bg-hover ${unreleased ? UNRELEASED_RING : ''}`}
-            >
-              <CoverImage
-                url={game.cover_image_url}
-                size="sm"
-                className="size-9 rounded-[3px] bg-well"
-                imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
-                iconClassName="size-3.5"
-              />
-              <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-                <span className="max-w-full truncate text-[13px] text-ink"><Emoji value={game.title} /></span>
-                <span className="flex max-w-full items-center gap-1.5 text-xs text-ink-faint">
-                  <PlatformBadge platform={game.platform} className="py-0 text-[10px]" />
-                  {genreIcons(game).map((genre) => (
-                    <span key={genre.id} data-tooltip={genre.name}>
-                      <LookupIcon value={genre.icon!} color={genre.color} />
-                    </span>
-                  ))}
-                </span>
-              </span>
-            </button>
-          )
-        })}
+        {openGames.map((game) => (
+          <DayRow key={game.id} game={game} onSelect={() => openGame(game)} />
+        ))}
       </Popover>
     </div>
+  )
+}
+
+type Cell = ReturnType<typeof monthGrid>[number]
+
+/** A phone's day: its first game's cover, with a count of the rest and a
+ * strip of its platform's colour. The cover alone is the button, so that a
+ * press lights up the game rather than the whole day. Held, it opens the
+ * game's menu, or for a day of several a sheet of them all, each in full. */
+function CoverDay({
+  cell,
+  dayGames,
+  open,
+  onToggle,
+  onOpenGame,
+}: {
+  cell: Cell
+  dayGames: Game[]
+  open: boolean
+  onToggle: (anchor: HTMLElement) => void
+  onOpenGame: (game: Game) => void
+}) {
+  const { triggerProps, menu } = useContextMenu<HTMLButtonElement>()
+  const first = dayGames[0]
+  const tint = first?.platform?.color ? ({ '--tint': first.platform.color } as CSSProperties) : undefined
+  const day = cell.date.toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })
+  return (
+    <div
+      className={[
+        'flex h-[76px] flex-col gap-0.5 p-1 transition-colors duration-75',
+        open ? 'bg-hover' : 'bg-surface',
+        cell.inMonth ? '' : 'opacity-40',
+      ].join(' ')}
+    >
+      <span className={cell.isToday ? 'inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] text-accent-ink' : 'text-[11px] text-ink-faint'}>
+        {cell.date.getDate()}
+      </span>
+      {first && (
+        <button
+          {...triggerProps}
+          type="button"
+          onPointerEnter={() => preloadImage(first.cover_image_url)}
+          onClick={(event) => (dayGames.length === 1 ? onOpenGame(first) : onToggle(event.currentTarget))}
+          // White, for the press's ripple to read over the picture.
+          className={`relative flex min-h-0 w-full flex-1 rounded-[3px] text-white ${isUnreleased(first) ? UNRELEASED_RING : ''}`}
+        >
+          <CoverImage
+            url={first.cover_image_url}
+            size="sm"
+            className="size-full rounded-[3px] bg-black/10 text-ink-faint"
+            imageClassName={isUnreleased(first) ? UNRELEASED_IMAGE : ''}
+            iconClassName="size-3"
+          />
+          {dayGames.length > 1 && (
+            <span className="absolute top-0.5 right-0.5 rounded-[3px] bg-black/70 px-0.5 text-[10px] leading-3 font-medium">
+              +{dayGames.length - 1}
+            </span>
+          )}
+          {tint && <span className="tint-solid absolute inset-x-0 bottom-0 h-[3px] rounded-b-[3px]" style={tint} />}
+        </button>
+      )}
+      {dayGames.length === 1 && <GameContextMenu game={first} menu={menu} />}
+      {dayGames.length > 1 && (
+        <ContextMenu menu={menu} label={`Games of ${day}`} header={<span className="text-sm font-medium text-ink">{day}</span>}>
+          {dayGames.map((game) => (
+            <MenuItem
+              key={game.id}
+              media={
+                <CoverImage
+                  url={game.cover_image_url}
+                  size="sm"
+                  className={`size-9 shrink-0 rounded-[3px] bg-well ${isUnreleased(game) ? UNRELEASED_RING : ''}`}
+                  imageClassName={isUnreleased(game) ? UNRELEASED_IMAGE : ''}
+                  iconClassName="size-3.5"
+                />
+              }
+              onSelect={() => onOpenGame(game)}
+            >
+              <GameLines game={game} />
+            </MenuItem>
+          ))}
+        </ContextMenu>
+      )}
+    </div>
+  )
+}
+
+/** A game's title, with its platform and its genres' icons under it. */
+function GameLines({ game }: { game: Game }) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+      <span className="max-w-full truncate text-[13px] text-ink"><Emoji value={game.title} /></span>
+      <span className="flex max-w-full items-center gap-1.5 text-xs text-ink-faint">
+        <PlatformBadge platform={game.platform} className="py-0 text-[10px]" />
+        {genreIcons(game).map((genre) => (
+          <span key={genre.id} data-tooltip={genre.name}>
+            <LookupIcon value={genre.icon!} color={genre.color} />
+          </span>
+        ))}
+      </span>
+    </span>
+  )
+}
+
+/** A game in a wider screen's day: a row of its title, or its cover and
+ * title where it is the day's only one. */
+function CalendarGame({ game, single, onSelect }: { game: Game; single: boolean; onSelect: () => void }) {
+  const { triggerProps, gameMenu } = useGameMenu(game)
+  const unreleased = isUnreleased(game)
+  return (
+    <>
+      <button
+        {...triggerProps}
+        type="button"
+        onClick={onSelect}
+        onPointerEnter={() => preloadImage(game.cover_image_url)}
+        data-tooltip={game.title}
+        className={`flex w-full items-center truncate overflow-hidden rounded-[3px] text-left font-medium transition-colors duration-75 hover:brightness-95 ${
+          single ? 'min-h-0 flex-1 flex-col text-center' : 'gap-1 py-px pr-1 pl-0.5 text-[11px] leading-[14px]'
+        } ${game.platform?.color ? 'tint' : 'bg-sunken text-ink hover:bg-hover'} ${unreleased ? UNRELEASED_RING : ''}`}
+        style={game.platform?.color ? ({ '--tint': game.platform.color } as CSSProperties) : undefined}
+      >
+        <CoverImage
+          url={game.cover_image_url}
+          size="sm"
+          className={single ? 'w-full grow basis-0 bg-black/10' : 'size-3.5 rounded-[2px] bg-black/10'}
+          imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
+          iconClassName={single ? 'size-3.5' : 'size-2.5'}
+          overlay={single}
+        />
+        <span className={single ? 'w-full truncate px-1.5 py-0.5 text-[11px]' : 'truncate'}>
+          <Emoji value={game.title} />
+        </span>
+      </button>
+      {gameMenu}
+    </>
+  )
+}
+
+/** A game in the list a phone's day of several opens. */
+function DayRow({ game, onSelect }: { game: Game; onSelect: () => void }) {
+  const { triggerProps, gameMenu } = useGameMenu(game)
+  return (
+    <>
+      <button
+        {...triggerProps}
+        type="button"
+        onClick={onSelect}
+        onPointerEnter={() => preloadImage(game.cover_image_url)}
+        className={`flex w-full items-center gap-2 rounded-control py-1 pr-2 pl-1 text-left transition-colors duration-75 hover:bg-hover ${isUnreleased(game) ? UNRELEASED_RING : ''}`}
+      >
+        <CoverImage
+          url={game.cover_image_url}
+          size="sm"
+          className="size-9 rounded-[3px] bg-well"
+          imageClassName={isUnreleased(game) ? UNRELEASED_IMAGE : ''}
+          iconClassName="size-3.5"
+        />
+        <GameLines game={game} />
+      </button>
+      {gameMenu}
+    </>
   )
 }

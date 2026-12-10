@@ -1,4 +1,4 @@
-import { useContextMenu } from '../hooks/useContextMenu'
+import { useGameMenu } from '../hooks/useGameMenu'
 import { coverFocalStyle, preloadImage } from '../lib/cover'
 import { formatScore } from '../lib/format'
 import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
@@ -6,7 +6,6 @@ import type { Game } from '../types/game'
 import { CoverImage } from './CoverImage'
 import { StarIcon } from './icons'
 import { Emoji } from './Emoji'
-import { GameContextMenu } from './GameContextMenu'
 
 interface GameCoverCardProps {
   game: Game
@@ -23,7 +22,7 @@ interface GameCoverCardProps {
  * wider) the Games page's grid view. */
 export function GameCoverCard({ game, onClick, caption, className = 'w-32 shrink-0' }: GameCoverCardProps) {
   const unreleased = isUnreleased(game)
-  const { triggerProps, menu } = useContextMenu<HTMLButtonElement>()
+  const { triggerProps, gameMenu } = useGameMenu(game)
   return (
     <>
       <button
@@ -57,7 +56,7 @@ export function GameCoverCard({ game, onClick, caption, className = 'w-32 shrink
           </span>
         </div>
       </button>
-      <GameContextMenu game={game} menu={menu} />
+      {gameMenu}
     </>
   )
 }

@@ -16,14 +16,19 @@ function swallow(event: MouseEvent) {
 
 function stopSwallowing() {
   window.removeEventListener('click', swallow, true)
+  window.removeEventListener('pointerdown', stopSwallowing, true)
   clearTimeout(swallowTimer)
 }
 
 /** Keeps the click a browser may send as a long press's finger lifts from
  * pressing what was held as well. Cancelling the `touchend` is what keeps
- * most from sending one; this is for a browser that sends it anyway. */
+ * most from sending one; this is for a browser that sends it anyway. Such a
+ * click comes with no press of its own, so the next press ends the wait:
+ * a quick tap on the menu the long press opened is a click of its own and
+ * goes through. */
 export function swallowNextClick() {
   window.addEventListener('click', swallow, true)
+  window.addEventListener('pointerdown', stopSwallowing, true)
   // In case no click comes, so that the next real one is not lost.
   clearTimeout(swallowTimer)
   swallowTimer = setTimeout(stopSwallowing, 600)

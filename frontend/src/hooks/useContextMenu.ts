@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type RefObject, type TouchEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject, type TouchEvent } from 'react'
 
 import { LONG_PRESS_MS, PRESS_SLOP, swallowNextClick } from '../lib/longPress'
 
@@ -39,8 +39,18 @@ export interface ContextMenuState<T extends HTMLElement = HTMLElement> {
  * a long press would end in is swallowed, so it never also presses the
  * element; and a tap on the element while its menu is open only closes it.
  */
-export function useContextMenu<T extends HTMLElement = HTMLElement>() {
+export function useContextMenu<T extends HTMLElement = HTMLElement>(
+  /** Another ref for the element, for one that needs it too. */
+  ref?: (node: T | null) => void,
+) {
   const anchorRef = useRef<T>(null)
+  const setAnchor = useCallback(
+    (node: T | null) => {
+      anchorRef.current = node
+      ref?.(node)
+    },
+    [ref],
+  )
   const [open, setOpen] = useState(false)
   const [source, setSource] = useState<'touch' | 'mouse'>('mouse')
   const [point, setPoint] = useState({ x: 0, y: 0 })
@@ -77,7 +87,7 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>() {
   }
 
   const triggerProps = {
-    ref: anchorRef,
+    ref: setAnchor,
     'data-context-menu': '',
     'aria-haspopup': 'menu' as const,
     'aria-expanded': open,

@@ -1,6 +1,7 @@
+import type { HTMLAttributes } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import type { ContextMenuState } from '../hooks/useContextMenu'
+import { useContextMenu, type ContextMenuState } from '../hooks/useContextMenu'
 import { copyText } from '../lib/clipboard'
 import { coverFocalStyle } from '../lib/cover'
 import { isInstalled } from '../lib/display'
@@ -10,6 +11,26 @@ import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
 import { CopyIcon, ExpandIcon, ExternalLinkIcon, LinkIcon } from './icons'
 import { PlatformBadge } from './PlatformBadge'
+
+/** A box standing for a game, with its menu: for a card whose button
+ * covers it rather than holds it (see UpcomingRelease), so that holding
+ * the cover or the title opens the menu as well. */
+export function GameMenuArea({
+  game,
+  ref,
+  children,
+  ...props
+}: { game: Game; ref?: (node: HTMLDivElement | null) => void } & HTMLAttributes<HTMLDivElement>) {
+  const { triggerProps, menu } = useContextMenu<HTMLDivElement>(ref)
+  return (
+    <>
+      <div {...props} {...triggerProps}>
+        {children}
+      </div>
+      <GameContextMenu game={game} menu={menu} />
+    </>
+  )
+}
 
 /** What can be done with a game from wherever it shows, held on a touch
  * screen or right-clicked (see useContextMenu). */

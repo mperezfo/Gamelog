@@ -1,10 +1,9 @@
-import { useContextMenu } from '../hooks/useContextMenu'
+import { useGameMenu } from '../hooks/useGameMenu'
 import { coverFocalStyle, preloadImage } from '../lib/cover'
 import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
 import type { Game } from '../types/game'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
-import { GameContextMenu } from './GameContextMenu'
 import { LookupIcon } from './LookupIcon'
 
 interface GameCardProps {
@@ -32,8 +31,7 @@ export function GameCard({ game, onClick, compact = false }: GameCardProps) {
   // The panel this opens shows the full-size cover: start on it as soon as
   // the pointer (or a finger) reaches the card rather than on the click.
   const preload = () => preloadImage(game.cover_image_url)
-  const { triggerProps, menu } = useContextMenu<HTMLButtonElement>()
-  const gameMenu = <GameContextMenu game={game} menu={menu} />
+  const { triggerProps, gameMenu } = useGameMenu(game)
 
   if (compact) {
     return (
