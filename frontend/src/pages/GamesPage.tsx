@@ -509,6 +509,7 @@ export function GamesPage() {
             type="button"
             onClick={() => setFilter('view', 'table')}
             aria-label="Table view"
+            data-tooltip="Table"
             aria-pressed={view === 'table'}
             data-selected={view === 'table'}
             data-no-tap
@@ -523,6 +524,7 @@ export function GamesPage() {
             type="button"
             onClick={() => setFilter('view', 'grid')}
             aria-label="Grid view"
+            data-tooltip="Grid"
             aria-pressed={view === 'grid'}
             data-selected={view === 'grid'}
             data-no-tap
