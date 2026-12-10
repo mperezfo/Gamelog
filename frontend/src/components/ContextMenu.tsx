@@ -85,18 +85,24 @@ interface MenuItemProps {
   /** For an entry that leaves the page: the menu still plays its way out
    * (see ghost). */
   leavesPage?: boolean
+  /** For one that deletes something, in the danger colour. */
+  danger?: boolean
   children: ReactNode
 }
 
-export function MenuItem({ icon, onSelect, leavesPage = false, children }: MenuItemProps) {
+export function MenuItem({ icon, onSelect, leavesPage = false, danger = false, children }: MenuItemProps) {
   return (
     <MenuAction
       role="menuitem"
       onSelect={onSelect}
       leavesPage={leavesPage}
-      className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm text-ink transition-colors duration-75 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none sm:py-2"
+      className={`flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm transition-colors duration-75 focus-visible:outline-none sm:py-2 ${
+        danger ? 'text-danger hover:bg-danger-soft focus-visible:bg-danger-soft' : 'text-ink hover:bg-hover focus-visible:bg-hover'
+      }`}
     >
-      {icon && <span className="flex size-4 shrink-0 items-center justify-center text-ink-muted">{icon}</span>}
+      {icon && (
+        <span className={`flex size-4 shrink-0 items-center justify-center ${danger ? '' : 'text-ink-muted'}`}>{icon}</span>
+      )}
       <span className="min-w-0 flex-1">{children}</span>
     </MenuAction>
   )
@@ -293,7 +299,7 @@ function AtPointer({
         triggerRef={menu.anchorRef}
         open={menu.open}
         onClose={menu.close}
-        placement="bottom-start"
+        placement={menu.placement ?? 'bottom-start'}
         aria-label={label}
         keepFocus={keepFocus}
         className="w-64 overflow-hidden"

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import { igdbPage } from '../api/metadata'
 import { Button } from '../components/Button'
+import { ContextMenu, MenuItem } from '../components/ContextMenu'
 import { ColorField } from '../components/ColorField'
 import { CountryField } from '../components/CountryField'
 import { CountryFlag } from '../components/CountryFlag'
@@ -13,7 +14,7 @@ import { Field } from '../components/Field'
 import { HighlightMatch } from '../components/HighlightMatch'
 import { IconField } from '../components/IconField'
 import { IgdbLink } from '../components/IgdbLink'
-import { ExternalLinkIcon, PencilIcon, PlusIcon, SearchIcon, TrashIcon, XIcon } from '../components/icons'
+import { ExternalLinkIcon, MoreIcon, PencilIcon, PlusIcon, SearchIcon, TrashIcon, XIcon } from '../components/icons'
 import { LookupIcon } from '../components/LookupIcon'
 import { Notice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
@@ -26,6 +27,7 @@ import { useFilterParams } from '../hooks/useFilterParams'
 import { useGames } from '../hooks/useGames'
 import { useIgdbNames, useMetadataCapabilities } from '../hooks/useMetadata'
 import { useCreateLookup, useDeleteLookup, useLookups, useUpdateLookup } from '../hooks/useLookups'
+import { useMenuButton } from '../hooks/useMenuButton'
 import { useUnsavedChanges } from '../hooks/unsavedChanges'
 import { useOffline } from '../hooks/useOffline'
 import { useReloadScroll } from '../hooks/useReloadScroll'
@@ -459,6 +461,7 @@ function LookupRow({
   const remove = useDeleteLookup(kind)
   const offline = useOffline()
   const links = igdbLinksOf(kind, item)
+  const rowMenu = useMenuButton()
 
   return (
     <li className="group border-b border-line last:border-0">
@@ -499,22 +502,44 @@ function LookupRow({
           )}
         </span>
 
-        <div className="flex shrink-0 items-center gap-0.5 sm:opacity-0 sm:transition-opacity sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
-          <Button variant="ghost" className="px-2" data-tooltip="Rename" aria-label={`Rename ${item.name}`} onClick={onEdit} disabled={offline}>
-            <PencilIcon />
-          </Button>
+        {/* Shown on a phone, which has no hover; on a wider screen while
+            the row is pointed at, focused, or its menu open. */}
+        <div className="flex shrink-0 items-center sm:opacity-0 sm:transition-opacity sm:group-focus-within:opacity-100 sm:group-hover:opacity-100 sm:has-[[aria-expanded=true]]:opacity-100">
           <Button
-            variant="danger"
+            {...rowMenu.buttonProps}
+            variant="ghost"
             className="px-2"
-            data-tooltip="Delete"
-            aria-label={`Delete ${item.name}`}
-            onClick={() => setConfirming(true)}
+            data-tooltip="More"
+            aria-label={`More for ${item.name}`}
             disabled={offline}
           >
-            <TrashIcon />
+            <MoreIcon />
           </Button>
         </div>
       </div>
+
+      <ContextMenu
+        menu={rowMenu.menu}
+        label={item.name}
+        header={
+          kind === 'platforms' ? (
+            <PlatformBadge platform={item} />
+          ) : (
+            <span className="flex items-center gap-2 text-sm font-medium text-ink">
+              {item.icon && <span aria-hidden="true"><LookupIcon value={item.icon} color={item.color} /></span>}
+              {item.country && <CountryFlag code={item.country} />}
+              <span className="min-w-0 break-words"><Emoji value={item.name} /></span>
+            </span>
+          )
+        }
+      >
+        <MenuItem icon={<PencilIcon />} onSelect={onEdit}>
+          Rename
+        </MenuItem>
+        <MenuItem icon={<TrashIcon />} onSelect={() => setConfirming(true)} danger>
+          Delete
+        </MenuItem>
+      </ContextMenu>
 
       {confirming && (
         <div className="flex flex-col gap-2 pb-3 sm:max-w-[420px]">
