@@ -316,6 +316,7 @@ export function DateField({ label, value, onChange, info, suggestToday = false }
           onClick={() => setPicking((open) => !open)}
           className="absolute top-1/2 right-2.5 -translate-y-1/2 text-ink-faint transition-colors duration-75 enabled:hover:text-ink-muted disabled:opacity-50"
           aria-label={`Open the date picker for ${label}`}
+          data-tooltip="Pick a date"
           aria-haspopup="dialog"
           aria-expanded={picking}
         >
