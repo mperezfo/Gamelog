@@ -112,15 +112,21 @@ export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
     optionRefs.current[index]?.scrollIntoView({ block: 'nearest' })
   }
 
-  function select(result: Result) {
-    if (result.type === 'game') onSelect(result.game)
-    else onSelectLookup(result.kind, result.item)
+  /** Closes the results and lets go of focus: after choosing one, or as a
+   * game's menu leaves for the game. */
+  function dismiss() {
     setQuery('')
     setOpen(false)
     // The option's onMouseDown preempts the default focus move (so a click
     // doesn't blur the input mid-selection), which otherwise leaves the box
     // looking selected (ring and all) under the modal it just opened.
     inputRef.current?.blur()
+  }
+
+  function select(result: Result) {
+    if (result.type === 'game') onSelect(result.game)
+    else onSelectLookup(result.kind, result.item)
+    dismiss()
   }
 
   /** One row of the results. A game's opens its menu when held or
@@ -243,7 +249,7 @@ export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
                 {/* The rest come as a group of their own after the games. */}
                 {index === firstLookup && index > 0 && <div className="mx-3 my-1 border-t border-line" />}
                 {result.type === 'game' ? (
-                  <GameMenuTrigger game={result.game} keepFocus>
+                  <GameMenuTrigger game={result.game} keepFocus onLeave={dismiss}>
                     {(triggerProps) => option(result, index, triggerProps)}
                   </GameMenuTrigger>
                 ) : (

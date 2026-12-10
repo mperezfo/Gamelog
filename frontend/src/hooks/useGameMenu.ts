@@ -19,6 +19,7 @@ export function useGameMenu<T extends HTMLElement = HTMLButtonElement>(
     ref,
     hint,
     keepFocus = false,
+    onLeave,
   }: {
     ref?: (node: T | null) => void
     hint?: boolean
@@ -26,6 +27,8 @@ export function useGameMenu<T extends HTMLElement = HTMLButtonElement>(
      * Popover's `keepFocus`). A sheet on a touch screen still takes it, or
      * the keyboard would stay up over it. */
     keepFocus?: boolean
+    /** See GameMenuRequest's `onLeave`. */
+    onLeave?: () => void
   } = {},
 ) {
   const owner = useId()
@@ -36,7 +39,7 @@ export function useGameMenu<T extends HTMLElement = HTMLButtonElement>(
     controlled: {
       open,
       onOpen: (source, point, anchor) => {
-        if (game) openGameMenu({ game, source, point, anchor, owner, parent, keepFocus })
+        if (game) openGameMenu({ game, source, point, anchor, owner, parent, keepFocus, onLeave })
       },
       onClose: closeGameMenu,
     },

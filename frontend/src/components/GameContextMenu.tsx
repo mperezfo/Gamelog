@@ -39,14 +39,16 @@ export function GameMenuTrigger<T extends HTMLElement = HTMLButtonElement>({
   game,
   hint,
   keepFocus,
+  onLeave,
   children,
 }: {
   game: Game
   hint?: boolean
   keepFocus?: boolean
+  onLeave?: () => void
   children: (triggerProps: ContextMenuTriggerProps<T>) => ReactElement
 }) {
-  return children(useGameMenu<T>(game, { hint, keepFocus }))
+  return children(useGameMenu<T>(game, { hint, keepFocus, onLeave }))
 }
 
 /** The one game menu of the app, for whichever game asked last (see
@@ -66,14 +68,24 @@ export function GameMenuHost() {
   }
   return (
     <NestedPanels.Provider value={request.parent}>
-      <GameContextMenu game={game} menu={menu} keepFocus={request.keepFocus} />
+      <GameContextMenu game={game} menu={menu} keepFocus={request.keepFocus} onLeave={request.onLeave} />
     </NestedPanels.Provider>
   )
 }
 
 /** What can be done with a game from wherever it shows, held on a touch
  * screen or right-clicked (see useContextMenu). */
-function GameContextMenu({ game, menu, keepFocus }: { game: Game; menu: ContextMenuState; keepFocus?: boolean }) {
+function GameContextMenu({
+  game,
+  menu,
+  keepFocus,
+  onLeave,
+}: {
+  game: Game
+  menu: ContextMenuState
+  keepFocus?: boolean
+  onLeave?: () => void
+}) {
   const navigate = useNavigate()
   const path = `/games/${game.slug}`
 
@@ -100,7 +112,14 @@ function GameContextMenu({ game, menu, keepFocus }: { game: Game; menu: ContextM
         </div>
       }
     >
-      <MenuItem icon={<ExpandIcon />} onSelect={() => navigate(path)} leavesPage>
+      <MenuItem
+        icon={<ExpandIcon />}
+        onSelect={() => {
+          onLeave?.()
+          navigate(path)
+        }}
+        leavesPage
+      >
         Open full page
       </MenuItem>
       <MenuItem icon={<CopyIcon />} onSelect={() => void copyText(game.title)}>
@@ -109,7 +128,13 @@ function GameContextMenu({ game, menu, keepFocus }: { game: Game; menu: ContextM
       {/* The installed app has no tabs. */}
       {!isInstalled() && (
         <>
-          <MenuItem icon={<ExternalLinkIcon />} onSelect={() => window.open(path, '_blank', 'noopener')}>
+          <MenuItem
+            icon={<ExternalLinkIcon />}
+            onSelect={() => {
+              onLeave?.()
+              window.open(path, '_blank', 'noopener')
+            }}
+          >
             Open in new tab
           </MenuItem>
           <MenuItem icon={<LinkIcon />} onSelect={() => void copyText(new URL(path, window.location.origin).href)}>

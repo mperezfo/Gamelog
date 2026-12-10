@@ -16,6 +16,10 @@ export interface GameMenuRequest {
   /** Whether focus stays where it is, for a menu opened from a field that
    * should stay the one typed into (see GlobalSearch). */
   keepFocus: boolean
+  /** Called as an entry leaves for the game somewhere else (its page, or a
+   * new tab): for what the menu was opened from to close as well, as the
+   * search results do. */
+  onLeave?: () => void
 }
 
 interface GameMenuStore {
