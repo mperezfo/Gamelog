@@ -7,6 +7,7 @@ import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from 're
 import { errorMessage, UnreachableError } from './api/client'
 import { AppShell } from './components/AppShell'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { ContextMenuGuard } from './components/ContextMenuGuard'
 import { Tooltips } from './components/Tooltips'
 import { useReconnect } from './hooks/useOffline'
 import { useInlineValidation } from './hooks/useInlineValidation'
@@ -70,6 +71,7 @@ export default function App() {
       <ThemeProvider>
         <RouterProvider router={router} />
         <Tooltips />
+        <ContextMenuGuard />
       </ThemeProvider>
     </PersistQueryClientProvider>
   )
