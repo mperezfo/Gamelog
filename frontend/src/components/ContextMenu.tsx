@@ -125,6 +125,7 @@ export function MenuAction({
     <button
       type="button"
       role={role}
+      data-menu-action=""
       data-tooltip={tooltip}
       // Pressing it leaves focus where it was: in the menu, or in the field
       // a menu that keeps focus was opened from (see Popover's keepFocus).
@@ -169,6 +170,10 @@ function MenuBody({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+/** How soon after a right-click opens a menu its release, where it was
+ * pressed, is still that click's rather than a choice. */
+const RELEASE_GRACE_MS = 300
+
 /** A popover opened where the pointer was. It hangs off an empty point
  * drawn there, which stays put after it closes, so that it fades out in
  * place.
@@ -206,6 +211,24 @@ function AtPointer({
         copy.animate([{ opacity: 0 }], { duration: 100, easing: 'ease-in', fill: 'forwards' }),
       ]),
   }
+  // Press, drag, release: the right button held down from opening the menu
+  // and let go over an entry chooses it, as in a desktop's own menus. Not
+  // where it was pressed, which is only the end of a plain right-click.
+  const { open, point } = menu
+  useEffect(() => {
+    if (!open) return
+    const openedAt = performance.now()
+    function handleRelease(event: globalThis.MouseEvent) {
+      if (event.button !== 2) return
+      const still = Math.hypot(event.clientX - point.x, event.clientY - point.y) <= 4
+      if (still && performance.now() - openedAt < RELEASE_GRACE_MS) return
+      const action = (event.target as Element | null)?.closest<HTMLElement>('[data-menu-action]')
+      if (action && panelRef.current?.contains(action)) action.click()
+    }
+    document.addEventListener('mouseup', handleRelease, true)
+    return () => document.removeEventListener('mouseup', handleRelease, true)
+  }, [open, point])
+
   // Only once the menu has been opened: every game on a page has one.
   const [used, setUsed] = useState(menu.open)
   if (menu.open && !used) setUsed(true)
