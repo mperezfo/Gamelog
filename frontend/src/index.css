@@ -327,6 +327,20 @@
   }
 }
 
+/* A context menu's sheet rising from the bottom of the screen, and going
+   back down (see ContextMenu). */
+@keyframes gl-sheet-in {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@keyframes gl-sheet-out {
+  to {
+    translate: 0 100%;
+  }
+}
+
 /* A step of a menu going out, then the next one coming in (see MenuSteps). */
 @keyframes gl-step-in {
   from {
@@ -426,6 +440,24 @@
 
   img {
     -webkit-user-drag: none;
+  }
+
+  /* Something with a context menu sinks in a little while a finger holds
+     it, so that a press about to open the menu feels different from a tap
+     (see useContextMenu). */
+  [data-context-menu] {
+    transition: scale 200ms ease-out;
+  }
+
+  [data-context-menu][data-holding] {
+    scale: 0.96;
+    transition: scale 350ms ease-in;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-context-menu][data-holding] {
+      scale: none;
+    }
   }
 
   /* For a loading indicator: it only fades in once the wait has lasted

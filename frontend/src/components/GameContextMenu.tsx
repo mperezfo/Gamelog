@@ -1,0 +1,61 @@
+import { useNavigate } from 'react-router-dom'
+
+import type { ContextMenuState } from '../hooks/useContextMenu'
+import { copyText } from '../lib/clipboard'
+import { coverFocalStyle } from '../lib/cover'
+import { isInstalled } from '../lib/display'
+import type { Game } from '../types/game'
+import { ContextMenu, MenuItem } from './ContextMenu'
+import { CoverImage } from './CoverImage'
+import { Emoji } from './Emoji'
+import { CopyIcon, ExpandIcon, ExternalLinkIcon, LinkIcon } from './icons'
+import { PlatformBadge } from './PlatformBadge'
+
+/** What can be done with a game from wherever it shows, held on a touch
+ * screen or right-clicked (see useContextMenu). */
+export function GameContextMenu({ game, menu }: { game: Game; menu: ContextMenuState }) {
+  const navigate = useNavigate()
+  const path = `/games/${game.slug}`
+
+  return (
+    <ContextMenu
+      menu={menu}
+      label={game.title}
+      header={
+        <div className="flex items-center gap-3">
+          <CoverImage
+            url={game.cover_image_url}
+            size="sm"
+            className="aspect-[3/4] w-10 shrink-0 rounded-[3px] bg-well"
+            style={coverFocalStyle(game)}
+            iconClassName="size-4"
+          />
+          <div className="flex min-w-0 flex-col items-start gap-1">
+            <span className="text-sm leading-snug font-medium text-ink">
+              <Emoji value={game.title} />
+            </span>
+            <PlatformBadge platform={game.platform} />
+          </div>
+        </div>
+      }
+    >
+      <MenuItem icon={<ExpandIcon />} onSelect={() => navigate(path)}>
+        Open full page
+      </MenuItem>
+      <MenuItem icon={<CopyIcon />} onSelect={() => void copyText(game.title)}>
+        Copy title
+      </MenuItem>
+      {/* The installed app has no tabs. */}
+      {!isInstalled() && (
+        <>
+          <MenuItem icon={<ExternalLinkIcon />} onSelect={() => window.open(path, '_blank', 'noopener')}>
+            Open in new tab
+          </MenuItem>
+          <MenuItem icon={<LinkIcon />} onSelect={() => void copyText(new URL(path, window.location.origin).href)}>
+            Copy link
+          </MenuItem>
+        </>
+      )}
+    </ContextMenu>
+  )
+}

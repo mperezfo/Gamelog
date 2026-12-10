@@ -8,6 +8,7 @@ import { errorMessage, UnreachableError } from './api/client'
 import { AppShell } from './components/AppShell'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ContextMenuGuard } from './components/ContextMenuGuard'
+import { MenuStylePicker } from './components/MenuStylePicker'
 import { Tooltips } from './components/Tooltips'
 import { useReconnect } from './hooks/useOffline'
 import { useInlineValidation } from './hooks/useInlineValidation'
@@ -72,6 +73,7 @@ export default function App() {
         <RouterProvider router={router} />
         <Tooltips />
         <ContextMenuGuard />
+        <MenuStylePicker />
       </ThemeProvider>
     </PersistQueryClientProvider>
   )
