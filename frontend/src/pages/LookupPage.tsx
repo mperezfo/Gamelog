@@ -13,7 +13,7 @@ import { Field } from '../components/Field'
 import { HighlightMatch } from '../components/HighlightMatch'
 import { IconField } from '../components/IconField'
 import { IgdbLink } from '../components/IgdbLink'
-import { ExternalLinkIcon, PencilIcon, PlusIcon, SearchIcon, TrashIcon, XIcon } from '../components/icons'
+import { ExternalLinkIcon, MoreIcon, PencilIcon, PlusIcon, SearchIcon, TrashIcon, XIcon } from '../components/icons'
 import { LookupIcon } from '../components/LookupIcon'
 import { Notice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
@@ -459,9 +459,31 @@ function LookupRow({
   const remove = useDeleteLookup(kind)
   const offline = useOffline()
   const links = igdbLinksOf(kind, item)
+  // A phone's row with its actions brought out (see below), until a tap
+  // somewhere else.
+  const [revealed, setRevealed] = useState(false)
+  // The room for them opens, then they fade in; going, the other way round.
+  // On a box around each button: the button's own `transition-colors`, for
+  // its hover, would take the place of this one. Hidden, they are also out
+  // of reach of a tap and of Tab, once they have faded.
+  const revealButton = () =>
+    [
+      'flex transition-[opacity,visibility] duration-200 ease-out motion-reduce:transition-none',
+      revealed ? 'visible opacity-100 delay-150' : 'invisible opacity-0',
+      'sm:visible sm:opacity-100 sm:delay-0',
+    ].join(' ')
+  const rowRef = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (!revealed) return
+    function handlePress(event: PointerEvent) {
+      if (!rowRef.current?.contains(event.target as Node)) setRevealed(false)
+    }
+    document.addEventListener('pointerdown', handlePress)
+    return () => document.removeEventListener('pointerdown', handlePress)
+  }, [revealed])
 
   return (
-    <li className="group border-b border-line last:border-0">
+    <li ref={rowRef} className="group border-b border-line last:border-0">
       <div className="flex items-center justify-between gap-3 py-2.5">
         {/* On the baseline, so that the count and the IGDB mark, smaller
             than the name, line up with its letters rather than its box. A
@@ -499,19 +521,79 @@ function LookupRow({
           )}
         </span>
 
-        <div className="flex shrink-0 items-center gap-0.5 sm:opacity-0 sm:transition-opacity sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
-          <Button variant="ghost" className="px-2" data-tooltip="Rename" aria-label={`Rename ${item.name}`} onClick={onEdit} disabled={offline}>
-            <PencilIcon />
-          </Button>
+        {/* On a wider screen, while the row is pointed at or focused. A
+            phone has no hover: there the three dots bring them out, beside
+            themselves, and turn into a cross to put them away. */}
+        <div className="flex shrink-0 items-center">
+          {/* The room for them opens and closes as they come and go, so that
+              nothing beside them jumps: a grid column growing from nothing
+              to their width. */}
+          <div
+            className={[
+              'grid transition-[grid-template-columns] duration-200 ease-out motion-reduce:transition-none sm:grid-cols-[1fr]',
+              revealed ? 'grid-cols-[1fr]' : 'grid-cols-[0fr] delay-150',
+            ].join(' ')}
+          >
+            <div
+              className={[
+                // Room for the buttons' focus rings.
+                '-m-0.5 flex min-w-0 items-center justify-end gap-0.5 p-0.5',
+                'sm:opacity-0 sm:transition-opacity sm:group-focus-within:opacity-100 sm:group-hover:opacity-100',
+              ].join(' ')}
+            >
+              <span className={revealButton()}>
+                <Button
+                  variant="ghost"
+                  className="px-2"
+                  data-tooltip="Rename"
+                  aria-label={`Rename ${item.name}`}
+                  onClick={() => {
+                    setRevealed(false)
+                    onEdit()
+                  }}
+                  disabled={offline}
+                >
+                  <PencilIcon />
+                </Button>
+              </span>
+              <span className={revealButton()}>
+                <Button
+                  variant="danger"
+                  className="px-2"
+                  data-tooltip="Delete"
+                  aria-label={`Delete ${item.name}`}
+                  onClick={() => {
+                    setRevealed(false)
+                    setConfirming(true)
+                  }}
+                  disabled={offline}
+                >
+                  <TrashIcon />
+                </Button>
+              </span>
+            </div>
+          </div>
           <Button
-            variant="danger"
-            className="px-2"
-            data-tooltip="Delete"
-            aria-label={`Delete ${item.name}`}
-            onClick={() => setConfirming(true)}
+            variant="ghost"
+            className="px-2 sm:hidden"
+            aria-label={revealed ? 'Hide the actions' : `Actions for ${item.name}`}
+            aria-expanded={revealed}
+            onClick={() => setRevealed((shown) => !shown)}
             disabled={offline}
           >
-            <TrashIcon />
+            {/* The dots turn into the cross, and back. */}
+            <span className="relative flex size-4">
+              <span
+                className={`absolute inset-0 flex transition-[opacity,rotate] duration-200 ease-out motion-reduce:transition-none ${revealed ? 'rotate-90 opacity-0' : 'opacity-100'}`}
+              >
+                <MoreIcon />
+              </span>
+              <span
+                className={`absolute inset-0 flex transition-[opacity,rotate] duration-200 ease-out motion-reduce:transition-none ${revealed ? 'opacity-100' : '-rotate-90 opacity-0'}`}
+              >
+                <XIcon />
+              </span>
+            </span>
           </Button>
         </div>
       </div>

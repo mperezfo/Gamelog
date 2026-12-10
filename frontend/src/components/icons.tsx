@@ -395,3 +395,14 @@ export function ExpandIcon(props: IconProps) {
     </Icon>
   )
 }
+
+/** More things to do: opens a menu of them (see useMenuButton). */
+export function MoreIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="5" cy="12" r="1" fill="currentColor" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" />
+      <circle cx="19" cy="12" r="1" fill="currentColor" />
+    </Icon>
+  )
+}
