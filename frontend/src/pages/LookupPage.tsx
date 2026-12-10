@@ -27,6 +27,8 @@ import { useGames } from '../hooks/useGames'
 import { useIgdbNames, useMetadataCapabilities } from '../hooks/useMetadata'
 import { useCreateLookup, useDeleteLookup, useLookups, useUpdateLookup } from '../hooks/useLookups'
 import { useUnsavedChanges } from '../hooks/unsavedChanges'
+import { useRevealStyle, type RevealStyle } from '../lib/protoReveal'
+import { ProtoRevealPicker } from '../components/ProtoRevealPicker'
 import { useOffline } from '../hooks/useOffline'
 import { useReloadScroll } from '../hooks/useReloadScroll'
 import { useShortcut } from '../hooks/useShortcut'
@@ -309,6 +311,7 @@ export function LookupPage({ kind, title }: LookupPageProps) {
 
   return (
     <PageContainer>
+      <ProtoRevealPicker />
       <div className="mb-3 flex items-center justify-between gap-2">
         <h1 ref={pageRef} className="text-lg font-semibold tracking-tight text-ink">{title}</h1>
         <div className="flex items-center gap-2">
@@ -441,6 +444,15 @@ export function LookupPage({ kind, title }: LookupPageProps) {
   )
 }
 
+/** How the actions come out on a phone, beside the dots they come from
+ * (PROTOTYPE: one stays). Hidden, they are also out of reach of a tap and of
+ * Tab, once they have finished going. */
+const REVEAL: Record<RevealStyle, { shown: string; hidden: string }> = {
+  fade: { shown: 'visible opacity-100', hidden: 'invisible opacity-0' },
+  slide: { shown: 'visible opacity-100 translate-x-0', hidden: 'invisible opacity-0 translate-x-4' },
+  pop: { shown: 'visible origin-right scale-100 opacity-100', hidden: 'invisible origin-right scale-75 opacity-0' },
+}
+
 function LookupRow({
   kind,
   item,
@@ -462,6 +474,7 @@ function LookupRow({
   // A phone's row with its actions brought out (see below), until a tap
   // somewhere else.
   const [revealed, setRevealed] = useState(false)
+  const revealStyle = useRevealStyle()
   const rowRef = useRef<HTMLLIElement>(null)
   useEffect(() => {
     if (!revealed) return
@@ -514,39 +527,52 @@ function LookupRow({
         {/* On a wider screen, while the row is pointed at or focused. A
             phone has no hover: there the three dots bring them out, beside
             themselves, and turn into a cross to put them away. */}
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center">
+          {/* The room for them opens and closes as they come and go, so that
+              nothing beside them jumps: a grid column growing from nothing
+              to their width. */}
           <div
             className={[
-              'items-center gap-0.5 sm:flex sm:opacity-0 sm:transition-opacity sm:group-focus-within:opacity-100 sm:group-hover:opacity-100',
-              revealed ? 'flex animate-[gl-appear_120ms_ease-out] motion-reduce:animate-none' : 'hidden',
+              'grid transition-[grid-template-columns] duration-200 ease-out motion-reduce:transition-none sm:grid-cols-[1fr]',
+              revealed ? 'grid-cols-[1fr]' : 'grid-cols-[0fr]',
             ].join(' ')}
           >
-            <Button
-              variant="ghost"
-              className="px-2"
-              data-tooltip="Rename"
-              aria-label={`Rename ${item.name}`}
-              onClick={() => {
-                setRevealed(false)
-                onEdit()
-              }}
-              disabled={offline}
+            <div
+              className={[
+                // Room for the buttons' focus rings, which it would clip.
+                '-m-0.5 flex min-w-0 items-center justify-end gap-0.5 overflow-hidden p-0.5',
+                'transition-[opacity,translate,scale,visibility] duration-200 ease-out motion-reduce:transition-none',
+                REVEAL[revealStyle][revealed ? 'shown' : 'hidden'],
+                'sm:visible sm:translate-x-0 sm:scale-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100',
+              ].join(' ')}
             >
-              <PencilIcon />
-            </Button>
-            <Button
-              variant="danger"
-              className="px-2"
-              data-tooltip="Delete"
-              aria-label={`Delete ${item.name}`}
-              onClick={() => {
-                setRevealed(false)
-                setConfirming(true)
-              }}
-              disabled={offline}
-            >
-              <TrashIcon />
-            </Button>
+              <Button
+                variant="ghost"
+                className="px-2"
+                data-tooltip="Rename"
+                aria-label={`Rename ${item.name}`}
+                onClick={() => {
+                  setRevealed(false)
+                  onEdit()
+                }}
+                disabled={offline}
+              >
+                <PencilIcon />
+              </Button>
+              <Button
+                variant="danger"
+                className="px-2"
+                data-tooltip="Delete"
+                aria-label={`Delete ${item.name}`}
+                onClick={() => {
+                  setRevealed(false)
+                  setConfirming(true)
+                }}
+                disabled={offline}
+              >
+                <TrashIcon />
+              </Button>
+            </div>
           </div>
           <Button
             variant="ghost"
@@ -556,7 +582,19 @@ function LookupRow({
             onClick={() => setRevealed((shown) => !shown)}
             disabled={offline}
           >
-            {revealed ? <XIcon /> : <MoreIcon />}
+            {/* The dots turn into the cross, and back. */}
+            <span className="relative flex size-4">
+              <span
+                className={`absolute inset-0 flex transition-[opacity,rotate] duration-200 ease-out motion-reduce:transition-none ${revealed ? 'rotate-90 opacity-0' : 'opacity-100'}`}
+              >
+                <MoreIcon />
+              </span>
+              <span
+                className={`absolute inset-0 flex transition-[opacity,rotate] duration-200 ease-out motion-reduce:transition-none ${revealed ? 'opacity-100' : '-rotate-90 opacity-0'}`}
+              >
+                <XIcon />
+              </span>
+            </span>
           </Button>
         </div>
       </div>
