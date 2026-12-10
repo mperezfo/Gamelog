@@ -15,12 +15,32 @@ import { useMediaQuery } from '../hooks/useMediaQuery'
 import { Popover } from './Popover'
 import { useNestedPanel } from '../hooks/useNestedPanel'
 
-/** How long each kind of menu takes to close: the sheet's `gl-sheet-out`
- * and the popover's fade (see Popover). */
-const SHEET_CLOSE_MS = 180
-const POPOVER_CLOSE_MS = 100
+interface MenuActions {
+  close: () => void
+  /** Leaves a copy of the menu on screen to play its closing animation, for
+   * an entry that leaves the page and takes the menu with it (see ghost). */
+  leave: () => void
+}
 
-const CloseMenu = createContext<{ close: () => void; closeMs: number }>({ close: () => {}, closeMs: 0 })
+const CloseMenu = createContext<MenuActions>({ close: () => {}, leave: () => {} })
+
+/**
+ * Plays a panel's way out on a copy of it, drawn over everything at the end
+ * of the page: for a menu whose entry leaves the page, which unmounts the
+ * menu at once, halfway through its own closing animation or before it.
+ * The copy is only a picture, out of the way of the pointer and of focus,
+ * and goes once its animations end.
+ */
+function ghost(node: HTMLElement | null, animate: (copy: HTMLElement) => Animation[]) {
+  if (!node || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const copy = node.cloneNode(true) as HTMLElement
+  copy.inert = true
+  copy.style.pointerEvents = 'none'
+  // Not its way in again.
+  for (const element of [copy, ...Array.from(copy.children)] as HTMLElement[]) element.style.animation = 'none'
+  document.body.append(copy)
+  void Promise.allSettled(animate(copy).map((animation) => animation.finished)).then(() => copy.remove())
+}
 
 interface ContextMenuProps {
   menu: ContextMenuState
@@ -44,50 +64,40 @@ interface ContextMenuProps {
 export function ContextMenu({ menu, label, header, children }: ContextMenuProps) {
   if (menu.source === 'touch') {
     return (
-      <CloseMenu.Provider value={{ close: menu.close, closeMs: SHEET_CLOSE_MS }}>
-        <Sheet menu={menu} label={label} header={header}>
-          {children}
-        </Sheet>
-      </CloseMenu.Provider>
+      <Sheet menu={menu} label={label} header={header}>
+        {children}
+      </Sheet>
     )
   }
   return (
-    <CloseMenu.Provider value={{ close: menu.close, closeMs: POPOVER_CLOSE_MS }}>
-      <AtPointer menu={menu} label={label}>
-        {header && <div className="border-b border-line px-3 pt-2.5 pb-2.5">{header}</div>}
-        <MenuBody label={label}>{children}</MenuBody>
-      </AtPointer>
-    </CloseMenu.Provider>
+    <AtPointer menu={menu} label={label}>
+      {header && <div className="border-b border-line px-3 pt-2.5 pb-2.5">{header}</div>}
+      <MenuBody label={label}>{children}</MenuBody>
+    </AtPointer>
   )
 }
 
 interface MenuItemProps {
   icon?: ReactNode
   onSelect: () => void
-  /** Only once the menu has finished closing: for an entry that leaves the
-   * page, which would otherwise take the menu away halfway down. Not for
-   * one that opens a tab, which a browser only allows straight away. */
-  afterClose?: boolean
+  /** For an entry that leaves the page: the menu still plays its way out
+   * (see ghost). */
+  leavesPage?: boolean
   children: ReactNode
 }
 
-export function MenuItem({ icon, onSelect, afterClose = false, children }: MenuItemProps) {
-  const { close, closeMs } = useContext(CloseMenu)
+export function MenuItem({ icon, onSelect, leavesPage = false, children }: MenuItemProps) {
+  const { close, leave } = useContext(CloseMenu)
   return (
     <button
       type="button"
       role="menuitem"
       onClick={() => {
-        if (!afterClose) {
-          // Before closing, while the menu still counts as part of a
-          // popover it was opened from (see clipboard's copyText).
-          onSelect()
-          close()
-          return
-        }
+        if (leavesPage) leave()
+        // Before closing, while the menu still counts as part of a popover
+        // it was opened from (see clipboard's copyText).
+        onSelect()
         close()
-        const wait = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : closeMs
-        setTimeout(onSelect, wait)
       }}
       className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm text-ink transition-colors duration-75 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none sm:py-2"
     >
@@ -122,6 +132,14 @@ function MenuBody({ label, children }: { label: string; children: ReactNode }) {
  * place. */
 function AtPointer({ menu, label, children }: { menu: ContextMenuState; label: string; children: ReactNode }) {
   const pointRef = useRef<HTMLSpanElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const actions: MenuActions = {
+    close: menu.close,
+    leave: () =>
+      ghost(panelRef.current, (copy) => [
+        copy.animate([{ opacity: 0 }], { duration: 100, easing: 'ease-in', fill: 'forwards' }),
+      ]),
+  }
   // Only once the menu has been opened: every game on a page has one.
   const [used, setUsed] = useState(menu.open)
   if (menu.open && !used) setUsed(true)
@@ -138,6 +156,7 @@ function AtPointer({ menu, label, children }: { menu: ContextMenuState; label: s
           document.body,
         )}
       <Popover
+        ref={panelRef}
         anchorRef={pointRef}
         triggerRef={menu.anchorRef}
         open={menu.open}
@@ -146,7 +165,7 @@ function AtPointer({ menu, label, children }: { menu: ContextMenuState; label: s
         aria-label={label}
         className="w-64 overflow-hidden"
       >
-        {children}
+        <CloseMenu.Provider value={actions}>{children}</CloseMenu.Provider>
       </Popover>
     </>
   )
@@ -233,6 +252,16 @@ function Sheet({
   useNestedPanel(menu.open, contains)
   if (!menu.open && !closing) return null
 
+  const actions: MenuActions = {
+    close: menu.close,
+    leave: () =>
+      ghost(rootRef.current, (copy) => {
+        const [backdrop, panel] = Array.from(copy.children) as HTMLElement[]
+        const timing: KeyframeAnimationOptions = { duration: 180, easing: 'ease-in', fill: 'forwards' }
+        return [backdrop.animate([{ opacity: 0 }], timing), panel.animate([{ translate: '0 100%' }], timing)]
+      }),
+  }
+
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     draggedRef.current = false
     setStart({ x: event.clientX, y: event.clientY, time: performance.now(), dragging: false })
@@ -307,8 +336,7 @@ function Sheet({
         }}
         className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain touch-none rounded-t-2xl bg-surface pb-[max(env(safe-area-inset-bottom),0.5rem)] shadow-dialog outline-none sm:mx-auto sm:w-96 ${
           closing
-            ? // SHEET_CLOSE_MS
-              'animate-[gl-sheet-out_180ms_ease-in_forwards]'
+            ? 'animate-[gl-sheet-out_180ms_ease-in_forwards]'
             : `animate-[gl-sheet-in_240ms_cubic-bezier(0.2,0.8,0.2,1)] ${start?.dragging ? '' : 'transition-[translate] duration-200 ease-out'}`
         }`}
         style={drag ? { translate: `0 ${drag}px` } : undefined}
@@ -317,7 +345,9 @@ function Sheet({
           <div className="h-1 w-9 rounded-full bg-line-strong" />
         </div>
         {header && <div className="border-b border-line px-3 pt-0.5 pb-2.5">{header}</div>}
-        <MenuBody label={label}>{children}</MenuBody>
+        <CloseMenu.Provider value={actions}>
+          <MenuBody label={label}>{children}</MenuBody>
+        </CloseMenu.Provider>
       </div>
     </div>,
     document.body,

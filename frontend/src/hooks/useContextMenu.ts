@@ -5,7 +5,7 @@ import { LONG_PRESS_MS, PRESS_SLOP, swallowNextClick } from '../lib/longPress'
 /** How long a finger rests on something before it starts to change, as a
  * hint that holding it opens something: long enough that a plain tap ends
  * before it, so that only a press that is turning into a long one shows it.
- * The change then lasts until the menu opens, and stays until it closes. */
+ * The change then lasts until the menu opens. */
 const HINT_DELAY_MS = 150
 
 /** Where the hint ends up: the element sinks in a little. Played with the
@@ -46,8 +46,7 @@ export interface ContextMenuState<T extends HTMLElement = HTMLElement> {
  * `menu` to a ContextMenu.
  *
  * On a touch screen the element sinks in a little while it is held, so that
- * a press about to open something feels different from a tap, and stays so
- * under the menu until it closes; the phone
+ * a press about to open something feels different from a tap, and the phone
  * gives a short buzz as the menu opens, where the browser lets it. The click
  * a long press would end in is swallowed, so it never also presses the
  * element; and a tap on the element while its menu is open only closes it.
@@ -55,6 +54,13 @@ export interface ContextMenuState<T extends HTMLElement = HTMLElement> {
 export function useContextMenu<T extends HTMLElement = HTMLElement>(
   /** Another ref for the element, for one that needs it too. */
   ref?: (node: T | null) => void,
+  {
+    hint = true,
+  }: {
+    /** Whether the element sinks in while held: not for one wider than the
+     * screen, such as a table's row, which its tap highlight marks already. */
+    hint?: boolean
+  } = {},
 ) {
   const anchorRef = useRef<T>(null)
   const setAnchor = useCallback(
@@ -73,7 +79,7 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
 
   function startHint() {
     const element = anchorRef.current
-    if (!element || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!element || !hint || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     settleHint()
     hintRef.current = element.animate(HINT_KEYFRAMES, {
       duration: LONG_PRESS_MS - HINT_DELAY_MS,
@@ -92,14 +98,12 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
     animation.play()
   }
 
-  /** Ends a press. One that opened the menu leaves the element sunk in
-   * under it until the menu closes; any other lets it back up at once. */
   function endPress() {
     const press = pressRef.current
     if (!press) return
     clearTimeout(press.hint)
     clearTimeout(press.timer)
-    if (!press.long) settleHint()
+    settleHint()
     pressRef.current = null
   }
 
@@ -111,13 +115,6 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
     [],
   )
 
-  // Back up once the menu has closed, rather than as it opens: nothing
-  // moves under the sheet while it rises, and the element it is about stays
-  // marked meanwhile.
-  useEffect(() => {
-    if (!open) settleHint()
-  }, [open])
-
   function show(from: 'touch' | 'mouse', x: number, y: number) {
     setSource(from)
     setPoint({ x, y })
@@ -128,6 +125,7 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
     if (press.long) return
     press.long = true
     clearTimeout(press.hint)
+    settleHint()
     show('touch', press.x, press.y)
     try {
       navigator.vibrate?.(10)
