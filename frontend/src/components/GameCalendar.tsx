@@ -241,6 +241,9 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
           </div>
         ))}
 
+        {/* Every day is the same height, so a month keeps the calendar's
+            height whatever it holds: tall enough for three titles and a
+            "+N more", and a single game's cover fills whatever is left. */}
         {cells.map((cell) => {
           const dayGames = byDay.get(cell.key) ?? []
           const single = dayGames.length === 1
@@ -248,7 +251,7 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
             <div
               key={cell.key}
               className={[
-                'flex min-h-[70px] flex-col gap-0.5 bg-surface px-1 py-1 xl:min-h-[84px] 2xl:min-h-[108px]',
+                'flex h-[92px] flex-col gap-0.5 overflow-hidden bg-surface px-1 py-1 2xl:h-28',
                 cell.inMonth ? '' : 'opacity-40',
               ].join(' ')}
             >
@@ -265,14 +268,14 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
                     onPointerEnter={() => preloadImage(game.cover_image_url)}
                     data-tooltip={game.title}
                     className={`flex w-full items-center truncate overflow-hidden rounded-[3px] text-left font-medium transition-colors duration-75 hover:brightness-95 ${
-                      single ? 'flex-col text-center' : 'gap-1 py-0.5 pr-1 pl-0.5 text-[11px]'
+                      single ? 'min-h-0 flex-1 flex-col text-center' : 'gap-1 py-px pr-1 pl-0.5 text-[11px] leading-[14px]'
                     } ${game.platform?.color ? 'tint' : 'bg-sunken text-ink hover:bg-hover'} ${unreleased ? UNRELEASED_RING : ''}`}
                     style={game.platform?.color ? ({ '--tint': game.platform.color } as CSSProperties) : undefined}
                   >
                     <CoverImage
                       url={game.cover_image_url}
                       size="sm"
-                      className={single ? 'h-8 w-full bg-black/10 xl:h-11 2xl:h-16' : 'size-3.5 rounded-[2px] bg-black/10'}
+                      className={single ? 'w-full grow basis-0 bg-black/10' : 'size-3.5 rounded-[2px] bg-black/10'}
                       imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
                       iconClassName={single ? 'size-3.5' : 'size-2.5'}
                       overlay={single}
@@ -284,7 +287,7 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
                 )
               })}
               {dayGames.length > MAX_PER_DAY && (
-                <span className="px-1 text-[10px] text-ink-faint">
+                <span className="px-1 text-[10px] leading-3 text-ink-faint">
                   +{dayGames.length - MAX_PER_DAY} more
                 </span>
               )}
