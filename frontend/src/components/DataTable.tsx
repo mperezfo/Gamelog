@@ -1,6 +1,8 @@
-import { memo } from 'react'
+import { memo, type ReactNode } from 'react'
 
-import { flexRender, type Table } from '@tanstack/react-table'
+import { flexRender, type Row, type Table } from '@tanstack/react-table'
+
+import { useContextMenu, type ContextMenuState } from '../hooks/useContextMenu'
 
 import { ChevronDownIcon, ChevronUpIcon } from './icons'
 
@@ -10,6 +12,10 @@ interface DataTableProps<T> {
   /** Called as the pointer reaches a row, ahead of a click on it: the place
    * to start loading whatever that click is going to show. */
   onRowPointerEnter?: (row: T) => void
+  /** A menu for each row, held on a touch screen or right-clicked (see
+   * useContextMenu). Should be stable, like the other callbacks, for the
+   * table to skip a render when nothing it shows has changed. */
+  rowMenu?: (row: T, menu: ContextMenuState<HTMLTableRowElement>) => ReactNode
   emptyMessage?: string
 }
 
@@ -27,7 +33,13 @@ interface DataTableProps<T> {
  * this many columns a card view would need its own design per entity, and a
  * scrollable table stays usable with a thumb.
  */
-function DataTableInner<T>({ table, onRowClick, onRowPointerEnter, emptyMessage = 'Nothing here yet.' }: DataTableProps<T>) {
+function DataTableInner<T>({
+  table,
+  onRowClick,
+  onRowPointerEnter,
+  rowMenu,
+  emptyMessage = 'Nothing here yet.',
+}: DataTableProps<T>) {
   const rows = table.getRowModel().rows
 
   if (rows.length === 0) {
@@ -80,26 +92,45 @@ function DataTableInner<T>({ table, onRowClick, onRowPointerEnter, emptyMessage 
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr
+            <DataRow
               key={row.id}
-              onClick={onRowClick ? () => onRowClick(row.original) : undefined}
-              onPointerEnter={onRowPointerEnter ? () => onRowPointerEnter(row.original) : undefined}
-              data-tap-target={onRowClick ? '' : undefined}
-              className={[
-                'border-b border-line',
-                onRowClick ? 'cursor-pointer hover:bg-hover' : '',
-              ].join(' ')}
-            >
-              {row.getVisibleCells().map((cell) => (
-                <td key={cell.id} className="px-3 py-2 text-ink">
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </td>
-              ))}
-            </tr>
+              row={row}
+              onRowClick={onRowClick}
+              onRowPointerEnter={onRowPointerEnter}
+              rowMenu={rowMenu}
+            />
           ))}
         </tbody>
       </table>
     </div>
+  )
+}
+
+function DataRow<T>({
+  row,
+  onRowClick,
+  onRowPointerEnter,
+  rowMenu,
+}: { row: Row<T> } & Pick<DataTableProps<T>, 'onRowClick' | 'onRowPointerEnter' | 'rowMenu'>) {
+  // A row is wider than a phone's screen, and its tap highlight already
+  // marks it while held: it does not sink in as well.
+  const { triggerProps, menu } = useContextMenu<HTMLTableRowElement>(undefined, { hint: false })
+  return (
+    <tr
+      {...(rowMenu ? triggerProps : undefined)}
+      onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+      onPointerEnter={onRowPointerEnter ? () => onRowPointerEnter(row.original) : undefined}
+      data-tap-target={onRowClick ? '' : undefined}
+      className={['border-b border-line', onRowClick ? 'cursor-pointer hover:bg-hover' : ''].join(' ')}
+    >
+      {row.getVisibleCells().map((cell) => (
+        <td key={cell.id} className="px-3 py-2 text-ink">
+          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+        </td>
+      ))}
+      {/* Drawn into the end of the page: nothing here joins the row. */}
+      {rowMenu?.(row.original, menu)}
+    </tr>
   )
 }
 

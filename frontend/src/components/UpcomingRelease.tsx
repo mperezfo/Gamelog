@@ -13,6 +13,7 @@ import { daysUntilRelease, isUnreleased, upcomingGames } from '../lib/upcoming'
 import type { Game } from '../types/game'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
+import { GameMenuArea } from './GameContextMenu'
 
 interface UpcomingReleaseProps {
   games: Game[]
@@ -87,7 +88,8 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
           now, if it is another one, offered on top of it: the button
           covers the card rather than holding it, since a button cannot
           hold another. */}
-      <div
+      <GameMenuArea
+        game={next}
         ref={setNextEl}
         onPointerEnter={() => preloadImage(next.cover_image_url)}
         className="relative flex min-w-0 flex-1 items-center gap-4 rounded-control bg-raised p-3 shadow-card transition-colors duration-75 hover:bg-hover sm:p-4"
@@ -124,7 +126,7 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
           )}
           <NewDate game={next} date={newDate(next)} className="mt-1 text-xs" />
         </div>
-      </div>
+      </GameMenuArea>
 
       {rest.length > 0 && (
         <div
@@ -133,8 +135,9 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
         >
           <div ref={fadeRef} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
             {rest.map((game) => (
-              <div
+              <GameMenuArea
                 key={game.id}
+                game={game}
                 onPointerEnter={() => preloadImage(game.cover_image_url)}
                 className="relative flex items-center gap-2 rounded-control px-1.5 py-1.5 transition-colors duration-75 hover:bg-hover"
               >
@@ -156,7 +159,7 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
                   <RowDate game={game} date={newDate(game)} />
                 </span>
                 <OutIn game={game} date={newDate(game)} />
-              </div>
+              </GameMenuArea>
             ))}
           </div>
         </div>

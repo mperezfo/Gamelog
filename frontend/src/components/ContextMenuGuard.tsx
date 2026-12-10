@@ -1,12 +1,6 @@
 import { useEffect } from 'react'
 
-/** Whether Gamelog runs as the installed app rather than in a browser tab. */
-function isInstalled() {
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  )
-}
+import { isInstalled } from '../lib/display'
 
 /** Whether a long press on `target` should still open the browser's menu:
  * in a field, to paste, and on a link in a browser, to open it in a new tab
