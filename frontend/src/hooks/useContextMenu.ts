@@ -36,9 +36,6 @@ export interface ContextMenuState<T extends HTMLElement = HTMLElement> {
   source: 'touch' | 'mouse'
   /** Where the finger or the pointer was, in the viewport. */
   point: { x: number; y: number }
-  /** Which corner of the menu sits at `point` with a mouse: its top left
-   * unless told otherwise, as under a pointer. */
-  placement?: 'bottom-start' | 'bottom-end'
   close: () => void
 }
 
