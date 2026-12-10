@@ -27,8 +27,6 @@ import { useGames } from '../hooks/useGames'
 import { useIgdbNames, useMetadataCapabilities } from '../hooks/useMetadata'
 import { useCreateLookup, useDeleteLookup, useLookups, useUpdateLookup } from '../hooks/useLookups'
 import { useUnsavedChanges } from '../hooks/unsavedChanges'
-import { useRevealStyle, type RevealStyle } from '../lib/protoReveal'
-import { ProtoRevealPicker } from '../components/ProtoRevealPicker'
 import { useOffline } from '../hooks/useOffline'
 import { useReloadScroll } from '../hooks/useReloadScroll'
 import { useShortcut } from '../hooks/useShortcut'
@@ -311,7 +309,6 @@ export function LookupPage({ kind, title }: LookupPageProps) {
 
   return (
     <PageContainer>
-      <ProtoRevealPicker />
       <div className="mb-3 flex items-center justify-between gap-2">
         <h1 ref={pageRef} className="text-lg font-semibold tracking-tight text-ink">{title}</h1>
         <div className="flex items-center gap-2">
@@ -444,39 +441,6 @@ export function LookupPage({ kind, title }: LookupPageProps) {
   )
 }
 
-/** How the actions come out on a phone, beside the dots they come from
- * (PROTOTYPE: one stays): what the room they grow into does, and what each
- * button does, the second a beat after the first where they take turns.
- * Hidden, they are also out of reach of a tap and of Tab, once they have
- * finished going. */
-const REVEAL: Record<
-  RevealStyle,
-  { room: string; grow?: (shown: boolean) => string; button: (shown: boolean, index: number) => string }
-> = {
-  // Uncovered by the room as it opens, like a curtain.
-  wipe: {
-    room: 'overflow-hidden',
-    button: (shown) => (shown ? 'visible' : 'invisible delay-200'),
-  },
-  // The room opens first, then they fade in; going, the other way round.
-  fade: {
-    room: '',
-    grow: (shown) => (shown ? '' : 'delay-150'),
-    button: (shown) => (shown ? 'visible opacity-100 delay-150' : 'invisible opacity-0'),
-  },
-  // Out from under the dots, sliding left as they fade in.
-  slide: {
-    room: '',
-    button: (shown) => (shown ? 'visible translate-x-0 opacity-100' : 'invisible translate-x-6 opacity-0'),
-  },
-  // Growing from half their size, one after the other.
-  pop: {
-    room: '',
-    button: (shown, index) =>
-      shown ? `visible scale-100 opacity-100 ${index ? 'delay-75' : ''}` : 'invisible scale-50 opacity-0',
-  },
-}
-
 function LookupRow({
   kind,
   item,
@@ -498,14 +462,15 @@ function LookupRow({
   // A phone's row with its actions brought out (see below), until a tap
   // somewhere else.
   const [revealed, setRevealed] = useState(false)
-  const revealStyle = useRevealStyle()
-  const revealButton = (index: number) =>
+  // The room for them opens, then they fade in; going, the other way round.
+  // On a box around each button: the button's own `transition-colors`, for
+  // its hover, would take the place of this one. Hidden, they are also out
+  // of reach of a tap and of Tab, once they have faded.
+  const revealButton = () =>
     [
-      // On a box around the button: the button's own `transition-colors`,
-      // for its hover, would take the place of this one.
-      'flex transition-[opacity,translate,scale,visibility] duration-200 ease-out motion-reduce:transition-none',
-      REVEAL[revealStyle].button(revealed, index),
-      'sm:visible sm:translate-x-0 sm:scale-100 sm:opacity-100 sm:delay-0',
+      'flex transition-[opacity,visibility] duration-200 ease-out motion-reduce:transition-none',
+      revealed ? 'visible opacity-100 delay-150' : 'invisible opacity-0',
+      'sm:visible sm:opacity-100 sm:delay-0',
     ].join(' ')
   const rowRef = useRef<HTMLLIElement>(null)
   useEffect(() => {
@@ -566,19 +531,17 @@ function LookupRow({
           <div
             className={[
               'grid transition-[grid-template-columns] duration-200 ease-out motion-reduce:transition-none sm:grid-cols-[1fr]',
-              revealed ? 'grid-cols-[1fr]' : 'grid-cols-[0fr]',
-              REVEAL[revealStyle].grow?.(revealed) ?? '',
+              revealed ? 'grid-cols-[1fr]' : 'grid-cols-[0fr] delay-150',
             ].join(' ')}
           >
             <div
               className={[
-                // Room for the buttons' focus rings, where it clips them.
+                // Room for the buttons' focus rings.
                 '-m-0.5 flex min-w-0 items-center justify-end gap-0.5 p-0.5',
-                REVEAL[revealStyle].room,
-                'sm:overflow-visible sm:opacity-0 sm:transition-opacity sm:group-focus-within:opacity-100 sm:group-hover:opacity-100',
+                'sm:opacity-0 sm:transition-opacity sm:group-focus-within:opacity-100 sm:group-hover:opacity-100',
               ].join(' ')}
             >
-              <span className={revealButton(0)}>
+              <span className={revealButton()}>
                 <Button
                   variant="ghost"
                   className="px-2"
@@ -593,7 +556,7 @@ function LookupRow({
                   <PencilIcon />
                 </Button>
               </span>
-              <span className={revealButton(1)}>
+              <span className={revealButton()}>
                 <Button
                   variant="danger"
                   className="px-2"
