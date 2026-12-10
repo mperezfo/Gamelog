@@ -327,6 +327,20 @@
   }
 }
 
+/* A context menu's sheet rising from the bottom of the screen, and going
+   back down (see ContextMenu). */
+@keyframes gl-sheet-in {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@keyframes gl-sheet-out {
+  to {
+    translate: 0 100%;
+  }
+}
+
 /* A step of a menu going out, then the next one coming in (see MenuSteps). */
 @keyframes gl-step-in {
   from {

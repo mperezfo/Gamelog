@@ -8,6 +8,7 @@ import { CoverImage } from '../components/CoverImage'
 import { DataTable } from '../components/DataTable'
 import { Field } from '../components/Field'
 import { FilterBar, type FilterField, type FilterOption } from '../components/FilterBar'
+import { GameContextMenu } from '../components/GameContextMenu'
 import { GameCoverCard } from '../components/GameCoverCard'
 import { GamesStats } from '../components/GamesStats'
 import { GenreTag } from '../components/GenreTag'
@@ -17,6 +18,7 @@ import { Notice } from '../components/Notice'
 import { Pill } from '../components/Pill'
 import { PlatformBadge } from '../components/PlatformBadge'
 import { SlidingThumb } from '../components/SlidingThumb'
+import type { ContextMenuState } from '../hooks/useContextMenu'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameModal } from '../hooks/useGameModal'
@@ -40,6 +42,11 @@ import { useFilterParams } from '../hooks/useFilterParams'
 import { Emoji } from '../components/Emoji'
 
 const DEFAULT_SORT_FIELD = 'title'
+
+/** A row's game menu in the table (see DataTable's `rowMenu`). */
+function gameRowMenu(game: Game, menu: ContextMenuState<HTMLTableRowElement>) {
+  return <GameContextMenu game={game} menu={menu} />
+}
 
 /** Says that an option only looks at Played games: a quiet aside on the
  * label's baseline. */
@@ -541,6 +548,7 @@ export function GamesPage() {
             table={table}
             onRowClick={modal.openGame}
             onRowPointerEnter={(game) => preloadImage(game.cover_image_url)}
+            rowMenu={gameRowMenu}
             emptyMessage="No games match these filters."
           />
         )}

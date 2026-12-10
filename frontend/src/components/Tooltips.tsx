@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { LONG_PRESS_MS, PRESS_SLOP, swallowNextClick } from '../lib/longPress'
 import { Emoji } from './Emoji'
 
 /** What Tailwind ellipsises. One of these that is actually cut short shows
@@ -16,14 +17,6 @@ const SHOW_DELAY_MS = 500
  * reaches it within this long, so that running along a row of icon buttons
  * reads them off without a wait at each. */
 const WARM_MS = 300
-
-/** How long a finger rests on something before its tooltip shows. About
- * what a phone waits before treating a touch as a long press. */
-const LONG_PRESS_MS = 500
-
-/** How far a finger can drift, in pixels, before a long press becomes the
- * start of a scroll instead. */
-const PRESS_SLOP = 10
 
 /** Between the tooltip and what it is about. */
 const GAP = 6
@@ -193,7 +186,11 @@ export function Tooltips() {
       hiddenAt = -Infinity
       if (event.touches.length !== 1) return
       const { clientX, clientY } = event.touches[0]
-      const anchor = anchorFor(document.elementFromPoint(clientX, clientY))
+      const touched = document.elementFromPoint(clientX, clientY)
+      // Something with a menu opens it on a long press instead, and the
+      // menu's header says what the tooltip would have (see useContextMenu).
+      if (touched?.closest('[data-context-menu]')) return
+      const anchor = anchorFor(touched)
       if (!anchor) return
       const started: Press = {
         anchor,
@@ -232,7 +229,7 @@ export function Tooltips() {
       // a browser that sends it anyway.
       if (press.long && event.type === 'touchend') {
         if (event.cancelable) event.preventDefault()
-        swallowClick()
+        swallowNextClick()
       }
       // A long press's tooltip outlasts it: the next touch or a scroll is
       // what puts it away (see handleTouchStart and reset).
@@ -246,23 +243,6 @@ export function Tooltips() {
       if (!press) return
       clearTimeout(press.timer)
       press = null
-    }
-
-    let swallowTimer: ReturnType<typeof setTimeout> | undefined
-    function swallow(event: MouseEvent) {
-      event.preventDefault()
-      event.stopPropagation()
-      stopSwallowing()
-    }
-    function swallowClick() {
-      window.addEventListener('click', swallow, true)
-      // In case no click comes, so that the next real one is not lost.
-      clearTimeout(swallowTimer)
-      swallowTimer = setTimeout(stopSwallowing, 600)
-    }
-    function stopSwallowing() {
-      window.removeEventListener('click', swallow, true)
-      clearTimeout(swallowTimer)
     }
 
     // Holding a link or a picture brings up the browser's own menu for it,
@@ -322,7 +302,6 @@ export function Tooltips() {
       clearTimeout(timer)
       cancelAnimationFrame(frame)
       endPress()
-      stopSwallowing()
       describe(null)
     }
   }, [id])
