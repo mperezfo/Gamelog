@@ -56,10 +56,19 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
   ref?: (node: T | null) => void,
   {
     hint = true,
+    controlled,
   }: {
     /** Whether the element sinks in while held: not for one wider than the
      * screen, such as a table's row, which its tap highlight marks already. */
     hint?: boolean
+    /** For a menu kept somewhere else than beside its element (see
+     * useGameMenu): whether it is open, and what opening and closing it
+     * do, in place of this hook's own state. */
+    controlled?: {
+      open: boolean
+      onOpen: (source: 'touch' | 'mouse', point: { x: number; y: number }, anchor: T | null) => void
+      onClose: () => void
+    }
   } = {},
 ) {
   const anchorRef = useRef<T>(null)
@@ -70,7 +79,9 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
     },
     [ref],
   )
-  const [open, setOpen] = useState(false)
+  const [localOpen, setOpen] = useState(false)
+  const open = controlled ? controlled.open : localOpen
+  const close = controlled ? controlled.onClose : () => setOpen(false)
   const [source, setSource] = useState<'touch' | 'mouse'>('mouse')
   const [point, setPoint] = useState({ x: 0, y: 0 })
   const pressRef = useRef<Press | null>(null)
@@ -122,6 +133,10 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
   )
 
   function show(from: 'touch' | 'mouse', x: number, y: number) {
+    if (controlled) {
+      controlled.onOpen(from, { x, y }, anchorRef.current)
+      return
+    }
     setSource(from)
     setPoint({ x, y })
     setOpen(true)
@@ -168,7 +183,7 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
       if (!open) return
       event.preventDefault()
       event.stopPropagation()
-      setOpen(false)
+      close()
     },
     onTouchStart(event: TouchEvent<T>) {
       endPress()
@@ -206,7 +221,10 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
     },
   }
 
-  const menu: ContextMenuState<T> = { anchorRef, open, source, point, close: () => setOpen(false) }
+  const menu: ContextMenuState<T> = { anchorRef, open, source, point, close }
 
   return { triggerProps, menu }
 }
+
+/** What useContextMenu has its element spread. */
+export type ContextMenuTriggerProps<T extends HTMLElement> = ReturnType<typeof useContextMenu<T>>['triggerProps']

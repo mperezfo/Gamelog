@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
 
-import { useContextMenu } from '../hooks/useContextMenu'
 import { useGameMenu } from '../hooks/useGameMenu'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { usePreference } from '../hooks/useSession'
@@ -14,7 +13,6 @@ import { Dropdown } from './Dropdown'
 import { ChevronDownIcon, ChevronUpIcon } from './icons'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
-import { GameContextMenu } from './GameContextMenu'
 import { LookupIcon } from './LookupIcon'
 import { PlatformBadge } from './PlatformBadge'
 import { Popover } from './Popover'
@@ -344,8 +342,8 @@ function CoverDay({
   onToggle: (anchor: HTMLElement) => void
   onOpenGame: (game: Game) => void
 }) {
-  const { triggerProps, menu } = useContextMenu<HTMLButtonElement>()
   const first = dayGames[0]
+  const triggerProps = useGameMenu(first)
   const tint = first?.platform?.color ? ({ '--tint': first.platform.color } as CSSProperties) : undefined
   return (
     <div
@@ -384,7 +382,6 @@ function CoverDay({
           {tint && <span className="tint-solid absolute inset-x-0 bottom-0 h-[3px] rounded-b-[3px]" style={tint} />}
         </button>
       )}
-      {dayGames.length === 1 && <GameContextMenu game={first} menu={menu} />}
     </div>
   )
 }
@@ -409,60 +406,54 @@ function GameLines({ game }: { game: Game }) {
 /** A game in a wider screen's day: a row of its title, or its cover and
  * title where it is the day's only one. */
 function CalendarGame({ game, single, onSelect }: { game: Game; single: boolean; onSelect: () => void }) {
-  const { triggerProps, gameMenu } = useGameMenu(game)
+  const triggerProps = useGameMenu(game)
   const unreleased = isUnreleased(game)
   return (
-    <>
-      <button
-        {...triggerProps}
-        type="button"
-        onClick={onSelect}
-        onPointerEnter={() => preloadImage(game.cover_image_url)}
-        data-tooltip={game.title}
-        className={`flex w-full items-center truncate overflow-hidden rounded-[3px] text-left font-medium transition-colors duration-75 hover:brightness-95 ${
-          single ? 'min-h-0 flex-1 flex-col text-center' : 'gap-1 py-px pr-1 pl-0.5 text-[11px] leading-[14px]'
-        } ${game.platform?.color ? 'tint' : 'bg-sunken text-ink hover:bg-hover'} ${unreleased ? UNRELEASED_RING : ''}`}
-        style={game.platform?.color ? ({ '--tint': game.platform.color } as CSSProperties) : undefined}
-      >
-        <CoverImage
-          url={game.cover_image_url}
-          size="sm"
-          className={single ? 'w-full grow basis-0 bg-black/10' : 'size-3.5 rounded-[2px] bg-black/10'}
-          imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
-          iconClassName={single ? 'size-3.5' : 'size-2.5'}
-          overlay={single}
-        />
-        <span className={single ? 'w-full truncate px-1.5 py-0.5 text-[11px]' : 'truncate'}>
-          <Emoji value={game.title} />
-        </span>
-      </button>
-      {gameMenu}
-    </>
+    <button
+      {...triggerProps}
+      type="button"
+      onClick={onSelect}
+      onPointerEnter={() => preloadImage(game.cover_image_url)}
+      data-tooltip={game.title}
+      className={`flex w-full items-center truncate overflow-hidden rounded-[3px] text-left font-medium transition-colors duration-75 hover:brightness-95 ${
+        single ? 'min-h-0 flex-1 flex-col text-center' : 'gap-1 py-px pr-1 pl-0.5 text-[11px] leading-[14px]'
+      } ${game.platform?.color ? 'tint' : 'bg-sunken text-ink hover:bg-hover'} ${unreleased ? UNRELEASED_RING : ''}`}
+      style={game.platform?.color ? ({ '--tint': game.platform.color } as CSSProperties) : undefined}
+    >
+      <CoverImage
+        url={game.cover_image_url}
+        size="sm"
+        className={single ? 'w-full grow basis-0 bg-black/10' : 'size-3.5 rounded-[2px] bg-black/10'}
+        imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
+        iconClassName={single ? 'size-3.5' : 'size-2.5'}
+        overlay={single}
+      />
+      <span className={single ? 'w-full truncate px-1.5 py-0.5 text-[11px]' : 'truncate'}>
+        <Emoji value={game.title} />
+      </span>
+    </button>
   )
 }
 
 /** A game in the list a phone's day of several opens. */
 function DayRow({ game, onSelect }: { game: Game; onSelect: () => void }) {
-  const { triggerProps, gameMenu } = useGameMenu(game)
+  const triggerProps = useGameMenu(game)
   return (
-    <>
-      <button
-        {...triggerProps}
-        type="button"
-        onClick={onSelect}
-        onPointerEnter={() => preloadImage(game.cover_image_url)}
-        className={`flex w-full items-center gap-2 rounded-control py-1 pr-2 pl-1 text-left transition-colors duration-75 hover:bg-hover ${isUnreleased(game) ? UNRELEASED_RING : ''}`}
-      >
-        <CoverImage
-          url={game.cover_image_url}
-          size="sm"
-          className="size-9 rounded-[3px] bg-well"
-          imageClassName={isUnreleased(game) ? UNRELEASED_IMAGE : ''}
-          iconClassName="size-3.5"
-        />
-        <GameLines game={game} />
-      </button>
-      {gameMenu}
-    </>
+    <button
+      {...triggerProps}
+      type="button"
+      onClick={onSelect}
+      onPointerEnter={() => preloadImage(game.cover_image_url)}
+      className={`flex w-full items-center gap-2 rounded-control py-1 pr-2 pl-1 text-left transition-colors duration-75 hover:bg-hover ${isUnreleased(game) ? UNRELEASED_RING : ''}`}
+    >
+      <CoverImage
+        url={game.cover_image_url}
+        size="sm"
+        className="size-9 rounded-[3px] bg-well"
+        imageClassName={isUnreleased(game) ? UNRELEASED_IMAGE : ''}
+        iconClassName="size-3.5"
+      />
+      <GameLines game={game} />
+    </button>
   )
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 
 import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from '@tanstack/react-table'
 
@@ -8,7 +8,7 @@ import { CoverImage } from '../components/CoverImage'
 import { DataTable } from '../components/DataTable'
 import { Field } from '../components/Field'
 import { FilterBar, type FilterField, type FilterOption } from '../components/FilterBar'
-import { GameContextMenu } from '../components/GameContextMenu'
+import { GameMenuTrigger } from '../components/GameContextMenu'
 import { GameCoverCard } from '../components/GameCoverCard'
 import { GamesStats } from '../components/GamesStats'
 import { GenreTag } from '../components/GenreTag'
@@ -18,7 +18,7 @@ import { Notice } from '../components/Notice'
 import { Pill } from '../components/Pill'
 import { PlatformBadge } from '../components/PlatformBadge'
 import { SlidingThumb } from '../components/SlidingThumb'
-import type { ContextMenuState } from '../hooks/useContextMenu'
+import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameModal } from '../hooks/useGameModal'
@@ -43,9 +43,18 @@ import { Emoji } from '../components/Emoji'
 
 const DEFAULT_SORT_FIELD = 'title'
 
-/** A row's game menu in the table (see DataTable's `rowMenu`). */
-function gameRowMenu(game: Game, menu: ContextMenuState<HTMLTableRowElement>) {
-  return <GameContextMenu game={game} menu={menu} />
+/** A row's game menu in the table (see DataTable's `rowMenu`). A row is
+ * wider than a phone's screen, and its tap highlight already marks it while
+ * held: it does not sink in as well. */
+function gameRowMenu(
+  game: Game,
+  renderRow: (triggerProps: ContextMenuTriggerProps<HTMLTableRowElement>) => ReactElement,
+) {
+  return (
+    <GameMenuTrigger<HTMLTableRowElement> game={game} hint={false}>
+      {renderRow}
+    </GameMenuTrigger>
+  )
 }
 
 /** Says that an option only looks at Played games: a quiet aside on the

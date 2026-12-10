@@ -6,6 +6,7 @@ import { byLoggedDate } from '../lib/stats'
 import type { Game } from '../types/game'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
+import { GameMenuTrigger } from './GameContextMenu'
 
 interface GamesPreviewProps {
   /** What the games are ("PC", "2024"), above them with their count. */
@@ -67,24 +68,28 @@ export function GamesPreview({ heading, games, detail, order = byLoggedDate, onO
         className="max-h-[min(20rem,calc(var(--popover-available-height)-3rem))] overflow-y-auto overscroll-contain p-1"
       >
         {sorted.map((game) => (
-          <button
-            key={game.id}
-            type="button"
-            onClick={() => onOpenGame(game)}
-            className="flex w-full items-center gap-2.5 rounded-control px-2 py-1 text-left text-[13px] text-ink transition-colors duration-75 hover:bg-hover"
-          >
-            <CoverImage
-              url={game.cover_image_url}
-              size="sm"
-              className="h-9 w-7 rounded-[3px] bg-sunken"
-              iconClassName="size-3.5"
-            />
-            <span className="min-w-0 flex-1 truncate">
-              <Emoji value={game.title} />
-            </span>
-            {detail && <span className="flex max-w-[40%] shrink-0 text-xs text-ink-faint">{detail(game)}</span>}
-            <span className="w-6 shrink-0 text-right text-xs tabular-nums text-ink-muted">{formatScore(game.score)}</span>
-          </button>
+          <GameMenuTrigger key={game.id} game={game}>
+            {(triggerProps) => (
+              <button
+                {...triggerProps}
+                type="button"
+                onClick={() => onOpenGame(game)}
+                className="flex w-full items-center gap-2.5 rounded-control px-2 py-1 text-left text-[13px] text-ink transition-colors duration-75 hover:bg-hover"
+              >
+                <CoverImage
+                  url={game.cover_image_url}
+                  size="sm"
+                  className="h-9 w-7 rounded-[3px] bg-sunken"
+                  iconClassName="size-3.5"
+                />
+                <span className="min-w-0 flex-1 truncate">
+                  <Emoji value={game.title} />
+                </span>
+                {detail && <span className="flex max-w-[40%] shrink-0 text-xs text-ink-faint">{detail(game)}</span>}
+                <span className="w-6 shrink-0 text-right text-xs tabular-nums text-ink-muted">{formatScore(game.score)}</span>
+              </button>
+            )}
+          </GameMenuTrigger>
         ))}
       </div>
     </div>

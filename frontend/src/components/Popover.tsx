@@ -48,6 +48,11 @@ interface PopoverProps {
    * without passing over anything else. The visible box keeps its usual
    * distance through a transparent margin, which is part of the panel. */
   hover?: boolean
+  /** Leaves focus where it is rather than moving it into the panel, with
+   * Escape heard from anywhere, ahead of whatever has focus: for a menu
+   * opened from a field that should stay the one typed into (see
+   * GlobalSearch). */
+  keepFocus?: boolean
   /** For a hover popover whose content is not a child of what opened it in
    * React's tree, to tell when the pointer is over it. */
   onPointerEnter?: (event: PointerEvent<HTMLDivElement>) => void
@@ -101,6 +106,7 @@ export function Popover({
   onKeyDown,
   className = '',
   hover = false,
+  keepFocus = false,
   onPointerEnter,
   onPointerLeave,
   ref,
@@ -169,14 +175,17 @@ export function Popover({
   }, [refs, anchorRef, open, closing])
 
   useEffect(() => {
-    if (!open || !hover) return
-    // Focus never moves into a preview, so its Escape has to be heard here.
+    if (!open || !(hover || keepFocus)) return
+    // Focus never moves into a preview, so its Escape has to be heard here;
+    // and ahead of the field that kept focus, which would act on it too.
     function handleKey(event: globalThis.KeyboardEvent) {
-      if (event.key === 'Escape') onCloseRef.current()
+      if (event.key !== 'Escape') return
+      if (keepFocus) event.stopPropagation()
+      onCloseRef.current()
     }
-    document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
-  }, [open, hover])
+    document.addEventListener('keydown', handleKey, keepFocus)
+    return () => document.removeEventListener('keydown', handleKey, keepFocus)
+  }, [open, hover, keepFocus])
 
   useEffect(() => {
     if (!open) return
@@ -184,7 +193,7 @@ export function Popover({
     // once it has been placed, so that focusing it does not scroll to
     // wherever it was drawn first.
     const frame = requestAnimationFrame(() => {
-      if (hover) return
+      if (hover || keepFocus) return
       const panel = panelRef.current
       // Something in it may have taken focus by itself already.
       if (panel?.contains(document.activeElement)) return
@@ -206,7 +215,7 @@ export function Popover({
       document.removeEventListener('pointerdown', handleOutside)
       document.removeEventListener('focusin', handleOutside)
     }
-  }, [open, hover, triggerRef, contains])
+  }, [open, hover, keepFocus, triggerRef, contains])
 
   /** Tab past either end of the panel. The panel sits at the end of the
    * page, so the browser would carry on from there: focus goes back to the

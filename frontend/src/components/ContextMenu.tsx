@@ -50,6 +50,8 @@ interface ContextMenuProps {
    * title, say, which also stands in for the tooltip a long press would
    * otherwise have shown. */
   header?: ReactNode
+  /** See Popover's `keepFocus`: only for the menu a mouse opens. */
+  keepFocus?: boolean
   children: ReactNode
 }
 
@@ -61,7 +63,7 @@ interface ContextMenuProps {
  * screen, within reach of the thumb and clear of the finger that opened it;
  * right-clicked it opens at the pointer, like any desktop menu.
  */
-export function ContextMenu({ menu, label, header, children }: ContextMenuProps) {
+export function ContextMenu({ menu, label, header, keepFocus, children }: ContextMenuProps) {
   if (menu.source === 'touch') {
     return (
       <Sheet menu={menu} label={label} header={header}>
@@ -70,7 +72,7 @@ export function ContextMenu({ menu, label, header, children }: ContextMenuProps)
     )
   }
   return (
-    <AtPointer menu={menu} label={label}>
+    <AtPointer menu={menu} label={label} keepFocus={keepFocus}>
       {header && <div className="border-b border-line px-3 pt-2.5 pb-2.5">{header}</div>}
       <MenuBody label={label}>{children}</MenuBody>
     </AtPointer>
@@ -92,6 +94,9 @@ export function MenuItem({ icon, onSelect, leavesPage = false, children }: MenuI
     <button
       type="button"
       role="menuitem"
+      // Pressing it leaves focus where it was: in the menu, or in the field
+      // a menu that keeps focus was opened from (see Popover's keepFocus).
+      onMouseDown={(event) => event.preventDefault()}
       onClick={() => {
         if (leavesPage) leave()
         // Before closing, while the menu still counts as part of a popover
@@ -136,7 +141,17 @@ function MenuBody({ label, children }: { label: string; children: ReactNode }) {
  * page while it is open, with a plain arrow for a pointer, and stays until
  * the click that closed the menu is over. A turn of the wheel closes it
  * too, and a right-click elsewhere opens the menu there instead. */
-function AtPointer({ menu, label, children }: { menu: ContextMenuState; label: string; children: ReactNode }) {
+function AtPointer({
+  menu,
+  label,
+  keepFocus,
+  children,
+}: {
+  menu: ContextMenuState
+  label: string
+  keepFocus?: boolean
+  children: ReactNode
+}) {
   const pointRef = useRef<HTMLSpanElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const shieldRef = useRef<HTMLDivElement>(null)
@@ -182,6 +197,9 @@ function AtPointer({ menu, label, children }: { menu: ContextMenuState; label: s
               setPressing(true)
               menu.close()
             }}
+            // Nor does it take focus away from where it was, such as the
+            // search box the menu was opened from.
+            onMouseDown={(event) => event.preventDefault()}
             // After the click, which a browser sends right after this.
             onPointerUp={() => setTimeout(() => setPressing(false))}
             onPointerCancel={() => setPressing(false)}
@@ -217,6 +235,7 @@ function AtPointer({ menu, label, children }: { menu: ContextMenuState; label: s
         onClose={menu.close}
         placement="bottom-start"
         aria-label={label}
+        keepFocus={keepFocus}
         className="w-64 overflow-hidden"
       >
         <CloseMenu.Provider value={actions}>{children}</CloseMenu.Provider>
