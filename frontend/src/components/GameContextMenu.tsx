@@ -52,7 +52,7 @@ export function GameContextMenu({ game, menu }: { game: Game; menu: ContextMenuS
             iconClassName="size-4"
           />
           <div className="flex min-w-0 flex-col items-start gap-1">
-            <span className="text-sm leading-snug font-medium text-ink">
+            <span className="line-clamp-2 text-sm leading-snug font-medium break-words text-ink">
               <Emoji value={game.title} />
             </span>
             <PlatformBadge platform={game.platform} />
