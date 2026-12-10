@@ -89,11 +89,43 @@ interface MenuItemProps {
 }
 
 export function MenuItem({ icon, onSelect, leavesPage = false, children }: MenuItemProps) {
+  return (
+    <MenuAction
+      role="menuitem"
+      onSelect={onSelect}
+      leavesPage={leavesPage}
+      className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm text-ink transition-colors duration-75 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none sm:py-2"
+    >
+      {icon && <span className="flex size-4 shrink-0 items-center justify-center text-ink-muted">{icon}</span>}
+      <span className="min-w-0 flex-1">{children}</span>
+    </MenuAction>
+  )
+}
+
+/** A button anywhere in a menu, its header included, that does something
+ * and closes the menu, like an entry (see MenuItem). */
+export function MenuAction({
+  onSelect,
+  leavesPage = false,
+  role,
+  className,
+  tooltip,
+  children,
+}: {
+  onSelect: () => void
+  /** See MenuItem's `leavesPage`. */
+  leavesPage?: boolean
+  role?: 'menuitem'
+  className?: string
+  tooltip?: string
+  children: ReactNode
+}) {
   const { close, leave } = useContext(CloseMenu)
   return (
     <button
       type="button"
-      role="menuitem"
+      role={role}
+      data-tooltip={tooltip}
       // Pressing it leaves focus where it was: in the menu, or in the field
       // a menu that keeps focus was opened from (see Popover's keepFocus).
       onMouseDown={(event) => event.preventDefault()}
@@ -104,10 +136,9 @@ export function MenuItem({ icon, onSelect, leavesPage = false, children }: MenuI
         onSelect()
         close()
       }}
-      className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm text-ink transition-colors duration-75 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none sm:py-2"
+      className={className}
     >
-      {icon && <span className="flex size-4 shrink-0 items-center justify-center text-ink-muted">{icon}</span>}
-      <span className="min-w-0 flex-1">{children}</span>
+      {children}
     </button>
   )
 }
@@ -422,8 +453,8 @@ function Sheet({
         <div aria-hidden="true" className="flex h-6 items-center justify-center">
           <div className="h-1 w-9 rounded-full bg-line-strong" />
         </div>
-        {header && <div className="border-b border-line px-3 pt-0.5 pb-2.5">{header}</div>}
         <CloseMenu.Provider value={actions}>
+          {header && <div className="border-b border-line px-3 pt-0.5 pb-2.5">{header}</div>}
           <MenuBody label={label}>{children}</MenuBody>
         </CloseMenu.Provider>
       </div>

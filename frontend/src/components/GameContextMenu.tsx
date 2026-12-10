@@ -10,11 +10,10 @@ import { coverFocalStyle } from '../lib/cover'
 import { isInstalled } from '../lib/display'
 import { closeGameMenu, useGameMenuStore } from '../lib/gameMenu'
 import type { Game } from '../types/game'
-import { ContextMenu, MenuItem, MenuSeparator } from './ContextMenu'
+import { ContextMenu, MenuAction, MenuItem, MenuSeparator } from './ContextMenu'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
-import { CopyIcon, DeviceIcon, ExpandIcon, ExternalLinkIcon, LinkIcon, TagIcon } from './icons'
-import { LookupIcon } from './LookupIcon'
+import { CopyIcon, ExpandIcon, ExternalLinkIcon, LinkIcon } from './icons'
 import { PlatformBadge } from './PlatformBadge'
 
 /** A box standing for a game, with its menu: for a card whose button
@@ -108,7 +107,20 @@ function GameContextMenu({
             <span className="line-clamp-2 text-sm leading-snug font-medium break-words text-ink">
               <Emoji value={game.title} />
             </span>
-            <PlatformBadge platform={game.platform} />
+            {/* All the games on it, on the Games page. */}
+            {game.platform && (
+              <MenuAction
+                onSelect={() => {
+                  onLeave?.()
+                  navigate(`/games?platform=${encodeURIComponent(game.platform!.slug)}`)
+                }}
+                leavesPage
+                tooltip={`All ${game.platform.name} games`}
+                className="-m-1 flex max-w-full rounded-[6px] p-1 transition-[filter] duration-75 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                <PlatformBadge platform={game.platform} />
+              </MenuAction>
+            )}
           </div>
         </div>
       }
@@ -135,33 +147,6 @@ function GameContextMenu({
           Open in new tab
         </MenuItem>
       )}
-      {(game.platform || (game.genres ?? []).length > 0) && <MenuSeparator />}
-      {/* The games it has something in common with, on the Games page. */}
-      {game.platform && (
-        <MenuItem
-          icon={<DeviceIcon />}
-          onSelect={() => {
-            onLeave?.()
-            navigate(`/games?platform=${encodeURIComponent(game.platform!.slug)}`)
-          }}
-          leavesPage
-        >
-          All <Emoji value={game.platform.name} /> games
-        </MenuItem>
-      )}
-      {(game.genres ?? []).map((genre) => (
-        <MenuItem
-          key={genre.id}
-          icon={genre.icon ? <LookupIcon value={genre.icon} color={genre.color} /> : <TagIcon />}
-          onSelect={() => {
-            onLeave?.()
-            navigate(`/games?genre=${encodeURIComponent(genre.slug)}`)
-          }}
-          leavesPage
-        >
-          All <Emoji value={genre.name} /> games
-        </MenuItem>
-      ))}
       <MenuSeparator />
       <MenuItem icon={<CopyIcon />} onSelect={() => void copyText(game.title)}>
         Copy title
