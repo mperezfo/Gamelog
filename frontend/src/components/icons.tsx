@@ -225,6 +225,15 @@ export function UploadIcon(props: IconProps) {
   )
 }
 
+/** Saves a file to the device. */
+export function DownloadIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15M12 4v11M7.5 10.5 12 15l4.5-4.5" />
+    </Icon>
+  )
+}
+
 export function CropIcon(props: IconProps) {
   return (
     <Icon {...props}>

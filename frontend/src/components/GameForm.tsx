@@ -407,6 +407,7 @@ export function GameForm({
               : undefined
           }
           onBusyChange={setCoverBusy}
+          fileName={title.trim() || undefined}
         />
 
         <div className="flex flex-col gap-1">
