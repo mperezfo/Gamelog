@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigationType } from 'react-router-dom'
 
 import { useGameModal } from '../hooks/useGameModal'
 import { useScrollToTop } from '../hooks/useScrollToTop'
@@ -7,6 +7,7 @@ import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
 import { useOffline } from '../hooks/useOffline'
 import { useSidebarPinned } from '../hooks/useSidebarPinned'
 import { useLogout } from '../hooks/useSession'
+import { recalledScroll, rememberScroll, restoreScroll } from '../lib/scrollMemory'
 import { useThemeChoice } from '../theme/themeContext'
 import type { User } from '../types/auth'
 import type { Game } from '../types/game'
@@ -59,7 +60,8 @@ function LibraryShell({ user, children }: AppShellProps) {
   const modal = useGameModal()
   const unsaved = useUnsavedChangesContext()
   const panelOpen = Boolean(modal.game || modal.creating)
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
+  const navigationType = useNavigationType()
 
   // What the panel showed last while open, and on which page, to keep
   // showing as it slides out once its `?modal=` has gone: Back takes it out
@@ -73,18 +75,41 @@ function LibraryShell({ user, children }: AppShellProps) {
   const panelExiting = !panelOpen && shownPanel !== null && shownPanel.pathname === pathname
 
   // `main` is the same element whatever the route, and would otherwise keep
-  // the last section's scroll: a section is entered at its top. Only on a
+  // the last section's scroll: a section is entered at its top, unless Back
+  // or Forward returns to it, which finds it where it was left. Only on a
   // change of page, not on the first one, which starts there anyway and may
   // be putting back where a reload left it (see useReloadScroll); an effect
   // run twice on mounting, as React's strict mode does, would otherwise
   // undo that.
   const mainRef = useRef<HTMLElement>(null)
+  // Read as it scrolls: by the time a page is left, `main` holds the next.
+  const mainTop = useRef(0)
+  useEffect(() => {
+    const main = mainRef.current
+    if (!main) return
+    const handleScroll = () => {
+      mainTop.current = main.scrollTop
+    }
+    main.addEventListener('scroll', handleScroll, { passive: true })
+    return () => main.removeEventListener('scroll', handleScroll)
+  }, [])
+  const enteredKey = useRef(key)
   const enteredPath = useRef(pathname)
   useLayoutEffect(() => {
+    // Written down against the entry being left: for another page, or for
+    // the game panel opening over this one.
+    if (enteredKey.current === key) return
+    rememberScroll(enteredKey.current, mainTop.current)
+    enteredKey.current = key
     if (enteredPath.current === pathname) return
     enteredPath.current = pathname
-    if (mainRef.current) mainRef.current.scrollTop = 0
-  }, [pathname])
+    const main = mainRef.current
+    if (!main) return
+    const target = navigationType === 'POP' ? recalledScroll(key) : undefined
+    if (target === undefined) main.scrollTop = 0
+    else restoreScroll(main, target)
+    mainTop.current = main.scrollTop
+  }, [key, pathname, navigationType])
 
   // And back to the top when the sidebar's link to this very page is
   // clicked (see Sidebar). A page that scrolls a region of its own instead,
