@@ -1,8 +1,8 @@
-import { memo, type ReactNode } from 'react'
+import { memo, type ReactElement } from 'react'
 
 import { flexRender, type Row, type Table } from '@tanstack/react-table'
 
-import { useContextMenu, type ContextMenuState } from '../hooks/useContextMenu'
+import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 
 import { ChevronDownIcon, ChevronUpIcon } from './icons'
 
@@ -12,10 +12,15 @@ interface DataTableProps<T> {
   /** Called as the pointer reaches a row, ahead of a click on it: the place
    * to start loading whatever that click is going to show. */
   onRowPointerEnter?: (row: T) => void
-  /** A menu for each row, held on a touch screen or right-clicked (see
-   * useContextMenu). Should be stable, like the other callbacks, for the
-   * table to skip a render when nothing it shows has changed. */
-  rowMenu?: (row: T, menu: ContextMenuState<HTMLTableRowElement>) => ReactNode
+  /** A menu for each row, held on a touch screen or right-clicked: wraps
+   * the row, drawn by `renderRow`, in whatever opens the menu, and hands it
+   * the props that does it (see GameMenuTrigger). Should be stable, like
+   * the other callbacks, for the table to skip a render when nothing it
+   * shows has changed. */
+  rowMenu?: (
+    row: T,
+    renderRow: (triggerProps: ContextMenuTriggerProps<HTMLTableRowElement>) => ReactElement,
+  ) => ReactElement
   emptyMessage?: string
 }
 
@@ -112,26 +117,24 @@ function DataRow<T>({
   onRowPointerEnter,
   rowMenu,
 }: { row: Row<T> } & Pick<DataTableProps<T>, 'onRowClick' | 'onRowPointerEnter' | 'rowMenu'>) {
-  // A row is wider than a phone's screen, and its tap highlight already
-  // marks it while held: it does not sink in as well.
-  const { triggerProps, menu } = useContextMenu<HTMLTableRowElement>(undefined, { hint: false })
-  return (
-    <tr
-      {...(rowMenu ? triggerProps : undefined)}
-      onClick={onRowClick ? () => onRowClick(row.original) : undefined}
-      onPointerEnter={onRowPointerEnter ? () => onRowPointerEnter(row.original) : undefined}
-      data-tap-target={onRowClick ? '' : undefined}
-      className={['border-b border-line', onRowClick ? 'cursor-pointer hover:bg-hover' : ''].join(' ')}
-    >
-      {row.getVisibleCells().map((cell) => (
-        <td key={cell.id} className="px-3 py-2 text-ink">
-          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-        </td>
-      ))}
-      {/* Drawn into the end of the page: nothing here joins the row. */}
-      {rowMenu?.(row.original, menu)}
-    </tr>
-  )
+  function renderRow(triggerProps?: ContextMenuTriggerProps<HTMLTableRowElement>) {
+    return (
+      <tr
+        {...triggerProps}
+        onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+        onPointerEnter={onRowPointerEnter ? () => onRowPointerEnter(row.original) : undefined}
+        data-tap-target={onRowClick ? '' : undefined}
+        className={['border-b border-line', onRowClick ? 'cursor-pointer hover:bg-hover' : ''].join(' ')}
+      >
+        {row.getVisibleCells().map((cell) => (
+          <td key={cell.id} className="px-3 py-2 text-ink">
+            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+          </td>
+        ))}
+      </tr>
+    )
+  }
+  return rowMenu ? rowMenu(row.original, renderRow) : renderRow()
 }
 
 // Cast preserves the generic signature that `memo` would otherwise erase.

@@ -1,10 +1,14 @@
-import type { HTMLAttributes } from 'react'
+import { useMemo, type HTMLAttributes, type ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { useContextMenu, type ContextMenuState } from '../hooks/useContextMenu'
+import type { ContextMenuState, ContextMenuTriggerProps } from '../hooks/useContextMenu'
+import { useGameMenu } from '../hooks/useGameMenu'
+import { useGames } from '../hooks/useGames'
+import { NestedPanels } from '../hooks/useNestedPanel'
 import { copyText } from '../lib/clipboard'
 import { coverFocalStyle } from '../lib/cover'
 import { isInstalled } from '../lib/display'
+import { closeGameMenu, useGameMenuStore } from '../lib/gameMenu'
 import type { Game } from '../types/game'
 import { ContextMenu, MenuItem } from './ContextMenu'
 import { CoverImage } from './CoverImage'
@@ -21,20 +25,53 @@ export function GameMenuArea({
   children,
   ...props
 }: { game: Game; ref?: (node: HTMLDivElement | null) => void } & HTMLAttributes<HTMLDivElement>) {
-  const { triggerProps, menu } = useContextMenu<HTMLDivElement>(ref)
+  const triggerProps = useGameMenu<HTMLDivElement>(game, { ref })
   return (
-    <>
-      <div {...props} {...triggerProps}>
-        {children}
-      </div>
+    <div {...props} {...triggerProps}>
+      {children}
+    </div>
+  )
+}
+
+/** A game's menu for an element drawn by someone else, such as a table's
+ * row or a list's option, handed what to spread on it. */
+export function GameMenuTrigger<T extends HTMLElement = HTMLButtonElement>({
+  game,
+  hint,
+  children,
+}: {
+  game: Game
+  hint?: boolean
+  children: (triggerProps: ContextMenuTriggerProps<T>) => ReactElement
+}) {
+  return children(useGameMenu<T>(game, { hint }))
+}
+
+/** The one game menu of the app, for whichever game asked last (see
+ * useGameMenu), showing the game as the library has it now. */
+export function GameMenuHost() {
+  const { request, open } = useGameMenuStore()
+  const games = useGames()
+  const anchorRef = useMemo(() => ({ current: request?.anchor ?? null }), [request])
+  if (!request) return null
+  const game = games.data?.find((candidate) => candidate.id === request.game.id) ?? request.game
+  const menu: ContextMenuState = {
+    anchorRef,
+    open,
+    source: request.source,
+    point: request.point,
+    close: closeGameMenu,
+  }
+  return (
+    <NestedPanels.Provider value={request.parent}>
       <GameContextMenu game={game} menu={menu} />
-    </>
+    </NestedPanels.Provider>
   )
 }
 
 /** What can be done with a game from wherever it shows, held on a touch
  * screen or right-clicked (see useContextMenu). */
-export function GameContextMenu({ game, menu }: { game: Game; menu: ContextMenuState }) {
+function GameContextMenu({ game, menu }: { game: Game; menu: ContextMenuState }) {
   const navigate = useNavigate()
   const path = `/games/${game.slug}`
 

@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 
+import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useGames } from '../hooks/useGames'
 import { useLookups } from '../hooks/useLookups'
 import { usePreference } from '../hooks/useSession'
@@ -14,6 +15,7 @@ import { HighlightMatch } from './HighlightMatch'
 import { SearchIcon, XIcon } from './icons'
 import { LookupIcon } from './LookupIcon'
 import { CoverImage } from './CoverImage'
+import { GameMenuTrigger } from './GameContextMenu'
 import { PlatformBadge } from './PlatformBadge'
 
 interface GlobalSearchProps {
@@ -104,6 +106,35 @@ export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
     inputRef.current?.blur()
   }
 
+  /** One row of the results. A game's opens its menu when held or
+   * right-clicked, as anywhere else it shows (see useGameMenu). */
+  function option(result: Result, index: number, triggerProps?: ContextMenuTriggerProps<HTMLButtonElement>) {
+    return (
+      <button
+        {...triggerProps}
+        ref={(el) => {
+          optionRefs.current[index] = el
+          triggerProps?.ref(el)
+        }}
+        type="button"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => select(result)}
+        onMouseEnter={() => setActiveIndex(index)}
+        onPointerEnter={() => result.type === 'game' && preloadImage(result.game.cover_image_url)}
+        className={[
+          'flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm transition-colors duration-75',
+          index === safeIndex ? 'bg-hover text-ink' : 'text-ink-muted',
+        ].join(' ')}
+      >
+        {result.type === 'game' ? (
+          <GameResult game={result.game} match={result.match} />
+        ) : (
+          <LookupResult kind={result.kind} item={result.item} match={result.match} />
+        )}
+      </button>
+    )
+  }
+
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Escape') {
       setOpen(false)
@@ -191,26 +222,13 @@ export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
               <div key={result.type === 'game' ? `game-${result.game.id}` : `${result.kind}-${result.item.id}`}>
                 {/* The rest come as a group of their own after the games. */}
                 {index === firstLookup && index > 0 && <div className="mx-3 my-1 border-t border-line" />}
-                <button
-                  ref={(el) => {
-                    optionRefs.current[index] = el
-                  }}
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => select(result)}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  onPointerEnter={() => result.type === 'game' && preloadImage(result.game.cover_image_url)}
-                  className={[
-                    'flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm transition-colors duration-75',
-                    index === safeIndex ? 'bg-hover text-ink' : 'text-ink-muted',
-                  ].join(' ')}
-                >
-                  {result.type === 'game' ? (
-                    <GameResult game={result.game} match={result.match} />
-                  ) : (
-                    <LookupResult kind={result.kind} item={result.item} match={result.match} />
-                  )}
-                </button>
+                {result.type === 'game' ? (
+                  <GameMenuTrigger game={result.game}>
+                    {(triggerProps) => option(result, index, triggerProps)}
+                  </GameMenuTrigger>
+                ) : (
+                  option(result, index)
+                )}
               </div>
             ))
           )}

@@ -11,6 +11,7 @@ import { useThemeChoice } from '../theme/themeContext'
 import type { User } from '../types/auth'
 import { Button } from './Button'
 import { DiscardPrompt } from './DiscardPrompt'
+import { GameMenuHost } from './GameContextMenu'
 import { GamePanel } from './GamePanel'
 import { MenuIcon } from './icons'
 import { OfflineBanner } from './OfflineBanner'
@@ -130,6 +131,8 @@ function LibraryShell({ user, children }: AppShellProps) {
       </div>
 
       {panelOpen && <GamePanel game={modal.game} onClose={modal.close} />}
+      {/* Every game's menu, from wherever it was asked for (see useGameMenu). */}
+      <GameMenuHost />
     </div>
   )
 }
