@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 // PROTOTYPE: how a lookup row's actions come out beside its three dots on a
 // phone, picked with ProtoRevealPicker. Goes away once one is chosen.
 
-export type RevealStyle = 'fade' | 'slide' | 'pop'
+export type RevealStyle = 'wipe' | 'fade' | 'slide' | 'pop'
 
 const KEY = 'gl-proto-reveal'
 const listeners = new Set<() => void>()

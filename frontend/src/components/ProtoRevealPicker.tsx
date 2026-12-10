@@ -3,7 +3,7 @@ import { setRevealStyle, useRevealStyle, type RevealStyle } from '../lib/protoRe
 // PROTOTYPE: picks how a lookup row's actions come out on a phone. Goes
 // away once one is chosen.
 
-const OPTIONS: RevealStyle[] = ['fade', 'slide', 'pop']
+const OPTIONS: RevealStyle[] = ['wipe', 'fade', 'slide', 'pop']
 
 export function ProtoRevealPicker() {
   const style = useRevealStyle()
