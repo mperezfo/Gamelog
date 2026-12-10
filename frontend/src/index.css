@@ -413,6 +413,17 @@
     -webkit-touch-callout: none;
   }
 
+  /* Nor does the installed app zoom on a pinch (in a browser tab it still
+     does). lockZoomWhenInstalled turns it off in the viewport; this keeps the
+     browser from starting one at all. Touch actions narrow down from the root,
+     so an element that allows pinch-zoom itself (the Library tabs) cannot
+     bring it back. */
+  @media (display-mode: standalone) {
+    html {
+      touch-action: pan-x pan-y;
+    }
+  }
+
   @media (pointer: coarse) {
     html {
       -webkit-user-select: none;
