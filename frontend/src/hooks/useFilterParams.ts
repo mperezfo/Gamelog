@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 
 /**
  * Keeps a flat set of string filters/settings in sync with the URL's query
@@ -12,11 +12,16 @@ import { useSearchParams } from 'react-router-dom'
  *
  * Writes replace history instead of pushing it: a filter changes on every
  * keystroke or select, and none of those deserve their own Back-button stop.
+ * They keep the entry's state, which says what it opened (see
+ * useHistoryParam): a page writing its filters as it mounts, coming back
+ * from another, would otherwise make the open game panel forget it can go
+ * back to the page without it.
  */
 export function useFilterParams<T extends Record<string, string>>(
   defaults: T,
 ): [T, (key: keyof T, value: string) => void, (patch: Partial<T>) => void] {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { state } = useLocation()
 
   const values = useMemo(() => {
     const out = { ...defaults }
@@ -49,7 +54,7 @@ export function useFilterParams<T extends Record<string, string>>(
         }
         return next
       },
-      { replace: true },
+      { replace: true, state },
     )
   }
 
