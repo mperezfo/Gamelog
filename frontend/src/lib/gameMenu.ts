@@ -13,6 +13,9 @@ export interface GameMenuRequest {
   /** The panels of the popover the element sits in, if any, which the menu
    * counts itself part of (see useNestedPanel). */
   parent: Set<(node: Node) => boolean> | null
+  /** Whether focus stays where it is, for a menu opened from a field that
+   * should stay the one typed into (see GlobalSearch). */
+  keepFocus: boolean
 }
 
 interface GameMenuStore {
@@ -42,6 +45,18 @@ export function openGameMenu(request: GameMenuRequest) {
 
 export function closeGameMenu() {
   if (store.open) set({ ...store, open: false })
+}
+
+/** Whether a game menu is open now, for an event handler deciding whether
+ * to close something the menu was opened from. */
+export function isGameMenuOpen() {
+  return store.open
+}
+
+/** Whether a game menu is open, for something that should stay open under
+ * it (see useHoverPreview). */
+export function useGameMenuIsOpen() {
+  return useSyncExternalStore(subscribe, () => store.open)
 }
 
 /** The one game menu there is (see GameMenuHost). */

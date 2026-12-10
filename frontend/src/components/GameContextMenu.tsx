@@ -38,13 +38,15 @@ export function GameMenuArea({
 export function GameMenuTrigger<T extends HTMLElement = HTMLButtonElement>({
   game,
   hint,
+  keepFocus,
   children,
 }: {
   game: Game
   hint?: boolean
+  keepFocus?: boolean
   children: (triggerProps: ContextMenuTriggerProps<T>) => ReactElement
 }) {
-  return children(useGameMenu<T>(game, { hint }))
+  return children(useGameMenu<T>(game, { hint, keepFocus }))
 }
 
 /** The one game menu of the app, for whichever game asked last (see
@@ -64,14 +66,14 @@ export function GameMenuHost() {
   }
   return (
     <NestedPanels.Provider value={request.parent}>
-      <GameContextMenu game={game} menu={menu} />
+      <GameContextMenu game={game} menu={menu} keepFocus={request.keepFocus} />
     </NestedPanels.Provider>
   )
 }
 
 /** What can be done with a game from wherever it shows, held on a touch
  * screen or right-clicked (see useContextMenu). */
-function GameContextMenu({ game, menu }: { game: Game; menu: ContextMenuState }) {
+function GameContextMenu({ game, menu, keepFocus }: { game: Game; menu: ContextMenuState; keepFocus?: boolean }) {
   const navigate = useNavigate()
   const path = `/games/${game.slug}`
 
@@ -79,6 +81,7 @@ function GameContextMenu({ game, menu }: { game: Game; menu: ContextMenuState })
     <ContextMenu
       menu={menu}
       label={game.title}
+      keepFocus={keepFocus}
       header={
         <div className="flex items-center gap-3">
           <CoverImage

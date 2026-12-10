@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 
 import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useGames } from '../hooks/useGames'
@@ -6,6 +6,7 @@ import { useLookups } from '../hooks/useLookups'
 import { usePreference } from '../hooks/useSession'
 import { useShortcut } from '../hooks/useShortcut'
 import { coverFocalStyle, preloadImage } from '../lib/cover'
+import { isGameMenuOpen } from '../lib/gameMenu'
 import { fuzzySearch, type FuzzyMatch } from '../lib/fuzzy'
 import type { SearchKind } from '../types/auth'
 import { STATUS_DOT, STATUS_LABELS, type Game } from '../types/game'
@@ -60,6 +61,22 @@ export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  // Open, but no longer focused: a game's menu took the focus (a sheet on a
+  // phone does), and the results stay until a press somewhere else, once
+  // the menu is gone.
+  useEffect(() => {
+    if (!open) return
+    function handlePress(event: PointerEvent) {
+      if (document.activeElement === inputRef.current || isGameMenuOpen()) return
+      if (rootRef.current?.contains(event.target as Node)) return
+      setOpen(false)
+      setQuery('')
+    }
+    document.addEventListener('pointerdown', handlePress, true)
+    return () => document.removeEventListener('pointerdown', handlePress, true)
+  }, [open])
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   // One list for the keyboard to move through: the games, then the rest,
@@ -155,7 +172,7 @@ export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
   }
 
   return (
-    <div className="relative">
+    <div ref={rootRef} className="relative">
       <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-faint" />
       <input
         autoComplete="off"
@@ -173,6 +190,9 @@ export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
         }}
         onFocus={() => setOpen(true)}
         onBlur={() => {
+          // Not for a game's menu opened from the results, which they stay
+          // under (see the press listener above).
+          if (isGameMenuOpen()) return
           setOpen(false)
           setQuery('')
         }}
@@ -223,7 +243,7 @@ export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
                 {/* The rest come as a group of their own after the games. */}
                 {index === firstLookup && index > 0 && <div className="mx-3 my-1 border-t border-line" />}
                 {result.type === 'game' ? (
-                  <GameMenuTrigger game={result.game}>
+                  <GameMenuTrigger game={result.game} keepFocus>
                     {(triggerProps) => option(result, index, triggerProps)}
                   </GameMenuTrigger>
                 ) : (

@@ -15,7 +15,18 @@ import { NestedPanels } from './useNestedPanel'
  */
 export function useGameMenu<T extends HTMLElement = HTMLButtonElement>(
   game: Game | undefined,
-  { ref, hint }: { ref?: (node: T | null) => void; hint?: boolean } = {},
+  {
+    ref,
+    hint,
+    keepFocus = false,
+  }: {
+    ref?: (node: T | null) => void
+    hint?: boolean
+    /** Leaves focus where it is when the menu opens with a mouse (see
+     * Popover's `keepFocus`). A sheet on a touch screen still takes it, or
+     * the keyboard would stay up over it. */
+    keepFocus?: boolean
+  } = {},
 ) {
   const owner = useId()
   const parent = useContext(NestedPanels)
@@ -25,7 +36,7 @@ export function useGameMenu<T extends HTMLElement = HTMLButtonElement>(
     controlled: {
       open,
       onOpen: (source, point, anchor) => {
-        if (game) openGameMenu({ game, source, point, anchor, owner, parent })
+        if (game) openGameMenu({ game, source, point, anchor, owner, parent, keepFocus })
       },
       onClose: closeGameMenu,
     },
