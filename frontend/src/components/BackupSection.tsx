@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 
 import { errorMessage } from '../api/client'
-import { useExportBackup, useImportBackup } from '../hooks/useBackup'
+import { useExportBackup, useImportBackup, type ExportProgress } from '../hooks/useBackup'
 import { Button } from './Button'
 import { Notice } from './Notice'
 
@@ -42,9 +42,12 @@ export function BackupSection() {
   return (
     <div className="flex max-w-[420px] flex-col gap-4">
       <div className="flex flex-wrap gap-2">
-        <Button className="w-44" onClick={() => exportBackup.mutate()} disabled={exportBackup.isPending}>
-          {exportBackup.isPending ? 'Preparing…' : 'Export a backup'}
-        </Button>
+        <ExportButton
+          progress={exportBackup.progress}
+          onClick={() => {
+            if (!exportBackup.isPending) exportBackup.mutate()
+          }}
+        />
         <Button className="w-44" variant="secondary" onClick={() => fileInput.current?.click()}>
           Import a backup…
         </Button>
@@ -89,5 +92,36 @@ export function BackupSection() {
         <Notice tone="ok">Backup restored. Change your password to keep using Gamelog.</Notice>
       )}
     </div>
+  )
+}
+
+/**
+ * The export button, which fills from left to right while the backup is on
+ * its way: an estimate while the server builds it, the bytes received once
+ * it is downloading.
+ *
+ * It is not disabled meanwhile, only deaf to clicks, since a disabled button
+ * is faded and the fill would fade with it. The pointer says it is busy
+ * instead of offering a click.
+ */
+function ExportButton({ progress, onClick }: { progress: ExportProgress | null; onClick: () => void }) {
+  const label =
+    progress === null ? 'Export a backup' : progress.phase === 'building' ? 'Preparing…' : 'Downloading…'
+
+  return (
+    <Button
+      className="relative w-44 overflow-hidden aria-disabled:cursor-progress"
+      onClick={onClick}
+      aria-disabled={progress !== null}
+    >
+      {progress !== null && (
+        <span
+          aria-hidden
+          className="absolute inset-0 origin-left bg-accent-soft transition-transform duration-100 ease-linear motion-reduce:transition-none"
+          style={{ transform: `scaleX(${progress.fraction})` }}
+        />
+      )}
+      <span className="relative">{label}</span>
+    </Button>
   )
 }

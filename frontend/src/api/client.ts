@@ -140,16 +140,45 @@ export async function apiFetch<T>(path: string, init?: RequestInit, timeoutMs?: 
   return (await response.json()) as T
 }
 
+/** How much of a download has arrived: `total` is what the response said it
+ * would be, or null when it did not say. */
+export type DownloadProgress = (received: number, total: number | null) => void
+
 /** Performs a request and returns the raw response body, for a binary
- * download such as a backup .zip. */
-export async function apiBlob(path: string, init?: RequestInit, timeoutMs?: number): Promise<Blob> {
+ * download such as a backup .zip. `onProgress`, when given, hears once the
+ * server starts answering and again as each piece of the body arrives. */
+export async function apiBlob(
+  path: string,
+  init?: RequestInit,
+  timeoutMs?: number,
+  onProgress?: DownloadProgress,
+): Promise<Blob> {
   const response = await send(path, { ...init }, timeoutMs)
 
   if (!response.ok) {
     throw await readError(response, path)
   }
 
-  return response.blob()
+  if (!onProgress || !response.body) {
+    return response.blob()
+  }
+
+  const length = Number(response.headers.get('Content-Length'))
+  const total = length > 0 ? length : null
+  const type = response.headers.get('Content-Type') ?? ''
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  let received = 0
+  onProgress(received, total)
+
+  const reader = response.body.getReader()
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    chunks.push(value)
+    received += value.byteLength
+    onProgress(received, total)
+  }
+  return new Blob(chunks, { type })
 }
 
 /** Performs a request carrying a JSON body. */
