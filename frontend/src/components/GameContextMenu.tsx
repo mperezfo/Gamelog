@@ -2,11 +2,13 @@ import type { HTMLAttributes } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { useContextMenu, type ContextMenuState } from '../hooks/useContextMenu'
+import { useUpdateGame } from '../hooks/useGames'
 import { copyText } from '../lib/clipboard'
 import { coverFocalStyle } from '../lib/cover'
 import { isInstalled } from '../lib/display'
-import type { Game } from '../types/game'
-import { ContextMenu, MenuItem } from './ContextMenu'
+import { gameInput } from '../lib/gameInput'
+import { GAME_STATUSES, STATUS_DOT, STATUS_LABELS, type Game } from '../types/game'
+import { ContextMenu, MenuChoices, MenuItem } from './ContextMenu'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
 import { CopyIcon, ExpandIcon, ExternalLinkIcon, LinkIcon } from './icons'
@@ -60,6 +62,7 @@ export function GameContextMenu({ game, menu }: { game: Game; menu: ContextMenuS
         </div>
       }
     >
+      <StatusChoices game={game} />
       <MenuItem icon={<ExpandIcon />} onSelect={() => navigate(path)} leavesPage>
         Open full page
       </MenuItem>
@@ -78,5 +81,24 @@ export function GameContextMenu({ game, menu }: { game: Game; menu: ContextMenuS
         </>
       )}
     </ContextMenu>
+  )
+}
+
+/** Moves the game to another status, as a drag between the board's columns
+ * would, which a phone cannot do. Its own component so that the update is
+ * only set up while the menu is showing, not for every game on the page. */
+function StatusChoices({ game }: { game: Game }) {
+  const update = useUpdateGame()
+  return (
+    <MenuChoices
+      label="Status"
+      value={game.status}
+      options={GAME_STATUSES.map((status) => ({
+        value: status,
+        label: STATUS_LABELS[status],
+        marker: <span aria-hidden="true" className={`size-2 rounded-full ${STATUS_DOT[status]}`} />,
+      }))}
+      onSelect={(status) => update.mutate({ id: game.id, input: gameInput(game, { status }) })}
+    />
   )
 }

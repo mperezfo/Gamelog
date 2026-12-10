@@ -107,13 +107,53 @@ export function MenuItem({ icon, onSelect, leavesPage = false, children }: MenuI
   )
 }
 
+interface MenuChoicesProps<T extends string> {
+  /** Names the set for assistive technology. */
+  label: string
+  options: { value: T; label: string; marker?: ReactNode }[]
+  value: T
+  onSelect: (value: T) => void
+}
+
+/** A row of mutually exclusive options at the top of a menu, the current
+ * one marked: a game's status, say. Choosing one closes the menu, and
+ * choosing the current one changes nothing. */
+export function MenuChoices<T extends string>({ label, options, value, onSelect }: MenuChoicesProps<T>) {
+  const { close } = useContext(CloseMenu)
+  return (
+    <div role="group" aria-label={label} className="mb-1 flex gap-1 border-b border-line px-2 pt-0.5 pb-2">
+      {options.map((option) => {
+        const current = option.value === value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="menuitemradio"
+            aria-checked={current}
+            onClick={() => {
+              if (!current) onSelect(option.value)
+              close()
+            }}
+            className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-control px-1 py-1.5 text-[11px] font-medium transition-colors duration-75 focus-visible:bg-hover focus-visible:outline-none ${
+              current ? 'bg-hover text-ink' : 'text-ink-muted hover:bg-hover hover:text-ink'
+            }`}
+          >
+            {option.marker}
+            <span className="max-w-full truncate">{option.label}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 /** The entries, the same in every kind of panel. The arrow keys move
  * between them. */
 function MenuBody({ label, children }: { label: string; children: ReactNode }) {
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
-    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role^="menuitem"]'))
     const index = items.indexOf(document.activeElement as HTMLElement)
     const step = event.key === 'ArrowDown' ? 1 : -1
     const next = index === -1 ? (step === 1 ? 0 : items.length - 1) : (index + step + items.length) % items.length
