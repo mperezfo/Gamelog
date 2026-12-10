@@ -64,7 +64,9 @@ interface Press {
  * It shows for a mouse and for keyboard focus, which a `title` never did,
  * and on a touch screen for a long press: a tap is a press, there is nothing
  * to rest on, so a finger held still on something shows its tooltip instead,
- * without pressing it, until it lifts or moves off.
+ * without pressing it. The finger covers what it holds, and often the
+ * tooltip too, so it stays once the finger lifts, until the next touch or a
+ * scroll; a finger that slides off what it holds puts it away at once.
  *
  * Drawn into `document.body`, for the same reason as Dialog, and positioned
  * with `fixed` above the element, or below it where there is no room above.
@@ -165,8 +167,9 @@ export function Tooltips() {
     }
 
     function handlePointerOut(event: PointerEvent) {
-      // Off the page altogether.
-      if (event.relatedTarget) return
+      // Off the page altogether. A finger lifting sends one too, which is
+      // not leaving: a long press's tooltip stays after it.
+      if (event.relatedTarget || event.pointerType !== 'mouse') return
       current = null
       hide()
     }
@@ -231,9 +234,12 @@ export function Tooltips() {
         if (event.cancelable) event.preventDefault()
         swallowClick()
       }
+      // A long press's tooltip outlasts it: the next touch or a scroll is
+      // what puts it away (see handleTouchStart and reset).
+      const keep = press.long
       endPress()
       current = null
-      hide()
+      if (!keep) hide()
     }
 
     function endPress() {
