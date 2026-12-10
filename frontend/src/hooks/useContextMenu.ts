@@ -88,14 +88,20 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
     })
   }
 
-  /** Plays the hint back, quicker than it came, and then drops it. */
+  /** Lets the element back up from wherever the hint has got to, quicker
+   * than it went down. A new animation with both ends given, rather than
+   * the hint played backwards: Chrome on Android sometimes showed a
+   * reversed one at full size for a frame, then sunk in again and left it
+   * there. */
   function settleHint() {
     const animation = hintRef.current
     if (!animation) return
     hintRef.current = null
-    animation.playbackRate = -2
-    animation.onfinish = () => animation.cancel()
-    animation.play()
+    const element = anchorRef.current
+    const from = element ? getComputedStyle(element).scale : 'none'
+    animation.cancel()
+    if (!element || from === 'none') return
+    element.animate([{ scale: from }, { scale: '1' }], { duration: 150, easing: 'ease-out' })
   }
 
   function endPress() {
