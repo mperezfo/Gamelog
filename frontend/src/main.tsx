@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { leaveLeftoverLayer } from './hooks/useHistoryLayer'
 import { cjkStyle } from './lib/cjk'
+import { lockZoomWhenInstalled } from './lib/display'
 import { registerServiceWorker } from './lib/serviceWorker'
 // The interface font, Latin and Latin Extended, and the one for Cyrillic,
 // Greek and Vietnamese (see --font-sans in index.css).
@@ -21,6 +22,7 @@ void import('@fontsource-variable/noto-sans-sc/wght.css')
 void import('@fontsource-variable/noto-sans-tc/wght.css')
 
 leaveLeftoverLayer()
+lockZoomWhenInstalled()
 
 const cjk = cjkStyle(navigator.languages)
 if (cjk) document.documentElement.dataset.cjk = cjk
