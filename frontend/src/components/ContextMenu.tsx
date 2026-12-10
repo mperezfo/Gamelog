@@ -135,7 +135,7 @@ function MenuBody({ label, children }: { label: string; children: ReactNode }) {
  * than also pressing whatever it lands on: an invisible shield covers the
  * page while it is open, with a plain arrow for a pointer, and stays until
  * the click that closed the menu is over. A turn of the wheel closes it
- * too. */
+ * too, and a right-click elsewhere opens the menu there instead. */
 function AtPointer({ menu, label, children }: { menu: ContextMenuState; label: string; children: ReactNode }) {
   const pointRef = useRef<HTMLSpanElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -162,6 +162,9 @@ function AtPointer({ menu, label, children }: { menu: ContextMenuState; label: s
       {used &&
         createPortal(
           <span
+            // A new point for a new place, which the popover then measures
+            // afresh: moving the same one would leave it where it was.
+            key={`${menu.point.x},${menu.point.y}`}
             ref={pointRef}
             aria-hidden="true"
             className="pointer-events-none fixed size-0"
@@ -182,7 +185,26 @@ function AtPointer({ menu, label, children }: { menu: ContextMenuState; label: s
             // After the click, which a browser sends right after this.
             onPointerUp={() => setTimeout(() => setPressing(false))}
             onPointerCancel={() => setPressing(false)}
-            onContextMenu={(event) => event.preventDefault()}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              setPressing(false)
+              // A right-click elsewhere opens the menu of what is there, as
+              // if this one had not been open: passed on to whatever the
+              // shield covers at that point.
+              const shield = event.currentTarget
+              shield.style.pointerEvents = 'none'
+              const below = document.elementFromPoint(event.clientX, event.clientY)
+              shield.style.pointerEvents = ''
+              below?.dispatchEvent(
+                new MouseEvent('contextmenu', {
+                  bubbles: true,
+                  cancelable: true,
+                  clientX: event.clientX,
+                  clientY: event.clientY,
+                  button: 2,
+                }),
+              )
+            }}
             onWheel={menu.close}
           />,
           document.body,
