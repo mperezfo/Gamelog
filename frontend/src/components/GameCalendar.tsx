@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
 
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { usePreference } from '../hooks/useSession'
 import { monthGrid, monthLabel, monthNames, weekdayLabels } from '../lib/calendar'
 import { preloadImage } from '../lib/cover'
@@ -11,6 +12,8 @@ import { Dropdown } from './Dropdown'
 import { ChevronDownIcon, ChevronUpIcon } from './icons'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
+import { LookupIcon } from './LookupIcon'
+import { PlatformBadge } from './PlatformBadge'
 import { Popover } from './Popover'
 import { SlidingThumb } from './SlidingThumb'
 
@@ -38,6 +41,11 @@ const MAX_YEAR = new Date().getFullYear() + 5
 
 const MONTH_OPTIONS = monthNames().map((name, index) => ({ value: String(index), label: name }))
 
+/** A game's genres that have an icon to show. */
+function genreIcons(game: Game) {
+  return (game.genres ?? []).filter((genre) => genre.icon)
+}
+
 function startOfThisMonth(): Date {
   const now = new Date()
   return new Date(now.getFullYear(), now.getMonth(), 1)
@@ -62,6 +70,11 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
   const [yearDraft, setYearDraft] = useState(String(month.getFullYear()))
   const [yearInvalid, setYearInvalid] = useState(false)
   const pickerButtonRef = useRef<HTMLButtonElement>(null)
+  // A phone's day is too narrow for a title: there it is the first game's
+  // cover alone, and a day of several opens a list of them in full.
+  const isPhone = !useMediaQuery('(min-width: 640px)')
+  const [openDay, setOpenDay] = useState<string | null>(null)
+  const dayAnchorRef = useRef<HTMLButtonElement>(null)
 
   function commitYearDraft() {
     if (!isValidYear(yearDraft)) {
@@ -94,6 +107,62 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
   }, [games, field])
 
   const cells = useMemo(() => monthGrid(month), [month])
+  const openGames = openDay ? (byDay.get(openDay) ?? []) : []
+
+  function openGame(game: Game) {
+    setOpenDay(null)
+    onSelectGame(game)
+  }
+
+  /** A phone's day: its first game's cover, with a count of the rest and a
+   * strip of its platform's colour. The cover alone is the button, so that a
+   * press lights up the game rather than the whole day. */
+  function coverDay(cell: (typeof cells)[number], dayGames: Game[]) {
+    const first = dayGames[0]
+    const open = openDay === cell.key
+    const tint = first?.platform?.color ? ({ '--tint': first.platform.color } as CSSProperties) : undefined
+    return (
+      <div
+        key={cell.key}
+        className={[
+          'flex h-[76px] flex-col gap-0.5 p-1 transition-colors duration-75',
+          open ? 'bg-hover' : 'bg-surface',
+          cell.inMonth ? '' : 'opacity-40',
+        ].join(' ')}
+      >
+        <span className={cell.isToday ? 'inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] text-accent-ink' : 'text-[11px] text-ink-faint'}>
+          {cell.date.getDate()}
+        </span>
+        {first && (
+          <button
+            ref={open ? dayAnchorRef : undefined}
+            type="button"
+            // A long press shows the titles, and keeps the browser's own menu
+            // for the picture away (see Tooltips).
+            data-tooltip={dayGames.map((game) => game.title).join(', ')}
+            onPointerEnter={() => preloadImage(first.cover_image_url)}
+            onClick={() => (dayGames.length === 1 ? openGame(first) : setOpenDay(open ? null : cell.key))}
+            // White, for the press's ripple to read over the picture.
+            className={`relative flex min-h-0 w-full flex-1 rounded-[3px] text-white ${isUnreleased(first) ? UNRELEASED_RING : ''}`}
+          >
+            <CoverImage
+              url={first.cover_image_url}
+              size="sm"
+              className="size-full rounded-[3px] bg-black/10 text-ink-faint"
+              imageClassName={isUnreleased(first) ? UNRELEASED_IMAGE : ''}
+              iconClassName="size-3"
+            />
+            {dayGames.length > 1 && (
+              <span className="absolute top-0.5 right-0.5 rounded-[3px] bg-black/70 px-0.5 text-[10px] leading-3 font-medium">
+                +{dayGames.length - 1}
+              </span>
+            )}
+            {tint && <span className="tint-solid absolute inset-x-0 bottom-0 h-[3px] rounded-b-[3px]" style={tint} />}
+          </button>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -243,9 +312,11 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
 
         {/* Every day is the same height, so a month keeps the calendar's
             height whatever it holds: tall enough for three titles and a
-            "+N more", and a single game's cover fills whatever is left. */}
+            "+N more", and a single game's cover fills whatever is left. On a
+            phone, a day is its first game's cover (see coverDay). */}
         {cells.map((cell) => {
           const dayGames = byDay.get(cell.key) ?? []
+          if (isPhone) return coverDay(cell, dayGames)
           const single = dayGames.length === 1
           return (
             <div
@@ -295,6 +366,46 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
           )
         })}
       </div>
+
+      <Popover
+        anchorRef={dayAnchorRef}
+        open={isPhone && openGames.length > 0}
+        onClose={() => setOpenDay(null)}
+        aria-label="Games of the day"
+        className="flex w-64 flex-col gap-1 p-1.5"
+      >
+        {openGames.map((game) => {
+          const unreleased = isUnreleased(game)
+          return (
+            <button
+              key={game.id}
+              type="button"
+              onClick={() => openGame(game)}
+              onPointerEnter={() => preloadImage(game.cover_image_url)}
+              className={`flex w-full items-center gap-2 rounded-control py-1 pr-2 pl-1 text-left transition-colors duration-75 hover:bg-hover ${unreleased ? UNRELEASED_RING : ''}`}
+            >
+              <CoverImage
+                url={game.cover_image_url}
+                size="sm"
+                className="size-9 rounded-[3px] bg-well"
+                imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
+                iconClassName="size-3.5"
+              />
+              <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+                <span className="max-w-full truncate text-[13px] text-ink"><Emoji value={game.title} /></span>
+                <span className="flex max-w-full items-center gap-1.5 text-xs text-ink-faint">
+                  <PlatformBadge platform={game.platform} className="py-0 text-[10px]" />
+                  {genreIcons(game).map((genre) => (
+                    <span key={genre.id} data-tooltip={genre.name}>
+                      <LookupIcon value={genre.icon!} color={genre.color} />
+                    </span>
+                  ))}
+                </span>
+              </span>
+            </button>
+          )
+        })}
+      </Popover>
     </div>
   )
 }
