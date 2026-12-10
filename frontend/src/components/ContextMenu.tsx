@@ -145,7 +145,7 @@ export function MenuAction({
 
 /** A thin line between groups of a menu's entries. */
 export function MenuSeparator() {
-  return <div role="separator" className="my-1 border-t border-line" />
+  return <div role="separator" className="border-t border-line" />
 }
 
 /** The entries, the same in every kind of panel. The arrow keys move
@@ -162,7 +162,8 @@ function MenuBody({ label, children }: { label: string; children: ReactNode }) {
   }
 
   return (
-    <div role="menu" aria-label={label} onKeyDown={handleKeyDown} className="flex flex-col py-1">
+    // No padding of its own: an entry's highlight reaches the panel's edges.
+    <div role="menu" aria-label={label} onKeyDown={handleKeyDown} className="flex flex-col">
       {children}
     </div>
   )
@@ -443,7 +444,7 @@ function Sheet({
           setDrag(null)
           closed()
         }}
-        className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain touch-none rounded-t-2xl bg-surface pb-[max(env(safe-area-inset-bottom),0.5rem)] shadow-dialog outline-none sm:mx-auto sm:w-96 ${
+        className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain touch-none rounded-t-2xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-dialog outline-none sm:mx-auto sm:w-96 ${
           closing
             ? 'animate-[gl-sheet-out_180ms_ease-in_forwards]'
             : `animate-[gl-sheet-in_240ms_cubic-bezier(0.2,0.8,0.2,1)] ${start?.dragging ? '' : 'transition-[translate] duration-200 ease-out'}`

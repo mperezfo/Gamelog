@@ -14,13 +14,14 @@ import { errorMessage } from '../api/client'
 import { coverFitStyle, cropSize } from '../lib/cover'
 import { SOURCE_NAMES } from '../lib/imageSources'
 import { useContextMenu } from '../hooks/useContextMenu'
+import { isInstalled } from '../lib/display'
 import { downloadFile } from '../lib/download'
 import { Button } from './Button'
 import { ContextMenu, MenuItem } from './ContextMenu'
 import type { GameImage, ImageSource } from '../types/metadata'
 import { CoverImage } from './CoverImage'
 import { Dots } from './Dots'
-import { CropIcon, DownloadIcon, ImageIcon, SearchIcon, TrashIcon, UploadIcon } from './icons'
+import { CropIcon, DownloadIcon, ExternalLinkIcon, ImageIcon, SearchIcon, TrashIcon, UploadIcon } from './icons'
 import { ImageSearch } from './ImageSearch'
 import { Notice } from './Notice'
 
@@ -675,6 +676,12 @@ export function CoverImageField({
       {/* Outside the box too, for the same reason. */}
       {value && (
         <ContextMenu menu={coverMenu} label="Cover">
+          {/* The installed app has no tabs. */}
+          {!isInstalled() && (
+            <MenuItem icon={<ExternalLinkIcon />} onSelect={() => window.open(value, '_blank', 'noopener')}>
+              Open image in new tab
+            </MenuItem>
+          )}
           <MenuItem icon={<DownloadIcon />} onSelect={() => downloadFile(value, fileName)}>
             Save cover
           </MenuItem>
