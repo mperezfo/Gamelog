@@ -27,6 +27,7 @@ import { usePreference } from '../hooks/useSession'
 import { useGames } from '../hooks/useGames'
 import { useOffline } from '../hooks/useOffline'
 import { useLookups } from '../hooks/useLookups'
+import { useBackScroll } from '../hooks/useBackScroll'
 import { useReloadScroll } from '../hooks/useReloadScroll'
 import { useScrollToTop } from '../hooks/useScrollToTop'
 import { STATUS_LABELS, type Game } from '../types/game'
@@ -457,6 +458,7 @@ export function GamesPage() {
   // The list scrolls in a region of its own, under the filters.
   const listRef = useRef<HTMLDivElement>(null)
   useReloadScroll(() => listRef.current, games.data != null)
+  useBackScroll(() => listRef.current, games.data != null)
   useScrollToTop(() => listRef.current)
 
   return (
