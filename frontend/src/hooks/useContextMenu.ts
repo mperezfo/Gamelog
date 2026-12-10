@@ -7,13 +7,6 @@ import { LONG_PRESS_MS, PRESS_SLOP, swallowNextClick } from '../lib/longPress'
  * before it, so that only a press that is turning into a long one shows it. */
 const HINT_DELAY_MS = 150
 
-export interface Frame {
-  left: number
-  top: number
-  width: number
-  height: number
-}
-
 interface Press {
   x: number
   y: number
@@ -31,9 +24,6 @@ export interface ContextMenuState<T extends HTMLElement = HTMLElement> {
   source: 'touch' | 'mouse'
   /** Where the finger or the pointer was, in the viewport. */
   point: { x: number; y: number }
-  /** Where the element was as the menu opened, at its own size rather than
-   * the smaller one it sinks to while held. */
-  frame: Frame
   close: () => void
 }
 
@@ -54,7 +44,6 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>() {
   const [open, setOpen] = useState(false)
   const [source, setSource] = useState<'touch' | 'mouse'>('mouse')
   const [point, setPoint] = useState({ x: 0, y: 0 })
-  const [frame, setFrame] = useState<Frame>({ left: 0, top: 0, width: 0, height: 0 })
   const pressRef = useRef<Press | null>(null)
 
   function endPress() {
@@ -69,13 +58,6 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>() {
   useEffect(() => endPress, [])
 
   function show(from: 'touch' | 'mouse', x: number, y: number) {
-    const anchor = anchorRef.current
-    if (anchor) {
-      const rect = anchor.getBoundingClientRect()
-      const width = anchor.offsetWidth
-      const height = anchor.offsetHeight
-      setFrame({ left: rect.left + rect.width / 2 - width / 2, top: rect.top + rect.height / 2 - height / 2, width, height })
-    }
     setSource(from)
     setPoint({ x, y })
     setOpen(true)
@@ -108,7 +90,14 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>() {
         openFromPress(press)
         return
       }
-      show('mouse', event.clientX, event.clientY)
+      // The keyboard's menu key has no pointer to open at: under the
+      // element's corner instead.
+      if (event.clientX === 0 && event.clientY === 0 && anchorRef.current) {
+        const rect = anchorRef.current.getBoundingClientRect()
+        show('mouse', rect.left, rect.bottom)
+      } else {
+        show('mouse', event.clientX, event.clientY)
+      }
     },
     onClickCapture(event: MouseEvent<T>) {
       if (!open) return
@@ -152,7 +141,7 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>() {
     },
   }
 
-  const menu: ContextMenuState<T> = { anchorRef, open, source, point, frame, close: () => setOpen(false) }
+  const menu: ContextMenuState<T> = { anchorRef, open, source, point, close: () => setOpen(false) }
 
   return { triggerProps, menu }
 }

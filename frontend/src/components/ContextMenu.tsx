@@ -2,7 +2,6 @@ import {
   createContext,
   useContext,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -12,7 +11,6 @@ import { createPortal } from 'react-dom'
 
 import type { ContextMenuState } from '../hooks/useContextMenu'
 import { useMediaQuery } from '../hooks/useMediaQuery'
-import { useMouseMenuStyle, useTouchMenuStyle } from '../lib/menuStyle'
 import { Popover } from './Popover'
 
 const CloseMenu = createContext<() => void>(() => {})
@@ -31,12 +29,12 @@ interface ContextMenuProps {
 /**
  * The app's own context menu (see useContextMenu), in place of the
  * browser's. Its entries are MenuItems; choosing one closes it.
+ *
+ * Held on a touch screen it is a sheet rising from the bottom of the
+ * screen, within reach of the thumb and clear of the finger that opened it;
+ * right-clicked it opens at the pointer, like any desktop menu.
  */
 export function ContextMenu({ menu, label, header, children }: ContextMenuProps) {
-  const touchStyle = useTouchMenuStyle()
-  const mouseStyle = useMouseMenuStyle()
-  const style = menu.source === 'touch' ? touchStyle : mouseStyle
-
   const body = (
     <CloseMenu.Provider value={menu.close}>
       <MenuBody label={label} header={header}>
@@ -45,12 +43,11 @@ export function ContextMenu({ menu, label, header, children }: ContextMenuProps)
     </CloseMenu.Provider>
   )
 
-  if (style === 'sheet') return <Sheet menu={menu}>{body}</Sheet>
-  if (style === 'lift') return <Lift menu={menu}>{body}</Lift>
+  if (menu.source === 'touch') return <Sheet menu={menu}>{body}</Sheet>
   return (
-    <Anchored menu={menu} atPoint={style === 'finger' || style === 'pointer'} label={label}>
+    <AtPointer menu={menu} label={label}>
       {body}
-    </Anchored>
+    </AtPointer>
   )
 }
 
@@ -99,22 +96,17 @@ function MenuBody({ label, header, children }: { label: string; header?: ReactNo
   )
 }
 
-/** A popover hanging off the element, or off where it was pressed. */
-function Anchored({
-  menu,
-  atPoint,
-  label,
-  children,
-}: {
-  menu: ContextMenuState
-  atPoint: boolean
-  label: string
-  children: ReactNode
-}) {
+/** A popover opened where the pointer was. It hangs off an empty point
+ * drawn there, which stays put after it closes, so that it fades out in
+ * place. */
+function AtPointer({ menu, label, children }: { menu: ContextMenuState; label: string; children: ReactNode }) {
   const pointRef = useRef<HTMLSpanElement>(null)
+  // Only once the menu has been opened: every game on a page has one.
+  const [used, setUsed] = useState(menu.open)
+  if (menu.open && !used) setUsed(true)
   return (
     <>
-      {atPoint &&
+      {used &&
         createPortal(
           <span
             ref={pointRef}
@@ -125,7 +117,7 @@ function Anchored({
           document.body,
         )}
       <Popover
-        anchorRef={atPoint ? pointRef : menu.anchorRef}
+        anchorRef={pointRef}
         triggerRef={menu.anchorRef}
         open={menu.open}
         onClose={menu.close}
@@ -158,7 +150,7 @@ function useModalPanel(menu: ContextMenuState) {
   const { open, close, anchorRef } = menu
   useEffect(() => {
     if (!open) return
-    // Once it is drawn: a lifted menu waits a render for its element's size.
+    // Once it is drawn.
     const frame = requestAnimationFrame(() => panelRef.current?.focus({ preventScroll: true }))
     function handleKey(event: globalThis.KeyboardEvent) {
       if (event.key !== 'Escape') return
@@ -204,118 +196,6 @@ function Sheet({ menu, children }: { menu: ContextMenuState; children: ReactNode
         }`}
       >
         <div aria-hidden="true" className="mx-auto mt-2 mb-1 h-1 w-9 rounded-full bg-line-strong" />
-        {children}
-      </div>
-    </div>,
-    document.body,
-  )
-}
-
-/** Between the lifted element and the menu, and the least either keeps from
- * the edges of the screen. */
-const LIFT_GAP = 10
-const LIFT_MARGIN = 8
-/** How much bigger the element grows as it lifts. */
-const LIFT_SCALE = 1.04
-
-/**
- * The element itself lifts off a blurred, dimmed page, with the menu right
- * under it (or over it, where there is no room under), the way iOS does.
- * What lifts is a copy of the element, drawn above everything else: the
- * element itself may sit inside something that clips it or stacks below.
- */
-function Lift({ menu, children }: { menu: ContextMenuState; children: ReactNode }) {
-  const [closing, closed] = useClosing(menu.open)
-  const panelRef = useModalPanel(menu)
-  const { frame } = menu
-  const [shift, setShift] = useState(0)
-  const [menuTop, setMenuTop] = useState(0)
-  // Grows once it is in place, and settles back each time it opens again.
-  const [lifted, setLifted] = useState(false)
-  const [wasOpen, setWasOpen] = useState(menu.open)
-  if (menu.open !== wasOpen) {
-    setWasOpen(menu.open)
-    if (menu.open) setLifted(false)
-  }
-
-  // Once both are drawn: the menu under the element if it fits, else over
-  // it, else at the bottom of the screen with the element moved up to make
-  // room.
-  useLayoutEffect(() => {
-    const panel = panelRef.current
-    if (!menu.open || !frame || !panel) return
-    const menuHeight = panel.offsetHeight
-    const grown = (frame.height * (LIFT_SCALE - 1)) / 2
-    const below = frame.top + frame.height + grown + LIFT_GAP
-    const above = frame.top - grown - LIFT_GAP - menuHeight
-    const limit = window.innerHeight - LIFT_MARGIN
-    if (below + menuHeight <= limit) {
-      setMenuTop(below)
-      setShift(0)
-    } else if (above >= LIFT_MARGIN) {
-      setMenuTop(above)
-      setShift(0)
-    } else {
-      setMenuTop(limit - menuHeight)
-      setShift(limit - menuHeight - below)
-    }
-    const raf = requestAnimationFrame(() => setLifted(true))
-    return () => cancelAnimationFrame(raf)
-  }, [menu.open, frame, panelRef])
-
-  const copyRef = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const anchor = menu.anchorRef.current
-    const holder = copyRef.current
-    if (!menu.open || !anchor || !holder) return
-    const copy = anchor.cloneNode(true) as HTMLElement
-    for (const name of ['data-holding', 'data-tap', 'data-context-menu', 'id', 'aria-describedby']) {
-      copy.removeAttribute(name)
-    }
-    copy.style.width = '100%'
-    copy.style.height = '100%'
-    copy.style.margin = '0'
-    holder.replaceChildren(copy)
-  }, [menu.open, menu.anchorRef, frame])
-
-  if (!menu.open && !closing) return null
-
-  const menuWidth = Math.min(256, window.innerWidth - LIFT_MARGIN * 2)
-  const menuLeft = Math.min(Math.max(frame.left, LIFT_MARGIN), window.innerWidth - LIFT_MARGIN - menuWidth)
-  const fade = closing ? 'animate-[gl-disappear_160ms_ease-in_forwards]' : 'animate-[gl-appear_160ms_ease-out]'
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[70]"
-      inert={closing}
-      onAnimationEnd={(event) => {
-        if (event.animationName === 'gl-disappear' && event.target === event.currentTarget.firstChild) closed()
-      }}
-    >
-      <div
-        aria-hidden="true"
-        onClick={menu.close}
-        className={`absolute inset-0 touch-none bg-black/30 backdrop-blur-md ${fade}`}
-      />
-      <div
-        ref={copyRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute rounded-control shadow-dialog transition-[scale,translate] duration-200 ease-out"
-        style={{
-          left: frame.left,
-          top: frame.top,
-          width: frame.width,
-          height: frame.height,
-          scale: lifted && !closing ? LIFT_SCALE : 1,
-          translate: `0 ${lifted ? shift : 0}px`,
-        }}
-      />
-      <div
-        ref={panelRef}
-        tabIndex={-1}
-        className={`absolute overflow-hidden rounded-control border border-line bg-surface shadow-popover outline-none ${fade}`}
-        style={{ left: menuLeft, top: menuTop, width: menuWidth }}
-      >
         {children}
       </div>
     </div>,
