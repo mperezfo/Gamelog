@@ -314,8 +314,12 @@ export function DateField({ label, value, onChange, info, suggestToday = false }
           ref={pickerButtonRef}
           type="button"
           onClick={() => setPicking((open) => !open)}
-          className="absolute top-1/2 right-2.5 -translate-y-1/2 text-ink-faint transition-colors duration-75 enabled:hover:text-ink-muted disabled:opacity-50"
+          // A pixel above the middle: the calendar's body, which is what
+          // the eye goes by, sits in the lower part of its box, and its
+          // bottom then lines up with the digits' baseline.
+          className="absolute top-1/2 right-2.5 -mt-px -translate-y-1/2 text-ink-faint transition-colors duration-75 enabled:hover:text-ink-muted disabled:opacity-50"
           aria-label={`Open the date picker for ${label}`}
+          data-tooltip="Pick a date"
           aria-haspopup="dialog"
           aria-expanded={picking}
         >
