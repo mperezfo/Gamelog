@@ -129,10 +129,24 @@ function MenuBody({ label, children }: { label: string; children: ReactNode }) {
 
 /** A popover opened where the pointer was. It hangs off an empty point
  * drawn there, which stays put after it closes, so that it fades out in
- * place. */
+ * place.
+ *
+ * Like a desktop's own menus, a click anywhere else only closes it, rather
+ * than also pressing whatever it lands on: an invisible shield covers the
+ * page while it is open, with a plain arrow for a pointer, and stays until
+ * the click that closed the menu is over. A turn of the wheel closes it
+ * too. */
 function AtPointer({ menu, label, children }: { menu: ContextMenuState; label: string; children: ReactNode }) {
   const pointRef = useRef<HTMLSpanElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  const shieldRef = useRef<HTMLDivElement>(null)
+  // The shield's press that closed the menu, until its click is done.
+  const [pressing, setPressing] = useState(false)
+  const shielded = menu.open || pressing
+  // A press on the shield closes this menu, but not a popover it was
+  // opened from.
+  const [shieldContains] = useState(() => (node: Node) => Boolean(shieldRef.current?.contains(node)))
+  useNestedPanel(shielded, shieldContains)
   const actions: MenuActions = {
     close: menu.close,
     leave: () =>
@@ -152,6 +166,24 @@ function AtPointer({ menu, label, children }: { menu: ContextMenuState; label: s
             aria-hidden="true"
             className="pointer-events-none fixed size-0"
             style={{ left: menu.point.x, top: menu.point.y }}
+          />,
+          document.body,
+        )}
+      {shielded &&
+        createPortal(
+          <div
+            ref={shieldRef}
+            aria-hidden="true"
+            className="fixed inset-0 z-[69] cursor-default"
+            onPointerDown={() => {
+              setPressing(true)
+              menu.close()
+            }}
+            // After the click, which a browser sends right after this.
+            onPointerUp={() => setTimeout(() => setPressing(false))}
+            onPointerCancel={() => setPressing(false)}
+            onContextMenu={(event) => event.preventDefault()}
+            onWheel={menu.close}
           />,
           document.body,
         )}
