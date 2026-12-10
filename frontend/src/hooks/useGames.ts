@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { createGame, deleteGame, gameStats, getGame, listGames, updateGame } from '../api/games'
 import type { Game, GameFilter, GameInput } from '../types/game'
@@ -10,6 +10,12 @@ const statsKey = (filter: GameFilter = {}) => ['games', 'stats', filter] as cons
 /** Games matching a filter. An empty filter is the whole library. */
 export function useGames(filter: GameFilter = {}) {
   return useQuery({ queryKey: gamesKey(filter), queryFn: () => listGames(filter) })
+}
+
+/** The whole library as it was last fetched, if it has been, without
+ * fetching it. */
+export function cachedLibrary(queryClient: QueryClient): Game[] | undefined {
+  return queryClient.getQueryData<Game[]>(gamesKey())
 }
 
 /** The table footer: count, average score, logged-date range. */

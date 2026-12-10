@@ -102,7 +102,13 @@ func addImageToZip(archive *zip.Writer, imagesDir, name string) error {
 	}
 	defer file.Close()
 
-	entry, err := archive.Create(path.Join("images", name))
+	// Stored as they are: covers and avatars are already compressed, so
+	// deflating them again saves a percent or two and takes most of the
+	// time the whole backup takes to build.
+	entry, err := archive.CreateHeader(&zip.FileHeader{
+		Name:   path.Join("images", name),
+		Method: zip.Store,
+	})
 	if err != nil {
 		return err
 	}

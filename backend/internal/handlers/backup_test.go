@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -139,6 +140,10 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 	}
 
 	archive := exported.Body.Bytes()
+	// What a browser shows the download's progress against.
+	if length := exported.Header().Get("Content-Length"); length != strconv.Itoa(len(archive)) {
+		t.Errorf("Content-Length = %q, want %d", length, len(archive))
+	}
 	names := zipEntryNames(t, archive)
 	if !containsString(names, "gamelog.json") {
 		t.Fatalf("the archive holds %v, want gamelog.json", names)
