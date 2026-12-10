@@ -125,6 +125,7 @@ export function MenuAction({
     <button
       type="button"
       role={role}
+      data-menu-action=""
       data-tooltip={tooltip}
       // Pressing it leaves focus where it was: in the menu, or in the field
       // a menu that keeps focus was opened from (see Popover's keepFocus).
@@ -145,7 +146,7 @@ export function MenuAction({
 
 /** A thin line between groups of a menu's entries. */
 export function MenuSeparator() {
-  return <div role="separator" className="my-1 border-t border-line" />
+  return <div role="separator" className="border-t border-line" />
 }
 
 /** The entries, the same in every kind of panel. The arrow keys move
@@ -162,11 +163,16 @@ function MenuBody({ label, children }: { label: string; children: ReactNode }) {
   }
 
   return (
-    <div role="menu" aria-label={label} onKeyDown={handleKeyDown} className="flex flex-col py-1">
+    // No padding of its own: an entry's highlight reaches the panel's edges.
+    <div role="menu" aria-label={label} onKeyDown={handleKeyDown} className="flex flex-col">
       {children}
     </div>
   )
 }
+
+/** How soon after a right-click opens a menu its release, where it was
+ * pressed, is still that click's rather than a choice. */
+const RELEASE_GRACE_MS = 300
 
 /** A popover opened where the pointer was. It hangs off an empty point
  * drawn there, which stays put after it closes, so that it fades out in
@@ -205,6 +211,24 @@ function AtPointer({
         copy.animate([{ opacity: 0 }], { duration: 100, easing: 'ease-in', fill: 'forwards' }),
       ]),
   }
+  // Press, drag, release: the right button held down from opening the menu
+  // and let go over an entry chooses it, as in a desktop's own menus. Not
+  // where it was pressed, which is only the end of a plain right-click.
+  const { open, point } = menu
+  useEffect(() => {
+    if (!open) return
+    const openedAt = performance.now()
+    function handleRelease(event: globalThis.MouseEvent) {
+      if (event.button !== 2) return
+      const still = Math.hypot(event.clientX - point.x, event.clientY - point.y) <= 4
+      if (still && performance.now() - openedAt < RELEASE_GRACE_MS) return
+      const action = (event.target as Element | null)?.closest<HTMLElement>('[data-menu-action]')
+      if (action && panelRef.current?.contains(action)) action.click()
+    }
+    document.addEventListener('mouseup', handleRelease, true)
+    return () => document.removeEventListener('mouseup', handleRelease, true)
+  }, [open, point])
+
   // Only once the menu has been opened: every game on a page has one.
   const [used, setUsed] = useState(menu.open)
   if (menu.open && !used) setUsed(true)
@@ -443,7 +467,7 @@ function Sheet({
           setDrag(null)
           closed()
         }}
-        className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain touch-none rounded-t-2xl bg-surface pb-[max(env(safe-area-inset-bottom),0.5rem)] shadow-dialog outline-none sm:mx-auto sm:w-96 ${
+        className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain touch-none rounded-t-2xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-dialog outline-none sm:mx-auto sm:w-96 ${
           closing
             ? 'animate-[gl-sheet-out_180ms_ease-in_forwards]'
             : `animate-[gl-sheet-in_240ms_cubic-bezier(0.2,0.8,0.2,1)] ${start?.dragging ? '' : 'transition-[translate] duration-200 ease-out'}`
