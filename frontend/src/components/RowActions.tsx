@@ -19,8 +19,8 @@ interface RowActionsProps {
  * into a cross to put them away, as a tap anywhere else or choosing one of
  * them does.
  *
- * Coming out, the room for them opens, then they fade in; going, the other
- * way round.
+ * They only fade, in and out, where they stand; the dots turn into the
+ * cross, and back.
  */
 export function RowActions({ name, disabled = false, children }: RowActionsProps) {
   const [revealed, setRevealed] = useState(false)
@@ -37,13 +37,15 @@ export function RowActions({ name, disabled = false, children }: RowActionsProps
 
   return (
     <div ref={rootRef} className="flex shrink-0 items-center">
-      {/* The room for them opens and closes as they come and go, so that
-          nothing beside them jumps: a grid column growing from nothing to
-          their width. */}
+      {/* Their room: there at once as they start to fade in, and gone only
+          once they have faded out (a grid column, from nothing to their
+          width, the change held back without being animated). */}
       <div
         className={[
-          'grid transition-[grid-template-columns] duration-200 ease-out motion-reduce:transition-none sm:grid-cols-[1fr]',
-          revealed ? 'grid-cols-[1fr]' : 'grid-cols-[0fr] delay-150',
+          'grid sm:grid-cols-[1fr]',
+          revealed
+            ? 'grid-cols-[1fr]'
+            : 'grid-cols-[0fr] transition-[grid-template-columns] delay-200 duration-0 motion-reduce:delay-0',
         ].join(' ')}
       >
         <div
@@ -63,8 +65,8 @@ export function RowActions({ name, disabled = false, children }: RowActionsProps
             <span
               className={[
                 'flex transition-[opacity,visibility] duration-200 ease-out motion-reduce:transition-none',
-                revealed ? 'visible opacity-100 delay-150' : 'invisible opacity-0',
-                'sm:visible sm:opacity-100 sm:delay-0',
+                revealed ? 'visible opacity-100' : 'invisible opacity-0',
+                'sm:visible sm:opacity-100',
               ].join(' ')}
             >
               {child}
