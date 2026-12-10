@@ -1,12 +1,15 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useEdgeFade } from '../hooks/useEdgeFade'
+import { useHold } from '../hooks/useHold'
 import { previewHandlers, type Highlight, type SetPreview, type Share } from '../lib/stats'
 import type { Game } from '../types/game'
 import { CountryFlag } from './CountryFlag'
 import { Emoji } from './Emoji'
+import { GamesPreview } from './GamesPreview'
 import { GamesPreviewLink } from './GamesPreviewLink'
+import { HeldGamesPreview } from './HeldGamesPreview'
 import { ChevronRightIcon } from './icons'
 import { LookupIcon } from './LookupIcon'
 
@@ -58,6 +61,14 @@ export function BarList({
 }: BarListProps) {
   const max = Math.max(1, ...rows.map((row) => row.count))
   const fadeRef = useEdgeFade('y')
+  // A row held on a touch screen, which has no pointer to preview with: its
+  // games show under it all the same.
+  const [held, setHeld] = useState<{ row: Share; anchor: HTMLElement } | null>(null)
+  const hold = useHold<HTMLUListElement>((element) => {
+    const row = rows.find((candidate) => candidate.key === element.dataset.hold)
+    if (row) setHeld({ row, anchor: element })
+  })
+  const holdable = Boolean(games && onOpenGame)
 
   return (
     // No gap between rows: the space that separates them is each row's own
@@ -73,7 +84,7 @@ export function BarList({
       className={visibleRows != null ? 'overflow-y-auto' : ''}
       style={visibleRows != null ? { maxHeight: visibleRows * ROW_HEIGHT } : undefined}
     >
-      <ul className="flex flex-col">
+      <ul className="flex flex-col" {...(holdable ? hold : undefined)}>
         {rows.map((row) => {
           const active = row.key === activeKey
           const pinned = row.key === pinnedKey
@@ -81,7 +92,13 @@ export function BarList({
 
           return (
             // The row as a whole previews, link included, for the same reason.
-            <li key={row.key} className="group flex items-center py-px" style={tint} {...previewHandlers(row, onPreview)}>
+            <li
+              key={row.key}
+              data-hold={holdable && row.href ? row.key : undefined}
+              className="group flex items-center py-px"
+              style={tint}
+              {...previewHandlers(row, onPreview)}
+            >
               <button
                 type="button"
                 aria-pressed={pinned}
@@ -135,6 +152,27 @@ export function BarList({
           )
         })}
       </ul>
+
+      {games && onOpenGame && (
+        <HeldGamesPreview
+          anchor={held?.anchor ?? null}
+          onClose={() => setHeld(null)}
+          aria-label={held ? `Games: ${held.row.label}` : undefined}
+        >
+          {held && (
+            <GamesPreview
+              heading={held.row.label}
+              games={games.filter(held.row.test)}
+              detail={previewDetail}
+              order={previewOrder}
+              onOpenGame={(game) => {
+                setHeld(null)
+                onOpenGame(game)
+              }}
+            />
+          )}
+        </HeldGamesPreview>
+      )}
     </div>
   )
 }
