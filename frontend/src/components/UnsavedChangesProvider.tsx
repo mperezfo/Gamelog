@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBlocker } from 'react-router-dom'
 
 import { UnsavedChangesContext } from '../hooks/unsavedChanges'
@@ -43,13 +43,26 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   // those: every other navigation is one of the app's own, which asks first
   // where it has to (the sidebar), or follows a save. A Back that keeps the
   // address only closes something drawn over the form (see useHistoryLayer),
-  // which leaves the form where it was, so it goes through.
-  const blocker = useBlocker(
-    ({ historyAction, currentLocation, nextLocation }) =>
+  // which leaves the form where it was, so it goes through. So does one of
+  // our own that goes back on purpose, such as closing the game panel (see
+  // leaveUnasked).
+  const unasked = useRef(false)
+  const blocker = useBlocker(({ historyAction, currentLocation, nextLocation }) => {
+    if (unasked.current) {
+      unasked.current = false
+      return false
+    }
+    return (
       holds > 0 &&
       historyAction === 'POP' &&
-      (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
-  )
+      (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search)
+    )
+  })
+
+  const leaveUnasked = useCallback((leave: () => void) => {
+    unasked.current = true
+    leave()
+  }, [])
   const blocked = blocker.state === 'blocked'
 
   // A form saved or closed while the question was up leaves nothing to ask
@@ -75,13 +88,14 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
       dirty,
       hold,
       requestLeave,
+      leaveUnasked,
       // A form saved or closed while the question was up leaves nothing to
       // ask about any more.
       leaving: (pending !== null || blocked) && dirty,
       discard,
       keep,
     }),
-    [dirty, hold, requestLeave, pending, blocked, discard, keep],
+    [dirty, hold, requestLeave, leaveUnasked, pending, blocked, discard, keep],
   )
 
   return <UnsavedChangesContext value={value}>{children}</UnsavedChangesContext>

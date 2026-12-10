@@ -1,7 +1,6 @@
-import { useSearchParams } from 'react-router-dom'
-
 import type { Game } from '../types/game'
 import { useGames } from './useGames'
+import { useHistoryParam } from './useHistoryParam'
 
 /** Query parameter the open game/new-game panel is reflected in, so that
  * reloading the page (or following a link built by hand) reopens it. See
@@ -21,22 +20,19 @@ const NEW = 'new'
  * A slug resolves against the already-loaded games list (the same one every
  * other view of the library reads, so this costs nothing extra); an unknown
  * slug simply renders nothing, same as no parameter at all.
+ *
+ * Opening the panel is a step in history, which Back takes back. Closing it
+ * goes back over that step rather than adding one, so Back never opens a
+ * panel that was just closed; opening another game from an open panel
+ * replaces it, adding nothing (see useHistoryParam).
  */
 export function useGameModal() {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const param = useHistoryParam(PARAM)
   const games = useGames()
 
-  const raw = searchParams.get(PARAM)
+  const raw = param.value
   const creating = raw === NEW
   const game = raw && !creating ? games.data?.find((g) => g.slug === raw) : undefined
-
-  function withParam(update: (next: URLSearchParams) => void) {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      update(next)
-      return next
-    })
-  }
 
   return {
     /** The game the panel is editing, once resolved. */
@@ -44,10 +40,10 @@ export function useGameModal() {
     /** Whether the panel is open for a new game. */
     creating,
     /** Opens the panel to edit an existing game. */
-    openGame: (game: Game) => withParam((next) => next.set(PARAM, game.slug)),
+    openGame: (game: Game) => param.set(game.slug),
     /** Opens the panel for a new game. */
-    openNew: () => withParam((next) => next.set(PARAM, NEW)),
+    openNew: () => param.set(NEW),
     /** Closes the panel. */
-    close: () => withParam((next) => next.delete(PARAM)),
+    close: param.clear,
   }
 }
