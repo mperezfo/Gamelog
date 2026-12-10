@@ -20,6 +20,8 @@ const KIND_NAMES: Record<ImageKind, string> = {
 }
 
 interface ImageSearchProps {
+  /** Whether it shows. It fades out once this turns false (see Dialog). */
+  open: boolean
   /** The title to look the game up by. */
   title: string
   /** The IGDB game the form is linked to, whose images IGDB shows first
@@ -37,14 +39,24 @@ interface ImageSearchProps {
  * Looks the game up on IGDB and SteamGridDB and shows their images to pick
  * a cover from, in a popup large enough to tell them apart.
  */
-export function ImageSearch({ title, igdbId, sources, onPick, onClose }: ImageSearchProps) {
+export function ImageSearch({ open, title, onClose, ...props }: ImageSearchProps) {
+  return (
+    <Dialog open={open} aria-label={`Images for ${title}`} onClose={onClose}>
+      <SearchBody title={title} onClose={onClose} {...props} />
+    </Dialog>
+  )
+}
+
+/** What the dialog holds: mounted while it is open or fading out, so that
+ * each opening starts on the first source again. */
+function SearchBody({ title, igdbId, sources, onPick, onClose }: Omit<ImageSearchProps, 'open'>) {
   const [source, setSource] = useState<ImageSource>(sources[0])
   // The match picked on each source, when it is not the one shown first.
   // Kept here rather than in each tab, so that a tab keeps it while hidden.
   const [switched, setSwitched] = useState<Partial<Record<ImageSource, number>>>({})
 
   return (
-    <Dialog aria-label={`Images for ${title}`} onClose={onClose}>
+    <>
       <div className="flex shrink-0 flex-col gap-3 border-b border-line px-4 pt-4 pb-3 sm:px-5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="min-w-0 truncate text-base font-semibold tracking-tight text-ink">
@@ -86,7 +98,7 @@ export function ImageSearch({ title, igdbId, sources, onPick, onClose }: ImageSe
         onSwitch={(id) => setSwitched((current) => ({ ...current, [source]: id ?? undefined }))}
         onPick={onPick}
       />
-    </Dialog>
+    </>
   )
 }
 

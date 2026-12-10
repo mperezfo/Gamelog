@@ -41,8 +41,15 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   // The browser's Back (or Forward, or a phone's back gesture), which no link
   // of ours can ask before: held back, and asked about the same way. Only
   // those: every other navigation is one of the app's own, which asks first
-  // where it has to (the sidebar), or follows a save.
-  const blocker = useBlocker(({ historyAction }) => holds > 0 && historyAction === 'POP')
+  // where it has to (the sidebar), or follows a save. A Back that keeps the
+  // address only closes something drawn over the form (see useHistoryLayer),
+  // which leaves the form where it was, so it goes through.
+  const blocker = useBlocker(
+    ({ historyAction, currentLocation, nextLocation }) =>
+      holds > 0 &&
+      historyAction === 'POP' &&
+      (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
+  )
   const blocked = blocker.state === 'blocked'
 
   // A form saved or closed while the question was up leaves nothing to ask
