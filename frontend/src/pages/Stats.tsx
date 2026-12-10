@@ -9,7 +9,7 @@ import { PlayedChart } from '../components/PlayedChart'
 import { ScoreHistogram } from '../components/ScoreHistogram'
 import { SlidingThumb } from '../components/SlidingThumb'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { useFilterParams } from '../hooks/useFilterParams'
+import { useHistoryParam } from '../hooks/useHistoryParam'
 import { useGameModal } from '../hooks/useGameModal'
 import { useGames } from '../hooks/useGames'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -77,7 +77,9 @@ export function Stats() {
   const games = useGames()
   const offline = useOffline()
   const modal = useGameModal()
-  const [filters, setFilter] = useFilterParams({ year: '' })
+  // A step in history: Back from a year goes back to all of them, rather
+  // than leaving the page.
+  const yearParam = useHistoryParam('year')
   const [kind, setKind] = useState<BreakdownKind>('platforms')
   // Developers and publishers can also be grouped by where they are from.
   // Kept while moving between the two tabs, so as to compare them.
@@ -92,7 +94,7 @@ export function Stats() {
   const years = useMemo(() => playedYears(played), [played])
   // A year from an old link that has nothing in it any more reads as "all
   // time" rather than as an empty page.
-  const year = years.includes(filters.year) ? filters.year : ''
+  const year = yearParam.value && years.includes(yearParam.value) ? yearParam.value : ''
   const scoped = useMemo(() => inYear(played, year), [played, year])
 
   const buckets = useMemo(() => (year ? monthBuckets(scoped) : yearBuckets(played)), [year, scoped, played])
@@ -113,6 +115,11 @@ export function Stats() {
     { value: '', label: 'All time' },
     ...years.map((y) => ({ value: y, label: y })),
   ]
+
+  function pickYear(value: string) {
+    if (value) yearParam.set(value)
+    else yearParam.clear()
+  }
 
   function togglePin(highlight: Highlight) {
     setPinned((current) => (current?.key === highlight.key ? null : highlight))
@@ -141,7 +148,7 @@ export function Stats() {
           <Dropdown
             aria-label="Period"
             value={year}
-            onChange={(value) => setFilter('year', value)}
+            onChange={pickYear}
             options={periodOptions}
             align="right"
             className="h-8 rounded-control px-2 text-sm font-medium text-ink transition-colors duration-75 enabled:hover:bg-hover"
@@ -190,7 +197,7 @@ export function Stats() {
                     {year && (
                       <button
                         type="button"
-                        onClick={() => setFilter('year', '')}
+                        onClick={yearParam.clear}
                         className="flex h-7 shrink-0 items-center gap-1 rounded-control px-1.5 text-xs text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink"
                       >
                         <ChevronLeftIcon className="size-3.5" />
@@ -205,7 +212,7 @@ export function Stats() {
                   year={year}
                   onOpenGame={modal.openGame}
                   highlight={active}
-                  onSelect={year ? undefined : (key) => setFilter('year', key)}
+                  onSelect={year ? undefined : pickYear}
                 />
               </Section>
 
