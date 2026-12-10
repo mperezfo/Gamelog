@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -12,11 +13,14 @@ import { importImage, uploadImage } from '../api/images'
 import { errorMessage } from '../api/client'
 import { coverFitStyle, cropSize } from '../lib/cover'
 import { SOURCE_NAMES } from '../lib/imageSources'
+import { useContextMenu } from '../hooks/useContextMenu'
+import { downloadFile } from '../lib/download'
 import { Button } from './Button'
+import { ContextMenu, MenuItem } from './ContextMenu'
 import type { GameImage, ImageSource } from '../types/metadata'
 import { CoverImage } from './CoverImage'
 import { Dots } from './Dots'
-import { CropIcon, ImageIcon, SearchIcon, TrashIcon, UploadIcon } from './icons'
+import { CropIcon, DownloadIcon, ImageIcon, SearchIcon, TrashIcon, UploadIcon } from './icons'
 import { ImageSearch } from './ImageSearch'
 import { Notice } from './Notice'
 
@@ -47,6 +51,8 @@ interface CoverImageFieldProps {
    * cover the form holds is not the one on screen yet, and saving would
    * keep the old one. */
   onBusyChange?: (busy: boolean) => void
+  /** What a saved copy of the cover is called: the game's title. */
+  fileName?: string
 }
 
 const MIN_ZOOM = 1
@@ -109,10 +115,20 @@ export function CoverImageField({
   readOnly = false,
   imageSearch,
   onBusyChange,
+  fileName = 'cover',
 }: CoverImageFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const coverBoxRef = useRef<HTMLDivElement>(null)
+  // Held or right-clicked, the cover offers to save it: the browser's own
+  // menu for a picture is held back on a phone (see ContextMenuGuard).
+  const setCoverBox = useCallback((node: HTMLDivElement | null) => {
+    coverBoxRef.current = node
+  }, [])
+  const {
+    triggerProps: { ref: setCoverMenuAnchor, ...coverMenuProps },
+    menu: coverMenu,
+  } = useContextMenu<HTMLDivElement>(setCoverBox)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // The buttons overlay is hover-only, which leaves no way to reach it
@@ -519,7 +535,8 @@ export function CoverImageField({
         </>
       ) : (
         <div
-          ref={coverBoxRef}
+          {...(value ? coverMenuProps : undefined)}
+          ref={setCoverMenuAnchor}
           className="group relative h-96 w-full overflow-hidden rounded-control bg-sunken"
           onClick={() => value && !readOnly && setShowOverlay((shown) => !shown)}
           onMouseLeave={() => setShowOverlay(false)}
@@ -653,6 +670,15 @@ export function CoverImageField({
           onPick={(image) => void handlePick(image)}
           onClose={() => setSearching(false)}
         />
+      )}
+
+      {/* Outside the box too, for the same reason. */}
+      {value && (
+        <ContextMenu menu={coverMenu} label="Cover">
+          <MenuItem icon={<DownloadIcon />} onSelect={() => downloadFile(value, fileName)}>
+            Save cover
+          </MenuItem>
+        </ContextMenu>
       )}
     </div>
   )

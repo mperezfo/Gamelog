@@ -8,12 +8,13 @@ import { NestedPanels } from '../hooks/useNestedPanel'
 import { copyText } from '../lib/clipboard'
 import { coverFocalStyle } from '../lib/cover'
 import { isInstalled } from '../lib/display'
+import { downloadFile } from '../lib/download'
 import { closeGameMenu, useGameMenuStore } from '../lib/gameMenu'
 import type { Game } from '../types/game'
 import { ContextMenu, MenuAction, MenuItem, MenuSeparator } from './ContextMenu'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
-import { CopyIcon, ExpandIcon, ExternalLinkIcon, LinkIcon } from './icons'
+import { CopyIcon, DownloadIcon, ExpandIcon, ExternalLinkIcon, LinkIcon } from './icons'
 import { PlatformBadge } from './PlatformBadge'
 
 /** A box standing for a game, with its menu: for a card whose button
@@ -154,6 +155,11 @@ function GameContextMenu({
       {!isInstalled() && (
         <MenuItem icon={<LinkIcon />} onSelect={() => void copyText(new URL(path, window.location.origin).href)}>
           Copy link
+        </MenuItem>
+      )}
+      {game.cover_image_url && (
+        <MenuItem icon={<DownloadIcon />} onSelect={() => downloadFile(game.cover_image_url!, game.title)}>
+          Save cover
         </MenuItem>
       )}
     </ContextMenu>
