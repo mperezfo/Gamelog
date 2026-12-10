@@ -1,11 +1,34 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject, type TouchEvent } from 'react'
 
 import { LONG_PRESS_MS, PRESS_SLOP, swallowNextClick } from '../lib/longPress'
+import { holdHint, type HoldHint } from '../lib/protoMenu'
 
-/** How long a finger rests on something before it starts to sink in, as a
+/** How long a finger rests on something before it starts to change, as a
  * hint that holding it opens something: long enough that a plain tap ends
- * before it, so that only a press that is turning into a long one shows it. */
+ * before it, so that only a press that is turning into a long one shows it.
+ * The change then lasts until the menu opens. */
 const HINT_DELAY_MS = 150
+
+/** Where each kind of hint ends up (PROTOTYPE: one stays). Played with the
+ * Web Animations API rather than a CSS transition, which the element's own
+ * `transition-*` utilities would override, and from wherever the element
+ * stands, so that it can play back the same way when the finger lets go. */
+function hintKeyframes(hint: HoldHint, element: HTMLElement): Keyframe[] | null {
+  switch (hint) {
+    case 'shrink':
+      return [{ scale: '0.96' }]
+    case 'lift':
+      return [{ scale: '1.03', boxShadow: '0 12px 28px rgb(0 0 0 / 0.35)' }]
+    case 'dim':
+      return [{ filter: 'brightness(0.7)' }]
+    case 'glow': {
+      const accent = getComputedStyle(element).getPropertyValue('--color-accent').trim() || 'currentColor'
+      return [{ boxShadow: `0 0 0 3px ${accent}` }]
+    }
+    case 'none':
+      return null
+  }
+}
 
 interface Press {
   x: number
@@ -13,6 +36,7 @@ interface Press {
   long: boolean
   hint: ReturnType<typeof setTimeout>
   timer: ReturnType<typeof setTimeout>
+  animation?: Animation
 }
 
 export interface ContextMenuState<T extends HTMLElement = HTMLElement> {
@@ -33,7 +57,7 @@ export interface ContextMenuState<T extends HTMLElement = HTMLElement> {
  * place of the browser's. Spread `triggerProps` on the element and hand
  * `menu` to a ContextMenu.
  *
- * On a touch screen the element sinks in a little while it is held, so that
+ * On a touch screen the element changes a little while it is held, so that
  * a press about to open something feels different from a tap, and the phone
  * gives a short buzz as the menu opens, where the browser lets it. The click
  * a long press would end in is swallowed, so it never also presses the
@@ -61,11 +85,33 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
     if (!press) return
     clearTimeout(press.hint)
     clearTimeout(press.timer)
-    if (anchorRef.current) delete anchorRef.current.dataset.holding
+    settle(press)
     pressRef.current = null
   }
 
   useEffect(() => endPress, [])
+
+  function startHint(press: Press) {
+    const element = anchorRef.current
+    if (!element || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const keyframes = hintKeyframes(holdHint(), element)
+    if (!keyframes) return
+    press.animation = element.animate(keyframes, {
+      duration: LONG_PRESS_MS - HINT_DELAY_MS,
+      easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
+      fill: 'forwards',
+    })
+  }
+
+  /** Plays the hint back, quicker than it came, and then drops it. */
+  function settle(press: Press) {
+    const animation = press.animation
+    if (!animation) return
+    press.animation = undefined
+    animation.playbackRate = -2
+    animation.onfinish = () => animation.cancel()
+    animation.play()
+  }
 
   function show(from: 'touch' | 'mouse', x: number, y: number) {
     setSource(from)
@@ -77,7 +123,7 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
     if (press.long) return
     press.long = true
     clearTimeout(press.hint)
-    if (anchorRef.current) delete anchorRef.current.dataset.holding
+    settle(press)
     show('touch', press.x, press.y)
     try {
       navigator.vibrate?.(10)
@@ -123,9 +169,7 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
         x,
         y,
         long: false,
-        hint: setTimeout(() => {
-          if (anchorRef.current) anchorRef.current.dataset.holding = ''
-        }, HINT_DELAY_MS),
+        hint: setTimeout(() => startHint(press), HINT_DELAY_MS),
         timer: setTimeout(() => openFromPress(press), LONG_PRESS_MS),
       }
       pressRef.current = press

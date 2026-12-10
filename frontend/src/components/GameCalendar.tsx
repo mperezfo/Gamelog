@@ -10,7 +10,6 @@ import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming
 import type { CalendarView } from '../types/auth'
 import type { Game } from '../types/game'
 import { Button } from './Button'
-import { ContextMenu, MenuItem } from './ContextMenu'
 import { Dropdown } from './Dropdown'
 import { ChevronDownIcon, ChevronUpIcon } from './icons'
 import { CoverImage } from './CoverImage'
@@ -330,8 +329,8 @@ type Cell = ReturnType<typeof monthGrid>[number]
 
 /** A phone's day: its first game's cover, with a count of the rest and a
  * strip of its platform's colour. The cover alone is the button, so that a
- * press lights up the game rather than the whole day. Held, it opens the
- * game's menu, or for a day of several a sheet of them all, each in full. */
+ * press lights up the game rather than the whole day. A day of one game
+ * opens its menu when held. */
 function CoverDay({
   cell,
   dayGames,
@@ -348,7 +347,6 @@ function CoverDay({
   const { triggerProps, menu } = useContextMenu<HTMLButtonElement>()
   const first = dayGames[0]
   const tint = first?.platform?.color ? ({ '--tint': first.platform.color } as CSSProperties) : undefined
-  const day = cell.date.toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })
   return (
     <div
       className={[
@@ -362,7 +360,9 @@ function CoverDay({
       </span>
       {first && (
         <button
-          {...triggerProps}
+          // A day of several has nothing to hold: a tap lists its games, and
+          // each of them has its menu there.
+          {...(dayGames.length === 1 ? triggerProps : undefined)}
           type="button"
           onPointerEnter={() => preloadImage(first.cover_image_url)}
           onClick={(event) => (dayGames.length === 1 ? onOpenGame(first) : onToggle(event.currentTarget))}
@@ -385,27 +385,6 @@ function CoverDay({
         </button>
       )}
       {dayGames.length === 1 && <GameContextMenu game={first} menu={menu} />}
-      {dayGames.length > 1 && (
-        <ContextMenu menu={menu} label={`Games of ${day}`} header={<span className="text-sm font-medium text-ink">{day}</span>}>
-          {dayGames.map((game) => (
-            <MenuItem
-              key={game.id}
-              media={
-                <CoverImage
-                  url={game.cover_image_url}
-                  size="sm"
-                  className={`size-9 shrink-0 rounded-[3px] bg-well ${isUnreleased(game) ? UNRELEASED_RING : ''}`}
-                  imageClassName={isUnreleased(game) ? UNRELEASED_IMAGE : ''}
-                  iconClassName="size-3.5"
-                />
-              }
-              onSelect={() => onOpenGame(game)}
-            >
-              <GameLines game={game} />
-            </MenuItem>
-          ))}
-        </ContextMenu>
-      )}
     </div>
   )
 }

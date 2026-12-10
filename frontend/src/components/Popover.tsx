@@ -1,7 +1,5 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -17,11 +15,8 @@ import { createPortal } from 'react-dom'
 import { autoUpdate, flip, offset, shift, size, useFloating, type Placement } from '@floating-ui/react-dom'
 
 import { useMediaQuery } from '../hooks/useMediaQuery'
+import { NestedPanels, useNestedPanel } from '../hooks/useNestedPanel'
 
-/** The popovers opened from inside another (a Dropdown in the date picker,
- * say). Each is drawn into `document.body` too, so it is not inside its
- * parent in the DOM, yet a press or focus in it is not "outside" it. */
-const NestedPanels = createContext<Set<(node: Node) => boolean> | null>(null)
 
 interface PopoverProps {
   /** What the popover hangs off. */
@@ -133,14 +128,7 @@ export function Popover({
   const [contains] = useState(
     () => (node: Node) => Boolean(panelRef.current?.contains(node)) || [...nested].some((inside) => inside(node)),
   )
-  const parent = useContext(NestedPanels)
-  useEffect(() => {
-    if (!open || !parent) return
-    parent.add(contains)
-    return () => {
-      parent.delete(contains)
-    }
-  }, [open, parent, contains])
+  useNestedPanel(open, contains)
 
   const { refs, floatingStyles } = useFloating({
     open: open || closing,

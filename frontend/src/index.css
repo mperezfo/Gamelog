@@ -442,24 +442,6 @@
     -webkit-user-drag: none;
   }
 
-  /* Something with a context menu sinks in a little while a finger holds
-     it, so that a press about to open the menu feels different from a tap
-     (see useContextMenu). */
-  [data-context-menu] {
-    transition: scale 200ms ease-out;
-  }
-
-  [data-context-menu][data-holding] {
-    scale: 0.96;
-    transition: scale 350ms ease-in;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    [data-context-menu][data-holding] {
-      scale: none;
-    }
-  }
-
   /* For a loading indicator: it only fades in once the wait has lasted
      long enough to notice, so a fast load (restoring the copy on the
      device, an image from the cache) never flashes it at all. */
