@@ -1,10 +1,12 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 
+import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useGames } from '../hooks/useGames'
 import { useLookups } from '../hooks/useLookups'
 import { usePreference } from '../hooks/useSession'
 import { useShortcut } from '../hooks/useShortcut'
 import { coverFocalStyle, preloadImage } from '../lib/cover'
+import { isGameMenuOpen } from '../lib/gameMenu'
 import { fuzzySearch, type FuzzyMatch } from '../lib/fuzzy'
 import type { SearchKind } from '../types/auth'
 import { STATUS_DOT, STATUS_LABELS, type Game } from '../types/game'
@@ -14,6 +16,7 @@ import { HighlightMatch } from './HighlightMatch'
 import { SearchIcon, XIcon } from './icons'
 import { LookupIcon } from './LookupIcon'
 import { CoverImage } from './CoverImage'
+import { GameMenuTrigger } from './GameContextMenu'
 import { PlatformBadge } from './PlatformBadge'
 
 interface GlobalSearchProps {
@@ -58,6 +61,22 @@ export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  // Open, but no longer focused: a game's menu took the focus (a sheet on a
+  // phone does), and the results stay until a press somewhere else, once
+  // the menu is gone.
+  useEffect(() => {
+    if (!open) return
+    function handlePress(event: PointerEvent) {
+      if (document.activeElement === inputRef.current || isGameMenuOpen()) return
+      if (rootRef.current?.contains(event.target as Node)) return
+      setOpen(false)
+      setQuery('')
+    }
+    document.addEventListener('pointerdown', handlePress, true)
+    return () => document.removeEventListener('pointerdown', handlePress, true)
+  }, [open])
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   // One list for the keyboard to move through: the games, then the rest,
@@ -93,15 +112,50 @@ export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
     optionRefs.current[index]?.scrollIntoView({ block: 'nearest' })
   }
 
-  function select(result: Result) {
-    if (result.type === 'game') onSelect(result.game)
-    else onSelectLookup(result.kind, result.item)
+  /** Closes the results and lets go of focus: after choosing one, or as a
+   * game's menu leaves for the game. */
+  function dismiss() {
     setQuery('')
     setOpen(false)
     // The option's onMouseDown preempts the default focus move (so a click
     // doesn't blur the input mid-selection), which otherwise leaves the box
     // looking selected (ring and all) under the modal it just opened.
     inputRef.current?.blur()
+  }
+
+  function select(result: Result) {
+    if (result.type === 'game') onSelect(result.game)
+    else onSelectLookup(result.kind, result.item)
+    dismiss()
+  }
+
+  /** One row of the results. A game's opens its menu when held or
+   * right-clicked, as anywhere else it shows (see useGameMenu). */
+  function option(result: Result, index: number, triggerProps?: ContextMenuTriggerProps<HTMLButtonElement>) {
+    return (
+      <button
+        {...triggerProps}
+        ref={(el) => {
+          optionRefs.current[index] = el
+          triggerProps?.ref(el)
+        }}
+        type="button"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => select(result)}
+        onMouseEnter={() => setActiveIndex(index)}
+        onPointerEnter={() => result.type === 'game' && preloadImage(result.game.cover_image_url)}
+        className={[
+          'flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm transition-colors duration-75',
+          index === safeIndex ? 'bg-hover text-ink' : 'text-ink-muted',
+        ].join(' ')}
+      >
+        {result.type === 'game' ? (
+          <GameResult game={result.game} match={result.match} />
+        ) : (
+          <LookupResult kind={result.kind} item={result.item} match={result.match} />
+        )}
+      </button>
+    )
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -124,7 +178,7 @@ export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
   }
 
   return (
-    <div className="relative">
+    <div ref={rootRef} className="relative">
       <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-faint" />
       <input
         autoComplete="off"
@@ -142,6 +196,9 @@ export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
         }}
         onFocus={() => setOpen(true)}
         onBlur={() => {
+          // Not for a game's menu opened from the results, which they stay
+          // under (see the press listener above).
+          if (isGameMenuOpen()) return
           setOpen(false)
           setQuery('')
         }}
@@ -191,26 +248,13 @@ export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
               <div key={result.type === 'game' ? `game-${result.game.id}` : `${result.kind}-${result.item.id}`}>
                 {/* The rest come as a group of their own after the games. */}
                 {index === firstLookup && index > 0 && <div className="mx-3 my-1 border-t border-line" />}
-                <button
-                  ref={(el) => {
-                    optionRefs.current[index] = el
-                  }}
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => select(result)}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  onPointerEnter={() => result.type === 'game' && preloadImage(result.game.cover_image_url)}
-                  className={[
-                    'flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm transition-colors duration-75',
-                    index === safeIndex ? 'bg-hover text-ink' : 'text-ink-muted',
-                  ].join(' ')}
-                >
-                  {result.type === 'game' ? (
-                    <GameResult game={result.game} match={result.match} />
-                  ) : (
-                    <LookupResult kind={result.kind} item={result.item} match={result.match} />
-                  )}
-                </button>
+                {result.type === 'game' ? (
+                  <GameMenuTrigger game={result.game} keepFocus onLeave={dismiss}>
+                    {(triggerProps) => option(result, index, triggerProps)}
+                  </GameMenuTrigger>
+                ) : (
+                  option(result, index)
+                )}
               </div>
             ))
           )}

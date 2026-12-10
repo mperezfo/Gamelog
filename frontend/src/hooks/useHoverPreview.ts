@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 
+import { isGameMenuOpen, useGameMenuIsOpen } from '../lib/gameMenu'
+
 /** How long the pointer rests on something before its preview opens, so
  * that passing over it on the way somewhere else does not flash it. */
 const OPEN_DELAY_MS = 300
@@ -15,17 +17,30 @@ const CLOSE_GRACE_MS = 150
  * Moving from one of them to the next while a preview shows switches it at
  * once, without waiting all over again. A touch screen has no hover, so
  * there nothing opens.
+ *
+ * A game's menu opened from the preview keeps it open while it shows, even
+ * as the pointer leaves for the menu or the page under it: the preview
+ * closes once the menu has, if the pointer has not come back to it.
  */
 export function useHoverPreview<K>() {
   const [open, setOpen] = useState<K | null>(null)
   const openRef = useRef<K | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
+  // The pointer left while a game's menu was open.
+  const leftRef = useRef(false)
+  const menuOpen = useGameMenuIsOpen()
 
   const set = useCallback((next: K | null) => {
     openRef.current = next
     setOpen(next)
   }, [])
+
+  useEffect(() => {
+    if (menuOpen || !leftRef.current) return
+    leftRef.current = false
+    if (openRef.current !== null) timer.current = setTimeout(() => set(null), CLOSE_GRACE_MS)
+  }, [menuOpen, set])
 
   return {
     open,
@@ -33,6 +48,7 @@ export function useHoverPreview<K>() {
     enter: (key: K, event: PointerEvent) => {
       if (event.pointerType !== 'mouse') return
       clearTimeout(timer.current)
+      leftRef.current = false
       if (openRef.current !== null) set(key)
       else timer.current = setTimeout(() => set(key), OPEN_DELAY_MS)
     },
@@ -40,10 +56,17 @@ export function useHoverPreview<K>() {
     leave: (event: PointerEvent) => {
       if (event.pointerType !== 'mouse') return
       clearTimeout(timer.current)
+      if (isGameMenuOpen()) {
+        leftRef.current = true
+        return
+      }
       if (openRef.current !== null) timer.current = setTimeout(() => set(null), CLOSE_GRACE_MS)
     },
     /** The pointer is over the preview itself. */
-    keep: () => clearTimeout(timer.current),
+    keep: () => {
+      clearTimeout(timer.current)
+      leftRef.current = false
+    },
     close: () => {
       clearTimeout(timer.current)
       set(null)
