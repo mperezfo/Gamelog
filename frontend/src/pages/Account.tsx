@@ -5,6 +5,7 @@ import { PageContainer } from '../components/PageContainer'
 import { ProfileForm } from '../components/ProfileForm'
 import { Section } from '../components/Section'
 import { Select } from '../components/Select'
+import { SimulateCrash } from '../components/SimulateCrash'
 import { SimulateOffline } from '../components/SimulateOffline'
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -163,6 +164,7 @@ export function Account() {
             </a>
           </div>
           {import.meta.env.DEV && <SimulateOffline />}
+          {import.meta.env.DEV && <SimulateCrash />}
         </div>
       </div>
     </PageContainer>

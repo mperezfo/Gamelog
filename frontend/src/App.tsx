@@ -6,7 +6,7 @@ import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from 're
 
 import { errorMessage, UnreachableError } from './api/client'
 import { AppShell } from './components/AppShell'
-import { ErrorBoundary } from './components/ErrorBoundary'
+import { ErrorBoundary, RouteError } from './components/ErrorBoundary'
 import { ContextMenuGuard } from './components/ContextMenuGuard'
 import { Tooltips } from './components/Tooltips'
 import { useReconnect } from './hooks/useOffline'
@@ -50,7 +50,7 @@ const queryClient = new QueryClient({
  * browser's own Back while a form has unsaved changes (see
  * UnsavedChangesProvider). Every address goes to Gate, whose own `<Routes>`
  * still decide what is on screen. */
-const router = createBrowserRouter([{ path: '*', element: <Gate /> }])
+const router = createBrowserRouter([{ path: '*', element: <Gate />, errorElement: <RouteError /> }])
 
 export default function App() {
   useScrollbarFade()
