@@ -5,6 +5,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery'
 import { usePreference } from '../hooks/useSession'
 import { monthGrid, monthLabel, monthNames, weekdayLabels } from '../lib/calendar'
 import { preloadImage } from '../lib/cover'
+import { formatDate } from '../lib/format'
 import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
 import type { CalendarView } from '../types/auth'
 import type { Game } from '../types/game'
@@ -13,9 +14,11 @@ import { Dropdown } from './Dropdown'
 import { ChevronDownIcon, ChevronUpIcon } from './icons'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
+import { GamesPreview } from './GamesPreview'
 import { LookupIcon } from './LookupIcon'
 import { PlatformBadge } from './PlatformBadge'
 import { Popover } from './Popover'
+import { PressShield } from './PressShield'
 import { SlidingThumb } from './SlidingThumb'
 
 type DateField = 'release_date' | 'logged_date'
@@ -304,9 +307,7 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
                 ))}
               </div>
               {dayGames.length > MAX_PER_DAY && (
-                <span className="px-1 text-[10px] leading-3 text-ink-faint">
-                  +{dayGames.length - MAX_PER_DAY} more
-                </span>
+                <MoreGames date={cell.key} dayGames={dayGames} onOpenGame={onSelectGame} />
               )}
             </div>
           )
@@ -405,6 +406,50 @@ function GameLines({ game }: { game: Game }) {
         ))}
       </span>
     </span>
+  )
+}
+
+/** The games of a day in the order the day lists them. */
+const DAY_ORDER = () => 0
+
+/**
+ * The "+N more" under a wider screen's busy day: a click (or the keyboard,
+ * or a tap on a tablet) shows every game of the day in the same popup the
+ * Stats page previews its games in. A game in it opens its panel, and has
+ * its menu. Like a menu, a click anywhere else only closes it.
+ */
+function MoreGames({ date, dayGames, onOpenGame }: { date: string; dayGames: Game[]; onOpenGame: (game: Game) => void }) {
+  const dateFormat = usePreference('date_format')
+  const anchorRef = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+
+  return (
+    <>
+      <button
+        ref={anchorRef}
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-label={`All ${dayGames.length} games of the day`}
+        className={`self-start rounded-[3px] px-1 text-[10px] leading-3 transition-colors duration-75 hover:text-ink ${open ? 'text-ink' : 'text-ink-faint'}`}
+      >
+        +{dayGames.length - MAX_PER_DAY} more
+      </button>
+      <PressShield open={open} onClose={() => setOpen(false)} />
+      <Popover anchorRef={anchorRef} open={open} onClose={() => setOpen(false)} placement="bottom-start" aria-label="Games of the day">
+        <GamesPreview
+          heading={formatDate(date, dateFormat)}
+          games={open ? dayGames : []}
+          detail={(game) => <PlatformBadge platform={game.platform} className="py-0 text-[10px]" />}
+          order={DAY_ORDER}
+          onOpenGame={(game) => {
+            setOpen(false)
+            onOpenGame(game)
+          }}
+        />
+      </Popover>
+    </>
   )
 }
 
