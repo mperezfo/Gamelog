@@ -15,6 +15,7 @@ import type { ContextMenuState } from '../hooks/useContextMenu'
 import { useBackCloses } from '../hooks/useHistoryLayer'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { Popover } from './Popover'
+import { PressShield } from './PressShield'
 import { useNestedPanel } from '../hooks/useNestedPanel'
 
 interface MenuActions {
@@ -185,10 +186,7 @@ const RELEASE_GRACE_MS = 300
  * place.
  *
  * Like a desktop's own menus, a click anywhere else only closes it, rather
- * than also pressing whatever it lands on: an invisible shield covers the
- * page while it is open, with a plain arrow for a pointer, and stays until
- * the click that closed the menu is over. A turn of the wheel closes it
- * too, and a right-click elsewhere opens the menu there instead. */
+ * than also pressing whatever it lands on (see PressShield). */
 function AtPointer({
   menu,
   label,
@@ -202,14 +200,6 @@ function AtPointer({
 }) {
   const pointRef = useRef<HTMLSpanElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
-  const shieldRef = useRef<HTMLDivElement>(null)
-  // The shield's press that closed the menu, until its click is done.
-  const [pressing, setPressing] = useState(false)
-  const shielded = menu.open || pressing
-  // A press on the shield closes this menu, but not a popover it was
-  // opened from.
-  const [shieldContains] = useState(() => (node: Node) => Boolean(shieldRef.current?.contains(node)))
-  useNestedPanel(shielded, shieldContains)
   const navigate = useNavigate()
   const actions: MenuActions = {
     close: menu.close,
@@ -256,46 +246,7 @@ function AtPointer({
           />,
           document.body,
         )}
-      {shielded &&
-        createPortal(
-          <div
-            ref={shieldRef}
-            aria-hidden="true"
-            className="fixed inset-0 z-[69] cursor-default"
-            onPointerDown={() => {
-              setPressing(true)
-              menu.close()
-            }}
-            // Nor does it take focus away from where it was, such as the
-            // search box the menu was opened from.
-            onMouseDown={(event) => event.preventDefault()}
-            // After the click, which a browser sends right after this.
-            onPointerUp={() => setTimeout(() => setPressing(false))}
-            onPointerCancel={() => setPressing(false)}
-            onContextMenu={(event) => {
-              event.preventDefault()
-              setPressing(false)
-              // A right-click elsewhere opens the menu of what is there, as
-              // if this one had not been open: passed on to whatever the
-              // shield covers at that point.
-              const shield = event.currentTarget
-              shield.style.pointerEvents = 'none'
-              const below = document.elementFromPoint(event.clientX, event.clientY)
-              shield.style.pointerEvents = ''
-              below?.dispatchEvent(
-                new MouseEvent('contextmenu', {
-                  bubbles: true,
-                  cancelable: true,
-                  clientX: event.clientX,
-                  clientY: event.clientY,
-                  button: 2,
-                }),
-              )
-            }}
-            onWheel={menu.close}
-          />,
-          document.body,
-        )}
+      <PressShield open={menu.open} onClose={menu.close} />
       <Popover
         ref={panelRef}
         anchorRef={pointRef}
