@@ -123,7 +123,7 @@ export function CoverImageField({
   const containerRef = useRef<HTMLDivElement>(null)
   const coverBoxRef = useRef<HTMLDivElement>(null)
   // Held or right-clicked, the cover offers to save it: the browser's own
-  // menu for a picture is held back on a phone (see ContextMenuGuard).
+  // menu for a picture is held back (see ContextMenuGuard).
   const setCoverBox = useCallback((node: HTMLDivElement | null) => {
     coverBoxRef.current = node
   }, [])
