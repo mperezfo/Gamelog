@@ -16,5 +16,31 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "New game",
+      "url": "/?modal=new",
+      "icons": [
+        { "src": "/icons/shortcut-new-96.png", "sizes": "96x96", "type": "image/png" },
+        { "src": "/icons/shortcut-new-192.png", "sizes": "192x192", "type": "image/png" }
+      ]
+    },
+    {
+      "name": "Search",
+      "url": "/?focus=search",
+      "icons": [
+        { "src": "/icons/shortcut-search-96.png", "sizes": "96x96", "type": "image/png" },
+        { "src": "/icons/shortcut-search-192.png", "sizes": "192x192", "type": "image/png" }
+      ]
+    },
+    {
+      "name": "Playing",
+      "url": "/games?status=playing",
+      "icons": [
+        { "src": "/icons/shortcut-playing-96.png", "sizes": "96x96", "type": "image/png" },
+        { "src": "/icons/shortcut-playing-192.png", "sizes": "192x192", "type": "image/png" }
+      ]
+    }
   ]
 }
