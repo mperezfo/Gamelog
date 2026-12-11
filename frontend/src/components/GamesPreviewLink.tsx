@@ -1,9 +1,9 @@
-import { useRef, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { useRef, useState, type ReactNode } from 'react'
 
 import type { Game } from '../types/game'
 import { useHoverPreview } from '../hooks/useHoverPreview'
 import { GamesPreview } from './GamesPreview'
+import { MenuLink } from './MenuLink'
 import { Popover } from './Popover'
 
 interface GamesPreviewLinkProps {
@@ -27,8 +27,9 @@ interface GamesPreviewLinkProps {
 /**
  * A link to the Games page that, pointed at with a mouse, also previews the
  * games it leads to in a popup right below it, so that they can be looked
- * over without leaving the page. A click still follows the link, and a game
- * in the preview opens its panel. A touch screen has no hover, so there it is
+ * over without leaving the page. A click still follows the link, a
+ * right-click opens the app's menu for a link, and a game in the preview
+ * opens its panel. A touch screen has no hover, so there it is
  * only the link.
  *
  * The preview is drawn into `document.body` but is still this component's
@@ -51,13 +52,19 @@ export function GamesPreviewLink({
 }: GamesPreviewLinkProps) {
   const anchorRef = useRef<HTMLAnchorElement>(null)
   const preview = useHoverPreview<true>()
-  const open = preview.open !== null
+  // The preview gives way to the link's menu while that is open.
+  const [menuOpen, setMenuOpen] = useState(false)
+  const open = preview.open !== null && !menuOpen
 
   return (
     <span className="contents" onPointerEnter={(event) => preview.enter(true, event)} onPointerLeave={preview.leave}>
-      <Link
-        ref={anchorRef}
+      <MenuLink
+        ref={(node) => {
+          anchorRef.current = node
+        }}
         to={to}
+        label={label}
+        onMenuOpenChange={setMenuOpen}
         onClick={preview.close}
         // The preview says it better while it shows.
         data-tooltip={open ? undefined : tooltip}
@@ -69,7 +76,7 @@ export function GamesPreviewLink({
         style={open ? { opacity: 1 } : undefined}
       >
         {children}
-      </Link>
+      </MenuLink>
       <Popover hover anchorRef={anchorRef} open={open} onClose={preview.close} placement="bottom-end" aria-label={`Games: ${label}`}>
         <GamesPreview
           heading={label}

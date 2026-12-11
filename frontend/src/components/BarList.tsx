@@ -1,5 +1,4 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 
 import { useEdgeFade } from '../hooks/useEdgeFade'
 import { useHold } from '../hooks/useHold'
@@ -12,6 +11,7 @@ import { GamesPreviewLink } from './GamesPreviewLink'
 import { HeldGamesPreview } from './HeldGamesPreview'
 import { ChevronRightIcon } from './icons'
 import { LookupIcon } from './LookupIcon'
+import { MenuLink } from './MenuLink'
 
 interface BarListProps {
   rows: Share[]
@@ -139,14 +139,15 @@ export function BarList({
                     <ChevronRightIcon className="size-4" />
                   </GamesPreviewLink>
                 ) : (
-                  <Link
+                  <MenuLink
                     to={row.href}
+                    label={row.label}
                     data-tooltip="See these games"
                     aria-label={`See the games: ${row.label}`}
                     className={linkClass(pinned)}
                   >
                     <ChevronRightIcon className="size-4" />
-                  </Link>
+                  </MenuLink>
                 ))}
             </li>
           )
