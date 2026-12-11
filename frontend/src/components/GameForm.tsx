@@ -610,6 +610,7 @@ export function GameForm({
         <Textarea
           label="Notes"
           rows={3}
+          links
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
         />

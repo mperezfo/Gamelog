@@ -1,14 +1,11 @@
 import { useEffect } from 'react'
 
 import { useContextMenu } from './useContextMenu'
-import { copyText } from '../lib/clipboard'
 import { isInstalled } from '../lib/display'
-import { ContextMenu, MenuItem } from '../components/ContextMenu'
-import { ExternalLinkIcon, LinkIcon } from '../components/icons'
+import { LinkMenu } from '../components/LinkMenu'
 
 /**
- * The menu of one of the app's own links, in place of the browser's (see
- * ContextMenuGuard): opening it in a new tab, or copying it. Spread
+ * The menu of one of the app's own links (see LinkMenu). Spread
  * `triggerProps` on the link and render `menu` beside it.
  *
  * The installed app has no tabs, so there a link has no menu: its
@@ -41,15 +38,6 @@ export function useLinkMenu<T extends HTMLElement = HTMLAnchorElement>(
 
   return {
     triggerProps: enabled ? triggerProps : {},
-    menu: enabled ? (
-      <ContextMenu menu={menu} label={label}>
-        <MenuItem icon={<ExternalLinkIcon />} onSelect={() => window.open(to, '_blank', 'noopener')}>
-          Open in new tab
-        </MenuItem>
-        <MenuItem icon={<LinkIcon />} onSelect={() => void copyText(new URL(to, window.location.origin).href)}>
-          Copy link
-        </MenuItem>
-      </ContextMenu>
-    ) : null,
+    menu: enabled ? <LinkMenu to={to} label={label} menu={menu} /> : null,
   }
 }
