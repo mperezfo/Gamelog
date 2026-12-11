@@ -372,7 +372,7 @@
     --gl-tap-r: 0px;
   }
   to {
-    --gl-tap-r: var(--tap-max);
+    --gl-tap-r: calc(var(--tap-max) + 1.42 * var(--tap-spread, 0px));
   }
 }
 
@@ -481,14 +481,28 @@
   [data-tap]:not(tr)::after {
     content: '';
     position: absolute;
-    inset: 0;
+    /* --tap-spread lets the ripple reach past the element on every side. */
+    inset: calc(-1 * var(--tap-spread, 0px));
     border-radius: inherit;
     pointer-events: none;
     background: radial-gradient(
-      circle at var(--tap-x) var(--tap-y),
+      circle at calc(var(--tap-x) + var(--tap-spread, 0px)) calc(var(--tap-y) + var(--tap-spread, 0px)),
       color-mix(in srgb, currentColor 16%, transparent) var(--gl-tap-r),
       transparent calc(var(--gl-tap-r) + 1px)
     );
+  }
+
+  /* A portrait game card: the ripple spreads a few pixels past the card,
+   * behind it, so the card looks pressed inside a soft highlight rather than
+   * filled edge to edge, cover and text together. */
+  [data-tap-halo] {
+    isolation: isolate;
+  }
+
+  [data-tap-halo][data-tap]::after {
+    --tap-spread: 6px;
+    z-index: -1;
+    border-radius: calc(var(--radius-control) + var(--tap-spread));
   }
 
   [data-tap='down']::after {
@@ -496,7 +510,7 @@
   }
 
   [data-tap='up']::after {
-    --gl-tap-r: var(--tap-max);
+    --gl-tap-r: calc(var(--tap-max) + 1.42 * var(--tap-spread, 0px));
     animation: gl-tap-fade var(--tap-fade) ease-out forwards;
   }
 

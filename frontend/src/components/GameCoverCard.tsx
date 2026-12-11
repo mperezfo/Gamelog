@@ -28,6 +28,9 @@ export function GameCoverCard({ game, onClick, caption, className = 'w-32 shrink
       {...triggerProps}
       type="button"
       onClick={onClick}
+      // The tap ripple spreads a little past the card, behind it, rather
+      // than filling the card edge to edge (see index.css).
+      data-tap-halo=""
       // The panel this opens shows the full-size cover: start on it before
       // the click lands.
       onPointerEnter={() => preloadImage(game.cover_image_url)}
