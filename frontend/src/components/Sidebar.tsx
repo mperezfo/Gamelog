@@ -1,4 +1,4 @@
-import { useEffect, useState, type FocusEvent, type MouseEvent, type ReactElement } from 'react'
+import { useCallback, useEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactElement } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
@@ -7,6 +7,7 @@ import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../hooks/useOffline'
 import { useSectionLink } from '../hooks/useSectionLink'
+import { useLinkMenu } from '../hooks/useLinkMenu'
 import { useLogout } from '../hooks/useSession'
 import type { User } from '../types/auth'
 import type { Game } from '../types/game'
@@ -110,8 +111,46 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
   // the rail out from under a still-focused search box.
   const [hovering, setHovering] = useState(false)
   const [focusWithin, setFocusWithin] = useState(false)
+  // A link's menu covers the page while it is open (see ContextMenu), which
+  // takes the pointer, and with it the hover, off the rail: it stays open
+  // under its menu until that closes.
+  const [menuOpen, setMenuOpen] = useState(false)
+  // Once the menu closes, the rail goes back to following the pointer and
+  // the focus, though neither has told it anything meanwhile: the pointer
+  // may have left the rail with no mouseleave to say so (the menu's shield
+  // was over it), and Escape puts focus back on the link, which would hold
+  // the rail open until something else is clicked. So the pointer's last
+  // place is kept, and the rail stays open only if it is over it. The focus
+  // is only kept if it is being moved with the keyboard (see
+  // useInputModality), as it would be after opening the menu with the
+  // menu key.
+  const asideRef = useRef<HTMLElement>(null)
+  const pointerRef = useRef<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    function handleMouseMove(event: globalThis.MouseEvent) {
+      pointerRef.current = { x: event.clientX, y: event.clientY }
+    }
+    document.addEventListener('mousemove', handleMouseMove, { capture: true, passive: true })
+    return () => document.removeEventListener('mousemove', handleMouseMove, { capture: true })
+  }, [])
+  const handleMenuOpenChange = useCallback((open: boolean) => {
+    setMenuOpen(open)
+    if (open) return
+    const point = pointerRef.current
+    const rect = asideRef.current?.getBoundingClientRect()
+    setHovering(
+      Boolean(point && rect && point.x >= rect.left && point.x < rect.right && point.y >= rect.top && point.y < rect.bottom),
+    )
+    if (document.documentElement.dataset.input === 'keyboard') return
+    setFocusWithin(false)
+    // Let go of the link too, as after a click (see blurAfterClick): left
+    // focused, it is focused again whenever the window comes back from
+    // another one, which would open the rail by itself.
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && asideRef.current?.contains(focused)) focused.blur()
+  }, [])
 
-  const expanded = pinned || hovering || focusWithin
+  const expanded = pinned || hovering || focusWithin || menuOpen
   // Mobile's drawer has nothing beside it to save room from, so it always
   // shows full content regardless of the desktop pin/collapse preference.
   const showFull = !isDesktop || expanded
@@ -184,13 +223,19 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
         crosses it.
       */}
       <aside
-        onMouseEnter={() => setHovering(true)}
+        ref={asideRef}
+        onMouseEnter={(event) => setHovering(event.currentTarget.contains(event.target as Node))}
         onMouseLeave={() => setHovering(false)}
         // Only ever a change after the tab was hidden with the pointer over
         // the rail: otherwise it is already true, and setting it again does
-        // nothing.
-        onMouseMove={() => setHovering(true)}
-        onFocus={() => setFocusWithin(true)}
+        // nothing. A link's menu, and the shield over the page around it,
+        // are drawn elsewhere but belong to the rail in React's tree, so
+        // their events bubble up here: the pointer over them is not over
+        // the rail, and no mouseleave would ever say so once they are gone.
+        onMouseMove={(event) => setHovering(event.currentTarget.contains(event.target as Node))}
+        onFocus={(event) => {
+          if (event.currentTarget.contains(event.target)) setFocusWithin(true)
+        }}
         onBlur={handleBlur}
         className={[
           // An *outset* shadow rather than a real `border-r`, and rather
@@ -283,6 +328,7 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
             onNavClick={blurAfterClick}
             onLeave={guardLeave}
             onReselect={scrollIfCurrent}
+            onMenuOpenChange={handleMenuOpenChange}
           />
           <NavGroup
             label="Library"
@@ -292,6 +338,7 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
             onNavClick={blurAfterClick}
             onLeave={guardLeave}
             onReselect={scrollIfCurrent}
+            onMenuOpenChange={handleMenuOpenChange}
           />
         </nav>
 
@@ -304,6 +351,7 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
           onNavClick={blurAfterClick}
           onLeave={guardLeave}
           onReselect={scrollIfCurrent}
+          onMenuOpenChange={handleMenuOpenChange}
         />
       </aside>
     </>
@@ -347,6 +395,7 @@ function NavGroup({
   onNavClick,
   onLeave,
   onReselect,
+  onMenuOpenChange,
 }: {
   label?: string
   items: NavItem[]
@@ -355,6 +404,7 @@ function NavGroup({
   onNavClick: (event: MouseEvent<HTMLElement>) => void
   onLeave: (event: MouseEvent<HTMLAnchorElement>, to: string) => void
   onReselect: (to: string) => void
+  onMenuOpenChange: (open: boolean) => void
 }) {
   return (
     <div className="flex flex-col gap-0.5">
@@ -374,10 +424,10 @@ function NavGroup({
         </div>
       )}
       {items.map((item) => (
-        <NavLink
+        <NavRow
           key={item.to}
-          to={item.to}
-          end={item.end}
+          item={item}
+          showFull={showFull}
           onClick={(event) => {
             onLeave(event, item.to)
             onReselect(item.to)
@@ -385,21 +435,52 @@ function NavGroup({
             onNavClick(event)
           }}
           onAuxClick={onNavClick}
-          data-tooltip={showFull ? undefined : item.label}
-          aria-label={showFull ? undefined : item.label}
-          className={({ isActive }) =>
-            [
-              'flex text-sm transition-colors duration-75',
-              NAV_ROW_CLASS,
-              isActive ? 'bg-sunken font-medium text-ink' : 'text-ink-muted hover:bg-hover hover:text-ink',
-            ].join(' ')
-          }
-        >
-          <item.icon className="size-4 shrink-0" />
-          {showFull && <span className="truncate">{item.label}</span>}
-        </NavLink>
+          onMenuOpenChange={onMenuOpenChange}
+        />
       ))}
     </div>
+  )
+}
+
+/** One of the sidebar's links, with a menu of its own to open it in a new
+ * tab or copy it (see useLinkMenu). */
+function NavRow({
+  item,
+  showFull,
+  onClick,
+  onAuxClick,
+  onMenuOpenChange,
+}: {
+  item: NavItem
+  showFull: boolean
+  onClick: (event: MouseEvent<HTMLAnchorElement>) => void
+  onAuxClick: (event: MouseEvent<HTMLElement>) => void
+  onMenuOpenChange: (open: boolean) => void
+}) {
+  const linkMenu = useLinkMenu(item.to, item.label, { onOpenChange: onMenuOpenChange })
+  return (
+    <>
+      <NavLink
+        {...linkMenu.triggerProps}
+        to={item.to}
+        end={item.end}
+        onClick={onClick}
+        onAuxClick={onAuxClick}
+        data-tooltip={showFull ? undefined : item.label}
+        aria-label={showFull ? undefined : item.label}
+        className={({ isActive }) =>
+          [
+            'flex text-sm transition-colors duration-75',
+            NAV_ROW_CLASS,
+            isActive ? 'bg-sunken font-medium text-ink' : 'text-ink-muted hover:bg-hover hover:text-ink',
+          ].join(' ')
+        }
+      >
+        <item.icon className="size-4 shrink-0" />
+        {showFull && <span className="truncate">{item.label}</span>}
+      </NavLink>
+      {linkMenu.menu}
+    </>
   )
 }
 
@@ -412,6 +493,7 @@ function SidebarFooter({
   onNavClick,
   onLeave,
   onReselect,
+  onMenuOpenChange,
 }: {
   user: User
   showFull: boolean
@@ -421,8 +503,10 @@ function SidebarFooter({
   onNavClick: (event: MouseEvent<HTMLElement>) => void
   onLeave: (event: MouseEvent<HTMLAnchorElement>, to: string) => void
   onReselect: (to: string) => void
+  onMenuOpenChange: (open: boolean) => void
 }) {
   const signOut = useLogout()
+  const linkMenu = useLinkMenu('/account', user.name, { onOpenChange: onMenuOpenChange })
   // Signing out needs the server to end the session, so it waits for it
   // like any other change.
   const offline = useOffline()
@@ -431,6 +515,7 @@ function SidebarFooter({
     <div className="flex shrink-0 flex-col gap-1 border-t border-line px-3 py-3">
       <div className="flex items-center gap-1">
         <NavLink
+          {...linkMenu.triggerProps}
           to="/account"
           onClick={(event) => {
             onLeave(event, '/account')
@@ -457,6 +542,7 @@ function SidebarFooter({
             </>
           )}
         </NavLink>
+        {linkMenu.menu}
         {showFull && showToggle && (
           <Button
             variant="ghost"
