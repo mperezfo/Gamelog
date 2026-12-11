@@ -9,15 +9,18 @@ export function LinkMenu({
   to,
   label,
   menu,
+  keepFocus,
 }: {
   /** Where the link goes: an address of the app's, or of another site. */
   to: string
   /** Names the menu for assistive technology: the link's own text. */
   label: string
   menu: ContextMenuState
+  /** See ContextMenu's `keepFocus`. */
+  keepFocus?: boolean
 }) {
   return (
-    <ContextMenu menu={menu} label={label}>
+    <ContextMenu menu={menu} label={label} keepFocus={keepFocus}>
       <MenuItem icon={<ExternalLinkIcon />} onSelect={() => window.open(to, '_blank', 'noopener')}>
         Open in new tab
       </MenuItem>
