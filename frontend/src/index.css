@@ -407,8 +407,9 @@
 
   /* On a phone the app should feel like an app, not a page: a long press
      neither selects text nor opens iOS's own sheet for a link or a picture
-     (Android's menu is held back by ContextMenuGuard). Text that is cut
-     short shows in full on a long press instead (see Tooltips). */
+     (every other browser's menu is held back by ContextMenuGuard). Text
+     that is cut short shows in full on a long press instead (see
+     Tooltips). */
   html {
     -webkit-touch-callout: none;
   }
@@ -438,15 +439,6 @@
     -webkit-touch-callout: default;
     -webkit-user-select: text;
     user-select: text;
-  }
-
-  /* In a browser, though not in the installed app, which has no tabs, a link
-     keeps its menu, for opening it in a new tab or copying it. One with a
-     tooltip shows that instead. */
-  @media (display-mode: browser) {
-    a[href]:not([data-tooltip]) {
-      -webkit-touch-callout: default;
-    }
   }
 
   img {
