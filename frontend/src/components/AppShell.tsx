@@ -20,6 +20,7 @@ import { OfflineBanner } from './OfflineBanner'
 import { Sidebar } from './Sidebar'
 import { ThemeSwitch } from './ThemeSwitch'
 import { UnsavedChangesProvider } from './UnsavedChangesProvider'
+import { CrashProbe } from './SimulateCrash'
 
 interface AppShellProps {
   user: User
@@ -208,6 +209,7 @@ function LibraryShell({ user, children }: AppShellProps) {
       )}
       {/* Every game's menu, from wherever it was asked for (see useGameMenu). */}
       <GameMenuHost />
+      {import.meta.env.DEV && <CrashProbe />}
     </div>
   )
 }
