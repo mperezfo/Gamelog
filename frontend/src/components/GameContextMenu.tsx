@@ -8,7 +8,7 @@ import { copyText } from '../lib/clipboard'
 import { coverFocalStyle } from '../lib/cover'
 import { isInstalled } from '../lib/display'
 import { downloadFile } from '../lib/download'
-import { closeGameMenu, useGameMenuStore } from '../lib/gameMenu'
+import { closeGameMenu, gamePath, useGameMenuStore } from '../lib/gameMenu'
 import type { Game } from '../types/game'
 import { ContextMenu, MenuAction, MenuItem, MenuSeparator } from './ContextMenu'
 import { CoverImage } from './CoverImage'
@@ -86,7 +86,7 @@ function GameContextMenu({
   keepFocus?: boolean
   onLeave?: () => void
 }) {
-  const path = `/games/${game.slug}`
+  const path = gamePath(game)
 
   return (
     <ContextMenu

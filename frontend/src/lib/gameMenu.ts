@@ -73,3 +73,8 @@ export function useGameMenuStore() {
 export function useGameMenuOpenFor(owner: string) {
   return useSyncExternalStore(subscribe, () => store.open && store.request?.owner === owner)
 }
+
+/** The address of a game's own page. */
+export function gamePath(game: Game) {
+  return `/games/${game.slug}`
+}
