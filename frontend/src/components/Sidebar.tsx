@@ -74,6 +74,9 @@ interface SidebarProps {
    * there is nothing beside it for a rail to save room from. */
   pinned: boolean
   onTogglePinned: () => void
+  /** Grows by one each time the search box should take focus (see
+   * GlobalSearch's `focusRequest`). */
+  searchFocusRequest?: number
 }
 
 /**
@@ -102,7 +105,7 @@ interface SidebarProps {
  * is a discrete, unanimatable change, exactly what produced the flicker
  * this was rewritten to avoid.
  */
-export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePinned }: SidebarProps) {
+export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePinned, searchFocusRequest }: SidebarProps) {
   const isDesktop = useMediaQuery('(min-width: 640px)')
   // Hover and keyboard focus are tracked separately, not folded into one
   // "interacting" flag: typing in the search box can easily outlast the
@@ -300,6 +303,7 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
         <div className="relative shrink-0 px-3 pt-2">
           <div className={showFull ? '' : 'opacity-0'}>
             <GlobalSearch
+              focusRequest={searchFocusRequest}
               onSelect={(game) => {
                 onSelectGame(game)
                 onClose()
