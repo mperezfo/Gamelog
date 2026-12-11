@@ -7,7 +7,6 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react'
-import { Link } from 'react-router-dom'
 
 import { useLibraryTab } from '../hooks/useLibraryTab'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -16,6 +15,7 @@ import { Empty } from './Empty'
 import { GameCard } from './GameCard'
 import { ChevronRightIcon } from './icons'
 import { SlidingThumb } from './SlidingThumb'
+import { MenuLink } from './MenuLink'
 
 /** How many games a tab lists before ending in "Show all", so that a long
  * Played list never pushes the rest of the Dashboard far down the page. */
@@ -518,13 +518,14 @@ export function LibraryTabs({ byStatus, onOpenGame }: LibraryTabsProps) {
                   </div>
                 )}
                 {games.length > VISIBLE_GAMES && (
-                  <Link
+                  <MenuLink
                     to={showAllHref(status)}
+                    label={`All ${STATUS_LABELS[status]} games`}
                     className="flex h-9 items-center justify-center gap-0.5 rounded-control text-[13px] font-medium text-ink-muted transition-colors duration-75 hover:bg-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   >
                     Show all ({games.length})
                     <ChevronRightIcon className="size-4" />
-                  </Link>
+                  </MenuLink>
                 )}
               </div>
             )

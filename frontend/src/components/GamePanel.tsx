@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useOffline } from '../hooks/useOffline'
@@ -9,6 +9,7 @@ import { Button } from './Button'
 import { DiscardPrompt } from './DiscardPrompt'
 import { GameForm } from './GameForm'
 import { XIcon } from './icons'
+import { MenuLink } from './MenuLink'
 
 interface GamePanelProps {
   /** Undefined means creating a new game. */
@@ -182,13 +183,14 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
                   {game ? (offline ? 'Game' : 'Edit game') : 'New game'}
                 </h2>
                 {game && (
-                  <Link
+                  <MenuLink
                     to={`/games/${game.slug}`}
+                    label={game.title}
                     onClick={openFullPage}
                     className="text-xs font-medium text-accent hover:underline"
                   >
                     Open full page
-                  </Link>
+                  </MenuLink>
                 )}
               </div>
               <Button variant="ghost" className="px-2" onClick={requestClose} aria-label="Close">

@@ -1,6 +1,7 @@
-import { useContext, useId } from 'react'
+import { useContext, useId, type MouseEvent } from 'react'
 
-import { closeGameMenu, openGameMenu, useGameMenuOpenFor } from '../lib/gameMenu'
+import { isInstalled } from '../lib/display'
+import { closeGameMenu, gamePath, openGameMenu, useGameMenuOpenFor } from '../lib/gameMenu'
 import type { Game } from '../types/game'
 import { useContextMenu } from './useContextMenu'
 import { NestedPanels } from './useNestedPanel'
@@ -12,6 +13,10 @@ import { NestedPanels } from './useNestedPanel'
  * as a search result or a list in a popup that closes as the menu takes the
  * focus or the pointer, and a page of a few hundred games does not carry a
  * few hundred menus.
+ *
+ * A middle click on it opens the game's page in a new tab, as it would on a
+ * link to it: most of what stands for a game is a button that opens its
+ * panel. Not in the installed app, which has no tabs.
  */
 export function useGameMenu<T extends HTMLElement = HTMLButtonElement>(
   game: Game | undefined,
@@ -44,5 +49,18 @@ export function useGameMenu<T extends HTMLElement = HTMLButtonElement>(
       onClose: closeGameMenu,
     },
   })
-  return triggerProps
+  if (isInstalled()) return triggerProps
+  return {
+    ...triggerProps,
+    // Nor does it start the browser's autoscroll.
+    onMouseDown(event: MouseEvent<T>) {
+      if (event.button === 1) event.preventDefault()
+    },
+    onAuxClick(event: MouseEvent<T>) {
+      // Taken already by a game's element inside this one.
+      if (event.button !== 1 || !game || event.defaultPrevented) return
+      event.preventDefault()
+      window.open(gamePath(game), '_blank', 'noopener')
+    },
+  }
 }

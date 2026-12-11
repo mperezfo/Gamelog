@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
 import { igdbPage } from '../api/metadata'
@@ -35,6 +34,7 @@ import { fuzzyMatch } from '../lib/fuzzy'
 import type { Game } from '../types/game'
 import type { IgdbNamed } from '../types/metadata'
 import { LOOKUP_FILTER_PARAM, MAX_LOOKUP_NAME, type Lookup, type LookupKind } from '../types/lookup'
+import { MenuLink } from '../components/MenuLink'
 
 /** The IGDB records a developer, publisher or platform is linked to, what
  * kind they are, and the names the server has for them. Genres have none. */
@@ -489,12 +489,13 @@ function LookupRow({
             </span>
           )}
           {count > 0 ? (
-            <Link
+            <MenuLink
               to={`/games?${LOOKUP_FILTER_PARAM[kind]}=${encodeURIComponent(item.slug)}`}
+              label={item.name}
               className="shrink-0 text-xs text-ink-faint underline decoration-line-strong underline-offset-2 hover:text-ink hover:decoration-ink-faint"
             >
               {count}
-            </Link>
+            </MenuLink>
           ) : (
             <span className="shrink-0 text-xs text-ink-faint">{count}</span>
           )}
