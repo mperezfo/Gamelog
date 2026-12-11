@@ -24,6 +24,9 @@ interface GlobalSearchProps {
   /** A developer, publisher, platform or genre picked: the Games page
    * filtered to it. */
   onSelectLookup: (kind: LookupKind, item: Lookup) => void
+  /** Grows by one each time the box should take focus, as for an address
+   * that asks for it (see AppShell's `?focus=search`). */
+  focusRequest?: number
 }
 
 /** How many games, and how many of the rest, the results list at most:
@@ -50,7 +53,7 @@ type Result =
  * other view that lists the full library, so it costs nothing extra once
  * anything else has loaded it.
  */
-export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
+export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: GlobalSearchProps) {
   const games = useGames()
   const developers = useLookups('developers')
   const publishers = useLookups('publishers')
@@ -106,6 +109,10 @@ export function GlobalSearch({ onSelect, onSelectLookup }: GlobalSearchProps) {
 
   // Pressing "f" anywhere on the page focuses the search box.
   useShortcut('f', () => inputRef.current?.focus())
+
+  useEffect(() => {
+    if (focusRequest) inputRef.current?.focus({ preventScroll: true })
+  }, [focusRequest])
 
   function moveActiveIndex(index: number) {
     setActiveIndex(index)

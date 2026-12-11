@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useLocation, useNavigationType } from 'react-router-dom'
+import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 
 import { useGameModal } from '../hooks/useGameModal'
 import { useScrollToTop } from '../hooks/useScrollToTop'
@@ -51,6 +51,10 @@ export function AppShell({ user, children }: AppShellProps) {
  * slim top bar that exists on mobile only: there is nothing to make room for
  * on desktop, so the bar does not render there at all.
  */
+/** The query parameter an address can carry to start somewhere: see
+ * LibraryShell's `?focus=search`. */
+const FOCUS_PARAM = 'focus'
+
 function LibraryShell({ user, children }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarPinned, setSidebarPinned] = useSidebarPinned()
@@ -116,6 +120,32 @@ function LibraryShell({ user, children }: AppShellProps) {
   // like Games, does the same for it.
   useScrollToTop(() => mainRef.current)
 
+  // `?focus=search`, the address of the installed app's Search shortcut
+  // (see manifest.webmanifest): the search box, focused, in the drawer on a
+  // phone. Taken out of the address at once, so that a reload or Back does
+  // not focus it again.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const focusSearch = searchParams.get(FOCUS_PARAM) === 'search'
+  const [searchFocusRequest, setSearchFocusRequest] = useState(0)
+  const [focusSearchSeen, setFocusSearchSeen] = useState(false)
+  if (focusSearch !== focusSearchSeen) {
+    setFocusSearchSeen(focusSearch)
+    if (focusSearch) {
+      setSearchFocusRequest((count) => count + 1)
+      if (!window.matchMedia('(min-width: 640px)').matches) setSidebarOpen(true)
+    }
+  }
+  useEffect(() => {
+    if (!focusSearch) return
+    setSearchParams(
+      (params) => {
+        params.delete(FOCUS_PARAM)
+        return params
+      },
+      { replace: true },
+    )
+  }, [focusSearch, setSearchParams])
+
   return (
     <div className="h-dvh overflow-hidden">
       <Sidebar
@@ -125,6 +155,7 @@ function LibraryShell({ user, children }: AppShellProps) {
         onSelectGame={modal.openGame}
         pinned={sidebarPinned}
         onTogglePinned={() => setSidebarPinned(!sidebarPinned)}
+        searchFocusRequest={searchFocusRequest}
       />
 
       {/* The sidebar is fixed and out of flow, so its width is reserved
