@@ -9,17 +9,20 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 
 import type { ContextMenuState } from '../hooks/useContextMenu'
+import { useBackCloses } from '../hooks/useHistoryLayer'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { Popover } from './Popover'
 import { useNestedPanel } from '../hooks/useNestedPanel'
 
 interface MenuActions {
   close: () => void
-  /** Leaves a copy of the menu on screen to play its closing animation, for
-   * an entry that leaves the page and takes the menu with it (see ghost). */
-  leave: () => void
+  /** Goes to another page of the app, for an entry that leaves the page and
+   * takes the menu with it: a copy of the menu stays on screen to play its
+   * closing animation (see ghost). */
+  leave: (to: string) => void
 }
 
 const CloseMenu = createContext<MenuActions>({ close: () => {}, leave: () => {} })
@@ -81,19 +84,21 @@ export function ContextMenu({ menu, label, header, keepFocus, children }: Contex
 
 interface MenuItemProps {
   icon?: ReactNode
-  onSelect: () => void
-  /** For an entry that leaves the page: the menu still plays its way out
-   * (see ghost). */
-  leavesPage?: boolean
+  /** What choosing it does, before the menu closes or `to` is gone to. */
+  onSelect?: () => void
+  /** For an entry that leaves the page: the app's address it goes to. The
+   * menu goes there itself, still playing its way out (see ghost), and a
+   * sheet in place of its own step in history (see useBackCloses). */
+  to?: string
   children: ReactNode
 }
 
-export function MenuItem({ icon, onSelect, leavesPage = false, children }: MenuItemProps) {
+export function MenuItem({ icon, onSelect, to, children }: MenuItemProps) {
   return (
     <MenuAction
       role="menuitem"
       onSelect={onSelect}
-      leavesPage={leavesPage}
+      to={to}
       className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm text-ink transition-colors duration-75 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none sm:py-2"
     >
       {icon && <span className="flex size-4 shrink-0 items-center justify-center text-ink-muted">{icon}</span>}
@@ -106,15 +111,16 @@ export function MenuItem({ icon, onSelect, leavesPage = false, children }: MenuI
  * and closes the menu, like an entry (see MenuItem). */
 export function MenuAction({
   onSelect,
-  leavesPage = false,
+  to,
   role,
   className,
   tooltip,
   children,
 }: {
-  onSelect: () => void
-  /** See MenuItem's `leavesPage`. */
-  leavesPage?: boolean
+  /** See MenuItem's. */
+  onSelect?: () => void
+  /** See MenuItem's. */
+  to?: string
   role?: 'menuitem'
   className?: string
   tooltip?: string
@@ -131,10 +137,10 @@ export function MenuAction({
       // a menu that keeps focus was opened from (see Popover's keepFocus).
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => {
-        if (leavesPage) leave()
         // Before closing, while the menu still counts as part of a popover
         // it was opened from (see clipboard's copyText).
-        onSelect()
+        onSelect?.()
+        if (to !== undefined) leave(to)
         close()
       }}
       className={className}
@@ -204,12 +210,15 @@ function AtPointer({
   // opened from.
   const [shieldContains] = useState(() => (node: Node) => Boolean(shieldRef.current?.contains(node)))
   useNestedPanel(shielded, shieldContains)
+  const navigate = useNavigate()
   const actions: MenuActions = {
     close: menu.close,
-    leave: () =>
+    leave: (to) => {
       ghost(panelRef.current, (copy) => [
         copy.animate([{ opacity: 0 }], { duration: 100, easing: 'ease-in', fill: 'forwards' }),
-      ]),
+      ])
+      navigate(to)
+    },
   }
   // Press, drag, release: the right button held down from opening the menu
   // and let go over an entry chooses it, as in a desktop's own menus. Not
@@ -363,6 +372,9 @@ interface DragStart {
  *
  * Opened from inside a popover (a row of the calendar's list), it counts as
  * part of that popover, which stays open under it.
+ *
+ * Back (a phone's back button or gesture) closes it too, leaving the page
+ * under it where it was (see useBackCloses).
  */
 function Sheet({
   menu,
@@ -383,16 +395,19 @@ function Sheet({
   const rootRef = useRef<HTMLDivElement>(null)
   const [contains] = useState(() => (node: Node) => Boolean(rootRef.current?.contains(node)))
   useNestedPanel(menu.open, contains)
+  const history = useBackCloses(menu.open, menu.close)
   if (!menu.open && !closing) return null
 
   const actions: MenuActions = {
     close: menu.close,
-    leave: () =>
+    leave: (to) => {
       ghost(rootRef.current, (copy) => {
         const [backdrop, panel] = Array.from(copy.children) as HTMLElement[]
-        const timing: KeyframeAnimationOptions = { duration: 180, easing: 'ease-in', fill: 'forwards' }
+        const timing: KeyframeAnimationOptions = { duration: 120, easing: 'ease-in', fill: 'forwards' }
         return [backdrop.animate([{ opacity: 0 }], timing), panel.animate([{ translate: '0 100%' }], timing)]
-      }),
+      })
+      history.leave(to)
+    },
   }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
@@ -449,7 +464,7 @@ function Sheet({
         aria-hidden="true"
         onClick={menu.close}
         className={`absolute inset-0 touch-none bg-black/40 ${
-          closing ? 'animate-[gl-disappear_180ms_ease-in_forwards]' : 'animate-[gl-appear_180ms_ease-out]'
+          closing ? 'animate-[gl-disappear_120ms_ease-in_forwards]' : 'animate-[gl-appear_180ms_ease-out]'
         }`}
       />
       <div
@@ -469,7 +484,7 @@ function Sheet({
         }}
         className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain touch-none rounded-t-2xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-dialog outline-none sm:mx-auto sm:w-96 ${
           closing
-            ? 'animate-[gl-sheet-out_180ms_ease-in_forwards]'
+            ? 'animate-[gl-sheet-out_120ms_ease-in_forwards]'
             : `animate-[gl-sheet-in_240ms_cubic-bezier(0.2,0.8,0.2,1)] ${start?.dragging ? '' : 'transition-[translate] duration-200 ease-out'}`
         }`}
         style={drag ? { translate: `0 ${drag}px` } : undefined}

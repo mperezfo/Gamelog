@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 /** What a layer keeps in the history entry it opened: the ids of the layers
@@ -61,4 +61,47 @@ export function useHistoryLayer() {
   }
 
   return { open, show, hide }
+}
+
+/**
+ * A layer (see useHistoryLayer) for something whose open state is kept
+ * elsewhere, such as the one game menu of the app (see GameMenuHost): its
+ * entry is added as it opens, Back closes it, and closing it any other way
+ * goes back over the entry.
+ *
+ * `leave` goes to another page from it, in place of its entry, so that Back
+ * from there returns to the page it was opened on rather than to it.
+ */
+export function useBackCloses(open: boolean, close: () => void) {
+  const layer = useHistoryLayer()
+  const navigate = useNavigate()
+  // Its entry in history, from opening until it is closed or left: added,
+  // then shown once the location has caught up with it.
+  const entry = useRef<'none' | 'added' | 'shown'>('none')
+
+  useEffect(() => {
+    if (open) {
+      if (entry.current === 'none') {
+        entry.current = 'added'
+        layer.show()
+      } else if (layer.open) {
+        entry.current = 'shown'
+      } else if (entry.current === 'shown') {
+        // Back.
+        entry.current = 'none'
+        close()
+      }
+    } else if (entry.current !== 'none') {
+      entry.current = 'none'
+      layer.hide()
+    }
+  })
+
+  function leave(to: string) {
+    const replace = entry.current !== 'none'
+    entry.current = 'none'
+    navigate(to, { replace })
+  }
+
+  return { leave }
 }
