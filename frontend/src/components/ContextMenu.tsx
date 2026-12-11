@@ -403,7 +403,7 @@ function Sheet({
     leave: (to) => {
       ghost(rootRef.current, (copy) => {
         const [backdrop, panel] = Array.from(copy.children) as HTMLElement[]
-        const timing: KeyframeAnimationOptions = { duration: 180, easing: 'ease-in', fill: 'forwards' }
+        const timing: KeyframeAnimationOptions = { duration: 120, easing: 'ease-in', fill: 'forwards' }
         return [backdrop.animate([{ opacity: 0 }], timing), panel.animate([{ translate: '0 100%' }], timing)]
       })
       history.leave(to)
@@ -464,7 +464,7 @@ function Sheet({
         aria-hidden="true"
         onClick={menu.close}
         className={`absolute inset-0 touch-none bg-black/40 ${
-          closing ? 'animate-[gl-disappear_180ms_ease-in_forwards]' : 'animate-[gl-appear_180ms_ease-out]'
+          closing ? 'animate-[gl-disappear_120ms_ease-in_forwards]' : 'animate-[gl-appear_180ms_ease-out]'
         }`}
       />
       <div
@@ -484,7 +484,7 @@ function Sheet({
         }}
         className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain touch-none rounded-t-2xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-dialog outline-none sm:mx-auto sm:w-96 ${
           closing
-            ? 'animate-[gl-sheet-out_180ms_ease-in_forwards]'
+            ? 'animate-[gl-sheet-out_120ms_ease-in_forwards]'
             : `animate-[gl-sheet-in_240ms_cubic-bezier(0.2,0.8,0.2,1)] ${start?.dragging ? '' : 'transition-[translate] duration-200 ease-out'}`
         }`}
         style={drag ? { translate: `0 ${drag}px` } : undefined}
