@@ -1,5 +1,4 @@
 import { useMemo, type HTMLAttributes, type ReactElement } from 'react'
-import { useNavigate } from 'react-router-dom'
 
 import type { ContextMenuState, ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useGameMenu } from '../hooks/useGameMenu'
@@ -87,7 +86,6 @@ function GameContextMenu({
   keepFocus?: boolean
   onLeave?: () => void
 }) {
-  const navigate = useNavigate()
   const path = `/games/${game.slug}`
 
   return (
@@ -111,11 +109,8 @@ function GameContextMenu({
             {/* All the games on it, on the Games page. */}
             {game.platform && (
               <MenuAction
-                onSelect={() => {
-                  onLeave?.()
-                  navigate(`/games?platform=${encodeURIComponent(game.platform!.slug)}`)
-                }}
-                leavesPage
+                onSelect={onLeave}
+                to={`/games?platform=${encodeURIComponent(game.platform.slug)}`}
                 tooltip={`All ${game.platform.name} games`}
                 className="-m-1 flex max-w-full rounded-[6px] p-1 transition-[filter] duration-75 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-accent"
               >
@@ -126,14 +121,7 @@ function GameContextMenu({
         </div>
       }
     >
-      <MenuItem
-        icon={<ExpandIcon />}
-        onSelect={() => {
-          onLeave?.()
-          navigate(path)
-        }}
-        leavesPage
-      >
+      <MenuItem icon={<ExpandIcon />} onSelect={onLeave} to={path}>
         Open full page
       </MenuItem>
       {/* The installed app has no tabs. */}
