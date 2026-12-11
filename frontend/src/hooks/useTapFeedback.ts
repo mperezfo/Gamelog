@@ -6,11 +6,12 @@ import { useEffect } from 'react'
 const TARGETS = 'button, a[href], summary, [role="button"], [role="option"], [role="menuitem"], [data-tap-target]'
 const INERT = ':disabled, [aria-disabled="true"], [data-no-tap]'
 
-/** How long a touch waits before its ripple shows, unless it ends first.
- * Most touches that start on a list or a gallery are the beginning of a
- * scroll, and those end in a `pointercancel` well inside this window, so a
- * scroll does not flash a ripple on everything it started over. */
-const SCROLL_GRACE_MS = 70
+/** How long a touch waits before its ripple shows, unless it ends first (a
+ * quick tap then ripples on release). Most touches that start on a list or a
+ * gallery are the beginning of a scroll or a swipe, and the browser takes a
+ * while to tell: this has to outlast that, so a scroll does not flash a
+ * ripple on everything it started over. */
+const SCROLL_GRACE_MS = 110
 /** How far a touch can travel and still be a tap. Past it, it is a swipe or
  * a drag (such as swiping between the Library's tabs), which the browser
  * does not cancel the way it cancels a scroll. */
@@ -126,10 +127,9 @@ export function useTapFeedback(): void {
       if (!current || !event.isPrimary) return
       if (Math.hypot(event.clientX - current.x, event.clientY - current.y) <= TAP_SLOP_PX) return
       press = null
-      // Like a scroll: no ripple if it had not shown yet, and one already
-      // showing fades out rather than staying on through the gesture.
-      if (!current.started) abandon(current)
-      else release(current)
+      // Like a scroll: this was never a tap, so a ripple already showing goes
+      // away at once rather than growing and fading out over the gesture.
+      abandon(current)
     }
 
     function handleCancel(event: PointerEvent) {
@@ -137,13 +137,9 @@ export function useTapFeedback(): void {
       if (!current || !event.isPrimary) return
       press = null
 
-      // The browser took the gesture over, which in practice means a scroll.
-      // Before the ripple showed, that is a touch that never was a tap.
-      if (!current.started) {
-        abandon(current)
-        return
-      }
-      release(current)
+      // The browser took the gesture over, which in practice means a scroll:
+      // a touch that never was a tap, so no ripple stays on through it.
+      abandon(current)
     }
 
     document.addEventListener('pointerdown', handleDown, { passive: true })
