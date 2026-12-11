@@ -19,12 +19,15 @@ export function useLinkMenu<T extends HTMLElement = HTMLAnchorElement>(
   {
     ref,
     onOpenChange,
+    keepFocus,
   }: {
     /** Another ref for the link, for one that needs it too. */
     ref?: (node: T | null) => void
     /** Told when the menu opens and closes, for a link inside something
      * that should stay as it is while it is open (see Sidebar). */
     onOpenChange?: (open: boolean) => void
+    /** See ContextMenu's `keepFocus`. */
+    keepFocus?: boolean
   } = {},
 ) {
   const { triggerProps, menu } = useContextMenu<T>(ref)
@@ -38,6 +41,6 @@ export function useLinkMenu<T extends HTMLElement = HTMLAnchorElement>(
 
   return {
     triggerProps: enabled ? triggerProps : {},
-    menu: enabled ? <LinkMenu to={to} label={label} menu={menu} /> : null,
+    menu: enabled ? <LinkMenu to={to} label={label} menu={menu} keepFocus={keepFocus} /> : null,
   }
 }

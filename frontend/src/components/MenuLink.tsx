@@ -11,6 +11,7 @@ export function MenuLink({
   label,
   ref,
   onMenuOpenChange,
+  keepFocus,
   ...props
 }: LinkProps & {
   /** Names the menu for assistive technology: what the link is. */
@@ -18,9 +19,11 @@ export function MenuLink({
   ref?: (node: HTMLAnchorElement | null) => void
   /** See useLinkMenu's `onOpenChange`. */
   onMenuOpenChange?: (open: boolean) => void
+  /** See ContextMenu's `keepFocus`. */
+  keepFocus?: boolean
 }) {
   const to = typeof props.to === 'string' ? props.to : ''
-  const { triggerProps, menu } = useLinkMenu(to, label, { ref, onOpenChange: onMenuOpenChange })
+  const { triggerProps, menu } = useLinkMenu(to, label, { ref, onOpenChange: onMenuOpenChange, keepFocus })
   return (
     <>
       <Link {...props} {...(triggerProps as { ref?: Ref<HTMLAnchorElement> })} />
