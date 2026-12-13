@@ -8,11 +8,21 @@ import { Select } from '../components/Select'
 import { SimulateCrash } from '../components/SimulateCrash'
 import { SimulateOffline } from '../components/SimulateOffline'
 import { ThemeSwitch } from '../components/ThemeSwitch'
+import { SortDirectionIcon } from '../components/icons'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useOffline } from '../hooks/useOffline'
 import { usePreference, useSession, useUpdatePreferences } from '../hooks/useSession'
 import { formatDate } from '../lib/format'
-import { SEARCH_KINDS, type CalendarView, type DateFormat, type GamesView, type SearchKind } from '../types/auth'
+import {
+  GAMES_SORT_FIELDS,
+  SEARCH_KINDS,
+  type CalendarView,
+  type DateFormat,
+  type GamesSort,
+  type GamesView,
+  type SearchKind,
+  type SortDir,
+} from '../types/auth'
 import { useThemeChoice } from '../theme/themeContext'
 
 /** The four layouts a date can be shown in, with a sample so the option
@@ -34,6 +44,48 @@ const CALENDAR_VIEW_OPTIONS: { value: CalendarView; label: string }[] = [
   { value: 'release', label: 'Release dates' },
   { value: 'logged', label: 'Logged dates' },
 ]
+
+/** The order the Games page opens in: a field, and beside it the button
+ * that turns it around, drawn as the direction itself so that it does not
+ * read as another dropdown. Another field
+ * starts in its own first direction, as picking it on the page does. */
+function DefaultSortField({
+  field,
+  dir,
+  onChange,
+}: {
+  field: GamesSort
+  dir: SortDir
+  onChange: (sort: { games_sort?: GamesSort; games_sort_dir: SortDir }) => void
+}) {
+  const desc = dir === 'desc'
+
+  return (
+    <div className="flex items-end gap-1.5">
+      <Select
+        label="Default Games order"
+        value={field}
+        onChange={(next) =>
+          onChange({
+            games_sort: next,
+            games_sort_dir: GAMES_SORT_FIELDS.find(({ value }) => value === next)?.descFirst ? 'desc' : 'asc',
+          })
+        }
+        options={GAMES_SORT_FIELDS}
+        className="w-auto"
+      />
+      <button
+        type="button"
+        onClick={() => onChange({ games_sort_dir: desc ? 'asc' : 'desc' })}
+        aria-label={desc ? 'Descending: sort ascending' : 'Ascending: sort descending'}
+        data-tooltip={desc ? 'Descending' : 'Ascending'}
+        className="flex size-9 shrink-0 items-center justify-center rounded-control bg-field text-ink-muted shadow-field transition-colors duration-75 hover:text-ink"
+      >
+        <SortDirectionIcon desc={desc} className="size-4" />
+      </button>
+    </div>
+  )
+}
 
 /** Which kinds the global search looks through, as toggles: the account
  * stores the ones left out, and the last one still on cannot be turned
@@ -78,6 +130,8 @@ export function Account() {
   const updatePreferences = useUpdatePreferences()
   // Through its default, for an account cached before the setting existed.
   const searchHidden = usePreference('search_hidden')
+  const gamesSort = usePreference('games_sort')
+  const gamesSortDir = usePreference('games_sort_dir')
   const offline = useOffline()
 
   if (!session.data) return null
@@ -95,7 +149,7 @@ export function Account() {
 
           <Section
             title="Appearance"
-            description="Theme, date format and default views travel with your account, so they follow you to any device you sign in on."
+            description="Theme, date format, default views and order travel with your account, so they follow you to any device you sign in on."
           >
             <div className="flex flex-wrap items-end gap-4">
               <div className="flex flex-col gap-1.5">
@@ -115,6 +169,11 @@ export function Account() {
                 onChange={(gamesView) => updatePreferences.mutate({ games_view: gamesView })}
                 options={GAMES_VIEW_OPTIONS}
                 className="w-auto"
+              />
+              <DefaultSortField
+                field={gamesSort}
+                dir={gamesSortDir}
+                onChange={(sort) => updatePreferences.mutate(sort)}
               />
               <Select
                 label="Default calendar view"

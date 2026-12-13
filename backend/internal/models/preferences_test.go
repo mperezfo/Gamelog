@@ -8,7 +8,10 @@ import (
 
 func TestPreferencesNormaliseFillsInDefaultsAndDropsUnknownValues(t *testing.T) {
 	got := Preferences{Theme: "dark", DateFormat: "julian", CalendarView: ""}.Normalise()
-	want := Preferences{Theme: "dark", DateFormat: "long", GamesView: "table", CalendarView: "release", SearchHidden: []string{}}
+	want := Preferences{
+		Theme: "dark", DateFormat: "long", GamesView: "table", GamesSort: "title", GamesSortDir: "asc",
+		CalendarView: "release", SearchHidden: []string{},
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Normalise() = %+v, want %+v", got, want)
 	}
