@@ -98,7 +98,7 @@ export function GridSortControl<T>({
               className="ml-0.5 flex size-6 items-center justify-center rounded-full transition-colors duration-75 hover:bg-accent/15"
             >
               <ChevronUpIcon
-                className={`size-3.5 [stroke-width:2.25] transition-transform duration-200 ease-out motion-reduce:transition-none ${desc ? 'rotate-180' : ''}`}
+                className={`size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none ${desc ? 'rotate-180' : ''}`}
               />
             </button>
             <button
@@ -108,7 +108,7 @@ export function GridSortControl<T>({
               data-tooltip="Default order"
               className="mr-0.5 flex size-6 items-center justify-center rounded-full transition-colors duration-75 hover:bg-accent/15"
             >
-              <XIcon className="size-3.5 [stroke-width:2.25]" />
+              <XIcon className="size-3.5" />
             </button>
           </>
         )}
@@ -152,7 +152,7 @@ export function GridSortControl<T>({
                     className="flex size-7 shrink-0 items-center justify-center rounded-control text-accent transition-colors duration-75 hover:bg-hover"
                   >
                     <ChevronUpIcon
-                      className={`size-3.5 [stroke-width:2.25] transition-transform duration-200 ease-out motion-reduce:transition-none ${desc ? 'rotate-180' : ''}`}
+                      className={`size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none ${desc ? 'rotate-180' : ''}`}
                     />
                   </button>
                 </div>
