@@ -23,12 +23,12 @@ function fieldName<T>(column: Column<T, unknown>) {
  */
 export function GridSortControl<T>({
   table,
-  defaultField,
+  defaultSort,
   hideAtRest = false,
 }: {
   table: Table<T>
-  /** The field the order goes back to. */
-  defaultField: string
+  /** The order it goes back to: the account's default one. */
+  defaultSort: { id: string; desc: boolean }
   /** Shows nothing in the default order, for the table, whose headers sort
    * it: there it only says that the order is another one. */
   hideAtRest?: boolean
@@ -42,7 +42,7 @@ export function GridSortControl<T>({
   const [sort] = table.getState().sorting
   const active = columns.find((column) => column.id === sort?.id)
   const desc = sort?.desc ?? false
-  const sorted = Boolean(active) && !(active?.id === defaultField && !desc)
+  const sorted = Boolean(active) && !(active?.id === defaultSort.id && desc === defaultSort.desc)
 
   // Another field starts in its own first direction, as a header click
   // would; the one in use stays as it is (its chevron turns it around).
@@ -103,7 +103,7 @@ export function GridSortControl<T>({
             </button>
             <button
               type="button"
-              onClick={() => table.setSorting([{ id: defaultField, desc: false }])}
+              onClick={() => table.setSorting([defaultSort])}
               aria-label="Back to the default order"
               data-tooltip="Default order"
               className="mr-0.5 flex size-6 items-center justify-center rounded-full transition-colors duration-75 hover:bg-accent/15"

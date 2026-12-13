@@ -19,6 +19,35 @@ export type DateFormat = 'long' | 'ymd' | 'dmy' | 'mdy'
  * its own. */
 export type GamesView = 'table' | 'grid'
 
+/** A field the Games page sorts by: the id of its table column. */
+export type GamesSort =
+  | 'title'
+  | 'status'
+  | 'score'
+  | 'platform'
+  | 'genres'
+  | 'developers'
+  | 'publishers'
+  | 'release_date'
+  | 'logged_date'
+
+/** Every field the Games page sorts by, named as its table header names it.
+ * The score is the one that starts highest first. */
+export const GAMES_SORT_FIELDS: { value: GamesSort; label: string; descFirst?: boolean }[] = [
+  { value: 'title', label: 'Title' },
+  { value: 'status', label: 'Status' },
+  { value: 'score', label: 'Score', descFirst: true },
+  { value: 'platform', label: 'Platform' },
+  { value: 'genres', label: 'Genres' },
+  { value: 'developers', label: 'Developers' },
+  { value: 'publishers', label: 'Publisher' },
+  { value: 'release_date', label: 'Release date' },
+  { value: 'logged_date', label: 'Logged date' },
+]
+
+/** Which way an order runs. */
+export type SortDir = 'asc' | 'desc'
+
 /** Which dates the dashboard calendar opens on: when each game came out, or
  * when it was logged. */
 export type CalendarView = 'release' | 'logged'
@@ -42,6 +71,9 @@ export interface Preferences {
   theme: Theme
   date_format: DateFormat
   games_view: GamesView
+  /** The order the Games page opens in when its URL carries no `sort`. */
+  games_sort: GamesSort
+  games_sort_dir: SortDir
   calendar_view: CalendarView
   /** The kinds the global search leaves out: never all of them. Stored as
    * those left out, so that a kind it learns later is searched for all. */
@@ -54,6 +86,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   theme: 'system',
   date_format: 'long',
   games_view: 'table',
+  games_sort: 'title',
+  games_sort_dir: 'asc',
   calendar_view: 'release',
   search_hidden: [],
 }

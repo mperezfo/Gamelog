@@ -483,11 +483,13 @@ func TestPreferencesUpdateOnlyWhatIsSent(t *testing.T) {
 	handler := signedIn(t, bare, db, "player", false)
 
 	expectStatus(t, request(t, handler, http.MethodPut, "/api/auth/preferences", map[string]any{
-		"theme":         "dark",
-		"date_format":   "ymd",
-		"games_view":    "grid",
-		"calendar_view": "logged",
-		"search_hidden": []string{"genres", "platforms"},
+		"theme":          "dark",
+		"date_format":    "ymd",
+		"games_view":     "grid",
+		"games_sort":     "score",
+		"games_sort_dir": "desc",
+		"calendar_view":  "logged",
+		"search_hidden":  []string{"genres", "platforms"},
 	}), http.StatusOK, "setting every preference")
 
 	updated := request(t, handler, http.MethodPut, "/api/auth/preferences", map[string]any{"games_view": "table"})
@@ -495,8 +497,8 @@ func TestPreferencesUpdateOnlyWhatIsSent(t *testing.T) {
 	var after models.User
 	decode(t, updated, &after)
 	want := models.Preferences{
-		Theme: "dark", DateFormat: "ymd", GamesView: "table", CalendarView: "logged",
-		SearchHidden: []string{"genres", "platforms"},
+		Theme: "dark", DateFormat: "ymd", GamesView: "table", GamesSort: "score", GamesSortDir: "desc",
+		CalendarView: "logged", SearchHidden: []string{"genres", "platforms"},
 	}
 	if !reflect.DeepEqual(after.Preferences, want) {
 		t.Errorf("preferences = %+v, want %+v", after.Preferences, want)
@@ -505,6 +507,8 @@ func TestPreferencesUpdateOnlyWhatIsSent(t *testing.T) {
 	for _, body := range []map[string]any{
 		{"theme": "sepia"},
 		{"games_view": "table", "calendar_view": "someday"},
+		{"games_sort": "playtime"},
+		{"games_sort_dir": "up"},
 		{"search_hidden": []string{"series"}},
 		{"search_hidden": []string{"games", "games"}},
 		// The search box always searches something.
@@ -548,6 +552,9 @@ func TestPreferencesDefaultAndCanBeChanged(t *testing.T) {
 	}
 	if before.GamesView != "table" {
 		t.Errorf("games_view = %q, want it to default to %q", before.GamesView, "table")
+	}
+	if before.GamesSort != "title" || before.GamesSortDir != "asc" {
+		t.Errorf("games_sort = %q %q, want it to default to title asc", before.GamesSort, before.GamesSortDir)
 	}
 	if before.CalendarView != "release" {
 		t.Errorf("calendar_view = %q, want it to default to %q", before.CalendarView, "release")
