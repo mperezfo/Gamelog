@@ -265,8 +265,10 @@ function ImageOption({ image, onPick }: ImageOptionProps) {
           className="size-full object-cover select-none"
         />
       )}
+      {/* On hover with a mouse; always on a touch screen, which has no hover
+          and picks the image with the first tap. */}
       {size && (
-        <span className="pointer-events-none absolute right-1 bottom-1 rounded-[3px] bg-black/60 px-1 py-px text-[10px] font-medium text-white opacity-0 transition-opacity duration-75 group-hover:opacity-100">
+        <span className="pointer-events-none absolute right-1 bottom-1 rounded-[3px] bg-black/60 px-1 py-px text-[10px] font-medium text-white opacity-0 transition-opacity duration-75 group-hover:opacity-100 pointer-coarse:opacity-100">
           {size}
         </span>
       )}

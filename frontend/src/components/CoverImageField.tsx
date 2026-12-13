@@ -585,8 +585,15 @@ export function CoverImageField({
                   style={coverStyle}
                 />
               )}
+              {/* With the buttons: on hover, or once a tap has brought them
+                  out on a touch screen. */}
               {coverNatural && !uploading && (
-                <span className="pointer-events-none absolute right-2 bottom-2 rounded-[4px] bg-black/60 px-1.5 py-0.5 text-[11px] font-medium text-white opacity-0 transition-opacity duration-75 group-hover:opacity-100">
+                <span
+                  className={[
+                    'pointer-events-none absolute right-2 bottom-2 rounded-[4px] bg-black/60 px-1.5 py-0.5 text-[11px] font-medium text-white transition-opacity duration-75',
+                    showOverlay ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+                  ].join(' ')}
+                >
                   {coverNatural.w} × {coverNatural.h}
                 </span>
               )}
