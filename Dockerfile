@@ -27,7 +27,15 @@ ARG TARGETOS TARGETARCH
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/ ./
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -ldflags "-X main.version=${VERSION}" -o /app/server ./cmd/server
+# The binary must be static. github.com/gen2brain/avif first tries a system
+# libavif through purego, which makes the binary dynamic even without cgo,
+# and a cross-compiled one then asks for glibc's loader, which the Alpine
+# runtime lacks (an arm64 image built on amd64 failed to start). The image
+# ships no libavif, so the nodynamic tag (avif's WASM build only) loses
+# nothing. The check stops a build whose binary still comes out dynamic.
+RUN apk add --no-cache file
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags nodynamic -ldflags "-X main.version=${VERSION}" -o /app/server ./cmd/server
+RUN file /app/server | tee /dev/stderr | grep -q 'statically linked'
 
 # Runtime: Caddy serves the frontend build and reverse-proxies /api/* to the
 # backend binary, both started by entrypoint.sh. This is the only image the
