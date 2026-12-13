@@ -2,13 +2,14 @@ import type { ComponentType, MouseEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { ApiStatus } from '../components/ApiStatus'
-import { ExportBackup, RestoreBackup } from '../components/Backup'
+import { ExportBackup, RestoreBackup, ScheduledBackupsSection } from '../components/Backup'
 import { ChangePassword } from '../components/ChangePassword'
 import { PageContainer } from '../components/PageContainer'
 import { ProfileForm } from '../components/ProfileForm'
 import { Section } from '../components/Section'
 import { SimulateCrash } from '../components/SimulateCrash'
 import { SimulateOffline } from '../components/SimulateOffline'
+import { SimulateScheduledBackups } from '../components/SimulateScheduledBackups'
 import {
   ArchiveIcon,
   ChevronLeftIcon,
@@ -19,13 +20,16 @@ import {
   UserIcon,
 } from '../components/icons'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useScheduledBackups } from '../hooks/useBackup'
 import { useHealth } from '../hooks/useHealth'
 import { useOffline } from '../hooks/useOffline'
 import { useSectionLink } from '../hooks/useSectionLink'
 import { usePreference, useSession } from '../hooks/useSession'
+import { dayKey } from '../lib/calendar'
 import { formatDate } from '../lib/format'
 import { useThemeChoice } from '../theme/themeContext'
 import type { User } from '../types/auth'
+import type { ScheduledBackups } from '../types/backup'
 import { PreferencesGroup } from './account/PreferencesGroup'
 
 type GroupId = 'profile' | 'preferences' | 'security' | 'backups' | 'about'
@@ -41,18 +45,31 @@ const GROUPS: { id: GroupId; label: string; icon: ComponentType<{ className?: st
 
 const THEME_NAMES = { light: 'Light theme', dark: 'Dark theme', system: 'System theme' }
 
+/** How the scheduled backups are doing, in a few words. */
+function backupsSummary(scheduled: ScheduledBackups | undefined): string {
+  if (!scheduled) return 'Export or restore everything'
+  if (!scheduled.enabled) return 'Scheduled backups off'
+  const newest = scheduled.backups[0]
+  if (!newest) return scheduled.overdue ? 'No backup yet' : 'First backup on its way'
+  const days = Math.round((new Date(dayKey(new Date())).getTime() - new Date(newest.date).getTime()) / 86_400_000)
+  if (days <= 0) return 'Last backup today'
+  if (days === 1) return 'Last backup yesterday'
+  return `Last backup ${days} days ago`
+}
+
 /** A group's one line in the phone's list: what it holds at a glance. */
 function useSummaries(user: User | null | undefined): Record<GroupId, string> {
   const { theme } = useThemeChoice()
   const dateFormat = usePreference('date_format')
   const { data: health } = useHealth()
   const version = health?.version === 'dev' ? 'Development build' : health?.version && `Version ${health.version}`
+  const { data: scheduled } = useScheduledBackups()
 
   return {
     profile: user?.name ?? '',
     preferences: `${THEME_NAMES[theme]}, ${formatDate('2023-12-31', dateFormat)}`,
     security: user ? `Signs in as ${user.username}` : '',
-    backups: 'Export or restore everything',
+    backups: backupsSummary(scheduled),
     about: version || 'Version and API',
   }
 }
@@ -175,6 +192,7 @@ function GroupContent({ id, user }: { id: GroupId; user: User }) {
     case 'backups':
       return (
         <>
+          <ScheduledBackupsSection />
           <Section
             title="Export"
             description="Your whole account as one file: games, lists, profile and password, with every cover and avatar."
@@ -216,6 +234,7 @@ function AboutGroup() {
         <div className="flex flex-col items-start gap-3 border-t border-line pt-4">
           <SimulateOffline />
           <SimulateCrash />
+          <SimulateScheduledBackups />
         </div>
       )}
     </Section>

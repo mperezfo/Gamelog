@@ -29,3 +29,28 @@ export interface ImportReport {
   skipped: ImportNote[]
   warnings: ImportNote[]
 }
+
+/** One backup the server keeps for the account. */
+export interface StoredBackup {
+  /** The day it was taken on, "YYYY-MM-DD" in the server's time. */
+  date: string
+  /** In bytes. */
+  size: number
+  taken_at: string
+  /** How many games it holds, or null when the server cannot read it. */
+  games: number | null
+}
+
+/** The backups the server takes on its own, and the account's. */
+export interface ScheduledBackups {
+  /** Whether the server takes them at all: set in its configuration, the
+   * same for every account. When off, the rest is empty. */
+  enabled: boolean
+  /** How many are kept of each kind: the newest of each of the last that
+   * many days, weeks and months. */
+  retention: { daily: number; weekly: number; monthly: number }
+  /** Whether the newest is older than the schedule allows. */
+  overdue: boolean
+  /** Newest first. */
+  backups: StoredBackup[]
+}

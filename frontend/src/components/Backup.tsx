@@ -1,9 +1,172 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 
+import { scheduledBackupUrl } from '../api/backup'
 import { errorMessage } from '../api/client'
-import { useExportBackup, useImportBackup, type ExportProgress } from '../hooks/useBackup'
+import { useExportBackup, useImportBackup, useScheduledBackups, type ExportProgress } from '../hooks/useBackup'
+import { useOffline } from '../hooks/useOffline'
+import { usePreference } from '../hooks/useSession'
+import { dayKey } from '../lib/calendar'
+import { formatDate, formatSize } from '../lib/format'
+import type { ScheduledBackups } from '../types/backup'
 import { Button } from './Button'
+import { DownloadIcon, InfoIcon } from './icons'
 import { Notice } from './Notice'
+import { Section } from './Section'
+
+/** How many backups the list shows before "Show all". */
+const SHOWN_AT_FIRST = 5
+
+/** What the server keeps, a clause for each kind it keeps any of: "one a
+ * day for the last 7 days, one a week for the last 4 weeks and one a month
+ * for the last 12 months". */
+function retentionWords({ daily, weekly, monthly }: ScheduledBackups['retention']): string {
+  const clauses = (
+    [
+      [daily, 'day'],
+      [weekly, 'week'],
+      [monthly, 'month'],
+    ] as const
+  )
+    .filter(([count]) => count > 0)
+    .map(([count, unit]) => `one a ${unit} for the last ${count === 1 ? unit : `${count} ${unit}s`}`)
+  return clauses.length > 1 ? `${clauses.slice(0, -1).join(', ')} and ${clauses.at(-1)}` : (clauses[0] ?? '')
+}
+
+/** The time of day a backup was written, as the browser's locale writes
+ * one (the same as an admin's lock ends in). */
+const takenAt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
+
+/** "Today" or "Yesterday", for the two newest days, beside their date. */
+function recentDay(date: string): string | null {
+  const today = new Date()
+  if (date === dayKey(today)) return 'Today'
+  if (date === dayKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1))) return 'Yesterday'
+  return null
+}
+
+/**
+ * The backups the server takes on its own, which its configuration turns on
+ * for every account at once: what it keeps, a warning when the newest is
+ * late, and the account's own, newest first, each one a download.
+ *
+ * Restoring one stays a separate step (download it, then restore it below):
+ * a click on the list never replaces anything.
+ */
+export function ScheduledBackupsSection() {
+  const scheduled = useScheduledBackups()
+  const dateFormat = usePreference('date_format')
+  const offline = useOffline()
+  const [showAll, setShowAll] = useState(false)
+
+  if (scheduled.isPending) return null
+  if (scheduled.isError) {
+    return (
+      <Section title="Scheduled">
+        <Notice tone="error">{errorMessage(scheduled.error)}</Notice>
+      </Section>
+    )
+  }
+
+  const { enabled, retention, overdue, backups } = scheduled.data
+  if (!enabled) {
+    return (
+      <Section title="Scheduled">
+        <div className="flex flex-col gap-2 text-[13px] text-ink-muted">
+          <p>
+            Scheduled backups are off on this server. Whoever runs it can turn them on with these environment
+            variables, each one how many backups of that kind to keep:
+          </p>
+          <ul className="flex list-disc flex-col gap-1 pl-5 marker:text-ink-faint">
+            {['GAMELOG_BACKUP_DAILY', 'GAMELOG_BACKUP_WEEKLY', 'GAMELOG_BACKUP_MONTHLY'].map((variable) => (
+              <li key={variable}>
+                <code className="text-xs text-ink">{variable}</code>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Section>
+    )
+  }
+
+  const shown = showAll ? backups : backups.slice(0, SHOWN_AT_FIRST)
+  const newest = backups[0]
+
+  return (
+    <Section
+      title="Scheduled"
+      description={`The server takes one every day, and keeps ${retentionWords(retention)}: up to ${
+        retention.daily + retention.weekly + retention.monthly
+      } at a time.`}
+    >
+      <div className="flex max-w-[420px] flex-col gap-3">
+        {overdue && (
+          <p role="status" className="rounded-control bg-warn/10 px-2.5 py-2 text-[13px] text-warn-ink">
+            {newest
+              ? `The last backup is from ${formatDate(newest.date, dateFormat)}, but one should be taken every day.`
+              : 'No backup has been taken yet, but the first one should be done by now.'}{' '}
+            Details can be found in the server's logs.
+          </p>
+        )}
+        {!overdue && !newest && (
+          <p
+            tabIndex={0}
+            data-tooltip="The server takes it as soon as it starts with backups on, and checks again every hour. A large library takes a few minutes."
+            className="flex w-fit cursor-help items-center gap-1.5 rounded-control text-[13px] text-ink-muted transition-colors duration-75 hover:text-ink focus-visible:text-ink focus-visible:outline-none"
+          >
+            The first backup is on its way.
+            <InfoIcon className="size-3.5 shrink-0" />
+          </p>
+        )}
+
+        {backups.length > 0 && (
+          <ul className="-mx-2 flex flex-col">
+            {shown.map((backup) => {
+              const date = formatDate(backup.date, dateFormat)
+              const recent = recentDay(backup.date)
+              const games = backup.games === null ? null : `${backup.games} ${backup.games === 1 ? 'game' : 'games'}`
+              return (
+                <li key={backup.date}>
+                  <a
+                    href={offline ? undefined : scheduledBackupUrl(backup.date)}
+                    download
+                    aria-disabled={offline || undefined}
+                    aria-label={`Download the backup of ${date}: ${[games, formatSize(backup.size)].filter(Boolean).join(', ')}`}
+                    className="flex h-9 items-center gap-3 rounded-control px-2 text-sm text-ink transition-colors duration-75 hover:bg-hover aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                  >
+                    <span className="flex min-w-0 flex-1 items-baseline gap-2">
+                      <span
+                        data-tooltip={`Taken at ${takenAt.format(new Date(backup.taken_at))}`}
+                        className="truncate tabular-nums"
+                      >
+                        {date}
+                      </span>
+                      {recent && <span className="shrink-0 text-xs text-ink-faint">{recent}</span>}
+                    </span>
+                    <span className="shrink-0 text-[13px] text-ink-muted tabular-nums">
+                      {games && <>{games} · </>}
+                      {formatSize(backup.size)}
+                    </span>
+                    <DownloadIcon className="size-4 shrink-0 text-ink-faint" />
+                  </a>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+
+        {backups.length > SHOWN_AT_FIRST && (
+          <button
+            type="button"
+            onClick={() => setShowAll((current) => !current)}
+            className="w-fit text-[13px] text-accent hover:underline"
+          >
+            {showAll ? 'Show fewer' : `Show all ${backups.length}`}
+          </button>
+        )}
+      </div>
+    </Section>
+  )
+}
 
 /** Downloads the whole account as one .zip: games, catalogues, profile and
  * password, plus every cover and avatar image they use. */
