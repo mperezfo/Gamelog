@@ -1,231 +1,223 @@
+import type { ComponentType, MouseEvent } from 'react'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+
 import { ApiStatus } from '../components/ApiStatus'
-import { BackupSection } from '../components/BackupSection'
+import { ExportBackup, RestoreBackup } from '../components/Backup'
 import { ChangePassword } from '../components/ChangePassword'
 import { PageContainer } from '../components/PageContainer'
 import { ProfileForm } from '../components/ProfileForm'
 import { Section } from '../components/Section'
-import { Select } from '../components/Select'
 import { SimulateCrash } from '../components/SimulateCrash'
 import { SimulateOffline } from '../components/SimulateOffline'
-import { ThemeSwitch } from '../components/ThemeSwitch'
-import { SortDirectionIcon } from '../components/icons'
-import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { useOffline } from '../hooks/useOffline'
-import { usePreference, useSession, useUpdatePreferences } from '../hooks/useSession'
-import { formatDate } from '../lib/format'
 import {
-  GAMES_SORT_FIELDS,
-  SEARCH_KINDS,
-  type CalendarView,
-  type DateFormat,
-  type GamesSort,
-  type GamesView,
-  type SearchKind,
-  type SortDir,
-} from '../types/auth'
+  ArchiveIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  InfoIcon,
+  LockIcon,
+  SlidersIcon,
+  UserIcon,
+} from '../components/icons'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useHealth } from '../hooks/useHealth'
+import { useOffline } from '../hooks/useOffline'
+import { useSectionLink } from '../hooks/useSectionLink'
+import { usePreference, useSession } from '../hooks/useSession'
+import { formatDate } from '../lib/format'
 import { useThemeChoice } from '../theme/themeContext'
+import type { User } from '../types/auth'
+import { PreferencesGroup } from './account/PreferencesGroup'
 
-/** The four layouts a date can be shown in, with a sample so the option
- * reads as what it produces rather than as a code. Sampled on a date with a
- * two-digit day and month, so the sample doesn't mislead about padding. */
-const DATE_FORMAT_OPTIONS: { value: DateFormat; label: string }[] = [
-  { value: 'long', label: formatDate('2023-12-31', 'long') },
-  { value: 'ymd', label: formatDate('2023-12-31', 'ymd') },
-  { value: 'dmy', label: formatDate('2023-12-31', 'dmy') },
-  { value: 'mdy', label: formatDate('2023-12-31', 'mdy') },
+type GroupId = 'profile' | 'preferences' | 'security' | 'backups' | 'about'
+
+/** The groups of the Account page, each at its own address. */
+const GROUPS: { id: GroupId; label: string; icon: ComponentType<{ className?: string }> }[] = [
+  { id: 'profile', label: 'Profile', icon: UserIcon },
+  { id: 'preferences', label: 'Preferences', icon: SlidersIcon },
+  { id: 'security', label: 'Security', icon: LockIcon },
+  { id: 'backups', label: 'Backups', icon: ArchiveIcon },
+  { id: 'about', label: 'About', icon: InfoIcon },
 ]
 
-const GAMES_VIEW_OPTIONS: { value: GamesView; label: string }[] = [
-  { value: 'table', label: 'Table' },
-  { value: 'grid', label: 'Grid' },
-]
+const THEME_NAMES = { light: 'Light theme', dark: 'Dark theme', system: 'System theme' }
 
-const CALENDAR_VIEW_OPTIONS: { value: CalendarView; label: string }[] = [
-  { value: 'release', label: 'Release dates' },
-  { value: 'logged', label: 'Logged dates' },
-]
+/** A group's one line in the phone's list: what it holds at a glance. */
+function useSummaries(user: User | null | undefined): Record<GroupId, string> {
+  const { theme } = useThemeChoice()
+  const dateFormat = usePreference('date_format')
+  const { data: health } = useHealth()
+  const version = health?.version === 'dev' ? 'Development build' : health?.version && `Version ${health.version}`
 
-/** The order the Games page opens in: a field, and beside it the button
- * that turns it around, drawn as the direction itself so that it does not
- * read as another dropdown. Another field
- * starts in its own first direction, as picking it on the page does. */
-function DefaultSortField({
-  field,
-  dir,
-  onChange,
-}: {
-  field: GamesSort
-  dir: SortDir
-  onChange: (sort: { games_sort?: GamesSort; games_sort_dir: SortDir }) => void
-}) {
-  const desc = dir === 'desc'
-
-  return (
-    <div className="flex items-end gap-1.5">
-      <Select
-        label="Default Games order"
-        value={field}
-        onChange={(next) =>
-          onChange({
-            games_sort: next,
-            games_sort_dir: GAMES_SORT_FIELDS.find(({ value }) => value === next)?.descFirst ? 'desc' : 'asc',
-          })
-        }
-        options={GAMES_SORT_FIELDS}
-        className="w-auto"
-      />
-      <button
-        type="button"
-        onClick={() => onChange({ games_sort_dir: desc ? 'asc' : 'desc' })}
-        aria-label={desc ? 'Descending: sort ascending' : 'Ascending: sort descending'}
-        data-tooltip={desc ? 'Descending' : 'Ascending'}
-        className="flex size-9 shrink-0 items-center justify-center rounded-control bg-field text-ink-muted shadow-field transition-colors duration-75 hover:text-ink"
-      >
-        <SortDirectionIcon desc={desc} className="size-4" />
-      </button>
-    </div>
-  )
+  return {
+    profile: user?.name ?? '',
+    preferences: `${THEME_NAMES[theme]}, ${formatDate('2023-12-31', dateFormat)}`,
+    security: user ? `Signs in as ${user.username}` : '',
+    backups: 'Export or restore everything',
+    about: version || 'Version and API',
+  }
 }
 
-/** Which kinds the global search looks through, as toggles: the account
- * stores the ones left out, and the last one still on cannot be turned
- * off, so that the search box always searches something. */
-function SearchKindsField({ hidden, onChange }: { hidden: SearchKind[]; onChange: (hidden: SearchKind[]) => void }) {
-  const shownCount = SEARCH_KINDS.length - hidden.length
-
-  return (
-    <div role="group" aria-label="Kinds the search looks through" className="flex flex-wrap gap-1.5">
-      {SEARCH_KINDS.map(({ value, label }) => {
-        const shown = !hidden.includes(value)
-        const last = shown && shownCount === 1
-        return (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={shown}
-            disabled={last}
-            data-tooltip={last ? 'At least one stays on' : undefined}
-            onClick={() => onChange(shown ? [...hidden, value] : hidden.filter((kind) => kind !== value))}
-            className={[
-              'inline-flex items-center rounded-control px-2 py-1 text-xs font-medium transition-colors duration-75',
-              shown
-                ? 'bg-accent text-accent-ink disabled:cursor-default'
-                : 'bg-sunken text-ink-muted enabled:hover:bg-hover enabled:hover:text-ink disabled:opacity-50',
-            ].join(' ')}
-          >
-            {label}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-/** Everything one account can do to itself: how it appears, how the app
- * looks on this device, and its password. */
+/**
+ * Everything one account can do to itself, in groups: its profile, its
+ * preferences, its password, its backups, and what it runs on.
+ *
+ * On a phone, `/account` lists the groups and each opens on its own, with a
+ * way back to the list. From `sm` up, the groups sit in a column beside the
+ * open one, and `/account` opens the first.
+ */
 export function Account() {
-  useDocumentTitle('Account')
+  const { group: param } = useParams()
+  const group = GROUPS.find(({ id }) => id === param)
+  useDocumentTitle(group ? `Account · ${group.label}` : 'Account')
   const session = useSession()
-  const { theme, setTheme } = useThemeChoice()
-  const updatePreferences = useUpdatePreferences()
-  // Through its default, for an account cached before the setting existed.
-  const searchHidden = usePreference('search_hidden')
-  const gamesSort = usePreference('games_sort')
-  const gamesSortDir = usePreference('games_sort_dir')
   const offline = useOffline()
+  const summaries = useSummaries(session.data)
+  const { guardLeave } = useSectionLink()
 
+  if (param && !group) return <Navigate to="/account" replace />
   if (!session.data) return null
   const user = session.data
+  const shown = group ?? GROUPS[0]
 
   return (
     <PageContainer>
-      <div className="flex flex-col gap-10">
-        {/* Everything here saves to the account, so offline it is all
-            disabled at once. */}
-        <fieldset disabled={offline} className="contents">
-          <Section title="Profile" description="What you're called and shown as, throughout the application.">
-            <ProfileForm user={session.data} />
-          </Section>
+      <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-10">
+        <nav
+          aria-label="Account"
+          className={`${group ? 'hidden sm:flex' : 'flex'} -mx-3 flex-col gap-0.5 sm:mx-0 sm:w-40 sm:shrink-0`}
+        >
+          {GROUPS.map(({ id, label, icon: Icon }) => {
+            const to = `/account/${id}`
+            const current = id === shown.id
+            return (
+              <Link
+                key={id}
+                to={to}
+                state={{ fromAccountList: true }}
+                aria-current={current ? 'page' : undefined}
+                onClick={(event: MouseEvent<HTMLAnchorElement>) => guardLeave(event, to)}
+                className={[
+                  'flex items-center gap-3 rounded-control px-3 py-3 transition-colors duration-75 hover:bg-hover',
+                  'sm:h-8 sm:gap-2 sm:px-2 sm:py-0',
+                  current ? 'sm:bg-hover sm:text-ink' : 'sm:text-ink-muted sm:hover:text-ink',
+                ].join(' ')}
+              >
+                <Icon className="size-5 shrink-0 text-ink-muted sm:size-4 sm:text-current" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-sm font-medium text-ink sm:font-normal sm:text-current">{label}</span>
+                  <span className="truncate text-[13px] text-ink-muted sm:hidden">{summaries[id]}</span>
+                </span>
+                <ChevronRightIcon className="size-4 shrink-0 text-ink-faint sm:hidden" />
+              </Link>
+            )
+          })}
+        </nav>
 
-          <Section
-            title="Appearance"
-            description="Theme, date format, default views and order travel with your account, so they follow you to any device you sign in on."
-          >
-            <div className="flex flex-wrap items-end gap-4">
-              <div className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium text-ink-muted">Theme</span>
-                <ThemeSwitch theme={theme} onChange={setTheme} />
-              </div>
-              <Select
-                label="Date format"
-                value={user.date_format}
-                onChange={(dateFormat) => updatePreferences.mutate({ date_format: dateFormat })}
-                options={DATE_FORMAT_OPTIONS}
-                className="w-auto"
-              />
-              <Select
-                label="Default Games view"
-                value={user.games_view}
-                onChange={(gamesView) => updatePreferences.mutate({ games_view: gamesView })}
-                options={GAMES_VIEW_OPTIONS}
-                className="w-auto"
-              />
-              <DefaultSortField
-                field={gamesSort}
-                dir={gamesSortDir}
-                onChange={(sort) => updatePreferences.mutate(sort)}
-              />
-              <Select
-                label="Default calendar view"
-                value={user.calendar_view}
-                onChange={(calendarView) => updatePreferences.mutate({ calendar_view: calendarView })}
-                options={CALENDAR_VIEW_OPTIONS}
-                className="w-auto"
-              />
-            </div>
-          </Section>
-
-          <Section
-            title="Search"
-            description="What the search box at the top of the sidebar looks through. Like the rest, it follows your account."
-          >
-            <SearchKindsField
-              hidden={searchHidden}
-              onChange={(hidden) => updatePreferences.mutate({ search_hidden: hidden })}
-            />
-          </Section>
-
-          <Section
-            title="Your password"
-            description="Changing it signs out every other browser you are signed in on."
-          >
-            <ChangePassword />
-          </Section>
-
-          <Section
-            title="Backup"
-            description="Export your whole account, or restore it from a backup made here."
-          >
-            <BackupSection />
-          </Section>
-        </fieldset>
-
-        <div className="flex flex-col items-start gap-3 border-t border-line pt-4">
-          <div className="flex items-center gap-4">
-            <ApiStatus />
-            <a
-              href="/api/docs"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs text-accent hover:underline"
-            >
-              API docs
-            </a>
-          </div>
-          {import.meta.env.DEV && <SimulateOffline />}
-          {import.meta.env.DEV && <SimulateCrash />}
+        <div className={`${group ? 'flex' : 'hidden sm:flex'} min-w-0 flex-1 flex-col gap-6`}>
+          {group && <BackToList />}
+          {/* Everything but About saves to the account, so offline it is
+              all disabled at once. */}
+          <fieldset disabled={offline && shown.id !== 'about'} className="flex min-w-0 flex-col gap-10">
+            <GroupContent id={shown.id} user={user} />
+          </fieldset>
         </div>
       </div>
     </PageContainer>
+  )
+}
+
+/** On a phone, the way from a group back to the list: Back, when the list
+ * is where it came from, so that the history does not fill up with it. */
+function BackToList() {
+  const navigate = useNavigate()
+  const { state } = useLocation()
+
+  return (
+    <Link
+      to="/account"
+      onClick={(event) => {
+        if (!(state as { fromAccountList?: boolean } | null)?.fromAccountList) return
+        event.preventDefault()
+        navigate(-1)
+      }}
+      className="-ml-1 flex w-fit items-center gap-1 rounded-control py-1 pr-2 pl-1 text-sm text-ink-muted transition-colors duration-75 hover:text-ink sm:hidden"
+    >
+      <ChevronLeftIcon className="size-4" />
+      Account
+    </Link>
+  )
+}
+
+function GroupContent({ id, user }: { id: GroupId; user: User }) {
+  switch (id) {
+    case 'profile':
+      return (
+        <Section title="Profile" description="What you're called and shown as, throughout the application.">
+          <ProfileForm user={user} />
+        </Section>
+      )
+    case 'preferences':
+      return <PreferencesGroup />
+    case 'security':
+      return (
+        <>
+          <Section
+            title="Username"
+            description="What you sign in with. It shows nowhere else in the application."
+          >
+            <p className="text-sm font-medium text-ink">{user.username}</p>
+          </Section>
+          <Section title="Password" description="Changing it signs out every other browser you are signed in on.">
+            <ChangePassword />
+          </Section>
+        </>
+      )
+    case 'backups':
+      return (
+        <>
+          <Section
+            title="Export"
+            description="Your whole account as one file: games, lists, profile and password, with every cover and avatar."
+          >
+            <ExportBackup />
+          </Section>
+          <Section
+            title="Restore"
+            description="Replaces everything in this account with what a backup made here holds."
+          >
+            <RestoreBackup />
+          </Section>
+        </>
+      )
+    case 'about':
+      return <AboutGroup />
+  }
+}
+
+/** What the application runs on: its version and its API. */
+function AboutGroup() {
+  const { data: health } = useHealth()
+  const version = health?.version === 'dev' ? 'Development' : health?.version
+
+  return (
+    <Section title="About">
+      <dl className="grid w-fit grid-cols-[auto_auto] items-center gap-x-6 gap-y-3 text-sm">
+        <dt className="text-ink-muted">Version</dt>
+        <dd className="text-ink">{version ?? '…'}</dd>
+        <dt className="text-ink-muted">API</dt>
+        <dd className="flex items-center gap-4">
+          <ApiStatus />
+          <a href="/api/docs" target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline">
+            API docs
+          </a>
+        </dd>
+      </dl>
+      {import.meta.env.DEV && (
+        <div className="flex flex-col items-start gap-3 border-t border-line pt-4">
+          <SimulateOffline />
+          <SimulateCrash />
+        </div>
+      )}
+    </Section>
   )
 }

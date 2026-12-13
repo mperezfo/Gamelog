@@ -5,21 +5,39 @@ import { useExportBackup, useImportBackup, type ExportProgress } from '../hooks/
 import { Button } from './Button'
 import { Notice } from './Notice'
 
+/** Downloads the whole account as one .zip: games, catalogues, profile and
+ * password, plus every cover and avatar image they use. */
+export function ExportBackup() {
+  const exportBackup = useExportBackup()
+
+  return (
+    <div className="flex max-w-[420px] flex-col gap-4">
+      <div>
+        <ExportButton
+          progress={exportBackup.progress}
+          onClick={() => {
+            if (!exportBackup.isPending) exportBackup.mutate()
+          }}
+        />
+      </div>
+      {exportBackup.isError && <Notice tone="error">{errorMessage(exportBackup.error)}</Notice>}
+    </div>
+  )
+}
+
 /**
- * Exporting and restoring the whole account as one .zip: games, catalogues,
- * profile and password, plus every cover and avatar image they use.
+ * Restores the account from a backup made by ExportBackup.
  *
  * Restoring is a replace, not a merge (it is meant for moving to a new
  * deployment or recovering from one lost, not for combining two libraries),
  * so a file picked here is held back for a confirmation before anything is
  * written.
  */
-export function BackupSection() {
+export function RestoreBackup() {
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   const [imported, setImported] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
-  const exportBackup = useExportBackup()
   const importBackup = useImportBackup()
 
   function onFileChosen(event: ChangeEvent<HTMLInputElement>) {
@@ -41,15 +59,9 @@ export function BackupSection() {
 
   return (
     <div className="flex max-w-[420px] flex-col gap-4">
-      <div className="flex flex-wrap gap-2">
-        <ExportButton
-          progress={exportBackup.progress}
-          onClick={() => {
-            if (!exportBackup.isPending) exportBackup.mutate()
-          }}
-        />
+      <div>
         <Button className="w-44" variant="secondary" onClick={() => fileInput.current?.click()}>
-          Import a backup…
+          Restore a backup…
         </Button>
         <input
           ref={fileInput}
@@ -59,8 +71,6 @@ export function BackupSection() {
           onChange={onFileChosen}
         />
       </div>
-
-      {exportBackup.isError && <Notice tone="error">{errorMessage(exportBackup.error)}</Notice>}
 
       {pendingFile && (
         <div className="rounded-control bg-danger-soft px-3 py-3 text-[13px]">
