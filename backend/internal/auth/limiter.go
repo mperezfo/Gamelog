@@ -142,6 +142,31 @@ func (l *LoginLimiter) Forget(username string) {
 	}
 }
 
+// Rename moves the counts of a username, from every address, to the name
+// the account signs in with now, so that a rename neither lifts a lock nor
+// starts the count over. A count the new name already had (from attempts at
+// it while no account had it) gives way to the account's own.
+func (l *LoginLimiter) Rename(from, to string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	fromPrefix, toPrefix := userPrefix(from), userPrefix(to)
+	if fromPrefix == toPrefix {
+		return
+	}
+	for key := range l.failures {
+		if strings.HasPrefix(key, toPrefix) {
+			delete(l.failures, key)
+		}
+	}
+	for key, entry := range l.failures {
+		if address, ok := strings.CutPrefix(key, fromPrefix); ok {
+			delete(l.failures, key)
+			l.failures[toPrefix+address] = entry
+		}
+	}
+}
+
 // lockFor is how long the lock after the nth failure past the free ones
 // lasts, counting from zero.
 func lockFor(n int) time.Duration {

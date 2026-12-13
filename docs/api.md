@@ -40,6 +40,7 @@ POST   /api/setup                           creates the admin, once
 GET    /api/users                           admin only
 POST   /api/users                           admin only
 DELETE /api/users/{id}                      admin only
+PUT    /api/users/{id}/username             admin only, renames an account
 PUT    /api/users/{id}/password             admin only, also lifts a login lock
 DELETE /api/users/{id}/lock                 admin only, lifts a login lock
 

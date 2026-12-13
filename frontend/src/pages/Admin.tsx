@@ -5,13 +5,20 @@ import { Button } from '../components/Button'
 import { RowActions } from '../components/RowActions'
 import { ChangePassword } from '../components/ChangePassword'
 import { Field } from '../components/Field'
-import { KeyIcon, TrashIcon } from '../components/icons'
+import { KeyIcon, PencilIcon, TrashIcon } from '../components/icons'
 import { Notice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { Section } from '../components/Section'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { usePreference } from '../hooks/useSession'
-import { useCreateUser, useDeleteUser, useResetUserPassword, useUnlockUser, useUsers } from '../hooks/useUsers'
+import {
+  useCreateUser,
+  useDeleteUser,
+  useRenameUser,
+  useResetUserPassword,
+  useUnlockUser,
+  useUsers,
+} from '../hooks/useUsers'
 import { dayKey } from '../lib/calendar'
 import { formatDate } from '../lib/format'
 import { MAX_PASSWORD, MAX_USERNAME, type Account, type User } from '../types/auth'
@@ -64,7 +71,7 @@ const lockEnd = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2
 /** One account, with the things that can be done to it. */
 function UserRow({ user, isSelf }: { user: Account; isSelf: boolean }) {
   const dateFormat = usePreference('date_format')
-  const [panel, setPanel] = useState<'none' | 'reset' | 'delete'>('none')
+  const [panel, setPanel] = useState<'none' | 'rename' | 'reset' | 'delete'>('none')
   const unlock = useUnlockUser()
 
   return (
@@ -111,6 +118,15 @@ function UserRow({ user, isSelf }: { user: Account; isSelf: boolean }) {
             <RowActions name={user.username}>
               <Button
                 variant="ghost"
+                data-tooltip="Rename"
+                aria-label={`Rename ${user.username}`}
+                onClick={() => setPanel(panel === 'rename' ? 'none' : 'rename')}
+                className="px-2"
+              >
+                <PencilIcon />
+              </Button>
+              <Button
+                variant="ghost"
                 data-tooltip="Set a new password"
                 aria-label={`Set a new password for ${user.username}`}
                 onClick={() => setPanel(panel === 'reset' ? 'none' : 'reset')}
@@ -132,9 +148,47 @@ function UserRow({ user, isSelf }: { user: Account; isSelf: boolean }) {
         </div>
       </div>
 
+      {panel === 'rename' && <RenameUser user={user} onDone={() => setPanel('none')} />}
       {panel === 'reset' && <ResetPassword user={user} onDone={() => setPanel('none')} />}
       {panel === 'delete' && <DeleteUser user={user} onCancel={() => setPanel('none')} />}
     </li>
+  )
+}
+
+/** Changing the name an account signs in with: only the admin can. */
+function RenameUser({ user, onDone }: { user: User; onDone: () => void }) {
+  const [username, setUsername] = useState(user.username)
+  const rename = useRenameUser()
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!username.trim()) return
+    rename.mutate({ id: user.id, username: username.trim() }, { onSuccess: onDone })
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3 pb-4 sm:max-w-[320px]">
+      <Field
+        label={`New account name for ${user.username}`}
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        maxLength={MAX_USERNAME}
+        hint="What they sign in with from now on. They stay signed in, and their scheduled backups move with it."
+        value={username}
+        onChange={(event) => setUsername(event.target.value)}
+        onFocus={(event) => event.target.select()}
+        autoFocus
+        required
+      />
+      {rename.isError && <Notice tone="error">{errorMessage(rename.error)}</Notice>}
+      <div className="flex gap-2">
+        <Button type="submit" variant="primary" disabled={rename.isPending || !username.trim()}>
+          {rename.isPending ? 'Renaming…' : 'Rename'}
+        </Button>
+        <Button onClick={onDone}>Cancel</Button>
+      </div>
+    </form>
   )
 }
 

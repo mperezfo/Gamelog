@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -124,4 +125,34 @@ func countGames(path string) *int {
 	}
 	count := len(document.Games)
 	return &count
+}
+
+// RenameAccount moves an account's backups to the directory its new
+// username names, so that a rename keeps them listed and pruned. Nothing
+// moves when the directory name stays the same (a change of case or
+// accents) or there is none yet. It refuses to merge into a directory that
+// is already there, which no account should have.
+//
+// A backup the scheduler is writing at that moment fails to land and is
+// taken again on its next run, in the new directory.
+func RenameAccount(dir string, from, to *models.User) (moved bool, err error) {
+	oldPath := filepath.Join(dir, accountDir(from))
+	newPath := filepath.Join(dir, accountDir(to))
+	if oldPath == newPath {
+		return false, nil
+	}
+	if _, err := os.Stat(oldPath); errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	if _, err := os.Stat(newPath); err == nil {
+		return false, fmt.Errorf("%s is there already", newPath)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	if err := os.Rename(oldPath, newPath); err != nil {
+		return false, err
+	}
+	return true, nil
 }

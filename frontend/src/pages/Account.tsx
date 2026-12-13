@@ -180,7 +180,7 @@ function GroupContent({ id, user }: { id: GroupId; user: User }) {
         <>
           <Section
             title="Username"
-            description="What you sign in with. It shows nowhere else in the application."
+            description="What you sign in with. It shows nowhere else in the application, and only the admin can change it."
           >
             <p className="text-sm font-medium text-ink">{user.username}</p>
           </Section>
