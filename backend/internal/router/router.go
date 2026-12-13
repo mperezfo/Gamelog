@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mperezfo/gamelog/internal/auth"
+	"github.com/mperezfo/gamelog/internal/backups"
 	"github.com/mperezfo/gamelog/internal/config"
 	"github.com/mperezfo/gamelog/internal/handlers"
 	"github.com/mperezfo/gamelog/internal/igdb"
@@ -68,6 +69,11 @@ func New(cfg config.Config, db *gorm.DB, authentication *auth.Service, version s
 	handlers.Register(api, db, authentication, cfg.ImagesDir, version, handlers.Sources{
 		IGDB:        igdbSource(cfg),
 		SteamGridDB: steamGridDBSource(cfg),
+	}, handlers.ScheduledBackups{
+		Dir:       cfg.BackupDir,
+		Retention: backups.Retention{Daily: cfg.BackupDaily, Weekly: cfg.BackupWeekly, Monthly: cfg.BackupMonthly},
+		Started:   time.Now(),
+		Now:       time.Now,
 	})
 
 	// Outside Huma, since the page is ours. Left out, the route simply does
@@ -89,6 +95,9 @@ const RequestTimeout = 30 * time.Second
 // leaves without a deadline: a backup carries every game and every image, an
 // import every game, and both are written in one transaction that a large
 // library cannot be expected to finish in the time any other request gets.
+//
+// Downloading a scheduled backup is left without one too (see
+// handlers.IsBackupDownload): it is one large file, to whatever connection.
 var untimed = map[string]bool{
 	http.MethodPost + " /api/backup": true,
 	http.MethodPost + " /api/import": true,
@@ -100,7 +109,7 @@ func requestTimeout(timeout time.Duration) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		limited := bounded(next)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if untimed[r.Method+" "+r.URL.Path] {
+			if untimed[r.Method+" "+r.URL.Path] || handlers.IsBackupDownload(r) {
 				next.ServeHTTP(w, r)
 				return
 			}

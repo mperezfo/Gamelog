@@ -1,7 +1,9 @@
-import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
 
-import { exportBackup, importBackup } from '../api/backup'
+import { exportBackup, importBackup, listScheduledBackups } from '../api/backup'
+import { getSimulatedBackups, simulateBackups, subscribeSimulatedBackups } from '../lib/simulatedBackups'
+import type { ScheduledBackups } from '../types/backup'
 import { cachedLibrary } from './useGames'
 import { sessionKey } from './useSession'
 
@@ -107,5 +109,27 @@ export function useImportBackup() {
       queryClient.clear()
       void queryClient.invalidateQueries({ queryKey: sessionKey })
     },
+  })
+}
+
+/** The backups the server takes on its own: whether it does, and the
+ * account's it keeps. Asked again on every visit and whenever the window
+ * comes back into focus, since one is taken a day, and every half minute
+ * while the first one is on its way, which takes a few. */
+export function useScheduledBackups() {
+  // In development, any of the states they can be in (see
+  // SimulateScheduledBackups).
+  const simulated = useSyncExternalStore(subscribeSimulatedBackups, getSimulatedBackups)
+  const select = useCallback((real: ScheduledBackups) => simulateBackups(real, simulated), [simulated])
+
+  return useQuery({
+    queryKey: ['backup', 'scheduled'],
+    queryFn: listScheduledBackups,
+    staleTime: 60_000,
+    refetchInterval: (query) => {
+      const data = query.state.data
+      return data?.enabled && data.backups.length === 0 && !data.overdue ? 30_000 : false
+    },
+    select,
   })
 }

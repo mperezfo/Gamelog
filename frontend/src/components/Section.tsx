@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 interface SectionProps {
   title: string
   description?: string
-  children: ReactNode
+  /** Left out for a section that its description says all of. */
+  children?: ReactNode
 }
 
 /** A titled block of the page. The whole layout is these, stacked. */

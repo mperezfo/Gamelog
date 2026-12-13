@@ -29,8 +29,12 @@ import (
 // mounted sub-router, and the OpenAPI document then describes the same paths
 // the frontend and the reverse proxy use.
 //
-// sources are the outside services games and their images are looked up on.
-func Register(api huma.API, db *gorm.DB, authentication *auth.Service, imagesDir, version string, sources Sources) {
+// sources are the outside services games and their images are looked up on,
+// and scheduled is how the server takes backups on its own.
+func Register(
+	api huma.API, db *gorm.DB, authentication *auth.Service, imagesDir, version string, sources Sources,
+	scheduled ScheduledBackups,
+) {
 	// Schema aliases have to be registered before the first operation, since
 	// Huma builds each schema as the operation using it is registered.
 	api.OpenAPI().Components.Schemas.RegisterTypeAlias(
@@ -53,6 +57,7 @@ func Register(api huma.API, db *gorm.DB, authentication *auth.Service, imagesDir
 	registerGames(api, db)
 	registerLookups(api, db)
 	registerPortability(api, db, authentication, imagesDir)
+	registerScheduledBackups(api, scheduled)
 	registerImages(api, imagesDir, sources.ImageClient)
 	registerMetadata(api, db, sources)
 }

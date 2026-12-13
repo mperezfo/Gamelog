@@ -1,0 +1,171 @@
+package handlers
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humachi"
+
+	"github.com/mperezfo/gamelog/internal/backups"
+)
+
+// ScheduledBackups is how the server takes backups on its own (see the
+// backups package), for the API to show an account its own.
+type ScheduledBackups struct {
+	// Dir is where they are stored, a directory per account.
+	Dir string
+	// Retention is how many of each kind are kept. All zero is off.
+	Retention backups.Retention
+	// Started is when the server started, which the first backup is taken
+	// soon after.
+	Started time.Time
+	// Now is the clock.
+	Now func() time.Time
+}
+
+// Enabled reports whether backups are taken at all.
+func (s ScheduledBackups) Enabled() bool {
+	return s.Retention.Daily > 0 || s.Retention.Weekly > 0 || s.Retention.Monthly > 0
+}
+
+type retentionBody struct {
+	Daily   int `json:"daily" doc:"How many of the last days that have a backup keep their newest."`
+	Weekly  int `json:"weekly" doc:"How many of the last ISO weeks that have a backup keep their newest."`
+	Monthly int `json:"monthly" doc:"How many of the last months that have a backup keep their newest."`
+}
+
+type storedBackupBody struct {
+	Date    string    `json:"date" format:"date" doc:"The day it was taken on, which names it." example:"2026-12-13"`
+	Size    int64     `json:"size" doc:"Its size, in bytes."`
+	TakenAt time.Time `json:"taken_at" doc:"When it was written."`
+	Games   *int      `json:"games" nullable:"true" doc:"How many games it holds, or null when the file cannot be read as a backup."`
+}
+
+type scheduledBackupsOutput struct {
+	Body struct {
+		Enabled   bool               `json:"enabled" doc:"Whether this server takes backups on its own. When it does not, the rest is empty."`
+		Retention retentionBody      `json:"retention" doc:"How many backups of each kind are kept."`
+		Overdue   bool               `json:"overdue" doc:"Whether the newest backup is older than the schedule allows, which means backups are failing or the server was down."`
+		Backups   []storedBackupBody `json:"backups" doc:"Every backup kept for your account, newest first."`
+	}
+}
+
+type scheduledBackupInput struct {
+	Date string `path:"date" format:"date" doc:"The day the backup was taken on." example:"2026-12-13"`
+}
+
+// backupDownloadPrefix is the path every download of a scheduled backup
+// starts with, which runs without the request deadline: a large backup to a
+// slow phone takes longer than any other request may.
+const backupDownloadPrefix = "/api/backup/scheduled/"
+
+// IsBackupDownload reports whether a request downloads a scheduled backup.
+func IsBackupDownload(r *http.Request) bool {
+	return r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, backupDownloadPrefix)
+}
+
+func registerScheduledBackups(api huma.API, scheduled ScheduledBackups) {
+	huma.Register(api, huma.Operation{
+		OperationID: "list-scheduled-backups",
+		Method:      http.MethodGet,
+		Path:        "/api/backup/scheduled",
+		Summary:     "List your scheduled backups",
+		Description: "Whether the server takes backups on its own, how many it keeps, and the ones " +
+			"kept for your account. They are turned on in the server's configuration, the same " +
+			"for every account.",
+		Tags:   []string{portabilityTag},
+		Errors: []int{http.StatusUnauthorized},
+	}, func(ctx context.Context, _ *struct{}) (*scheduledBackupsOutput, error) {
+		user, err := currentUser(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		out := &scheduledBackupsOutput{}
+		out.Body.Backups = []storedBackupBody{}
+		if !scheduled.Enabled() {
+			return out, nil
+		}
+		out.Body.Enabled = true
+		out.Body.Retention = retentionBody{
+			Daily:   scheduled.Retention.Daily,
+			Weekly:  scheduled.Retention.Weekly,
+			Monthly: scheduled.Retention.Monthly,
+		}
+
+		stored, err := backups.List(scheduled.Dir, user)
+		if err != nil {
+			return nil, fmt.Errorf("listing the scheduled backups: %w", err)
+		}
+		for _, backup := range stored {
+			out.Body.Backups = append(out.Body.Backups, storedBackupBody{
+				Date:    backup.Day.Format(time.DateOnly),
+				Size:    backup.Size,
+				TakenAt: backup.TakenAt,
+				Games:   backup.Games,
+			})
+		}
+		out.Body.Overdue = backups.Overdue(stored, scheduled.Started, scheduled.Now())
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "download-scheduled-backup",
+		Method:      http.MethodGet,
+		Path:        "/api/backup/scheduled/{date}",
+		Summary:     "Download a scheduled backup",
+		Description: "Returns one of your scheduled backups: the same .zip GET /api/backup gives, " +
+			"as it was on that day. Restore it with POST /api/backup.",
+		Tags:   []string{portabilityTag},
+		Errors: []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusUnprocessableEntity},
+		Responses: map[string]*huma.Response{
+			"200": {
+				Description: "The backup.",
+				Content:     map[string]*huma.MediaType{"application/zip": {}},
+			},
+		},
+	}, func(ctx context.Context, input *scheduledBackupInput) (*huma.StreamResponse, error) {
+		user, err := currentUser(ctx)
+		if err != nil {
+			return nil, err
+		}
+		// Already checked against the date format.
+		day, err := time.Parse(time.DateOnly, input.Date)
+		if err != nil || !scheduled.Enabled() {
+			return nil, huma.Error404NotFound("no backup of that day")
+		}
+		backup, err := backups.Find(scheduled.Dir, user, day)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, huma.Error404NotFound("no backup of that day")
+		}
+		if err != nil {
+			return nil, err
+		}
+		file, err := os.Open(backup.Path)
+		if errors.Is(err, os.ErrNotExist) {
+			// Pruned since it was found.
+			return nil, huma.Error404NotFound("no backup of that day")
+		}
+		if err != nil {
+			return nil, err
+		}
+
+		return &huma.StreamResponse{Body: func(ctx huma.Context) {
+			defer file.Close()
+			r, w := humachi.Unwrap(ctx)
+			name := filepath.Base(backup.Path)
+			w.Header().Set("Content-Type", "application/zip")
+			w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
+			// Lengths and ranges, so that a browser shows how far it has
+			// got and can resume.
+			http.ServeContent(w, r, name, backup.TakenAt, file)
+		}}, nil
+	})
+}
