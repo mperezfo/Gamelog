@@ -25,7 +25,7 @@ export function ProfileForm({ user }: { user: User }) {
     <form onSubmit={submit} className="flex flex-col gap-4 sm:max-w-[320px]">
       <AvatarField value={avatarUrl} onChange={setAvatarUrl} />
       <Field
-        label="Name"
+        label="Display name"
         value={name}
         onChange={(event) => setName(event.target.value)}
         required

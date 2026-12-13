@@ -169,6 +169,7 @@ function UserRoutes() {
       <Route path="/publishers" element={<LookupPage key="publishers" kind="publishers" title="Publishers" />} />
       <Route path="/platforms" element={<LookupPage key="platforms" kind="platforms" title="Platforms" />} />
       <Route path="/account" element={<Account />} />
+      <Route path="/account/:group" element={<Account />} />
       {/* A mistyped or outdated address lands on the dashboard rather than
           on an empty page. */}
       <Route path="*" element={<Navigate to="/" replace />} />
