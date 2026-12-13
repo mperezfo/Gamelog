@@ -197,11 +197,26 @@ func parseName(name string) (Backup, bool) {
 // Daily days, Weekly ISO weeks and Monthly months that have a backup. A
 // backup kept for any reason is kept.
 func Keep(backups []Backup, retention Retention) map[string]bool {
+	kept := map[string]bool{}
+	for name := range keptFor(backups, retention) {
+		kept[name] = true
+	}
+	return kept
+}
+
+// Reasons are what a backup is kept as: the newest of one of the last days,
+// weeks or months, or several of them at once.
+type Reasons struct {
+	Day, Week, Month bool
+}
+
+// keptFor says why Keep keeps each backup it keeps, by name.
+func keptFor(backups []Backup, retention Retention) map[string]*Reasons {
 	newestFirst := slices.Clone(backups)
 	slices.SortFunc(newestFirst, func(a, b Backup) int { return b.Day.Compare(a.Day) })
 
-	kept := map[string]bool{}
-	keepNewestOf := func(count int, period func(time.Time) string) {
+	kept := map[string]*Reasons{}
+	keepNewestOf := func(count int, period func(time.Time) string, mark func(*Reasons)) {
 		seen := map[string]bool{}
 		for _, backup := range newestFirst {
 			if len(seen) == count {
@@ -212,17 +227,26 @@ func Keep(backups []Backup, retention Retention) map[string]bool {
 				continue
 			}
 			seen[key] = true
-			kept[backup.Name] = true
+			if kept[backup.Name] == nil {
+				kept[backup.Name] = &Reasons{}
+			}
+			mark(kept[backup.Name])
 		}
 	}
-	keepNewestOf(retention.Daily, func(day time.Time) string { return day.Format(time.DateOnly) })
-	keepNewestOf(retention.Weekly, func(day time.Time) string {
-		year, week := day.ISOWeek()
-		return strconv.Itoa(year) + "-W" + strconv.Itoa(week)
-	})
-	keepNewestOf(retention.Monthly, func(day time.Time) string { return day.Format("2006-01") })
+	keepNewestOf(retention.Daily, dayOf, func(r *Reasons) { r.Day = true })
+	keepNewestOf(retention.Weekly, weekOf, func(r *Reasons) { r.Week = true })
+	keepNewestOf(retention.Monthly, monthOf, func(r *Reasons) { r.Month = true })
 	return kept
 }
+
+func dayOf(day time.Time) string { return day.Format(time.DateOnly) }
+
+func weekOf(day time.Time) string {
+	year, week := day.ISOWeek()
+	return strconv.Itoa(year) + "-W" + strconv.Itoa(week)
+}
+
+func monthOf(day time.Time) string { return day.Format("2006-01") }
 
 // accountDir is the directory an account's backups go in: its id, which
 // keeps two accounts apart whatever their names, then its username folded

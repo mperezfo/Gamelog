@@ -59,23 +59,44 @@ const RETENTION = { daily: 7, weekly: 4, monthly: 12 }
  * months. A library that grew over the year. */
 function year(newest: Date): StoredBackup[] {
   const days = Array.from({ length: 400 }, (_, i) => new Date(newest.getFullYear(), newest.getMonth(), newest.getDate() - i))
-  const kept = new Set<string>()
-  const keep = (count: number, period: (day: Date) => string) => {
+  const kept = new Map<string, { day: boolean; week: boolean; month: boolean }>()
+  const keep = (count: number, period: (day: Date) => string, reason: 'day' | 'week' | 'month') => {
     const seen = new Set<string>()
     for (const day of days) {
       if (seen.size === count) return
       const key = period(day)
       if (seen.has(key)) continue
       seen.add(key)
-      kept.add(dayKey(day))
+      const reasons = kept.get(dayKey(day)) ?? { day: false, week: false, month: false }
+      reasons[reason] = true
+      kept.set(dayKey(day), reasons)
     }
   }
-  keep(RETENTION.daily, dayKey)
-  keep(RETENTION.weekly, (day) => {
-    const monday = new Date(day.getFullYear(), day.getMonth(), day.getDate() - ((day.getDay() + 6) % 7))
-    return dayKey(monday)
-  })
-  keep(RETENTION.monthly, (day) => `${day.getFullYear()}-${day.getMonth()}`)
+  const mondayOf = (day: Date) => new Date(day.getFullYear(), day.getMonth(), day.getDate() - ((day.getDay() + 6) % 7))
+  const weekOf = (day: Date) => dayKey(mondayOf(day))
+  const monthOf = (day: Date) => `${day.getFullYear()}-${day.getMonth()}`
+  keep(RETENTION.daily, dayKey, 'day')
+  keep(RETENTION.weekly, weekOf, 'week')
+  keep(RETENTION.monthly, monthOf, 'month')
+
+  // The same as the server's: a week or a month counts once it is over, and
+  // each reason that will last keeps it until its period leaves the ones
+  // kept.
+  const today = new Date()
+  const keptFor = (day: Date): Pick<StoredBackup, 'kept_for' | 'kept_until'> => {
+    const reasons = kept.get(dayKey(day))!
+    const weekOver = reasons.week && weekOf(day) !== weekOf(today)
+    const monthOver = reasons.month && monthOf(day) !== monthOf(today)
+    const until = [
+      reasons.day && new Date(day.getFullYear(), day.getMonth(), day.getDate() + RETENTION.daily - 1),
+      weekOver && new Date(mondayOf(day).getFullYear(), mondayOf(day).getMonth(), mondayOf(day).getDate() + 7 * RETENTION.weekly - 1),
+      monthOver && new Date(day.getFullYear(), day.getMonth() + RETENTION.monthly, 0),
+    ].filter((date): date is Date => date instanceof Date)
+    return {
+      kept_for: monthOver ? 'month' : weekOver ? 'week' : reasons.day ? 'day' : reasons.week ? 'week' : 'month',
+      kept_until: dayKey(new Date(Math.max(...until.map((date) => date.getTime())))),
+    }
+  }
 
   return days
     .filter((day) => kept.has(dayKey(day)))
@@ -86,6 +107,7 @@ function year(newest: Date): StoredBackup[] {
         size: Math.round((126 - age * 0.15 - (i % 3) * 0.4) * 1024 * 1024),
         taken_at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 4, 12).toISOString(),
         games: 428 - Math.round(age * 0.6),
+        ...keptFor(day),
       }
     })
 }
