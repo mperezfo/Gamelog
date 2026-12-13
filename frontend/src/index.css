@@ -311,6 +311,19 @@
   initial-value: 0px;
 }
 
+/*
+ * The colour of a scrollbar's thumb (see the scrollbar rules in the base
+ * layer). Registered so that it fades: neither Chromium nor Safari animate
+ * anything on a ::-webkit-scrollbar-thumb itself, so the thumb only reads
+ * this, and the element it belongs to animates it. Inherited, so that the
+ * thumb, a pseudo-element, sees its element's value.
+ */
+@property --gl-thumb {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
 @keyframes gl-appear {
   from {
     opacity: 0;
@@ -601,26 +614,46 @@
    * content area (see AppShell, GamesPage), which should always carry a
    * visible scrollbar so the page never reads as unscrollable.
    *
-   * `scrollbar-color` covers Firefox and `::-webkit-scrollbar-thumb` covers
-   * Chromium and Safari: the two don't share a mechanism, so both are
-   * written. The standard properties are kept to Firefox alone: since
-   * Chromium 121, an element with either of them set draws the browser's
-   * own scrollbar, little arrow buttons at both ends included, and ignores
-   * every ::-webkit-scrollbar rule below. */
-  @supports not selector(::-webkit-scrollbar) {
-    * {
-      scrollbar-width: thin;
-      scrollbar-color: transparent transparent;
-      transition: scrollbar-color 200ms ease;
-    }
+   * Both the hover and that exception are for a mouse. A touch screen shows
+   * a thumb only while it is being scrolled, the way phones draw their
+   * own: a tap leaves `:hover` stuck on whatever it touched, which kept a
+   * thumb showing until the next tap, and a thumb standing still on a phone
+   * is clutter rather than a hint.
+   *
+   * The colour is one property, --gl-thumb, which is what fades (see its
+   * @property). `scrollbar-color` draws it in Firefox and
+   * `::-webkit-scrollbar-thumb` in Chromium and Safari: the two don't share
+   * a mechanism, so both are written. The standard properties are kept to
+   * Firefox alone: since Chromium 121, an element with either of them set
+   * draws the browser's own scrollbar, little arrow buttons at both ends
+   * included, and ignores every ::-webkit-scrollbar rule below.
+   *
+   * The fade is a transition on every element, in this layer: a scroll
+   * container with a transition utility of its own replaces it, and its
+   * thumb then shows and hides without one. */
+  * {
+    --gl-thumb: transparent;
+    transition: --gl-thumb 200ms ease;
+  }
 
-    *:hover,
-    .gl-scrolling {
-      scrollbar-color: var(--gl-line-strong) transparent;
+  .gl-scrolling {
+    --gl-thumb: var(--gl-line-strong);
+  }
+
+  @media (hover: hover) {
+    *:hover {
+      --gl-thumb: var(--gl-line-strong);
     }
 
     .scrollbar-persistent {
-      scrollbar-color: var(--gl-line-strong) transparent !important;
+      --gl-thumb: var(--gl-line-strong) !important;
+    }
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--gl-thumb) transparent;
     }
   }
 
@@ -634,20 +667,10 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background-color: transparent;
+    background-color: var(--gl-thumb);
     border: 2.5px solid transparent;
     border-radius: 9999px;
     background-clip: padding-box;
-    transition: background-color 200ms ease;
-  }
-
-  *:hover::-webkit-scrollbar-thumb,
-  .gl-scrolling::-webkit-scrollbar-thumb {
-    background-color: var(--gl-line-strong);
-  }
-
-  .scrollbar-persistent::-webkit-scrollbar-thumb {
-    background-color: var(--gl-line-strong) !important;
   }
 
   ::-webkit-scrollbar-corner {
