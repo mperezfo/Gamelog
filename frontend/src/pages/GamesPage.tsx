@@ -10,6 +10,8 @@ import { Field } from '../components/Field'
 import { FilterBar, type FilterField, type FilterOption } from '../components/FilterBar'
 import { GameMenuTrigger } from '../components/GameContextMenu'
 import { GameCoverCard } from '../components/GameCoverCard'
+import { CoverSizeButton } from '../components/CoverSizeButton'
+import { GridSortControl } from '../components/GridSortControl'
 import { GamesStats } from '../components/GamesStats'
 import { GenreTag } from '../components/GenreTag'
 import { IgdbLink } from '../components/IgdbLink'
@@ -25,12 +27,14 @@ import { useGameModal } from '../hooks/useGameModal'
 import { useShortcut } from '../hooks/useShortcut'
 import { usePreference } from '../hooks/useSession'
 import { useGames } from '../hooks/useGames'
+import { COVER_MIN_WIDTH, useGridCoverSize } from '../hooks/useGridCoverSize'
 import { useOffline } from '../hooks/useOffline'
 import { useLookups } from '../hooks/useLookups'
 import { useBackScroll } from '../hooks/useBackScroll'
 import { useReloadScroll } from '../hooks/useReloadScroll'
 import { useScrollToTop } from '../hooks/useScrollToTop'
 import { STATUS_LABELS, type Game } from '../types/game'
+import type { DateFormat } from '../types/auth'
 import type { Lookup } from '../types/lookup'
 import { dateRange, dateRangeSpan, formatDate, formatScore, yearOf } from '../lib/format'
 import { preloadImage } from '../lib/cover'
@@ -43,6 +47,27 @@ import { useFilterParams } from '../hooks/useFilterParams'
 import { Emoji } from '../components/Emoji'
 
 const DEFAULT_SORT_FIELD = 'title'
+
+/** The line under a cover in the grid: what the grid is sorted by, so that
+ * the order explains itself, or else the platform. The score is on the card
+ * already, and the title is its name. */
+function gridCaption(game: Game, sortField: string, dateFormat: DateFormat): string | undefined {
+  const names = (items: { name: string }[] | null | undefined) => (items ?? []).map((item) => item.name).join(', ')
+  switch (sortField) {
+    case 'release_date':
+      return game.release_date ? formatDate(game.release_date, dateFormat) : undefined
+    case 'logged_date':
+      return game.logged_date ? formatDate(game.logged_date, dateFormat) : undefined
+    case 'developers':
+      return names(game.developers) || undefined
+    case 'publishers':
+      return names(game.publishers) || undefined
+    case 'genres':
+      return names(game.genres) || undefined
+    default:
+      return game.platform?.name
+  }
+}
 
 /** A row's game menu in the table (see DataTable's `rowMenu`). A row is
  * wider than a phone's screen, and its tap highlight already marks it while
@@ -359,23 +384,25 @@ export function GamesPage() {
         cell: (info) => STATUS_LABELS[info.getValue() as Game['status']],
       },
       {
-        accessorKey: 'score',
+        id: 'score',
         header: 'Score',
         size: 80,
-        cell: (info) => formatScore(info.getValue() as number | null),
+        accessorFn: (game) => game.score ?? undefined,
+        sortDescFirst: true,
+        cell: (info) => formatScore(info.row.original.score),
       },
       {
         id: 'platform',
         header: 'Platform',
         size: 130,
-        accessorFn: (game) => game.platform?.name ?? '',
+        accessorFn: (game) => game.platform?.name || undefined,
         cell: (info) => <PlatformBadge platform={info.row.original.platform} />,
       },
       {
         id: 'genres',
         header: 'Genres',
         size: 220,
-        accessorFn: (game) => (game.genres ?? []).map((g) => g.name).join(', '),
+        accessorFn: (game) => (game.genres ?? []).map((g) => g.name).join(', ') || undefined,
         cell: (info) => {
           const genres = info.row.original.genres ?? []
           if (genres.length === 0) return null
@@ -392,7 +419,7 @@ export function GamesPage() {
         id: 'developers',
         header: 'Developers',
         size: 200,
-        accessorFn: (game) => (game.developers ?? []).map((d) => d.name).join(', '),
+        accessorFn: (game) => (game.developers ?? []).map((d) => d.name).join(', ') || undefined,
         cell: (info) => {
           const developers = info.row.original.developers ?? []
           if (developers.length === 0) return null
@@ -411,7 +438,7 @@ export function GamesPage() {
         id: 'publishers',
         header: 'Publisher',
         size: 200,
-        accessorFn: (game) => (game.publishers ?? []).map((p) => p.name).join(', '),
+        accessorFn: (game) => (game.publishers ?? []).map((p) => p.name).join(', ') || undefined,
         cell: (info) => {
           const publishers = info.row.original.publishers ?? []
           if (publishers.length === 0) return null
@@ -427,16 +454,18 @@ export function GamesPage() {
         },
       },
       {
-        accessorKey: 'release_date',
+        id: 'release_date',
         header: 'Release date',
         size: 130,
-        cell: (info) => formatDate(info.getValue() as string | null, dateFormat),
+        accessorFn: (game) => game.release_date || undefined,
+        cell: (info) => formatDate(info.row.original.release_date, dateFormat),
       },
       {
-        accessorKey: 'logged_date',
+        id: 'logged_date',
         header: 'Logged date',
         size: 130,
-        cell: (info) => formatDate(info.getValue() as string | null, dateFormat),
+        accessorFn: (game) => game.logged_date || undefined,
+        cell: (info) => formatDate(info.row.original.logged_date, dateFormat),
       },
     ],
     [dateFormat],
@@ -448,12 +477,19 @@ export function GamesPage() {
   const table = useReactTable({
     data: rows,
     columns,
+    // A game with nothing in the field sorted by comes after all those with
+    // something, whichever way: an order by release date starts with the
+    // dates, not with the games that have none. Each field's first
+    // direction is set too, rather than guessed from the first row's value,
+    // which an empty one would get wrong. Only the score starts highest.
+    defaultColumn: { sortUndefined: 'last', sortDescFirst: false },
     state: { sorting },
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
   })
   const sortedRows = table.getRowModel().rows.map((row) => row.original)
+  const [coverSize, setCoverSize] = useGridCoverSize()
 
   // The list scrolls in a region of its own, under the filters.
   const listRef = useRef<HTMLDivElement>(null)
@@ -505,38 +541,42 @@ export function GamesPage() {
 
         <FilterBar fields={filterFields} values={filters} onChange={(key, value) => setFilter(key as keyof typeof filters, value)} />
 
-        <div className="relative order-5 ml-auto flex items-center gap-0.5 rounded-control bg-sunken p-0.5 sm:order-none">
-          <SlidingThumb selected={view} />
-          <button
-            type="button"
-            onClick={() => setFilter('view', 'table')}
-            aria-label="Table view"
-            data-tooltip="Table"
-            aria-pressed={view === 'table'}
-            data-selected={view === 'table'}
-            data-no-tap
-            className={[
-              'relative flex size-7 items-center justify-center rounded-[3px] transition-colors duration-75',
-              view === 'table' ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
-            ].join(' ')}
-          >
-            <TableIcon className="size-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilter('view', 'grid')}
-            aria-label="Grid view"
-            data-tooltip="Grid"
-            aria-pressed={view === 'grid'}
-            data-selected={view === 'grid'}
-            data-no-tap
-            className={[
-              'relative flex size-7 items-center justify-center rounded-[3px] transition-colors duration-75',
-              view === 'grid' ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
-            ].join(' ')}
-          >
-            <GridIcon className="size-4" />
-          </button>
+        <div className="order-5 ml-auto flex items-center gap-2 sm:order-none">
+          <GridSortControl table={table} defaultField={DEFAULT_SORT_FIELD} hideAtRest={view === 'table'} />
+          {view === 'grid' && <CoverSizeButton size={coverSize} onChange={setCoverSize} />}
+          <div className="relative flex items-center gap-0.5 rounded-control bg-sunken p-0.5">
+            <SlidingThumb selected={view} />
+            <button
+              type="button"
+              onClick={() => setFilter('view', 'table')}
+              aria-label="Table view"
+              data-tooltip="Table"
+              aria-pressed={view === 'table'}
+              data-selected={view === 'table'}
+              data-no-tap
+              className={[
+                'relative flex size-7 items-center justify-center rounded-[3px] transition-colors duration-75',
+                view === 'table' ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
+              ].join(' ')}
+            >
+              <TableIcon className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilter('view', 'grid')}
+              aria-label="Grid view"
+              data-tooltip="Grid"
+              aria-pressed={view === 'grid'}
+              data-selected={view === 'grid'}
+              data-no-tap
+              className={[
+                'relative flex size-7 items-center justify-center rounded-[3px] transition-colors duration-75',
+                view === 'grid' ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
+              ].join(' ')}
+            >
+              <GridIcon className="size-4" />
+            </button>
+          </div>
         </div>
 
         <Button
@@ -570,13 +610,16 @@ export function GamesPage() {
             {sortedRows.length === 0 ? (
               <p className="px-1 py-6 text-[13px] text-ink-faint">No games match these filters.</p>
             ) : (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-4 gap-y-6">
+              <div
+                className="grid gap-x-4 gap-y-6"
+                style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${COVER_MIN_WIDTH[coverSize]}px, 1fr))` }}
+              >
                 {sortedRows.map((game) => (
                   <GameCoverCard
                     key={game.id}
                     game={game}
                     onClick={() => modal.openGame(game)}
-                    caption={game.platform?.name}
+                    caption={gridCaption(game, sortField, dateFormat)}
                     className="w-full"
                   />
                 ))}

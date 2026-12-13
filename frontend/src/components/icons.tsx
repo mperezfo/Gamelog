@@ -305,6 +305,41 @@ export function GridIcon(props: IconProps) {
   )
 }
 
+/** Two arrows, one down and one up: the order of a list. */
+export function SortIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5" />
+    </Icon>
+  )
+}
+
+/** Nine small squares: the grid with its smallest covers. */
+export function GridSmallIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3" y="3" width="4.5" height="4.5" rx="0.75" />
+      <rect x="9.75" y="3" width="4.5" height="4.5" rx="0.75" />
+      <rect x="16.5" y="3" width="4.5" height="4.5" rx="0.75" />
+      <rect x="3" y="9.75" width="4.5" height="4.5" rx="0.75" />
+      <rect x="9.75" y="9.75" width="4.5" height="4.5" rx="0.75" />
+      <rect x="16.5" y="9.75" width="4.5" height="4.5" rx="0.75" />
+      <rect x="3" y="16.5" width="4.5" height="4.5" rx="0.75" />
+      <rect x="9.75" y="16.5" width="4.5" height="4.5" rx="0.75" />
+      <rect x="16.5" y="16.5" width="4.5" height="4.5" rx="0.75" />
+    </Icon>
+  )
+}
+
+/** One large square: the grid with its largest covers. */
+export function GridLargeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3" y="3" width="18" height="18" rx="1.5" />
+    </Icon>
+  )
+}
+
 export function PencilIcon(props: IconProps) {
   return (
     <Icon {...props}>
