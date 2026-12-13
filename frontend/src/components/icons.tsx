@@ -11,13 +11,27 @@ interface IconProps {
   className?: string
 }
 
+/** The stroke of the small sizes, in the 24-unit grid the icons are drawn
+ * on. The usual 1.75 shrinks with the icon, and at 14 pixels and under it
+ * is a hairline beside the text it sits with: these keep it at about 1.3
+ * pixels, a little over what it is at 16. */
+const SMALL_STROKES: [RegExp, number][] = [
+  [/(?:^|\s)size-2\.5(?=\s|$)/, 3],
+  [/(?:^|\s)size-3(?=\s|$)/, 2.5],
+  [/(?:^|\s)size-3\.5(?=\s|$)/, 2.25],
+]
+
+function strokeFor(className: string) {
+  return SMALL_STROKES.find(([size]) => size.test(className))?.[1] ?? 1.75
+}
+
 function Icon({ children, className = 'size-4' }: IconProps & { children: ReactNode }) {
   return (
     <svg
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth={strokeFor(className)}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
