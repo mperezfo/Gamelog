@@ -36,6 +36,16 @@ function retentionWords({ daily, weekly, monthly }: ScheduledBackups['retention'
  * one (the same as an admin's lock ends in). */
 const takenAt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
 
+/** The kinds of backup kept, in the order the list shows them: the same
+ * as the sentence above it. */
+const KINDS = ['day', 'week', 'month'] as const
+
+/** "Last 7 days": the heading of the backups kept as one kind. */
+function kindHeading(kind: (typeof KINDS)[number], retention: ScheduledBackups['retention']): string {
+  const count = { day: retention.daily, week: retention.weekly, month: retention.monthly }[kind]
+  return count === 1 ? `Last ${kind}` : `Last ${count} ${kind}s`
+}
+
 /** "Today" or "Yesterday", for the two newest days, beside their date. */
 function recentDay(date: string): string | null {
   const today = new Date()
@@ -88,7 +98,10 @@ export function ScheduledBackupsSection() {
     )
   }
 
-  const shown = showAll ? backups : backups.slice(0, SHOWN_AT_FIRST)
+  // Grouped as the sentence groups them, newest first in each group.
+  const ordered = KINDS.flatMap((kind) => backups.filter((backup) => backup.kept_for === kind))
+  const shown = showAll ? ordered : ordered.slice(0, SHOWN_AT_FIRST)
+  const grouped = new Set(backups.map((backup) => backup.kept_for)).size > 1
   const newest = backups[0]
 
   return (
@@ -120,12 +133,18 @@ export function ScheduledBackupsSection() {
 
         {backups.length > 0 && (
           <ul className="-mx-2 flex flex-col">
-            {shown.map((backup) => {
+            {shown.map((backup, i) => {
               const date = formatDate(backup.date, dateFormat)
               const recent = recentDay(backup.date)
               const games = backup.games === null ? null : `${backup.games} ${backup.games === 1 ? 'game' : 'games'}`
+              const heading = grouped && backup.kept_for !== shown[i - 1]?.kept_for
               return (
                 <li key={backup.date}>
+                  {heading && (
+                    <p className={`px-2 pb-1 text-[11px] font-medium tracking-wide text-ink-faint uppercase ${i > 0 ? 'pt-4' : ''}`}>
+                      {kindHeading(backup.kept_for, retention)}
+                    </p>
+                  )}
                   <a
                     href={offline ? undefined : scheduledBackupUrl(backup.date)}
                     download
@@ -135,7 +154,7 @@ export function ScheduledBackupsSection() {
                   >
                     <span className="flex min-w-0 flex-1 items-baseline gap-2">
                       <span
-                        data-tooltip={`Taken at ${takenAt.format(new Date(backup.taken_at))}`}
+                        data-tooltip={`Taken at ${takenAt.format(new Date(backup.taken_at))}. Kept until about ${formatDate(backup.kept_until, dateFormat)}.`}
                         className="truncate tabular-nums"
                       >
                         {date}

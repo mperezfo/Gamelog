@@ -39,6 +39,12 @@ export interface StoredBackup {
   taken_at: string
   /** How many games it holds, or null when the server cannot read it. */
   games: number | null
+  /** What it is kept as: one of the last days, or the newest of one of the
+   * last weeks or months (once that week or month is over). */
+  kept_for: 'day' | 'week' | 'month'
+  /** "YYYY-MM-DD": the last day it is expected to be kept, if a backup is
+   * taken every day from now on. */
+  kept_until: string
 }
 
 /** The backups the server takes on its own, and the account's. */
