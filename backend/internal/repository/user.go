@@ -204,8 +204,8 @@ func (r *UserRepository) RestoreAccount(ctx context.Context, id uint64, name str
 
 // UpdateProfile replaces the name and avatar an account shows in the
 // application, never the username, which is a separate, admin-only change
-// (there is none exposed: it is what signs the account in, so changing it
-// belongs with the rest of account management, not self-service).
+// (see Rename): it is what signs the account in, so changing it belongs with
+// the rest of account management, not self-service.
 func (r *UserRepository) UpdateProfile(ctx context.Context, id uint64, name string, avatarURL *string) (*models.User, error) {
 	result := r.db.WithContext(ctx).
 		Model(&models.User{ID: id}).
@@ -216,6 +216,21 @@ func (r *UserRepository) UpdateProfile(ctx context.Context, id uint64, name stri
 	if result.RowsAffected == 0 {
 		return nil, ErrNotFound
 	}
+	return r.Get(ctx, id)
+}
+
+// Rename changes the username an account signs in with, which only the
+// admin does. ErrDuplicate when another account has it already, compared
+// the way the unique index compares them (ignoring case and accents).
+func (r *UserRepository) Rename(ctx context.Context, id uint64, username string) (*models.User, error) {
+	err := r.db.WithContext(ctx).
+		Model(&models.User{ID: id}).
+		Update("username", NormaliseUsername(username)).Error
+	if err != nil {
+		return nil, translate(err)
+	}
+	// Not RowsAffected: MariaDB counts a row set to what it held as
+	// unaffected. The read says whether the account exists.
 	return r.Get(ctx, id)
 }
 

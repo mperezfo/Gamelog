@@ -139,3 +139,30 @@ func TestLoginLimiterUnlocksAUsername(t *testing.T) {
 		t.Errorf("locked until %v once the lock is over, want not locked", until)
 	}
 }
+
+func TestLoginLimiterRenameCarriesTheCountOver(t *testing.T) {
+	c := newClock()
+	limiter := NewLoginLimiter(c.Now)
+
+	for range freeFailures {
+		limiter.Failed("martin", "192.0.2.1")
+	}
+	limiter.Failed("marta", "192.0.2.9")
+	limiter.Rename("Martin", "Marta")
+
+	if wait := limiter.Wait("marta", "192.0.2.1"); wait != firstLock {
+		t.Errorf("after the rename the new name waits %v, want the old name's lock of %v", wait, firstLock)
+	}
+	if wait := limiter.Wait("martin", "192.0.2.1"); wait != 0 {
+		t.Errorf("after the rename the old name waits %v, want nothing", wait)
+	}
+	if len(limiter.failures) != 1 {
+		t.Errorf("%d counts kept, want only the one carried over", len(limiter.failures))
+	}
+
+	// A change of case or accents is the same name.
+	limiter.Rename("marta", "Márta")
+	if wait := limiter.Wait("marta", "192.0.2.1"); wait != firstLock {
+		t.Errorf("after a change of accent the name waits %v, want %v", wait, firstLock)
+	}
+}

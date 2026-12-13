@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mperezfo/gamelog/internal/auth"
+	"github.com/mperezfo/gamelog/internal/backups"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/repository"
 )
@@ -28,6 +30,13 @@ type userIDInput struct {
 	ID uint64 `path:"id" doc:"Id of the account." example:"2"`
 }
 
+type renameUserInput struct {
+	ID   uint64 `path:"id" doc:"Id of the account." example:"2"`
+	Body struct {
+		Username string `json:"username" minLength:"1" maxLength:"64" pattern:"\\S" patternDescription:"more than blank space" doc:"The new account name. Unique, and compared ignoring case and accents." example:"martin"`
+	}
+}
+
 type resetPasswordInput struct {
 	ID   uint64 `path:"id" doc:"Id of the account." example:"2"`
 	Body passwordBody
@@ -44,11 +53,13 @@ type userListOutput struct {
 	Body []account
 }
 
-// registerUsers registers the account management the admin does.
+// registerUsers registers the account management the admin does. backupDir
+// is where scheduled backups are kept, a directory per account named after
+// its username, which a rename moves.
 //
 // Every operation here is admin-only. There is no self-registration anywhere in
 // the API: accounts exist because the admin created them.
-func registerUsers(api huma.API, service *auth.Service) {
+func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 	users := service.Users()
 
 	// forget clears the failed logins of an account, from every address.
@@ -150,6 +161,63 @@ func registerUsers(api huma.API, service *auth.Service) {
 
 		slog.Info("account deleted", "id", input.ID)
 		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "rename-user",
+		Method:      http.MethodPut,
+		Path:        "/api/users/{id}/username",
+		Summary:     "Rename an account",
+		Description: "Changes the account name an account signs in with. Its sessions stay open, its " +
+			"scheduled backups move to the directory the new name gives, and the failed logins " +
+			"counted against the old name, a lock included, carry over to the new one.\n\n" +
+			"The name it is shown with throughout the application is its own to change, and " +
+			"the admin account keeps its name.",
+		Tags:     []string{usersTag},
+		Metadata: auth.Require(auth.AccessAdmin),
+		Errors: []int{
+			http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict,
+			http.StatusUnprocessableEntity,
+		},
+	}, func(ctx context.Context, input *renameUserInput) (*userOutput, error) {
+		old, err := users.Get(ctx, input.ID)
+		if err != nil {
+			return nil, apiError(err, "no account with that id")
+		}
+		if old.IsAdmin {
+			// Setup and the documentation both name it.
+			return nil, huma.Error409Conflict("the admin account keeps its name")
+		}
+		username := repository.NormaliseUsername(input.Body.Username)
+		if username == old.Username {
+			return &userOutput{Body: old}, nil
+		}
+
+		renamed := *old
+		renamed.Username = username
+		moved, err := backups.RenameAccount(backupDir, old, &renamed)
+		if err != nil {
+			return nil, fmt.Errorf("moving the scheduled backups: %w", err)
+		}
+		updated, err := users.Rename(ctx, old.ID, username)
+		if err != nil {
+			if moved {
+				if _, back := backups.RenameAccount(backupDir, &renamed, old); back != nil {
+					slog.Error("the scheduled backups of an account were left under its new name",
+						"id", old.ID, "error", back)
+				}
+			}
+			if errors.Is(err, repository.ErrDuplicate) {
+				return nil, huma.Error409Conflict("that account name is taken")
+			}
+			return nil, apiError(err, "no account with that id")
+		}
+		if limiter := service.Limiter(); limiter != nil {
+			limiter.Rename(old.Username, updated.Username)
+		}
+
+		slog.Info("account renamed", "id", old.ID, "from", old.Username, "to", updated.Username)
+		return &userOutput{Body: updated}, nil
 	})
 
 	huma.Register(api, huma.Operation{

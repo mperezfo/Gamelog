@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { createUser, deleteUser, listUsers, resetUserPassword, unlockUser } from '../api/users'
+import { createUser, deleteUser, listUsers, renameUser, resetUserPassword, unlockUser } from '../api/users'
 
 const usersKey = ['users'] as const
 
@@ -32,6 +32,15 @@ export function useDeleteUser() {
 
   return useMutation({
     mutationFn: deleteUser,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: usersKey }),
+  })
+}
+
+export function useRenameUser() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, username }: { id: number; username: string }) => renameUser(id, username),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: usersKey }),
   })
 }
