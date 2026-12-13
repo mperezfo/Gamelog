@@ -15,6 +15,11 @@ export function deleteUser(id: number): Promise<void> {
   return apiFetch<void>(`/users/${id}`, { method: 'DELETE' })
 }
 
+/** Changes the name an account signs in with. Its sessions stay open. */
+export function renameUser(id: number, username: string): Promise<User> {
+  return apiSend<User>(`/users/${id}/username`, 'PUT', { username })
+}
+
 export function resetUserPassword(id: number, password: string): Promise<void> {
   return apiSend<void>(`/users/${id}/password`, 'PUT', { password })
 }

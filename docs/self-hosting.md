@@ -234,7 +234,7 @@ There are no roles. There is one account named `admin` that creates and removes 
 
 **Sessions** are a random token in an `HttpOnly` cookie, stored hashed. They last a year by default (`GAMELOG_SESSION_LIFETIME`) and renew themselves while they are used, so in practice nobody is ever signed out. They are rows rather than self-contained tokens precisely so that they can be revoked: deleting an account ends its sessions immediately, and changing a password ends every session but the one that changed it.
 
-**Failed logins** are held back. After five failed attempts for the same username from the same address, the next ones are refused for 30 seconds, and the wait doubles with every further failure, up to 15 minutes. A successful login clears the count. Counts are kept in memory and forgotten half an hour after the last failure, or when the container restarts. The username is compared the way accounts are told apart, ignoring case and accents.
+**Failed logins** are held back. After five failed attempts for the same username from the same address, the next ones are refused for 30 seconds, and the wait doubles with every further failure, up to 15 minutes. A successful login clears the count. Counts are kept in memory and forgotten half an hour after the last failure, or when the container restarts. The username is compared the way accounts are told apart, ignoring case and accents. Renaming an account carries its counts over to the new name.
 
 The admin's **Accounts** page shows an account that is locked, and until when, with an **Unlock** button that lifts the lock from every address; setting the account a new password there lifts it too. An admin locked out with no session open anywhere can wait the lock out, sign in from another address, or restart the container.
 
@@ -276,7 +276,7 @@ environment:
   GAMELOG_BACKUP_MONTHLY: 12
 ```
 
-A backup is taken when the server starts and checked for every hour after, at most one per account and day, named by its date: `/data/backups/7-martin/gamelog-backup-2026-10-24.zip`. Each account's directory is its id followed by its username in plain lowercase letters and digits (`Martín` becomes `martin`), or just its id when nothing of the username is left. A backup that fails is logged and tried again an hour later; it never stops the server. Nothing is backed up for the admin, who owns no library.
+A backup is taken when the server starts and checked for every hour after, at most one per account and day, named by its date: `/data/backups/7-martin/gamelog-backup-2026-10-24.zip`. Each account's directory is its id followed by its username in plain lowercase letters and digits (`Martín` becomes `martin`), or just its id when nothing of the username is left. When the admin renames an account, its directory is renamed with it. A backup that fails is logged and tried again an hour later; it never stops the server. Nothing is backed up for the admin, who owns no library.
 
 After each backup the old ones are pruned, with no state kept but the files themselves: a file stays if it is the newest backup of one of the last 7 days that have a backup (with `GAMELOG_BACKUP_DAILY=7`), of one of the last 4 weeks, or of one of the last 12 months. Every other backup is deleted. A server that was down for a while still keeps as many as asked for, and files that are not named like a backup are never touched.
 
