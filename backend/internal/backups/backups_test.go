@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -179,4 +180,57 @@ func TestOverdue(t *testing.T) {
 			t.Errorf("%s: Overdue() = %v, want %v", tc.name, got, tc.want)
 		}
 	}
+}
+
+func TestKeptForGroupsEachBackupAndSaysUntilWhen(t *testing.T) {
+	// A year of daily backups up to Sunday 13 December 2026, pruned the way
+	// the scheduler prunes them.
+	all := daily("2025-12-01", "2026-12-13")
+	retention := Retention{Daily: 7, Weekly: 4, Monthly: 12}
+	kept := Keep(all, retention)
+	var stored []Stored
+	for _, backup := range all {
+		if kept[backup.Name] {
+			stored = append(stored, Stored{Day: backup.Day, Path: "/backups/" + backup.Name})
+		}
+	}
+	// One the retention no longer keeps, and the next run will prune.
+	stored = append(stored, Stored{Day: day("2025-12-01"), Path: "/backups/gamelog-backup-2025-12-01.zip"})
+
+	now := time.Date(2026, 12, 13, 18, 0, 0, 0, time.Local)
+	got := map[string]string{}
+	for path, why := range KeptFor(stored, retention, now) {
+		date := strings.TrimSuffix(strings.TrimPrefix(path, "/backups/gamelog-backup-"), ".zip")
+		got[date] = why.For + " until " + why.Until.Format(time.DateOnly)
+	}
+
+	for date, want := range map[string]string{
+		// Today is the newest of its week and month too, but only until
+		// tomorrow's backup: one of the last days.
+		"2026-12-13": "day until 2026-12-19",
+		"2026-12-07": "day until 2026-12-13",
+		// Sunday 6 December ends the week before: one of the last days, but
+		// the week keeps it longer.
+		"2026-12-06": "week until 2026-12-27",
+		"2026-11-29": "week until 2026-12-20",
+		"2026-11-22": "week until 2026-12-13",
+		// The newest of November, which is over.
+		"2026-11-30": "month until 2027-10-31",
+		"2026-10-31": "month until 2027-09-30",
+		"2026-01-31": "month until 2026-12-31",
+		"2025-12-01": "day until 2026-12-13",
+	} {
+		if got[date] != want {
+			t.Errorf("%s: kept for %q, want %q", date, got[date], want)
+		}
+	}
+	if len(got) != 22 {
+		t.Errorf("%d backups described, want all 22", len(got))
+	}
+}
+
+// day parses a date for a test.
+func day(date string) time.Time {
+	parsed, _ := time.Parse(time.DateOnly, date)
+	return parsed
 }

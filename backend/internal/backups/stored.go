@@ -127,6 +127,84 @@ func countGames(path string) *int {
 	return &count
 }
 
+// Kept is why a backup is kept, and until about when.
+type Kept struct {
+	// For is the kind of backup it is kept as: "day", "week" or "month".
+	// The longest of a week or a month that is over, or else the shortest
+	// it is kept as: the newest of the week or month still going on is
+	// there only until a newer backup takes its place.
+	For string
+	// Until is the last day it is expected to be kept, if a backup is taken
+	// every day from now on.
+	Until time.Time
+}
+
+// KeptFor says why each backup is kept, and until when, by path.
+func KeptFor(stored []Stored, retention Retention, now time.Time) map[string]Kept {
+	backups := make([]Backup, len(stored))
+	byName := map[string]Stored{}
+	for i, backup := range stored {
+		name := filepath.Base(backup.Path)
+		backups[i] = Backup{Name: name, Day: backup.Day}
+		byName[name] = backup
+	}
+	// The day the server is on, the same way backups are named.
+	today, _ := time.Parse(time.DateOnly, now.Format(time.DateOnly))
+
+	kept := map[string]Kept{}
+	for name, reasons := range keptFor(backups, retention) {
+		day := byName[name].Day
+		weekOver := reasons.Week && weekOf(day) != weekOf(today)
+		monthOver := reasons.Month && monthOf(day) != monthOf(today)
+
+		var why Kept
+		switch {
+		case monthOver:
+			why.For = "month"
+		case weekOver:
+			why.For = "week"
+		case reasons.Day:
+			why.For = "day"
+		case reasons.Week:
+			why.For = "week"
+		default:
+			why.For = "month"
+		}
+
+		// Each reason that will last keeps it until its period leaves the
+		// ones kept: a day's backup is the only one of its day, while the
+		// newest of a week or month going on may still give way.
+		if reasons.Day {
+			why.Until = later(why.Until, day.AddDate(0, 0, retention.Daily-1))
+		}
+		if weekOver {
+			sunday := day.AddDate(0, 0, (7-int(day.Weekday()))%7)
+			why.Until = later(why.Until, sunday.AddDate(0, 0, 7*(retention.Weekly-1)))
+		}
+		if monthOver {
+			first := time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC)
+			why.Until = later(why.Until, first.AddDate(0, retention.Monthly, -1))
+		}
+		kept[byName[name].Path] = why
+	}
+
+	// A backup Keep would not keep (the retention changed since the last
+	// run) goes at the next one.
+	for _, backup := range stored {
+		if _, ok := kept[backup.Path]; !ok {
+			kept[backup.Path] = Kept{For: "day", Until: today}
+		}
+	}
+	return kept
+}
+
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
+}
+
 // RenameAccount moves an account's backups to the directory its new
 // username names, so that a rename keeps them listed and pruned. Nothing
 // moves when the directory name stays the same (a change of case or

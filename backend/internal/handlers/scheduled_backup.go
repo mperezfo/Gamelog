@@ -42,10 +42,12 @@ type retentionBody struct {
 }
 
 type storedBackupBody struct {
-	Date    string    `json:"date" format:"date" doc:"The day it was taken on, which names it." example:"2026-12-13"`
-	Size    int64     `json:"size" doc:"Its size, in bytes."`
-	TakenAt time.Time `json:"taken_at" doc:"When it was written."`
-	Games   *int      `json:"games" nullable:"true" doc:"How many games it holds, or null when the file cannot be read as a backup."`
+	Date      string    `json:"date" format:"date" doc:"The day it was taken on, which names it." example:"2026-12-13"`
+	Size      int64     `json:"size" doc:"Its size, in bytes."`
+	TakenAt   time.Time `json:"taken_at" doc:"When it was written."`
+	Games     *int      `json:"games" nullable:"true" doc:"How many games it holds, or null when the file cannot be read as a backup."`
+	KeptFor   string    `json:"kept_for" enum:"day,week,month" doc:"What it is kept as: one of the last days, or the newest backup of one of the last weeks or months. A week or a month counts once it is over, since until then a newer backup takes its place."`
+	KeptUntil string    `json:"kept_until" format:"date" doc:"The last day it is expected to be kept, if a backup is taken every day from now on." example:"2027-10-31"`
 }
 
 type scheduledBackupsOutput struct {
@@ -104,12 +106,15 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups) {
 		if err != nil {
 			return nil, fmt.Errorf("listing the scheduled backups: %w", err)
 		}
+		kept := backups.KeptFor(stored, scheduled.Retention, scheduled.Now())
 		for _, backup := range stored {
 			out.Body.Backups = append(out.Body.Backups, storedBackupBody{
-				Date:    backup.Day.Format(time.DateOnly),
-				Size:    backup.Size,
-				TakenAt: backup.TakenAt,
-				Games:   backup.Games,
+				Date:      backup.Day.Format(time.DateOnly),
+				Size:      backup.Size,
+				TakenAt:   backup.TakenAt,
+				Games:     backup.Games,
+				KeptFor:   kept[backup.Path].For,
+				KeptUntil: kept[backup.Path].Until.Format(time.DateOnly),
 			})
 		}
 		out.Body.Overdue = backups.Overdue(stored, scheduled.Started, scheduled.Now())
