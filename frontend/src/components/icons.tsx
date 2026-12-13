@@ -328,6 +328,22 @@ export function SortIcon(props: IconProps) {
   )
 }
 
+/** Which way an order runs: an arrow down beside three bars, short to long
+ * (ascending) or long to short (descending). The bars flip over from one to
+ * the other. */
+export function SortDirectionIcon({ desc, ...props }: IconProps & { desc: boolean }) {
+  return (
+    <Icon {...props}>
+      <path d="M7 4v16M3.5 16.5 7 20l3.5-3.5" />
+      <g
+        className={`origin-center transition-transform duration-200 ease-out [transform-box:fill-box] motion-reduce:transition-none ${desc ? '-scale-y-100' : ''}`}
+      >
+        <path d="M12 6h4M12 12h6.5M12 18h9" />
+      </g>
+    </Icon>
+  )
+}
+
 /** Nine small squares: the grid with its smallest covers. */
 export function GridSmallIcon(props: IconProps) {
   return (

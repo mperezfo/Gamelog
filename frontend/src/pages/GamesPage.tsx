@@ -46,7 +46,6 @@ import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming
 import { useFilterParams } from '../hooks/useFilterParams'
 import { Emoji } from '../components/Emoji'
 
-const DEFAULT_SORT_FIELD = 'title'
 
 /** The line under a cover in the grid: what the grid is sorted by, so that
  * the order explains itself, or else the platform. The score is on the card
@@ -195,20 +194,29 @@ export function GamesPage() {
   // Sorting lives in the URL rather than component state, same as every
   // other filter here, the point being that it survives a switch between
   // table and grid view (both read the same sorted `rows` below) instead of
-  // resetting to title order every time, which is what a `useState` scoped
-  // to <DataTable> used to do.
-  const sortField = filters.sort || DEFAULT_SORT_FIELD
-  const sortDesc = filters.sortDir === 'desc'
+  // resetting every time, which is what a `useState` scoped to <DataTable>
+  // used to do. A URL with no `sort` opens in the account's default order,
+  // as one with no `view` opens in its default view; one with a `sort` runs
+  // ascending unless it says otherwise.
+  const defaultSortField = usePreference('games_sort')
+  const defaultSortDesc = usePreference('games_sort_dir') === 'desc'
+  const defaultSort = useMemo(
+    () => ({ id: defaultSortField, desc: defaultSortDesc }),
+    [defaultSortField, defaultSortDesc],
+  )
+  const sortField = filters.sort || defaultSort.id
+  const sortDesc = filters.sort ? filters.sortDir === 'desc' : defaultSort.desc
   const sorting: SortingState = useMemo(() => [{ id: sortField, desc: sortDesc }], [sortField, sortDesc])
   const setSorting = useCallback(
     (updater: SortingState | ((old: SortingState) => SortingState)) => {
       const [next] = typeof updater === 'function' ? updater(sorting) : updater
+      const isDefault = !next || (next.id === defaultSort.id && next.desc === defaultSort.desc)
       setFilters({
-        sort: next && next.id !== DEFAULT_SORT_FIELD ? next.id : '',
-        sortDir: next?.desc ? 'desc' : '',
+        sort: isDefault ? '' : next.id,
+        sortDir: !isDefault && next.desc ? 'desc' : '',
       })
     },
-    [sorting, setFilters],
+    [sorting, defaultSort, setFilters],
   )
 
   const modal = useGameModal()
@@ -542,7 +550,7 @@ export function GamesPage() {
         <FilterBar fields={filterFields} values={filters} onChange={(key, value) => setFilter(key as keyof typeof filters, value)} />
 
         <div className="order-5 ml-auto flex items-center gap-2 sm:order-none">
-          <GridSortControl table={table} defaultField={DEFAULT_SORT_FIELD} hideAtRest={view === 'table'} />
+          <GridSortControl table={table} defaultSort={defaultSort} hideAtRest={view === 'table'} />
           {view === 'grid' && <CoverSizeButton size={coverSize} onChange={setCoverSize} />}
           <div className="relative flex items-center gap-0.5 rounded-control bg-sunken p-0.5">
             <SlidingThumb selected={view} />

@@ -20,6 +20,10 @@ type Preferences struct {
 	// GamesView is which layout the Games page opens in when its URL carries
 	// no `view` of its own.
 	GamesView string `gorm:"column:games_view" json:"games_view" doc:"Which layout the Games page opens in when its URL carries no view of its own."`
+	// GamesSort and GamesSortDir are the order the Games page opens in when
+	// its URL carries no `sort` of its own: a field, and which way.
+	GamesSort    string `gorm:"column:games_sort" json:"games_sort" doc:"Which field the Games page is sorted by when its URL carries no sort of its own."`
+	GamesSortDir string `gorm:"column:games_sort_dir" json:"games_sort_dir" doc:"Which way that default order runs: ascending or descending."`
 	// CalendarView is which dates the dashboard calendar opens on.
 	CalendarView string `gorm:"column:calendar_view" json:"calendar_view" doc:"Which dates the dashboard calendar opens on: release dates or logged dates."`
 	// SearchHidden is the kinds of record the global search leaves out: the
@@ -68,6 +72,20 @@ var preferences = []Preference{
 		Values:  []string{"table", "grid"},
 		Default: "table",
 		field:   func(p *Preferences) *string { return &p.GamesView },
+	},
+	{
+		Key: "games_sort",
+		Values: []string{
+			"title", "status", "score", "platform", "genres", "developers", "publishers", "release_date", "logged_date",
+		},
+		Default: "title",
+		field:   func(p *Preferences) *string { return &p.GamesSort },
+	},
+	{
+		Key:     "games_sort_dir",
+		Values:  []string{"asc", "desc"},
+		Default: "asc",
+		field:   func(p *Preferences) *string { return &p.GamesSortDir },
 	},
 	{
 		Key:     "calendar_view",
