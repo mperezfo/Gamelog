@@ -1,0 +1,127 @@
+package backups
+
+import (
+	"archive/zip"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"github.com/mperezfo/gamelog/internal/models"
+	"github.com/mperezfo/gamelog/internal/service"
+)
+
+// Stored is one backup an account has on disk.
+type Stored struct {
+	// Day is the day it was taken on, as its name gives it.
+	Day time.Time
+	// Size is its size in bytes.
+	Size int64
+	// TakenAt is when it was written.
+	TakenAt time.Time
+	// Path is where it is.
+	Path string
+	// Games is how many games it holds, or nil when it cannot be read.
+	Games *int
+}
+
+// List returns the backups an account has under dir, newest first: the
+// files named like a backup in its directory, a backup still being written
+// left out. An account with no directory yet has none.
+func List(dir string, user *models.User) ([]Stored, error) {
+	accountPath := filepath.Join(dir, accountDir(user))
+	entries, err := os.ReadDir(accountPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return []Stored{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	stored := []Stored{}
+	for _, entry := range entries {
+		backup, ok := parseName(entry.Name())
+		if !ok || !entry.Type().IsRegular() {
+			continue
+		}
+		info, err := entry.Info()
+		if errors.Is(err, os.ErrNotExist) {
+			// Pruned since the directory was read.
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		path := filepath.Join(accountPath, backup.Name)
+		stored = append(stored, Stored{
+			Day:     backup.Day,
+			Size:    info.Size(),
+			TakenAt: info.ModTime(),
+			Path:    path,
+			Games:   countGames(path),
+		})
+	}
+	slices.SortFunc(stored, func(a, b Stored) int { return b.Day.Compare(a.Day) })
+	return stored, nil
+}
+
+// Find returns the account's backup of day, or os.ErrNotExist.
+func Find(dir string, user *models.User, day time.Time) (Stored, error) {
+	path := filepath.Join(dir, accountDir(user), service.BackupFilename(day))
+	info, err := os.Stat(path)
+	if err != nil {
+		return Stored{}, err
+	}
+	if !info.Mode().IsRegular() {
+		return Stored{}, os.ErrNotExist
+	}
+	return Stored{Day: day, Size: info.Size(), TakenAt: info.ModTime(), Path: path}, nil
+}
+
+// Overdue says whether an account's newest backup is older than the
+// schedule allows, from the backups List gives: when there is none, or the
+// newest was taken more than a day and an hourly check ago. A server started
+// less than an hour ago is never overdue, since its first run may still be
+// taking the backup.
+func Overdue(stored []Stored, started, now time.Time) bool {
+	if now.Sub(started) < Every {
+		return false
+	}
+	if len(stored) == 0 {
+		return true
+	}
+	return now.Sub(stored[0].TakenAt) > 24*time.Hour+Every
+}
+
+// maxDocument caps the library document countGames reads out of a backup,
+// far above what any library writes.
+const maxDocument = 64 << 20
+
+// countGames reads how many games a backup holds out of its library
+// document, which is small and stored apart from the images: reading it
+// takes milliseconds, whatever the size of the backup. Nil for a file that
+// is not a backup it can read.
+func countGames(path string) *int {
+	archive, err := zip.OpenReader(path)
+	if err != nil {
+		return nil
+	}
+	defer archive.Close()
+	file, err := archive.Open(service.BackupDocumentName)
+	if err != nil {
+		return nil
+	}
+	defer file.Close()
+
+	var document struct {
+		Games []json.RawMessage `json:"games"`
+	}
+	if err := json.NewDecoder(io.LimitReader(file, maxDocument)).Decode(&document); err != nil {
+		return nil
+	}
+	count := len(document.Games)
+	return &count
+}

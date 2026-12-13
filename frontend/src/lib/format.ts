@@ -115,3 +115,11 @@ export function dateRangeSpan(dates: (string | null | undefined)[], format: Date
   const range = earliestAndLatest(dates)
   return range ? formatDurationSpan(range[0], range[1], format) : null
 }
+
+/** A file size, as "126.4 MB": in KB, MB or GB of 1024, one decimal from
+ * MB up. */
+export function formatSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`
+}

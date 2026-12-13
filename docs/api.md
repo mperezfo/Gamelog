@@ -62,6 +62,8 @@ GET    /api/export                          the library as one JSON document
 POST   /api/import?mode=&dry_run=           loads one back in
 GET    /api/backup                          the whole account as a .zip
 POST   /api/backup                          restores one
+GET    /api/backup/scheduled                whether the server takes backups, and yours it keeps
+GET    /api/backup/scheduled/{date}         downloads one of them
 
 GET    /api/metadata/capabilities           which metadata lookups this deployment offers
 GET    /api/metadata/games?title=           looks a game up on IGDB

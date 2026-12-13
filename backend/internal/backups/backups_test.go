@@ -157,3 +157,26 @@ func TestRunOnceTakesOneBackupADayAndPrunes(t *testing.T) {
 }
 
 func itoa(id uint64) string { return strconv.FormatUint(id, 10) }
+
+func TestOverdue(t *testing.T) {
+	started := time.Date(2026, 12, 10, 14, 30, 0, 0, time.UTC)
+	taken := func(at time.Time) []Stored { return []Stored{{TakenAt: at}} }
+
+	for _, tc := range []struct {
+		name   string
+		stored []Stored
+		now    time.Time
+		want   bool
+	}{
+		{"none, just started", nil, started.Add(10 * time.Minute), false},
+		{"none, after the first hour", nil, started.Add(2 * time.Hour), true},
+		{"taken today", taken(started.Add(10 * time.Hour)), started.Add(20 * time.Hour), false},
+		{"taken a day and an hour ago", taken(started), started.Add(25 * time.Hour), false},
+		{"taken longer ago", taken(started), started.Add(26 * time.Hour), true},
+		{"days old, but just restarted", taken(started.AddDate(0, 0, -5)), started.Add(5 * time.Minute), false},
+	} {
+		if got := Overdue(tc.stored, started, tc.now); got != tc.want {
+			t.Errorf("%s: Overdue() = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

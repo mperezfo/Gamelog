@@ -1,4 +1,4 @@
-import type { ImportReport } from '../types/backup'
+import type { ImportReport, ScheduledBackups } from '../types/backup'
 import { apiBlob, apiFetch, TRANSFER_TIMEOUT_MS, type DownloadProgress } from './client'
 
 /** Downloads a full account backup (library, catalogues, profile, password
@@ -16,4 +16,15 @@ export function importBackup(file: File): Promise<ImportReport> {
   // No Content-Type here: the browser sets the multipart boundary itself
   // when the body is a FormData.
   return apiFetch<ImportReport>('/backup', { method: 'POST', body: form }, TRANSFER_TIMEOUT_MS)
+}
+
+/** Whether the server takes backups on its own, and the account's it keeps. */
+export function listScheduledBackups(): Promise<ScheduledBackups> {
+  return apiFetch<ScheduledBackups>('/backup/scheduled')
+}
+
+/** Where the scheduled backup of a day downloads from: a plain link, so
+ * that the browser shows its own progress for a file this large. */
+export function scheduledBackupUrl(date: string): string {
+  return `/api/backup/scheduled/${date}`
 }
