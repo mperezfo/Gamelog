@@ -3,8 +3,8 @@ import { useEffect, useRef } from 'react'
 import { isTypingTarget } from '../lib/keyboard'
 
 /**
- * A single-letter keyboard shortcut, pressed anywhere on the page: `F` to
- * search, `N` to create something.
+ * A single-key keyboard shortcut, pressed anywhere on the page: `F` to
+ * search, `N` to create something, `/` to search the list on the page.
  *
  * It stays out of the way of everything else a key can mean: typing in a
  * field, a combination with a modifier, and anything already open on top of

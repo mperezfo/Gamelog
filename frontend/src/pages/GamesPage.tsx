@@ -43,6 +43,7 @@ import { AGE_UNITS, boundDays, describeAgeRange, inAgeRange } from '../lib/relea
 import { UNKNOWN_COUNTRY, countryName, countryOrUnknown } from '../lib/countries'
 import { foldCase, fuzzyMatch } from '../lib/fuzzy'
 import { downloadGamesCsv } from '../lib/gamesCsv'
+import { focusAtEnd } from '../lib/keyboard'
 import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
 import { useFilterParams } from '../hooks/useFilterParams'
 import { Emoji } from '../components/Emoji'
@@ -226,6 +227,9 @@ export function GamesPage() {
   const offline = useOffline()
   // N opens the "New game" panel, unless one is open already.
   useShortcut('n', modal.openNew, !offline && !modal.game && !modal.creating)
+  // / puts the cursor in the search box, after what is written in it.
+  const searchRef = useRef<HTMLDivElement>(null)
+  useShortcut('/', () => focusAtEnd(searchRef.current?.querySelector('input')), !modal.game && !modal.creating)
 
   // The search box is local state, not `filters.q` directly: a value bound
   // straight to the URL snaps back to it on every re-render, and a fast
@@ -520,16 +524,18 @@ export function GamesPage() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-3 sm:px-6">
-        <div className="relative order-1 min-w-0 flex-1 sm:order-none sm:flex-none">
+        <div ref={searchRef} className="relative order-1 min-w-0 flex-1 sm:order-none sm:flex-none">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-faint" />
           <Field
             label=""
             aria-label="Search games"
+            aria-keyshortcuts="/"
             autoComplete="off"
             spellCheck={false}
             placeholder="Search games…"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => event.key === 'Escape' && event.currentTarget.blur()}
             className={`h-9 w-full pl-7 sm:w-56 ${search ? 'pr-[4.5rem]' : 'pr-10'}`}
           />
           <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-0.5">

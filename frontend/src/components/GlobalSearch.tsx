@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useLocation } from 'react-router-dom'
 
 import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useGames } from '../hooks/useGames'
@@ -107,8 +108,11 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
   const firstLookup = results.findIndex((result) => result.type === 'lookup')
   const safeIndex = Math.min(activeIndex, Math.max(results.length - 1, 0))
 
-  // Pressing "f" anywhere on the page focuses the search box.
+  // Pressing "f" anywhere on the page focuses the search box, and so does
+  // "/" on the Dashboard, which has no search of its own for it (see
+  // GamesPage).
   useShortcut('f', () => inputRef.current?.focus())
+  useShortcut('/', () => inputRef.current?.focus(), useLocation().pathname === '/')
 
   useEffect(() => {
     if (focusRequest) inputRef.current?.focus({ preventScroll: true })

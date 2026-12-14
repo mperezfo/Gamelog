@@ -31,6 +31,7 @@ import { useOffline } from '../hooks/useOffline'
 import { useReloadScroll } from '../hooks/useReloadScroll'
 import { useShortcut } from '../hooks/useShortcut'
 import { fuzzyMatch } from '../lib/fuzzy'
+import { focusAtEnd } from '../lib/keyboard'
 import type { Game } from '../types/game'
 import type { IgdbNamed } from '../types/metadata'
 import { LOOKUP_FILTER_PARAM, MAX_LOOKUP_NAME, type Lookup, type LookupKind } from '../types/lookup'
@@ -237,6 +238,9 @@ export function LookupPage({ kind, title }: LookupPageProps) {
 
   // N opens the create form, unless a form is open already.
   useShortcut('n', () => setEditing('new'), !offline && editing === null)
+  // / puts the cursor in the search box, as on the Games page.
+  const searchRef = useRef<HTMLDivElement>(null)
+  useShortcut('/', () => focusAtEnd(searchRef.current?.querySelector('input')))
   // Kept in the URL, same as GamesPage's own sort: a link built or bookmarked
   // with one of these open reproduces the same order, and each of the four
   // routes this page serves (genres, developers, publishers, platforms) gets
@@ -363,16 +367,18 @@ export function LookupPage({ kind, title }: LookupPageProps) {
 
       {/* Kept in reach at the top of a long list as it scrolls. */}
       <div className="sticky top-0 z-10 -mx-4 mb-3 bg-canvas px-4 py-2">
-        <div className="relative sm:w-64">
+        <div ref={searchRef} className="relative sm:w-64">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-faint" />
           <Field
             label=""
             aria-label={`Search ${title.toLowerCase()}`}
+            aria-keyshortcuts="/"
             autoComplete="off"
             spellCheck={false}
             placeholder={`Search ${title.toLowerCase()}…`}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => event.key === 'Escape' && event.currentTarget.blur()}
             className={`pl-7 ${search ? 'pr-9' : ''}`}
           />
           {search && (
