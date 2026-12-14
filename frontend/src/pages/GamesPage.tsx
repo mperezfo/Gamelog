@@ -5,6 +5,7 @@ import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type
 import { errorMessage } from '../api/client'
 import { Button } from '../components/Button'
 import { CoverImage } from '../components/CoverImage'
+import { WishlistCoverMark } from '../components/WishlistMark'
 import { DataTable } from '../components/DataTable'
 import { Field } from '../components/Field'
 import { FilterBar, type FilterField, type FilterOption } from '../components/FilterBar'
@@ -372,7 +373,9 @@ export function GamesPage() {
                 className={`h-9 w-7 rounded-[3px] bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
                 imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
                 iconClassName="size-3.5"
-              />
+              >
+                <WishlistCoverMark game={game} slot="thumb" />
+              </CoverImage>
               {/* The IGDB mark right after the name, the way an external
                   link is usually marked, and only on a game linked to it,
                   so that the unlinked ones stand out by its absence. */}

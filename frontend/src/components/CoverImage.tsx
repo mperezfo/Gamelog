@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 import { imageUrl, type ImageSize } from '../lib/cover'
 import { CoverOverlay } from './CoverOverlay'
@@ -23,6 +23,8 @@ interface CoverImageProps {
   overlay?: boolean
   /** Called with the image once it has loaded, to read its size. */
   onLoad?: (image: HTMLImageElement) => void
+  /** Drawn over the slot, such as a mark in a corner. */
+  children?: ReactNode
 }
 
 /** How long an image can keep its slot waiting on screen and still show
@@ -76,6 +78,7 @@ export function CoverImage({
   lazy = true,
   overlay = true,
   onLoad,
+  children,
 }: CoverImageProps) {
   const src = url ? imageUrl(url, size) : null
   // Keyed by source, so a slot reused for another cover starts over.
@@ -139,6 +142,7 @@ export function CoverImage({
         />
       )}
       {loaded && overlay && <CoverOverlay />}
+      {children}
     </span>
   )
 }

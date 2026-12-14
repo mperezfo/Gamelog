@@ -6,6 +6,7 @@ import type { Game } from '../types/game'
 import { CoverImage } from './CoverImage'
 import { StarIcon } from './icons'
 import { Emoji } from './Emoji'
+import { WishlistCoverMark } from './WishlistMark'
 
 interface GameCoverCardProps {
   game: Game
@@ -43,7 +44,9 @@ export function GameCoverCard({ game, onClick, caption, className = 'w-32 shrink
         imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
         style={coverFocalStyle(game)}
         iconClassName="size-6"
-      />
+      >
+        <WishlistCoverMark game={game} slot="card" />
+      </CoverImage>
 
       <div className="flex flex-col gap-0.5">
         <span className="truncate text-[13px] font-medium text-ink"><Emoji value={game.title} /></span>
