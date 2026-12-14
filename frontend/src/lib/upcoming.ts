@@ -29,11 +29,13 @@ function dateOnly(iso: string): string {
   return iso.slice(0, 10)
 }
 
-/** A game counts as upcoming exactly when its release date is later than
- * today. String comparison is enough since both sides are zero-padded
- * "YYYY-MM-DD". A game releasing today is already out. */
-export function isUnreleased(game: Pick<Game, 'release_date'>): boolean {
-  return game.release_date != null && dateOnly(game.release_date) > todayIso()
+/** A game counts as upcoming when its release date is later than today, or
+ * when it has not been dated yet. String comparison is enough since both
+ * sides are zero-padded "YYYY-MM-DD". A game releasing today is already
+ * out. */
+export function isUnreleased(game: Pick<Game, 'release_date' | 'release_date_tbd'>): boolean {
+  if (game.release_date == null) return game.release_date_tbd ?? false
+  return dateOnly(game.release_date) > todayIso()
 }
 
 /** Whole days between two date-only ISO strings, computed in UTC so the
@@ -64,7 +66,7 @@ export function daysUntilRelease(releaseDate: string): number {
  * matters most in Coming up, so it leaves only the day after. */
 export function upcomingGames(games: Game[]): Game[] {
   return games
-    .filter((game) => isUnreleased(game) || isOutToday(game))
+    .filter((game) => game.release_date != null && (isUnreleased(game) || isOutToday(game)))
     .sort((a, b) => {
       const [aDate, bDate] = [dateOnly(a.release_date!), dateOnly(b.release_date!)]
       return aDate < bDate ? -1 : aDate > bDate ? 1 : a.title.localeCompare(b.title)

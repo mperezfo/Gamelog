@@ -86,6 +86,7 @@ function patchGame(game: Game, input: GameInput): Game {
     cover_focal_y: input.cover_focal_y ?? null,
     cover_zoom: input.cover_zoom ?? null,
     release_date: input.release_date ?? null,
+    release_date_tbd: !input.release_date && (input.release_date_tbd ?? false),
     logged_date: input.logged_date ?? null,
     platform_id: input.platform_id ?? null,
     igdb_id: input.igdb_id ?? null,

@@ -109,6 +109,10 @@ export function GameForm({
   const [coverFocalY, setCoverFocalY] = useState(game?.cover_focal_y ?? null)
   const [coverZoom, setCoverZoom] = useState(game?.cover_zoom ?? null)
   const [releaseDate, setReleaseDate] = useState(dateValue(game?.release_date))
+  // "TBD", to be determined. The date stays in releaseDate meanwhile, so that turning
+  // it off brings back whatever date the field had.
+  const [releaseDateTBD, setReleaseDateTBD] = useState(game?.release_date_tbd ?? false)
+  const effectiveReleaseDate = releaseDateTBD ? '' : releaseDate
   const [loggedDate, setLoggedDate] = useState(dateValue(game?.logged_date))
   const [platformId, setPlatformId] = useState(game?.platform_id ? String(game.platform_id) : '')
   const [igdbId, setIgdbId] = useState(game?.igdb_id ?? null)
@@ -148,6 +152,7 @@ export function GameForm({
     coverFocalY: game?.cover_focal_y ?? null,
     coverZoom: game?.cover_zoom ?? null,
     releaseDate: dateValue(game?.release_date),
+    releaseDateTBD: game?.release_date_tbd ?? false,
     loggedDate: dateValue(game?.logged_date),
     platformId: game?.platform_id ? String(game.platform_id) : '',
     igdbId: game?.igdb_id ?? null,
@@ -165,7 +170,8 @@ export function GameForm({
     coverFocalX !== initial.coverFocalX ||
     coverFocalY !== initial.coverFocalY ||
     coverZoom !== initial.coverZoom ||
-    releaseDate !== initial.releaseDate ||
+    effectiveReleaseDate !== initial.releaseDate ||
+    releaseDateTBD !== initial.releaseDateTBD ||
     loggedDate !== initial.loggedDate ||
     platformId !== initial.platformId ||
     igdbId !== initial.igdbId ||
@@ -182,7 +188,7 @@ export function GameForm({
   // What Identify shows as about to be kept or replaced.
   const identifyCurrent: IdentifyCurrent = {
     title,
-    releaseDate,
+    releaseDate: effectiveReleaseDate,
     igdbId,
     platformId: platformId && platformId !== PENDING_PLATFORM ? Number(platformId) : null,
     platform: pendingPlatform?.name ?? (platforms.data ?? []).find((p) => String(p.id) === platformId)?.name ?? '',
@@ -231,7 +237,10 @@ export function GameForm({
       setUnlinkedIgdbId(null)
     }
     if (result.title) setTitle(result.title)
-    if (result.releaseDate) setReleaseDate(result.releaseDate)
+    if (result.releaseDate) {
+      setReleaseDate(result.releaseDate)
+      setReleaseDateTBD(false)
+    }
     if (result.platform) {
       if ('pending' in result.platform) {
         setPendingPlatform(result.platform.pending)
@@ -346,7 +355,8 @@ export function GameForm({
       cover_focal_x: coverFocalX,
       cover_focal_y: coverFocalY,
       cover_zoom: coverZoom,
-      release_date: toApiDate(releaseDate),
+      release_date: toApiDate(effectiveReleaseDate),
+      release_date_tbd: releaseDateTBD,
       logged_date: toApiDate(loggedDate),
       platform_id: platformId && platformId !== PENDING_PLATFORM ? Number(platformId) : null,
       new_platform: platformId === PENDING_PLATFORM ? pendingPlatform : null,
@@ -566,7 +576,16 @@ export function GameForm({
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <DateField label="Release date" value={releaseDate} onChange={setReleaseDate} />
+          <DateField
+            label="Release date"
+            value={releaseDate}
+            onChange={(value) => {
+              setReleaseDate(value)
+              setReleaseDateTBD(false)
+            }}
+            undated={releaseDateTBD}
+            onUndatedChange={setReleaseDateTBD}
+          />
           <DateField
             label="Logged date"
             value={loggedDate}

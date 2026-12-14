@@ -15,6 +15,7 @@ export function gameInput(game: Game, changes: Partial<GameInput> = {}): GameInp
     cover_focal_y: game.cover_focal_y,
     cover_zoom: game.cover_zoom,
     release_date: game.release_date,
+    release_date_tbd: game.release_date_tbd ?? false,
     logged_date: game.logged_date,
     platform_id: game.platform_id,
     igdb_id: game.igdb_id,

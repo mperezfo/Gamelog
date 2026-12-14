@@ -88,21 +88,22 @@ func exportLookups[T repository.Lookup](ctx context.Context, db *gorm.DB, userID
 // exportGame writes one game, naming its relations instead of numbering them.
 func exportGame(game models.Game) GameEntry {
 	entry := GameEntry{
-		Title:         game.Title,
-		Status:        string(game.Status),
-		Position:      game.Position,
-		Score:         game.Score,
-		Notes:         game.Notes,
-		CoverImageURL: game.CoverImageURL,
-		CoverFocalX:   game.CoverFocalX,
-		CoverFocalY:   game.CoverFocalY,
-		CoverZoom:     game.CoverZoom,
-		ReleaseDate:   exportDate(game.ReleaseDate),
-		LoggedDate:    exportDate(game.LoggedDate),
-		IGDBID:        game.IGDBID,
-		Genres:        make([]string, 0, len(game.Genres)),
-		Developers:    make([]string, 0, len(game.Developers)),
-		Publishers:    make([]string, 0, len(game.Publishers)),
+		Title:          game.Title,
+		Status:         string(game.Status),
+		Position:       game.Position,
+		Score:          game.Score,
+		Notes:          game.Notes,
+		CoverImageURL:  game.CoverImageURL,
+		CoverFocalX:    game.CoverFocalX,
+		CoverFocalY:    game.CoverFocalY,
+		CoverZoom:      game.CoverZoom,
+		ReleaseDate:    exportDate(game.ReleaseDate),
+		ReleaseDateTBD: game.ReleaseDateTBD,
+		LoggedDate:     exportDate(game.LoggedDate),
+		IGDBID:         game.IGDBID,
+		Genres:         make([]string, 0, len(game.Genres)),
+		Developers:     make([]string, 0, len(game.Developers)),
+		Publishers:     make([]string, 0, len(game.Publishers)),
 	}
 
 	if game.Platform != nil {

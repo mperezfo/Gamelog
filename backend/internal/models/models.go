@@ -46,6 +46,10 @@ type Game struct {
 	CoverZoom *float64 `gorm:"column:cover_zoom" json:"cover_zoom"`
 
 	ReleaseDate *time.Time `gorm:"column:release_date" json:"release_date"`
+	// ReleaseDateTBD marks a game whose release has not been dated yet, as
+	// opposed to one whose date was just not entered. Only ever true with no
+	// ReleaseDate. See migration 00028.
+	ReleaseDateTBD bool `gorm:"column:release_date_tbd" json:"release_date_tbd"`
 	// LoggedDate is the equivalent of the "Date" Notion field: when the game
 	// was started, logged or finished.
 	LoggedDate *time.Time `gorm:"column:logged_date" json:"logged_date"`

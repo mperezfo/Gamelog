@@ -35,6 +35,7 @@ import { useGames, useUpdateGame } from '../hooks/useGames'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../hooks/useOffline'
 import { compareForBoard, sameDateGroup } from '../lib/gameSort'
+import { gameInput } from '../lib/gameInput'
 import { GAME_STATUSES, STATUS_DOT, STATUS_LABELS, type Game, type GameStatus } from '../types/game'
 
 const TOP_RATED_COUNT = 10
@@ -205,27 +206,7 @@ export function Dashboard() {
   }
 
   function saveGame(game: Game, changes: Partial<Pick<Game, 'status' | 'position'>>) {
-    updateGame.mutate({
-      id: game.id,
-      input: {
-        title: game.title,
-        status: changes.status ?? game.status,
-        position: changes.position ?? game.position,
-        score: game.score,
-        notes: game.notes,
-        cover_image_url: game.cover_image_url,
-        cover_focal_x: game.cover_focal_x,
-        cover_focal_y: game.cover_focal_y,
-        cover_zoom: game.cover_zoom,
-        release_date: game.release_date,
-        logged_date: game.logged_date,
-        platform_id: game.platform_id,
-        igdb_id: game.igdb_id,
-        genre_ids: (game.genres ?? []).map((g) => g.id),
-        developer_ids: (game.developers ?? []).map((d) => d.id),
-        publisher_ids: (game.publishers ?? []).map((p) => p.id),
-      },
-    })
+    updateGame.mutate({ id: game.id, input: gameInput(game, changes) })
   }
 
   function handleDragStart(event: DragStartEvent) {

@@ -48,6 +48,10 @@ export interface Game {
   cover_zoom: number | null
   /** Date-only ISO string ("2024-05-17"), or null. */
   release_date: string | null
+  /** The release has not been dated yet, as opposed to a date just not
+   * entered: only ever true with no release_date. Missing in a copy on the
+   * device from before it existed. */
+  release_date_tbd?: boolean
   logged_date: string | null
   platform_id: number | null
   platform?: Lookup | null
@@ -78,6 +82,7 @@ export interface GameInput {
   cover_focal_y?: number | null
   cover_zoom?: number | null
   release_date?: string | null
+  release_date_tbd?: boolean
   logged_date?: string | null
   platform_id?: number | null
   /** Like every other field, left out unlinks it: always echo it back. */

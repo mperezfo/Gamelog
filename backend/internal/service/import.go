@@ -477,6 +477,7 @@ func (r *importRun) buildGame(
 		game.CoverFocalY = current.CoverFocalY
 		game.CoverZoom = current.CoverZoom
 		game.ReleaseDate = current.ReleaseDate
+		game.ReleaseDateTBD = current.ReleaseDateTBD
 		game.LoggedDate = current.LoggedDate
 		game.PlatformID = current.PlatformID
 		game.IGDBID = current.IGDBID
@@ -540,6 +541,16 @@ func (r *importRun) buildGame(
 	}
 
 	game.ReleaseDate = applyDate(entry.ReleaseDate, game.ReleaseDate)
+	if entry.ReleaseDateTBD != nil {
+		game.ReleaseDateTBD = *entry.ReleaseDateTBD
+		if game.ReleaseDateTBD && entry.ReleaseDate == nil {
+			game.ReleaseDate = nil
+		}
+	}
+	// A release date, old or new, means the game has been dated.
+	if game.ReleaseDate != nil {
+		game.ReleaseDateTBD = false
+	}
 	game.LoggedDate = applyDate(entry.LoggedDate, game.LoggedDate)
 
 	if ids := entry.IGDBID; ids != nil {
