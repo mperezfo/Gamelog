@@ -153,8 +153,8 @@ export function Dashboard() {
   const sensors = useSensors(isTouchDevice || offline ? undefined : pointerSensor)
 
   const all = useMemo(() => games.data ?? [], [games.data])
-  // A library with no games yet gets the Welcome in place of every section,
-  // and of the header's New game button, which it holds itself.
+  // A library with no games yet gets the Welcome in place of the whole
+  // page, header included.
   const empty = games.data?.length === 0
 
   // Coming up, Top rated and Best of each genre only show while they have
@@ -384,18 +384,12 @@ export function Dashboard() {
     // board and the calendar would otherwise drift apart. The cap is about
     // what the page gets on a 1920-pixel monitor, so up to there nothing
     // changes, and the two halves keep the balance they have on one.
-    <div
-      className={[
-        'mx-auto flex w-full flex-col gap-8 px-4 py-5 sm:px-6 sm:py-6',
-        // The Welcome is a narrow column, laid out like Account's: on a wide
-        // screen, the title stays over it rather than out on the far left
-        // of a board-wide page.
-        empty ? 'max-w-3xl' : 'max-w-[1880px]',
-      ].join(' ')}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold tracking-tight text-ink">Dashboard</h1>
-        {!empty && (
+    <div className="mx-auto flex w-full max-w-[1880px] flex-col gap-8 px-4 py-5 sm:px-6 sm:py-6">
+      {/* The Welcome is the whole page while the library is empty: the title
+          would only frame it, and it holds its own New game button. */}
+      {!empty && (
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-lg font-semibold tracking-tight text-ink">Dashboard</h1>
           <Button
             variant="primary"
             onClick={modal.openNew}
@@ -407,8 +401,8 @@ export function Dashboard() {
             <PlusIcon className="size-4" />
             New game
           </Button>
-        )}
-      </div>
+        </div>
+      )}
 
       {games.isError && !offline && <Notice tone="error">{errorMessage(games.error)}</Notice>}
 

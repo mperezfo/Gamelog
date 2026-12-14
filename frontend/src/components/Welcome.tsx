@@ -24,15 +24,16 @@ interface WelcomeProps {
  * board, a calendar and galleries with nothing in them: the one thing to do
  * first, and the few settings worth choosing at the start. It goes away
  * with the first game, so there is nothing to dismiss and nothing to store
- * about having seen it. Every setting here is also in Account.
+ * about having seen it. Every setting here is also in Account. Its heading
+ * is the page's own, since the Dashboard leaves its title out meanwhile.
  */
 export function Welcome({ onNewGame, offline }: WelcomeProps) {
   const session = useSession()
 
   return (
-    <div className="flex w-full max-w-sm flex-col gap-8">
-      <div className="flex flex-col items-start gap-3">
-        <h2 className="text-base font-semibold tracking-tight text-ink">Welcome to Gamelog</h2>
+    <div className="mx-auto flex w-full max-w-sm flex-col gap-8 py-6 sm:py-16">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <h1 className="text-base font-semibold tracking-tight text-ink">Welcome to Gamelog</h1>
         <p className="text-[13px] text-ink-muted">Add the first game you want to keep track of.</p>
         <Button
           variant="primary"
