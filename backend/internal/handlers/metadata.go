@@ -85,11 +85,14 @@ type gameCandidate struct {
 	Name   string `json:"name" doc:"Title on IGDB." example:"Resident Evil 4"`
 	// RFC 3339 at midnight UTC, the same shape as a game's release_date, so
 	// that it can be written back as it is.
-	ReleaseDate *time.Time      `json:"release_date" doc:"First release date across every platform, RFC 3339. Null when IGDB does not know it." example:"2023-03-24T00:00:00Z"`
-	Platforms   []platformMatch `json:"platforms" doc:"Platforms it was released on, each with the platform of the library it most likely is."`
-	CoverURL    *string         `json:"cover_url" doc:"Small cover hosted by IGDB, to tell candidates apart. Not meant to be stored: see the Images tag." example:"https://images.igdb.com/igdb/image/upload/t_cover_small/co6bo0.jpg"`
-	Developers  []companyMatch  `json:"developers" doc:"Developers, each with the developer of the library it most likely is."`
-	Publishers  []companyMatch  `json:"publishers" doc:"Publishers, each with the publisher of the library it most likely is."`
+	ReleaseDate *time.Time `json:"release_date" doc:"First release date across every platform, RFC 3339. Null when IGDB does not know it." example:"2023-03-24T00:00:00Z"`
+	// IGDB writes a release known only by its month, quarter or year as a
+	// day at the end of it: this tells such a date apart.
+	ReleaseDateExact bool            `json:"release_date_exact" doc:"Whether IGDB knows the release date to the day, rather than only its month, quarter or year, which it gives as a day at the end of it."`
+	Platforms        []platformMatch `json:"platforms" doc:"Platforms it was released on, each with the platform of the library it most likely is."`
+	CoverURL         *string         `json:"cover_url" doc:"Small cover hosted by IGDB, to tell candidates apart. Not meant to be stored: see the Images tag." example:"https://images.igdb.com/igdb/image/upload/t_cover_small/co6bo0.jpg"`
+	Developers       []companyMatch  `json:"developers" doc:"Developers, each with the developer of the library it most likely is."`
+	Publishers       []companyMatch  `json:"publishers" doc:"Publishers, each with the publisher of the library it most likely is."`
 }
 
 type listIGDBCompaniesInput struct {
@@ -280,13 +283,14 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 		out.Body.Candidates = make([]gameCandidate, 0, len(results))
 		for _, result := range results {
 			out.Body.Candidates = append(out.Body.Candidates, gameCandidate{
-				IGDBID:      result.ID,
-				Name:        result.Name,
-				ReleaseDate: result.ReleaseDate,
-				Platforms:   platforms.matchAll(result.Platforms),
-				CoverURL:    result.CoverURL,
-				Developers:  developers.matchAll(result.Developers),
-				Publishers:  publishers.matchAll(result.Publishers),
+				IGDBID:           result.ID,
+				Name:             result.Name,
+				ReleaseDate:      result.ReleaseDate,
+				ReleaseDateExact: result.ReleaseDateExact,
+				Platforms:        platforms.matchAll(result.Platforms),
+				CoverURL:         result.CoverURL,
+				Developers:       developers.matchAll(result.Developers),
+				Publishers:       publishers.matchAll(result.Publishers),
 			})
 		}
 		return out, nil

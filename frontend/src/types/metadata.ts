@@ -96,6 +96,10 @@ export interface GameCandidate {
   name: string
   /** RFC 3339 at midnight UTC, or null when IGDB does not know it. */
   release_date: string | null
+  /** Whether IGDB knows release_date to the day, rather than only its month,
+   * quarter or year, which it gives as a day at the end of it. Missing from
+   * a server older than it. */
+  release_date_exact?: boolean
   platforms: PlatformMatch[]
   /** A small cover hosted by IGDB, only to tell candidates apart: it is never
    * stored as a game's cover. */
