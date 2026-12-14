@@ -8,7 +8,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin, type ProxyOptions } from 'vite'
 
-import { genreIcons, type IconLibrary, type TablerIcon } from './genre-icons.config.ts'
+import { genreIcons, type IconLibrary, type TablerIcon, UIX } from './genre-icons.config.ts'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -169,18 +169,26 @@ const GENRE_ICONS_PATH = '/genre-icons/'
 type IconNode = [tag: string, attributes: Record<string, string>]
 
 /** Where each library's icons are served, under GENRE_ICONS_PATH. */
-const LIBRARY_DIRS: Record<IconLibrary, string> = { tabler: '', lucide: 'lucide/' }
+const LIBRARY_DIRS: Record<IconLibrary, string> = { tabler: '', lucide: 'lucide/', uix: 'uix/' }
+
+/** UIX's icons, in @iconify-json/uix's icons.json, as far as it is read
+ * here: each the inside of a 24 by 24 SVG, stroked 1.5 wide. */
+interface IconifySet {
+  icons: Record<string, { body: string }>
+}
 
 /**
  * Serves the outline icons of Tabler and Lucide under /genre-icons/, one SVG
  * per icon named after it (Lucide's in /genre-icons/lucide/), all drawn at
- * the stroke of the interface's own icons (see src/components/icons.tsx). A
+ * the stroke of the interface's own icons (see src/components/icons.tsx), and
+ * UIX's the same way in /genre-icons/uix/. A
  * genre's icon is drawn from these files as a mask in the colour of the text
  * around it (see LookupIcon), so the colour in them does not matter.
  *
- * Every icon is served, not only the ones the picker offers: one that
- * genre-icons.config.ts leaves out later still shows on the genres that
- * already have it.
+ * Every icon of Tabler and Lucide is served, not only the ones the picker
+ * offers: one that genre-icons.config.ts leaves out later still shows on the
+ * genres that already have it. UIX has over twenty thousand, so only those in
+ * its UIX list are: one taken out of it stops showing.
  *
  * Also provides `virtual:genre-icons`: the icons the picker offers, with
  * their category, their tags and their drawing, which only the picker loads.
@@ -192,16 +200,31 @@ function genreIconsPlugin(): Plugin {
   const lucideDir = dirname(require.resolve('lucide-static/icon-nodes.json'))
   const indexId = 'virtual:genre-icons'
   let outDir = ''
-  let nodes: Promise<Record<IconLibrary, Record<string, IconNode[]>>> | undefined
+  // Every icon's drawing (the inside of a 24 by 24 SVG), by library and name.
+  let drawings: Promise<Record<IconLibrary, Record<string, string>>> | undefined
 
   const readJson = async <T,>(path: string) => JSON.parse(await readFile(path, 'utf8')) as T
-  const readNodes = () =>
-    (nodes ??= Promise.all([
+  // UIX sets its own stroke width on every icon: without it, the file's
+  // applies, as it does to Tabler's and Lucide's.
+  const uixDrawing = (body: string) => body.replaceAll(' stroke-width="1.5"', '')
+  const mapValues = <T,>(record: Record<string, T>, draw: (value: T) => string) =>
+    Object.fromEntries(Object.entries(record).map(([name, value]) => [name, draw(value)]))
+  const readDrawings = () =>
+    (drawings ??= Promise.all([
       readJson<Record<string, IconNode[]>>(join(tablerDir, 'tabler-nodes-outline.json')),
       readJson<Record<string, IconNode[]>>(join(lucideDir, 'icon-nodes.json')),
-    ]).then(([tabler, lucide]) => ({ tabler, lucide })))
-  const drawing = (icon: IconNode[]) =>
-    icon
+      readJson<IconifySet>(require.resolve('@iconify-json/uix/icons.json')),
+    ]).then(([tabler, lucide, uix]) => ({
+      tabler: mapValues(tabler, drawing),
+      lucide: mapValues(lucide, drawing),
+      uix: Object.fromEntries(
+        Object.keys(UIX)
+          .filter((name) => uix.icons[name])
+          .map((name) => [name, uixDrawing(uix.icons[name].body)]),
+      ),
+    })))
+  function drawing(icon: IconNode[]) {
+    return icon
       .map(([tag, attributes]) => {
         const attrs = Object.entries(attributes)
           .filter(([name]) => name !== 'key')
@@ -210,9 +233,10 @@ function genreIconsPlugin(): Plugin {
         return `<${tag}${attrs}/>`
       })
       .join('')
-  const file = (icon: IconNode[]) =>
+  }
+  const file = (drawing: string) =>
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" ' +
-    `stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${drawing(icon)}</svg>`
+    `stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${drawing}</svg>`
 
   return {
     name: 'gamelog-genre-icons',
@@ -227,28 +251,28 @@ function genreIconsPlugin(): Plugin {
       const [tabler, lucide, drawn] = await Promise.all([
         readJson<Record<string, TablerIcon>>(join(tablerDir, 'icons.json')),
         readJson<Record<string, string[]>>(join(lucideDir, 'tags.json')),
-        readNodes(),
+        readDrawings(),
       ])
-      const index = genreIcons(tabler, lucide).map((icon) => [
+      const index = genreIcons(tabler, lucide, new Set(Object.keys(drawn.uix))).map((icon) => [
         `${icon.library}:${icon.name}`,
         icon.category,
         icon.tags.join(' '),
-        drawing(drawn[icon.library][icon.name]),
+        drawn[icon.library][icon.name],
       ])
       return `export default ${JSON.stringify(index)}`
     },
     configureServer(server) {
       server.middlewares.use(GENRE_ICONS_PATH, async (request, response, next) => {
-        const match = /^\/(lucide\/)?([a-z0-9-]+)\.svg$/.exec((request.url ?? '').split('?')[0])
-        const icon = match && (await readNodes())[match[1] ? 'lucide' : 'tabler'][match[2]]
+        const match = /^\/(?:(lucide|uix)\/)?([a-z0-9-]+)\.svg$/.exec((request.url ?? '').split('?')[0])
+        const icon = match && (await readDrawings())[(match[1] ?? 'tabler') as IconLibrary][match[2]]
         if (!icon) return next()
         response.setHeader('Content-Type', 'image/svg+xml')
         response.end(file(icon))
       })
     },
     async writeBundle() {
-      const drawn = await readNodes()
-      for (const library of ['tabler', 'lucide'] as const) {
+      const drawn = await readDrawings()
+      for (const library of ['tabler', 'lucide', 'uix'] as const) {
         const dir = join(outDir, GENRE_ICONS_PATH, LIBRARY_DIRS[library])
         await mkdir(dir, { recursive: true })
         await Promise.all(Object.entries(drawn[library]).map(([name, icon]) => writeFile(join(dir, `${name}.svg`), file(icon))))

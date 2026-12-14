@@ -1,7 +1,7 @@
 /**
  * Which icons a genre can be given (see genreIconsPlugin in vite.config.ts):
- * Tabler's, filtered by the rules below, and a few of Lucide's, listed one by
- * one in LUCIDE.
+ * Tabler's, filtered by the rules below, and a few of Lucide's and of UIX's,
+ * listed one by one in LUCIDE and UIX.
  *
  * Tabler has some five thousand icons, most of them interface glyphs that say
  * nothing about a genre: arrows, letters, file and database variants, brand
@@ -559,12 +559,14 @@ export const SUGGESTED_CATEGORY = 'Suggested'
 export const LUCIDE: Record<string, string> = {
   amphora: 'Other',
   anvil: 'Other',
+  'boxing-glove': 'Sport',
   broom: 'Other',
   drum: 'Media',
   eclipse: 'Weather',
   'ferris-wheel': 'Buildings',
   'fishing-rod': 'Sport',
   flashlight: 'Devices',
+  'hand-fist': 'Sport',
   'hockey-stick': 'Sport',
   joystick: 'Devices',
   origami: 'Other',
@@ -580,6 +582,29 @@ export const LUCIDE: Record<string, string> = {
   worm: 'Animals',
 }
 
+/**
+ * UIX's icons the picker offers as well (through @iconify-json/uix), each in
+ * the category of Tabler's it would belong to, with the words it is searched
+ * by, since the set has no tags of its own: the few that suit a genre and
+ * that neither Tabler nor Lucide has anything like. Outlines on the same
+ * grid, drawn at the same stroke. A name Tabler or LUCIDE has too fails the
+ * build, so that no name is offered twice.
+ */
+export const UIX: Record<string, { category: string; tags: string[] }> = {
+  balaclava: { category: 'Games', tags: ['stealth', 'ninja', 'thief', 'mask'] },
+  'boxing-glove-bump': { category: 'Sport', tags: ['fist', 'fight', 'brawl', 'beat em up'] },
+  'boxing-glove-punch': { category: 'Sport', tags: ['fist', 'fight', 'brawl', 'beat em up', 'hit'] },
+  'cloak-hooded': { category: 'Games', tags: ['stealth', 'assassin', 'thief', 'hood', 'cloak'] },
+  crouch: { category: 'Games', tags: ['stealth', 'sneak', 'hide', 'cover'] },
+  dojo: { category: 'Buildings', tags: ['ninja', 'martial arts', 'japan', 'temple'] },
+  'eye-mask': { category: 'Games', tags: ['stealth', 'ninja', 'thief', 'mask'] },
+  'hacker-hoodie': { category: 'Games', tags: ['stealth', 'hacker', 'hood', 'assassin'] },
+  'hero-ninja': { category: 'Games', tags: ['stealth', 'ninja', 'shinobi'] },
+  'karate-punch': { category: 'Sport', tags: ['fist', 'fight', 'brawl', 'beat em up', 'martial arts'] },
+  kickboxing: { category: 'Sport', tags: ['kick', 'fight', 'brawl', 'beat em up', 'martial arts'] },
+  'kung-fu-stance': { category: 'Sport', tags: ['ninja', 'fight', 'brawl', 'beat em up', 'martial arts'] },
+}
+
 /** One entry of Tabler's icons.json, as far as it is read here. */
 export interface TablerIcon {
   name: string
@@ -589,7 +614,7 @@ export interface TablerIcon {
 }
 
 /** The libraries a genre's icon can come from. */
-export type IconLibrary = 'tabler' | 'lucide'
+export type IconLibrary = 'tabler' | 'lucide' | 'uix'
 
 /** One icon the picker offers. */
 export interface GenreIcon {
@@ -614,9 +639,13 @@ export function isOffered(icon: TablerIcon): boolean {
  * The icons KEPT from a dropped category make one of their own, "Other".
  *
  * `tabler` is Tabler's icons.json, `lucide` the tags of Lucide's icons by
- * name (lucide-static's tags.json).
+ * name (lucide-static's tags.json), `uix` the names of UIX's icons.
  */
-export function genreIcons(tabler: Record<string, TablerIcon>, lucide: Record<string, string[]>): GenreIcon[] {
+export function genreIcons(
+  tabler: Record<string, TablerIcon>,
+  lucide: Record<string, string[]>,
+  uix: Set<string>,
+): GenreIcon[] {
   const entry = (library: IconLibrary, name: string, category: string, tags: (string | number)[]): GenreIcon => ({
     library,
     name,
@@ -638,8 +667,13 @@ export function genreIcons(tabler: Record<string, TablerIcon>, lucide: Record<st
     if (tabler[name]) throw new Error(`genre-icons.config.ts: "${name}" is one of Tabler's icons, so it is not taken from Lucide`)
     return entry('lucide', name, category, lucide[name])
   })
+  const fromUix = Object.entries(UIX).map(([name, { category, tags }]) => {
+    if (!uix.has(name)) throw new Error(`genre-icons.config.ts: UIX has no icon "${name}"`)
+    if (tabler[name] || LUCIDE[name]) throw new Error(`genre-icons.config.ts: "${name}" is Tabler's or Lucide's too, so it is not taken from UIX`)
+    return entry('uix', name, category, tags)
+  })
 
-  const rest = [...fromTabler, ...fromLucide].sort(
+  const rest = [...fromTabler, ...fromLucide, ...fromUix].sort(
     (a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name),
   )
   return [...suggested, ...rest]
