@@ -214,9 +214,12 @@ func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service
 			"image the archive carries.\n\n" +
 			"Because the file carries your password hash as it was at export time, restoring it " +
 			"ends every session the account had, this browser's included (a fresh one opens in " +
-			"its place), and nothing but changing your password works until you do.",
-		Tags:   []string{portabilityTag},
-		Errors: []int{http.StatusUnauthorized, http.StatusUnprocessableEntity},
+			"its place), and nothing but changing your password works until you do.\n\n" +
+			"Not with an API token, since it replaces the password: only a signed-in browser " +
+			"can restore a backup.",
+		Tags:     []string{portabilityTag},
+		Metadata: auth.RequireSession(auth.AccessUser),
+		Errors:   []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *importBackupInput) (*importBackupOutput, error) {
 		user, err := currentUser(ctx)
 		if err != nil {

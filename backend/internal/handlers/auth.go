@@ -246,9 +246,10 @@ func registerAuth(api huma.API, service *auth.Service) {
 		Summary:     "Change your own password",
 		Description: "Replaces your password, which ends every other session the account had. " +
 			"The session making the request is replaced by a fresh one, so the browser doing " +
-			"the change stays logged in and the others do not.",
+			"the change stays logged in and the others do not.\n\n" +
+			"Not with an API token: only a signed-in browser can change the password.",
 		Tags:     []string{authTag},
-		Metadata: auth.Require(auth.AccessAny),
+		Metadata: auth.RequireSession(auth.AccessAny),
 		Errors:   []int{http.StatusUnauthorized, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *changePasswordInput) (*sessionOutput, error) {
 		user, err := currentUser(ctx)
