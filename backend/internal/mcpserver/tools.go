@@ -1,0 +1,378 @@
+package mcpserver
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"gorm.io/gorm"
+
+	"github.com/mperezfo/gamelog/internal/models"
+	"github.com/mperezfo/gamelog/internal/namematch"
+	"github.com/mperezfo/gamelog/internal/repository"
+)
+
+// library is one account's games, as the tools read them.
+type library struct {
+	db     *gorm.DB
+	userID uint64
+}
+
+func (l library) games() *repository.GameRepository {
+	return repository.NewGameRepository(l.db, l.userID)
+}
+
+// unreadable stands in for an error from the database, which is logged
+// rather than handed to the assistant.
+func unreadable(err error) error {
+	slog.Error("the MCP server could not read a library", "error", err)
+	return errors.New("the library could not be read, try again later")
+}
+
+// tbd is what a game not dated yet shows in place of its release date.
+const tbd = "TBD"
+
+// gameRow is a game as list_games gives it, as a row of its table:
+// everything but its notes.
+type gameRow struct {
+	Slug        string        `json:"slug" jsonschema:"What get_game takes to find the game."`
+	Title       string        `json:"title"`
+	Status      models.Status `json:"status" jsonschema:"wishlist, pending, playing or played."`
+	Score       *float64      `json:"score,omitempty" jsonschema:"From 0 to 10, for a played game."`
+	Platform    string        `json:"platform,omitempty"`
+	Genres      []string      `json:"genres,omitempty"`
+	Developers  []string      `json:"developers,omitempty"`
+	Publishers  []string      `json:"publishers,omitempty"`
+	ReleaseDate string        `json:"release_date,omitempty" jsonschema:"YYYY-MM-DD, or TBD for a game announced but not dated yet."`
+	LoggedDate  string        `json:"logged_date,omitempty" jsonschema:"YYYY-MM-DD: when it was started, logged or finished."`
+}
+
+func rowOf(game *models.Game) gameRow {
+	row := gameRow{
+		Slug:        game.Slug,
+		Title:       game.Title,
+		Status:      game.Status,
+		Score:       game.Score,
+		Genres:      namesOf(game.Genres),
+		Developers:  namesOf(game.Developers),
+		Publishers:  namesOf(game.Publishers),
+		ReleaseDate: day(game.ReleaseDate),
+		LoggedDate:  day(game.LoggedDate),
+	}
+	if game.Platform != nil {
+		row.Platform = game.Platform.Name
+	}
+	if game.ReleaseDateTBD {
+		row.ReleaseDate = tbd
+	}
+	return row
+}
+
+// namesOf is the names of a game's genres, developers or publishers.
+func namesOf[T repository.Lookup](records []T) []string {
+	if len(records) == 0 {
+		return nil
+	}
+	names := make([]string, len(records))
+	for i := range records {
+		names[i] = repository.LookupName(&records[i])
+	}
+	return names
+}
+
+func day(at *time.Time) string {
+	if at == nil {
+		return ""
+	}
+	return at.Format(time.DateOnly)
+}
+
+// --- library_overview ---
+
+type overviewInput struct{}
+
+type overviewOutput struct {
+	Games        int            `json:"games" jsonschema:"How many games there are in all."`
+	ByStatus     map[string]int `json:"by_status" jsonschema:"How many games there are in each status."`
+	AverageScore *float64       `json:"average_score,omitempty" jsonschema:"The average score of the played games that have one, to one decimal."`
+	FirstLogged  string         `json:"first_logged,omitempty" jsonschema:"The earliest logged date, YYYY-MM-DD."`
+	LastLogged   string         `json:"last_logged,omitempty" jsonschema:"The latest logged date, YYYY-MM-DD."`
+	Platforms    []namedCount   `json:"platforms"`
+	Genres       []namedCount   `json:"genres"`
+	Developers   []namedCount   `json:"developers"`
+	Publishers   []namedCount   `json:"publishers"`
+}
+
+type namedCount struct {
+	Name  string `json:"name"`
+	Games int    `json:"games"`
+}
+
+func (l library) overview(ctx context.Context, _ *mcp.CallToolRequest, _ overviewInput) (*mcp.CallToolResult, overviewOutput, error) {
+	games, err := l.games().List(ctx, repository.GameFilter{})
+	if err != nil {
+		return nil, overviewOutput{}, unreadable(err)
+	}
+
+	out := overviewOutput{Games: len(games), ByStatus: map[string]int{}}
+	for _, status := range models.Statuses() {
+		out.ByStatus[string(status)] = 0
+	}
+	platforms, genres, developers, publishers := counter{}, counter{}, counter{}, counter{}
+	var scored, total float64
+	var first, last *time.Time
+	for i := range games {
+		game := &games[i]
+		out.ByStatus[string(game.Status)]++
+		if game.Status == models.StatusPlayed && game.Score != nil {
+			scored++
+			total += *game.Score
+		}
+		if at := game.LoggedDate; at != nil {
+			if first == nil || at.Before(*first) {
+				first = at
+			}
+			if last == nil || at.After(*last) {
+				last = at
+			}
+		}
+		if game.Platform != nil {
+			platforms.add(game.Platform.Name)
+		}
+		for _, g := range game.Genres {
+			genres.add(g.Name)
+		}
+		for _, d := range game.Developers {
+			developers.add(d.Name)
+		}
+		for _, p := range game.Publishers {
+			publishers.add(p.Name)
+		}
+	}
+	if scored > 0 {
+		average := float64(int(total/scored*10+0.5)) / 10
+		out.AverageScore = &average
+	}
+	out.FirstLogged, out.LastLogged = day(first), day(last)
+
+	// Every name, including those no game uses yet, so the assistant knows
+	// them all.
+	lookups := []struct {
+		counts counter
+		names  func(context.Context) ([]string, error)
+		into   *[]namedCount
+	}{
+		{platforms, lookupNames[models.Platform](l), &out.Platforms},
+		{genres, lookupNames[models.Genre](l), &out.Genres},
+		{developers, lookupNames[models.Developer](l), &out.Developers},
+		{publishers, lookupNames[models.Publisher](l), &out.Publishers},
+	}
+	for _, lookup := range lookups {
+		names, err := lookup.names(ctx)
+		if err != nil {
+			return nil, overviewOutput{}, unreadable(err)
+		}
+		*lookup.into = lookup.counts.sorted(names)
+	}
+	return nil, out, nil
+}
+
+type counter map[string]int
+
+func (c counter) add(name string) { c[name]++ }
+
+// sorted is every name with its count, the most used first.
+func (c counter) sorted(names []string) []namedCount {
+	out := make([]namedCount, 0, len(names))
+	for _, name := range names {
+		out = append(out, namedCount{Name: name, Games: c[name]})
+	}
+	slices.SortStableFunc(out, func(a, b namedCount) int { return cmp.Compare(b.Games, a.Games) })
+	return out
+}
+
+func lookupNames[T repository.Lookup](l library) func(context.Context) ([]string, error) {
+	return func(ctx context.Context) ([]string, error) {
+		records, err := repository.NewLookupRepository[T](l.db, l.userID).List(ctx)
+		if err != nil {
+			return nil, err
+		}
+		names := make([]string, len(records))
+		for i := range records {
+			names[i] = repository.LookupName(&records[i])
+		}
+		return names, nil
+	}
+}
+
+// --- list_games ---
+
+type listGamesInput struct {
+	Status     string `json:"status,omitempty" jsonschema:"Only the games in this status: wishlist, pending, playing or played."`
+	Platform   string `json:"platform,omitempty" jsonschema:"Only the games on this platform, by name."`
+	Genre      string `json:"genre,omitempty" jsonschema:"Only the games of this genre, by name."`
+	Developer  string `json:"developer,omitempty" jsonschema:"Only the games by this developer, by name."`
+	Publisher  string `json:"publisher,omitempty" jsonschema:"Only the games by this publisher, by name."`
+	Title      string `json:"title,omitempty" jsonschema:"Only the games whose title contains this."`
+	Sort       string `json:"sort,omitempty" jsonschema:"title (the default), status, score, release_date, logged_date, created_at or updated_at."`
+	Descending bool   `json:"descending,omitempty" jsonschema:"Sort the other way round."`
+}
+
+// listColumns are the columns of the table list_games answers with.
+var listColumns = []string{
+	"title", "slug", "status", "score", "platform", "genres", "developers", "publishers", "release_date", "logged_date",
+}
+
+// cells is a row of that table. A list is joined with semicolons, and an
+// empty cell is a value the game does not have.
+func (row gameRow) cells() []string {
+	score := ""
+	if row.Score != nil {
+		score = strconv.FormatFloat(*row.Score, 'f', -1, 64)
+	}
+	return []string{
+		row.Title, row.Slug, string(row.Status), score, row.Platform, strings.Join(row.Genres, "; "),
+		strings.Join(row.Developers, "; "), strings.Join(row.Publishers, "; "), row.ReleaseDate, row.LoggedDate,
+	}
+}
+
+func (l library) listGames(ctx context.Context, _ *mcp.CallToolRequest, in listGamesInput) (*mcp.CallToolResult, any, error) {
+	filter := repository.GameFilter{Sort: in.Sort, Descending: in.Descending}
+	if in.Status != "" {
+		status := models.Status(strings.ToLower(strings.TrimSpace(in.Status)))
+		if !status.Valid() {
+			return nil, nil, fmt.Errorf("no status is called %q: it is one of wishlist, pending, playing or played", in.Status)
+		}
+		filter.Status = &status
+	}
+	if in.Sort != "" && !slices.Contains(repository.SortFields(), in.Sort) {
+		return nil, nil, fmt.Errorf("cannot sort by %q", in.Sort)
+	}
+
+	var err error
+	if filter.PlatformID, err = findID[models.Platform](ctx, l, "platform", in.Platform); err != nil {
+		return nil, nil, err
+	}
+	if filter.GenreID, err = findID[models.Genre](ctx, l, "genre", in.Genre); err != nil {
+		return nil, nil, err
+	}
+	if filter.DeveloperID, err = findID[models.Developer](ctx, l, "developer", in.Developer); err != nil {
+		return nil, nil, err
+	}
+	if filter.PublisherID, err = findID[models.Publisher](ctx, l, "publisher", in.Publisher); err != nil {
+		return nil, nil, err
+	}
+
+	games, err := l.games().List(ctx, filter)
+	if err != nil {
+		return nil, nil, unreadable(err)
+	}
+
+	// A table rather than JSON, which would repeat every column's name on
+	// every game: a whole library has to fit in what an assistant takes
+	// from one call.
+	title := namematch.Fold(strings.TrimSpace(in.Title))
+	var table strings.Builder
+	count := 0
+	for i := range games {
+		if title != "" && !strings.Contains(namematch.Fold(games[i].Title), title) {
+			continue
+		}
+		count++
+		table.WriteString("\n")
+		table.WriteString(strings.Join(clean(rowOf(&games[i]).cells()), "\t"))
+	}
+	noun := "games"
+	if count == 1 {
+		noun = "game"
+	}
+	text := fmt.Sprintf("%d %s.\n%s%s", count, noun, strings.Join(listColumns, "\t"), table.String())
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil, nil
+}
+
+// clean keeps a cell from breaking the table: a title or a name with a tab
+// or a line break in it would.
+func clean(cells []string) []string {
+	for i, cell := range cells {
+		cells[i] = strings.Join(strings.Fields(cell), " ")
+	}
+	return cells
+}
+
+// findID is the id of the record called name, or nil for no name. A name
+// that matches nothing is the assistant's mistake, said so in words it can
+// act on.
+func findID[T repository.Lookup](ctx context.Context, l library, kind, name string) (*uint64, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, nil
+	}
+	record, err := repository.NewLookupRepository[T](l.db, l.userID).FindByName(ctx, name)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, fmt.Errorf("no %s is called %q: library_overview lists them all", kind, name)
+	}
+	if err != nil {
+		return nil, unreadable(err)
+	}
+	id := repository.LookupID(record)
+	return &id, nil
+}
+
+// --- get_game ---
+
+type getGameInput struct {
+	Game string `json:"game" jsonschema:"The game's slug, as list_games gives it, or its exact title."`
+}
+
+type gameDetail struct {
+	gameRow
+	Notes     string `json:"notes,omitempty" jsonschema:"What its owner wrote about it."`
+	IGDBName  string `json:"igdb_name,omitempty" jsonschema:"The name IGDB gives the game, when it is linked to it."`
+	AddedDate string `json:"added_date" jsonschema:"YYYY-MM-DD: when it was added to the library."`
+}
+
+func (l library) getGame(ctx context.Context, _ *mcp.CallToolRequest, in getGameInput) (*mcp.CallToolResult, gameDetail, error) {
+	ref := strings.TrimSpace(in.Game)
+	if ref == "" {
+		return nil, gameDetail{}, errors.New("say which game: its slug or its title")
+	}
+	repo := l.games()
+	game, err := repo.GetBySlug(ctx, ref)
+	if errors.Is(err, repository.ErrNotFound) {
+		var matches []models.Game
+		if matches, err = repo.FindByTitle(ctx, ref); err == nil {
+			switch len(matches) {
+			case 0:
+				return nil, gameDetail{}, fmt.Errorf("no game has the slug or title %q: list_games can search titles", ref)
+			case 1:
+				// Read again by id: Get is the one that fills in the IGDB name.
+				game, err = repo.Get(ctx, matches[0].ID)
+			default:
+				slugs := make([]string, len(matches))
+				for i, match := range matches {
+					slugs[i] = match.Slug
+				}
+				return nil, gameDetail{}, fmt.Errorf("%d games are called %q: ask for one of them by its slug, %s", len(matches), ref, strings.Join(slugs, ", "))
+			}
+		}
+	}
+	if err != nil {
+		return nil, gameDetail{}, unreadable(err)
+	}
+
+	detail := gameDetail{gameRow: rowOf(game), AddedDate: game.CreatedAt.Format(time.DateOnly)}
+	if game.Notes != nil {
+		detail.Notes = *game.Notes
+	}
+	if game.IGDBName != nil {
+		detail.IGDBName = *game.IGDBName
+	}
+	return nil, detail, nil
+}
