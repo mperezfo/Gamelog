@@ -19,8 +19,8 @@ import (
 // It is a separate type from models.Game on purpose: id, created_at and
 // updated_at belong to the server, and the N:M relations are written as ids so
 // that saving a game can never create or rename a genre. The one exception is
-// explicit: new_developers, new_publishers and new_platform, created along
-// with the game.
+// explicit: new_genres, new_developers, new_publishers and new_platform,
+// created along with the game.
 type gameBody struct {
 	Title  string        `json:"title" minLength:"1" maxLength:"255" pattern:"\\S" patternDescription:"more than blank space" doc:"Title of the game. Leading and trailing spaces are dropped." example:"Hollow Knight"`
 	Status models.Status `json:"status" doc:"Lifecycle stage of the game."`
@@ -69,6 +69,7 @@ type gameBody struct {
 	// Created in the same transaction as the game rather than beforehand
 	// through POST /api/developers, so that a form abandoned, or a write that
 	// fails, leaves no record behind that no game carries.
+	NewGenres     []newGenreBody  `json:"new_genres,omitempty" doc:"Genres to attach by name, created if the library does not have them yet. A name already in the library, ignoring case and accents, is attached rather than created again."`
 	NewDevelopers []newLookupBody `json:"new_developers,omitempty" doc:"Developers to attach by name, created if the library does not have them yet. A name already in the library, ignoring case and accents, is attached rather than created again."`
 	NewPublishers []newLookupBody `json:"new_publishers,omitempty" doc:"Publishers to attach by name, created if the library does not have them yet. A name already in the library, ignoring case and accents, is attached rather than created again."`
 
@@ -90,6 +91,21 @@ type newLookupBody struct {
 // Resolve implements huma.ResolverWithPath.
 func (b *newLookupBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
 	return validCountry(b.Country, prefix.With("country"))
+}
+
+// newGenreBody is a genre a game write names rather than numbers. The name
+// has the same limits as POST /api/genres; its icon and colour are set from
+// the genre's own page.
+type newGenreBody struct {
+	Name string `json:"name" minLength:"1" maxLength:"100" pattern:"\\S" patternDescription:"more than blank space" doc:"Name of the genre." example:"Metroidvania"`
+}
+
+func newGenres(bodies []newGenreBody) []repository.NewLookup {
+	out := make([]repository.NewLookup, 0, len(bodies))
+	for _, body := range bodies {
+		out = append(out, repository.NewLookup{Name: strings.TrimSpace(body.Name)})
+	}
+	return out
 }
 
 // companyLinkBody ties an existing developer or publisher to an IGDB company.
@@ -180,6 +196,7 @@ func (b gameBody) model(id uint64) (*models.Game, repository.GameRelations) {
 			GenreIDs:       b.GenreIDs,
 			DeveloperIDs:   b.DeveloperIDs,
 			PublisherIDs:   b.PublisherIDs,
+			NewGenres:      newGenres(b.NewGenres),
 			NewDevelopers:  newLookups(b.NewDevelopers),
 			NewPublishers:  newLookups(b.NewPublishers),
 			DeveloperLinks: companyLinks(b.DeveloperLinks),
