@@ -51,6 +51,7 @@ func docsPage() (page []byte, policy string) {
     <meta name="referrer" content="no-referrer">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>` + Title + `</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="stylesheet" href="` + elementsStyles + `" crossorigin integrity="` + elementsStylesIntegrity + `">
     <script src="` + elementsScript + `" crossorigin integrity="` + elementsScriptIntegrity + `"></script>
     <style>` + docsStyles + `</style>
@@ -73,6 +74,9 @@ func docsPage() (page []byte, policy string) {
 		"connect-src 'self'",
 		"form-action 'none'",
 		"frame-ancestors 'none'",
+		// The tab's icon: the one the frontend serves at the same origin,
+		// since browsers apply img-src to favicons as well.
+		"img-src 'self'",
 		"sandbox allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads",
 		"script-src " + elementsScript,
 		// Elements styles itself from JavaScript, so inline styles are what it
