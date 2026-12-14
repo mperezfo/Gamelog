@@ -15,7 +15,7 @@ import { GridSortControl } from '../components/GridSortControl'
 import { GamesStats } from '../components/GamesStats'
 import { GenreTag } from '../components/GenreTag'
 import { IgdbLink } from '../components/IgdbLink'
-import { GridIcon, PlusIcon, SearchIcon, TableIcon, XIcon } from '../components/icons'
+import { DownloadIcon, GridIcon, PlusIcon, SearchIcon, TableIcon, XIcon } from '../components/icons'
 import { Notice } from '../components/Notice'
 import { Pill } from '../components/Pill'
 import { PlatformBadge } from '../components/PlatformBadge'
@@ -42,6 +42,7 @@ import { parseRange } from '../lib/range'
 import { AGE_UNITS, boundDays, describeAgeRange, inAgeRange } from '../lib/releaseAge'
 import { UNKNOWN_COUNTRY, countryName, countryOrUnknown } from '../lib/countries'
 import { foldCase, fuzzyMatch } from '../lib/fuzzy'
+import { downloadGamesCsv } from '../lib/gamesCsv'
 import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
 import { useFilterParams } from '../hooks/useFilterParams'
 import { Emoji } from '../components/Emoji'
@@ -561,6 +562,17 @@ export function GamesPage() {
         <div className="order-5 ml-auto flex items-center gap-2 sm:order-none">
           <GridSortControl table={table} defaultSort={defaultSort} hideAtRest={view === 'table'} />
           {view === 'grid' && <CoverSizeButton size={coverSize} onChange={setCoverSize} />}
+          {/* What the view shows, as it shows it: built here, so offline too. */}
+          <button
+            type="button"
+            onClick={() => downloadGamesCsv(sortedRows)}
+            disabled={sortedRows.length === 0}
+            aria-label="Download these games as CSV"
+            data-tooltip="Download as CSV"
+            className="flex size-8 items-center justify-center rounded-control text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink-muted disabled:pointer-events-none disabled:opacity-45"
+          >
+            <DownloadIcon className="size-4" />
+          </button>
           <div className="relative flex items-center gap-0.5 rounded-control bg-sunken p-0.5">
             <SlidingThumb selected={view} />
             <button
