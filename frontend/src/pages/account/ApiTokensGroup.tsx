@@ -33,7 +33,12 @@ export function ApiTokensGroup() {
         {tokens.data && tokens.data.length > 0 && (
           <ul className="flex flex-col">
             {tokens.data.map((token) => (
-              <TokenRow key={token.id} token={token} />
+              <TokenRow
+                key={token.id}
+                token={token}
+                // Its one showing goes with it: there is nothing left to copy.
+                onRevoked={() => setCreated((shown) => (shown?.id === token.id ? null : shown))}
+              />
             ))}
           </ul>
         )}
@@ -102,7 +107,7 @@ function ago(iso: string): string {
 }
 
 /** One token: what it is for, what it can do, and whether it is in use. */
-function TokenRow({ token }: { token: ApiToken }) {
+function TokenRow({ token, onRevoked }: { token: ApiToken; onRevoked: () => void }) {
   const dateFormat = usePreference('date_format')
   const [confirming, setConfirming] = useState(false)
   const revoke = useRevokeApiToken()
@@ -149,7 +154,9 @@ function TokenRow({ token }: { token: ApiToken }) {
               variant="danger"
               className="border border-danger/30"
               disabled={revoke.isPending}
-              onClick={() => revoke.mutate(token.id)}
+              // A promise rather than onSuccess: the row is gone from the
+              // refetched list by then, and an unmounted row's callbacks never run.
+              onClick={() => revoke.mutateAsync(token.id).then(onRevoked, () => {})}
             >
               {revoke.isPending ? 'Revoking…' : `Revoke ${token.name}`}
             </Button>
