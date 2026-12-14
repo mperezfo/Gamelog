@@ -10,7 +10,7 @@ import {
 
 import { useLibraryTab } from '../hooks/useLibraryTab'
 import { useMediaQuery } from '../hooks/useMediaQuery'
-import { GAME_STATUSES, STATUS_LABELS, type Game, type GameStatus } from '../types/game'
+import { GAME_STATUSES, STATUS_LABELS, STATUS_PURPOSES, type Game, type GameStatus } from '../types/game'
 import { Empty } from './Empty'
 import { GameCard } from './GameCard'
 import { ChevronRightIcon } from './icons'
@@ -501,7 +501,7 @@ export function LibraryTabs({ byStatus, onOpenGame }: LibraryTabsProps) {
                 className="flex w-full shrink-0 flex-col gap-1.5"
               >
                 {games.length === 0 ? (
-                  <Empty>Nothing here.</Empty>
+                  <Empty>{STATUS_PURPOSES[status]}</Empty>
                 ) : (
                   <div className="grid grid-cols-1 gap-1.5 min-[480px]:grid-cols-2">
                     {games.slice(0, VISIBLE_GAMES).map((game) => (
