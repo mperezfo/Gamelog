@@ -54,21 +54,24 @@ export function isOutToday(game: Pick<Game, 'release_date'>): boolean {
   return game.release_date != null && dateOnly(game.release_date) === todayIso()
 }
 
-/** How many days remain until a game's release. Only meaningful for a game
- * upcomingGames returns, so the result is always >= 0: 0 is a game out
+/** How many days remain until a game's release. Only meaningful for a dated
+ * game upcomingGames returns, so the result is always >= 0: 0 is a game out
  * today. */
 export function daysUntilRelease(releaseDate: string): number {
   return daysBetween(todayIso(), dateOnly(releaseDate))
 }
 
-/** Every unreleased game, and those out today, soonest first (a tie broken
- * by title so the order is stable). Release day is the one day a game
- * matters most in Coming up, so it leaves only the day after. */
+/** Every unreleased game, and those out today, soonest first, then those
+ * whose date is TBD, the furthest away of all (a tie broken by title so the
+ * order is stable). Release day is the one day a game matters most in
+ * Coming up, so it leaves only the day after. */
 export function upcomingGames(games: Game[]): Game[] {
+  // A TBD game sorts as a date after every other.
+  const key = (game: Game) => (game.release_date ? dateOnly(game.release_date) : '9999')
   return games
-    .filter((game) => game.release_date != null && (isUnreleased(game) || isOutToday(game)))
+    .filter((game) => isUnreleased(game) || isOutToday(game))
     .sort((a, b) => {
-      const [aDate, bDate] = [dateOnly(a.release_date!), dateOnly(b.release_date!)]
+      const [aDate, bDate] = [key(a), key(b)]
       return aDate < bDate ? -1 : aDate > bDate ? 1 : a.title.localeCompare(b.title)
     })
 }

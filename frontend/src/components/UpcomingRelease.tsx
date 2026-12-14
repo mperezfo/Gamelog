@@ -54,7 +54,8 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
   const upcoming = upcomingGames(games)
 
   // What IGDB says now about the dates of the games still to come that are
-  // linked to it: dates move until a game is out. Never asked about one
+  // linked to it, TBD ones included: dates move until a game is out, and
+  // one comes for a game that had none. Never asked about one
   // already out, whose date is often not IGDB's on purpose (an earlier
   // release in Japan, an early access).
   const capabilities = useMetadataCapabilities()
@@ -80,7 +81,8 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
   }
 
   const [next, ...rest] = upcoming
-  const days = daysUntilRelease(next.release_date!)
+  // Null for a game whose date is TBD.
+  const days = next.release_date ? daysUntilRelease(next.release_date) : null
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch sm:max-h-48">
@@ -115,8 +117,15 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
             Next up
           </span>
           <span className="truncate text-sm font-semibold text-ink sm:text-base"><Emoji value={next.title} /></span>
-          <span className="truncate text-xs text-ink-faint">{formatDate(next.release_date, dateFormat)}</span>
-          {days === 0 ? (
+          {days !== null && (
+            <span className="truncate text-xs text-ink-faint">{formatDate(next.release_date, dateFormat)}</span>
+          )}
+          {days === null ? (
+            <>
+              <span className="mt-1 text-3xl leading-none font-bold text-accent sm:text-4xl">TBD</span>
+              <span className="text-xs font-medium text-ink-muted">Not dated yet</span>
+            </>
+          ) : days === 0 ? (
             <span className="mt-1 text-2xl leading-none font-bold text-accent sm:text-3xl">Out now</span>
           ) : (
             <>
@@ -174,7 +183,7 @@ function RowDate({ game, date }: { game: Game; date: string | undefined }) {
   const dateFormat = usePreference('date_format')
   return (
     <span className="flex min-w-0 flex-wrap gap-x-1 text-[11px] text-ink-faint">
-      <span className="truncate">{formatDate(game.release_date, dateFormat)}</span>
+      <span className="truncate">{game.release_date ? formatDate(game.release_date, dateFormat) : 'TBD'}</span>
       {date && (
         <span className="truncate text-ink-muted">
           <span aria-hidden="true">→ </span>
@@ -187,12 +196,15 @@ function RowDate({ game, date }: { game: Game; date: string | undefined }) {
 }
 
 /** A list row's countdown, or "Out now" on release day, with Apply under it
- * when IGDB has a new date for the game. */
+ * when IGDB has a new date for the game. Nothing to count for a game whose
+ * date is TBD, which its date already says. */
 function OutIn({ game, date }: { game: Game; date: string | undefined }) {
-  const days = daysUntilRelease(game.release_date!)
+  const days = game.release_date ? daysUntilRelease(game.release_date) : null
   return (
     <span className="flex shrink-0 flex-col items-end gap-0.5 text-[11px] font-medium">
-      <span className={days === 0 ? 'text-accent' : 'text-ink-faint'}>{days === 0 ? 'Out now' : `${days}d`}</span>
+      {days !== null && (
+        <span className={days === 0 ? 'text-accent' : 'text-ink-faint'}>{days === 0 ? 'Out now' : `${days}d`}</span>
+      )}
       {date && <ApplyDate game={game} date={date} />}
     </span>
   )
