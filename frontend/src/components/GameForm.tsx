@@ -189,6 +189,7 @@ export function GameForm({
   const identifyCurrent: IdentifyCurrent = {
     title,
     releaseDate: effectiveReleaseDate,
+    releaseDateTBD,
     igdbId,
     platformId: platformId && platformId !== PENDING_PLATFORM ? Number(platformId) : null,
     platform: pendingPlatform?.name ?? (platforms.data ?? []).find((p) => String(p.id) === platformId)?.name ?? '',
@@ -241,6 +242,7 @@ export function GameForm({
       setReleaseDate(result.releaseDate)
       setReleaseDateTBD(false)
     }
+    if (result.releaseDateTBD) setReleaseDateTBD(true)
     if (result.platform) {
       if ('pending' in result.platform) {
         setPendingPlatform(result.platform.pending)
