@@ -55,8 +55,8 @@ export function Admin({ admin }: { admin: User }) {
         </Section>
 
         <Section
-          title="Your password"
-          description="The admin password. Changing it signs out every other browser you are signed in on."
+          title="Admin password"
+          description="Changing it signs out every other browser signed in to this account."
         >
           <ChangePassword />
         </Section>

@@ -118,7 +118,7 @@ export function PreferencesGroup() {
     <>
       <Section
         title="Appearance"
-        description="Theme, date format, default views and order travel with your account, so they follow you to any device you sign in on."
+        description="Theme, date format, default views and order are saved to the account and apply on every device."
       >
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex flex-col gap-1.5">
@@ -156,7 +156,7 @@ export function PreferencesGroup() {
 
       <Section
         title="Search"
-        description="What the search box at the top of the sidebar looks through. Like the rest, it follows your account."
+        description="What the search box at the top of the sidebar looks through. Saved to the account, like the rest."
       >
         <SearchKindsField
           hidden={searchHidden}

@@ -106,7 +106,7 @@ func Middleware(api huma.API, service *Service) func(huma.Context, func(huma.Con
 		// work until a new one replaces it.
 		if user.MustChangePassword && access != AccessAny {
 			huma.WriteErr(api, ctx, http.StatusForbidden,
-				"your password was restored from a backup; change it before doing anything else")
+				"the password was restored from a backup and must be changed first")
 			return
 		}
 

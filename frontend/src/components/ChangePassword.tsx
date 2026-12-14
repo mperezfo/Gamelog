@@ -82,7 +82,7 @@ export function ChangePassword() {
       {change.isError && <Notice tone="error">{errorMessage(change.error)}</Notice>}
       {done && (
         <Notice tone="ok">
-          Password changed. Any other browser signed in as you has been signed out.
+          Password changed. Every other browser signed in to this account has been signed out.
         </Notice>
       )}
 

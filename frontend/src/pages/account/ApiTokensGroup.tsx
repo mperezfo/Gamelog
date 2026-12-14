@@ -25,7 +25,7 @@ export function ApiTokensGroup() {
     <>
       <Section
         title="API tokens"
-        description="Let a script or another service read or change your library through the API. A token works until it is revoked."
+        description="Lets a script or another service read or change the library through the API. A token works until it is revoked."
       >
         {created && <NewToken token={created} onDone={() => setCreated(null)} />}
 
@@ -58,7 +58,7 @@ export function ApiTokensGroup() {
       {/* The MCP server, at the same origin as the page. */}
       <Section
         title="AI assistants"
-        description="Any assistant that speaks MCP can answer questions about your library at this address, with any of your tokens. It only ever reads."
+        description="Any assistant that speaks MCP can answer questions about the library at this address, with any token of this account. It only ever reads."
       >
         <div className="sm:max-w-[420px]">
           <CopyField value={`${window.location.origin}/api/mcp`} label="The MCP server's address" />
@@ -243,10 +243,10 @@ function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => voi
             longer one's either way, so that switching moves nothing below. */}
         <div className="mt-1 grid text-xs text-ink-faint">
           <p className={`[grid-area:1/1] ${readOnly ? '' : 'invisible'}`} aria-hidden={!readOnly}>
-            It can read your library, and change nothing.
+            It can read the library, but not change it.
           </p>
           <p className={`[grid-area:1/1] ${readOnly ? 'invisible' : ''}`} aria-hidden={readOnly}>
-            It can do anything you can, but change your password, restore a backup or manage tokens.
+            It can do anything the account can, except change the password, restore a backup or manage tokens.
           </p>
         </div>
       </div>

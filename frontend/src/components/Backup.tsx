@@ -258,9 +258,9 @@ export function RestoreBackup() {
         <div className="rounded-control bg-danger-soft px-3 py-3 text-[13px]">
           <p className="font-medium text-ink">Replace everything with {pendingFile.name}?</p>
           <p className="mt-1 text-ink-muted">
-            Your games, profile and password are replaced with what the backup holds, and its
-            genres, developers, publishers and platforms are added to yours. You will have to
-            change your password afterwards, and every other browser you are signed in on will be
+            Games, profile and password are replaced with what the backup holds, and its genres,
+            developers, publishers and platforms are added to the existing ones. The password
+            must be changed afterwards, and every other browser signed in to this account is
             signed out.
           </p>
           <div className="mt-3 flex gap-2">
@@ -281,7 +281,7 @@ export function RestoreBackup() {
       {importBackup.isError && <Notice tone="error">{errorMessage(importBackup.error)}</Notice>}
 
       {imported && (
-        <Notice tone="ok">Backup restored. Change your password to keep using Gamelog.</Notice>
+        <Notice tone="ok">Backup restored. Change the password to continue.</Notice>
       )}
     </div>
   )
