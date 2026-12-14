@@ -128,7 +128,15 @@ claude mcp add --transport http gamelog https://gamelog.example/api/mcp --header
 Any other client that connects to a remote server with a header of its own takes the same two things:
 
 ```json
-{ "mcpServers": { "gamelog": { "type": "http", "url": "https://gamelog.example/api/mcp", "headers": { "Authorization": "Bearer glt_..." } } } }
+{
+  "mcpServers": {
+    "gamelog": {
+      "type": "http",
+      "url": "https://gamelog.example/api/mcp",
+      "headers": { "Authorization": "Bearer glt_..." }
+    }
+  }
+}
 ```
 
 The connectors of the Claude app (and of other assistants' apps) sign in with OAuth instead of a token, which Gamelog does not offer.
