@@ -15,11 +15,13 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   InfoIcon,
+  KeyIcon,
   LockIcon,
   SlidersIcon,
   UserIcon,
 } from '../components/icons'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useApiTokens } from '../hooks/useApiTokens'
 import { useScheduledBackups } from '../hooks/useBackup'
 import { useHealth } from '../hooks/useHealth'
 import { useOffline } from '../hooks/useOffline'
@@ -28,17 +30,20 @@ import { usePreference, useSession } from '../hooks/useSession'
 import { dayKey } from '../lib/calendar'
 import { formatDate } from '../lib/format'
 import { useThemeChoice } from '../theme/themeContext'
+import type { ApiToken } from '../types/apiToken'
 import type { User } from '../types/auth'
 import type { ScheduledBackups } from '../types/backup'
+import { ApiTokensGroup } from './account/ApiTokensGroup'
 import { PreferencesGroup } from './account/PreferencesGroup'
 
-type GroupId = 'profile' | 'preferences' | 'security' | 'backups' | 'about'
+type GroupId = 'profile' | 'preferences' | 'security' | 'api-tokens' | 'backups' | 'about'
 
 /** The groups of the Account page, each at its own address. */
 const GROUPS: { id: GroupId; label: string; icon: ComponentType<{ className?: string }> }[] = [
   { id: 'profile', label: 'Profile', icon: UserIcon },
   { id: 'preferences', label: 'Preferences', icon: SlidersIcon },
   { id: 'security', label: 'Security', icon: LockIcon },
+  { id: 'api-tokens', label: 'API tokens', icon: KeyIcon },
   { id: 'backups', label: 'Backups', icon: ArchiveIcon },
   { id: 'about', label: 'About', icon: InfoIcon },
 ]
@@ -57,6 +62,12 @@ function backupsSummary(scheduled: ScheduledBackups | undefined): string {
   return `Last backup ${days} days ago`
 }
 
+/** How many tokens there are, in a few words. */
+function tokensSummary(tokens: ApiToken[] | undefined): string {
+  if (!tokens || tokens.length === 0) return 'For scripts and other services'
+  return tokens.length === 1 ? '1 token' : `${tokens.length} tokens`
+}
+
 /** A group's one line in the phone's list: what it holds at a glance. */
 function useSummaries(user: User | null | undefined): Record<GroupId, string> {
   const { theme } = useThemeChoice()
@@ -64,11 +75,13 @@ function useSummaries(user: User | null | undefined): Record<GroupId, string> {
   const { data: health } = useHealth()
   const version = health?.version === 'dev' ? 'Development build' : health?.version && `Version ${health.version}`
   const { data: scheduled } = useScheduledBackups()
+  const { data: tokens } = useApiTokens()
 
   return {
     profile: user?.name ?? '',
     preferences: `${THEME_NAMES[theme]}, ${formatDate('2023-12-31', dateFormat)}`,
     security: user ? `Signs in as ${user.username}` : '',
+    'api-tokens': tokensSummary(tokens),
     backups: backupsSummary(scheduled),
     about: version || 'Version and API',
   }
@@ -189,6 +202,8 @@ function GroupContent({ id, user }: { id: GroupId; user: User }) {
           </Section>
         </>
       )
+    case 'api-tokens':
+      return <ApiTokensGroup />
     case 'backups':
       return (
         <>

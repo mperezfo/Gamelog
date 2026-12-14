@@ -57,3 +57,20 @@ type Session struct {
 	// spent, so a session in regular use never ends.
 	ExpiresAt time.Time `gorm:"column:expires_at" json:"-"`
 }
+
+// APIToken is a personal API token: a key to an account for a script or
+// another service. See migration 00029.
+type APIToken struct {
+	ID     uint64 `gorm:"column:id;primaryKey" json:"id" doc:"Id of the token." example:"3"`
+	UserID uint64 `gorm:"column:user_id" json:"-"`
+	Name   string `gorm:"column:name" json:"name" doc:"What the token is for, as its owner named it." example:"Home Assistant"`
+	// TokenHash is the SHA-256 of the token. The token itself is only ever
+	// shown once, when it is created.
+	TokenHash  []byte     `gorm:"column:token_hash" json:"-"`
+	ReadOnly   bool       `gorm:"column:read_only" json:"read_only" doc:"Whether the token is refused anything that writes."`
+	CreatedAt  time.Time  `gorm:"column:created_at" json:"created_at" doc:"When the token was created." example:"2026-12-14T18:00:00Z"`
+	LastUsedAt *time.Time `gorm:"column:last_used_at" json:"last_used_at" doc:"When the token was last used, to within a few minutes. Null while it never has been." example:"2026-12-14T18:05:00Z"`
+}
+
+// TableName is the table APIToken is stored in.
+func (APIToken) TableName() string { return "api_tokens" }

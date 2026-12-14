@@ -33,6 +33,9 @@ GET    /api/auth/me                         the current account, or 401
 PUT    /api/auth/password                   change your own
 PUT    /api/auth/profile                    display name and avatar
 PUT    /api/auth/preferences                theme and view settings
+GET    /api/tokens                          your API tokens, never the tokens themselves
+POST   /api/tokens                          creates one, shown this once
+DELETE /api/tokens/{id}                     revokes one
 
 GET    /api/setup                           is the first run still pending?
 POST   /api/setup                           creates the admin, once
@@ -99,7 +102,13 @@ See [Import and export](import-export.md) for the export document and what the i
 
 Everything but `/api/health`, `/api/setup` and logging in needs a session, and everything but the account management needs a regular one: the admin is refused from the games, the lookups and the import and export. Every record belongs to one account, and another account's records behave as if they did not exist.
 
-Failures come back as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details: `401` without a session, `403` when the account is the wrong kind, `404` for a missing record (including one belonging to somebody else), `409` for a name already taken and for deleting a record some game still uses, and `422` for a body or a parameter the schema rejects and for ids pointing at rows that do not exist.
+A script, a shortcut on a phone or another service uses a personal API token instead, created on the Account page (or with `POST /api/tokens`) and sent as `Authorization: Bearer <token>`. A token starts with `glt_`, is shown once and stored hashed, never expires and works until it is revoked. It acts as its account, with two limits: a read-only token is refused anything but `GET`, and no token can change the password, restore a backup or manage tokens, which need a signed-in browser. The admin account has no tokens. A wrong or revoked token is answered like a missing session, and the failed-login limits do not apply to tokens: one is far too random to guess.
+
+```sh
+curl -H "Authorization: Bearer glt_..." https://gamelog.example/api/games?status=playing
+```
+
+Failures come back as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details: `401` without a session, `403` when the account is the wrong kind or a token cannot do what was asked, `404` for a missing record (including one belonging to somebody else), `409` for a name already taken and for deleting a record some game still uses, and `422` for a body or a parameter the schema rejects and for ids pointing at rows that do not exist.
 
 ## Adding an operation
 
@@ -123,4 +132,4 @@ huma.Register(api, huma.Operation{
 
 Validation tags (`minimum`, `maxLength`, `enum`, `format`, ...) are enforced before the handler runs and are what the documentation shows. Where a rule already exists in Go, it is reused instead of repeated: the `status` enum is built from `models.Statuses()`, and a test checks that the `sort` values match `repository.SortFields()`.
 
-An operation that says nothing about authentication gets a regular account's session. The default is fail-closed on purpose: a route added without a thought about who may call it ends up protected rather than open. Say otherwise with `Metadata: auth.Require(auth.AccessPublic)` (or `AccessAdmin`, or `AccessAny` for something about the session itself), and read the account the request was authenticated as with `currentUser(ctx)`.
+An operation that says nothing about authentication gets a regular account's session. The default is fail-closed on purpose: a route added without a thought about who may call it ends up protected rather than open. Say otherwise with `Metadata: auth.Require(auth.AccessPublic)` (or `AccessAdmin`, or `AccessAny` for something about the session itself), or `auth.RequireSession(...)` for what an API token must not do, and read the account the request was authenticated as with `currentUser(ctx)`.

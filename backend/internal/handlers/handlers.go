@@ -54,6 +54,7 @@ func Register(
 	registerHealth(api, db, version)
 	registerAuth(api, authentication)
 	registerUsers(api, authentication, scheduled.Dir)
+	registerAPITokens(api, authentication)
 	registerGames(api, db)
 	registerLookups(api, db)
 	registerPortability(api, db, authentication, imagesDir)
