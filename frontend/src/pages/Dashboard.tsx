@@ -36,7 +36,8 @@ import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../hooks/useOffline'
 import { compareForBoard, sameDateGroup } from '../lib/gameSort'
 import { gameInput } from '../lib/gameInput'
-import { GAME_STATUSES, STATUS_DOT, STATUS_LABELS, type Game, type GameStatus } from '../types/game'
+import { upcomingGames } from '../lib/upcoming'
+import { GAME_STATUSES, STATUS_DOT, STATUS_LABELS, STATUS_PURPOSES, type Game, type GameStatus } from '../types/game'
 
 const TOP_RATED_COUNT = 10
 
@@ -151,6 +152,11 @@ export function Dashboard() {
   const sensors = useSensors(isTouchDevice || offline ? undefined : pointerSensor)
 
   const all = useMemo(() => games.data ?? [], [games.data])
+
+  // Coming up, Top rated and Best of each genre only show while they have
+  // something to show: an empty section is a permanent empty box for
+  // someone who does not use what it is for, and most of a new library.
+  const hasUpcoming = useMemo(() => upcomingGames(all).length > 0, [all])
 
   const topRated = useMemo(
     () =>
@@ -394,9 +400,11 @@ export function Dashboard() {
 
       {!games.isPending && (
         <>
-          <Section title="Coming up">
-            <UpcomingRelease games={all} onSelectGame={modal.openGame} />
-          </Section>
+          {hasUpcoming && (
+            <Section title="Coming up">
+              <UpcomingRelease games={all} onSelectGame={modal.openGame} />
+            </Section>
+          )}
 
           {/* Side by side from `xl` up, like the Notion board this replaces.
               On a wide screen, extra room past both panels' preferred
@@ -488,7 +496,7 @@ export function Dashboard() {
                           >
                             <BoardColumn status={status} isHovered={hoveredColumn === status}>
                               {byStatus[status].length === 0 ? (
-                                <Empty>Nothing here.</Empty>
+                                <Empty>{STATUS_PURPOSES[status]}</Empty>
                               ) : (
                                 byStatus[status].map((game) => (
                                   <Fragment key={game.id}>
@@ -532,10 +540,8 @@ export function Dashboard() {
             </div>
           </div>
 
-          <Section title="Top rated">
-            {topRated.length === 0 ? (
-              <Empty>Score a game to see it here.</Empty>
-            ) : (
+          {topRated.length > 0 && (
+            <Section title="Top rated">
               <Gallery>
                 {topRated.map((game) => (
                   <GameCoverCard
@@ -546,20 +552,18 @@ export function Dashboard() {
                   />
                 ))}
               </Gallery>
-            )}
-          </Section>
+            </Section>
+          )}
 
-          <Section title="Best of each genre">
-            {bestPerGenre.length === 0 ? (
-              <Empty>No scored games with a genre yet.</Empty>
-            ) : (
+          {bestPerGenre.length > 0 && (
+            <Section title="Best of each genre">
               <Gallery>
                 {bestPerGenre.map(({ name, game }) => (
                   <GameCoverCard key={name} game={game} onClick={() => modal.openGame(game)} caption={name} />
                 ))}
               </Gallery>
-            )}
-          </Section>
+            </Section>
+          )}
         </>
       )}
 
