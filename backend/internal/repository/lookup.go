@@ -178,6 +178,12 @@ func (r *LookupRepository[T]) BackfillSlugs(ctx context.Context) (int, error) {
 // Lookup type set, which (being a union of plain structs rather than a method interface)
 // gives no other way to read or write a field generically. All four share
 // every one of these field names, so this is safe.
+// LookupName is a genre's, developer's, publisher's or platform's name.
+func LookupName[T Lookup](entity *T) string { return nameOf(entity) }
+
+// LookupID is a genre's, developer's, publisher's or platform's id.
+func LookupID[T Lookup](entity *T) uint64 { return idOf(entity) }
+
 func nameOf[T any](entity *T) string {
 	return reflect.ValueOf(entity).Elem().FieldByName("Name").String()
 }
