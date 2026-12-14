@@ -85,6 +85,7 @@ func TestSearchMapsResults(t *testing.T) {
 		"id": 26192,
 		"name": "Resident Evil 4",
 		"first_release_date": 1679616000,
+		"release_dates": [{"date": 1679616000, "date_format": 0}],
 		"platforms": [{"id": 6, "name": "PC (Microsoft Windows)", "abbreviation": "PC"}, {"id": 167, "name": "PlayStation 5"}],
 		"cover": {"id": 1, "image_id": "co6bo0"},
 		"involved_companies": [
@@ -95,14 +96,19 @@ func TestSearchMapsResults(t *testing.T) {
 	}, {
 		"id": 1,
 		"name": "Unknown"
+	}, {
+		"id": 2,
+		"name": "Sometime Next Year",
+		"first_release_date": 1798675200,
+		"release_dates": [{"date": 1798675200, "date_format": 2}]
 	}]`)
 
 	games, err := fake.client().Search(context.Background(), "Resident Evil 4")
 	if err != nil {
 		t.Fatalf("Search: %v", err)
 	}
-	if len(games) != 2 {
-		t.Fatalf("got %d games, want 2", len(games))
+	if len(games) != 3 {
+		t.Fatalf("got %d games, want 3", len(games))
 	}
 
 	game := games[0]
@@ -111,6 +117,12 @@ func TestSearchMapsResults(t *testing.T) {
 	}
 	if want := time.Date(2023, 3, 24, 0, 0, 0, 0, time.UTC); game.ReleaseDate == nil || !game.ReleaseDate.Equal(want) {
 		t.Errorf("ReleaseDate = %v, want %v", game.ReleaseDate, want)
+	}
+	if !game.ReleaseDateExact {
+		t.Error("ReleaseDateExact = false for a release known to the day")
+	}
+	if year := games[2]; year.ReleaseDate == nil || year.ReleaseDateExact {
+		t.Errorf("a release known by its year: ReleaseDate = %v, ReleaseDateExact = %v, want a date not exact", year.ReleaseDate, year.ReleaseDateExact)
 	}
 	if len(game.Platforms) != 2 || game.Platforms[0] != (Platform{6, "PC (Microsoft Windows)", "PC"}) ||
 		game.Platforms[1] != (Platform{167, "PlayStation 5", ""}) {

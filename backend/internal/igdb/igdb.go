@@ -75,9 +75,13 @@ type Game struct {
 	// ReleaseDate is IGDB's first release date across every platform, at
 	// midnight UTC. Nil when IGDB does not know it.
 	ReleaseDate *time.Time
-	Platforms   []Platform
-	Developers  []Company
-	Publishers  []Company
+	// ReleaseDateExact reports that IGDB knows ReleaseDate to the day,
+	// rather than only its month, quarter or year (which IGDB stores as a
+	// day at the end of it).
+	ReleaseDateExact bool
+	Platforms        []Platform
+	Developers       []Company
+	Publishers       []Company
 	// CoverURL is a small cover hosted by IGDB, to tell candidates apart.
 	// Nil when the game has none.
 	CoverURL *string
@@ -115,7 +119,8 @@ func New(clientID, clientSecret string, searchLimit int) *Client {
 }
 
 // searchFields are the fields of a game that a search asks for.
-const searchFields = "name,first_release_date,platforms.name,platforms.abbreviation,cover.image_id," +
+const searchFields = "name,first_release_date,release_dates.date,release_dates.date_format," +
+	"platforms.name,platforms.abbreviation,cover.image_id," +
 	"involved_companies.company.name,involved_companies.company.country," +
 	"involved_companies.developer,involved_companies.publisher"
 
@@ -526,15 +531,33 @@ type apiGameName struct {
 
 func (g apiGameName) id() uint64 { return g.ID }
 
+// apiReleaseDates are a game's releases as the API returns them.
+type apiReleaseDates []struct {
+	Date       *int64 `json:"date"`
+	DateFormat *int   `json:"date_format"`
+}
+
+// exact reports that one of the releases on the first release date is known
+// to the day.
+func (releases apiReleaseDates) exact(first *int64) bool {
+	if first == nil {
+		return false
+	}
+	for _, release := range releases {
+		if release.Date != nil && *release.Date == *first &&
+			release.DateFormat != nil && *release.DateFormat == dateFormatDay {
+			return true
+		}
+	}
+	return false
+}
+
 // apiGameDate is a game's name and release dates as the API returns them.
 type apiGameDate struct {
-	ID               uint64 `json:"id"`
-	Name             string `json:"name"`
-	FirstReleaseDate *int64 `json:"first_release_date"`
-	ReleaseDates     []struct {
-		Date       *int64 `json:"date"`
-		DateFormat *int   `json:"date_format"`
-	} `json:"release_dates"`
+	ID               uint64          `json:"id"`
+	Name             string          `json:"name"`
+	FirstReleaseDate *int64          `json:"first_release_date"`
+	ReleaseDates     apiReleaseDates `json:"release_dates"`
 }
 
 func (g apiGameDate) id() uint64 { return g.ID }
@@ -542,17 +565,11 @@ func (g apiGameDate) id() uint64 { return g.ID }
 // exactDate is the first release date, if one of the game's releases on it
 // is known to the day.
 func (g apiGameDate) exactDate() *time.Time {
-	if g.FirstReleaseDate == nil {
+	if !g.ReleaseDates.exact(g.FirstReleaseDate) {
 		return nil
 	}
-	for _, release := range g.ReleaseDates {
-		if release.Date != nil && *release.Date == *g.FirstReleaseDate &&
-			release.DateFormat != nil && *release.DateFormat == dateFormatDay {
-			date := time.Unix(*g.FirstReleaseDate, 0).UTC().Truncate(24 * time.Hour)
-			return &date
-		}
-	}
-	return nil
+	date := time.Unix(*g.FirstReleaseDate, 0).UTC().Truncate(24 * time.Hour)
+	return &date
 }
 
 // apiImage is a cover or an artwork as the API returns it.
@@ -574,10 +591,11 @@ func (i apiImage) image(kind, thumbSize string) Image {
 
 // apiGame is a game as the search queries above return it.
 type apiGame struct {
-	ID               uint64        `json:"id"`
-	Name             string        `json:"name"`
-	FirstReleaseDate *int64        `json:"first_release_date"`
-	Platforms        []apiPlatform `json:"platforms"`
+	ID               uint64          `json:"id"`
+	Name             string          `json:"name"`
+	FirstReleaseDate *int64          `json:"first_release_date"`
+	ReleaseDates     apiReleaseDates `json:"release_dates"`
+	Platforms        []apiPlatform   `json:"platforms"`
 	Cover            *struct {
 		ImageID string `json:"image_id"`
 	} `json:"cover"`
@@ -603,6 +621,7 @@ func (g apiGame) game() Game {
 		// date in UTC means anything.
 		released := time.Unix(*g.FirstReleaseDate, 0).UTC().Truncate(24 * time.Hour)
 		game.ReleaseDate = &released
+		game.ReleaseDateExact = g.ReleaseDates.exact(g.FirstReleaseDate)
 	}
 	for _, platform := range g.Platforms {
 		if platform.ID == 0 || platform.Name == "" {

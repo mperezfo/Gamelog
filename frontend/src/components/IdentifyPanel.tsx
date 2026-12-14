@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/client'
 import { useGameCandidates } from '../hooks/useMetadata'
 import { usePreference } from '../hooks/useSession'
+import { dayKey } from '../lib/calendar'
 import { formatDate } from '../lib/format'
 import { foldCase } from '../lib/fuzzy'
 import type { CompanyLink, Game, NewLookup, NewPlatform, PlatformLink } from '../types/game'
@@ -24,6 +25,8 @@ export interface IdentifyCurrent {
   title: string
   /** yyyy-mm-dd, or empty. */
   releaseDate: string
+  /** Whether the release date is TBD, with releaseDate then empty. */
+  releaseDateTBD: boolean
   /** The IGDB game the form is linked to, or null. */
   igdbId: number | null
   /** The platform the form holds, by id; null for none or a pending one. */
@@ -54,6 +57,8 @@ export interface IdentifyResult {
   title?: string
   /** yyyy-mm-dd, the form's own date shape. */
   releaseDate?: string
+  /** Makes the release date TBD. */
+  releaseDateTBD?: true
   developers?: CompanyResolution
   publishers?: CompanyResolution
   platform?: PlatformResolution
@@ -380,7 +385,19 @@ function IdentifyConfirm({
   // title is only ever replaced on request.
   const [applyTitle, setApplyTitle] = useState(false)
 
-  const igdbDate = candidate.release_date?.slice(0, 10) ?? ''
+  // A game IGDB does not know the day of, and has not seen out yet, has
+  // its release date TBD: rather than the end of the year or quarter IGDB
+  // gives in place of a day, Identify offers that. Only for a game the form
+  // has no past date for: the release date of a game already out is chosen
+  // on purpose. On when IGDB has a year or quarter still to come, and the
+  // form no date; off when IGDB knows nothing, which an old game can be.
+  const igdbDay = candidate.release_date?.slice(0, 10) ?? ''
+  const today = dayKey(new Date())
+  const igdbUndated = !candidate.release_date_exact && (igdbDay === '' || igdbDay > today)
+  const igdbDate = igdbUndated ? '' : igdbDay
+  const offerTBD =
+    igdbUndated && !current.releaseDateTBD && (current.releaseDate === '' || current.releaseDate > today)
+  const [applyTBD, setApplyTBD] = useState(igdbDay !== '' && current.releaseDate === '')
   const [applyDate, setApplyDate] = useState(current.releaseDate === '')
   const [applyDevelopers, setApplyDevelopers] = useState(current.developers.length === 0)
   const [applyPublishers, setApplyPublishers] = useState(current.publishers.length === 0)
@@ -406,6 +423,7 @@ function IdentifyConfirm({
   }
   if (applyTitle && igdbTitle && igdbTitle !== currentTitle) result.title = igdbTitle
   if (applyDate && igdbDate && igdbDate !== current.releaseDate) result.releaseDate = igdbDate
+  if (offerTBD && applyTBD) result.releaseDateTBD = true
   if (applyPlatform && platformResolution && changesPlatform(platformResolution, current.platformId)) {
     result.platform = platformResolution
   }
@@ -449,15 +467,24 @@ function IdentifyConfirm({
         next={igdbTitle}
       />
 
-      <InlineSection
-        label="Release date"
-        // Nothing to decide when IGDB has no date, or the same one.
-        toggle={
-          igdbDate && igdbDate !== current.releaseDate ? { checked: applyDate, onChange: setApplyDate } : undefined
-        }
-        current={current.releaseDate && date(current.releaseDate)}
-        next={igdbDate && date(igdbDate)}
-      />
+      {offerTBD ? (
+        <InlineSection
+          label="Release date"
+          toggle={{ checked: applyTBD, onChange: setApplyTBD }}
+          current={current.releaseDate && date(current.releaseDate)}
+          next="TBD"
+        />
+      ) : (
+        <InlineSection
+          label="Release date"
+          // Nothing to decide when IGDB has no date, or the same one.
+          toggle={
+            igdbDate && igdbDate !== current.releaseDate ? { checked: applyDate, onChange: setApplyDate } : undefined
+          }
+          current={current.releaseDateTBD ? 'TBD' : current.releaseDate && date(current.releaseDate)}
+          next={igdbDate && date(igdbDate)}
+        />
+      )}
 
       <PlatformSection
         igdbPlatforms={igdbPlatforms}
