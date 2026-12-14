@@ -68,18 +68,19 @@ type LookupEntry struct {
 // GameEntry is one game, with its platform and its genres, developers and
 // publishers named rather than numbered.
 type GameEntry struct {
-	Title         string   `json:"title" doc:"Title of the game." example:"Hollow Knight"`
-	Status        string   `json:"status" doc:"Lifecycle stage: wishlist, pending, playing or played." example:"played"`
-	Position      float64  `json:"position" doc:"Manual order within its status column on the dashboard board, among the games logged on the same date (or with none): lower comes first." example:"3"`
-	Score         *float64 `json:"score" doc:"Personal score from 0 to 10, with one decimal. Null while the game is unplayed." example:"9.2"`
-	Notes         *string  `json:"notes" doc:"Free-form notes."`
-	CoverImageURL *string  `json:"cover_image_url" doc:"URL of the cover image."`
-	CoverFocalX   *float64 `json:"cover_focal_x" doc:"Horizontal focal point of the cover, from 0 to 1, used to crop it in portrait. Null centres it."`
-	CoverFocalY   *float64 `json:"cover_focal_y" doc:"Vertical focal point of the cover, from 0 to 1, used to crop it in portrait. Null centres it."`
-	CoverZoom     *float64 `json:"cover_zoom" doc:"Zoom applied to the cover in portrait, from 1 to 3. Null is no zoom."`
-	ReleaseDate   *Date    `json:"release_date" doc:"Release date of the game."`
-	LoggedDate    *Date    `json:"logged_date" doc:"When the game was started, logged or finished."`
-	IGDBID        *uint64  `json:"igdb_id" doc:"IGDB game the game was identified as. Null when it was not." example:"26192"`
+	Title          string   `json:"title" doc:"Title of the game." example:"Hollow Knight"`
+	Status         string   `json:"status" doc:"Lifecycle stage: wishlist, pending, playing or played." example:"played"`
+	Position       float64  `json:"position" doc:"Manual order within its status column on the dashboard board, among the games logged on the same date (or with none): lower comes first." example:"3"`
+	Score          *float64 `json:"score" doc:"Personal score from 0 to 10, with one decimal. Null while the game is unplayed." example:"9.2"`
+	Notes          *string  `json:"notes" doc:"Free-form notes."`
+	CoverImageURL  *string  `json:"cover_image_url" doc:"URL of the cover image."`
+	CoverFocalX    *float64 `json:"cover_focal_x" doc:"Horizontal focal point of the cover, from 0 to 1, used to crop it in portrait. Null centres it."`
+	CoverFocalY    *float64 `json:"cover_focal_y" doc:"Vertical focal point of the cover, from 0 to 1, used to crop it in portrait. Null centres it."`
+	CoverZoom      *float64 `json:"cover_zoom" doc:"Zoom applied to the cover in portrait, from 1 to 3. Null is no zoom."`
+	ReleaseDate    *Date    `json:"release_date" doc:"Release date of the game."`
+	ReleaseDateTBD bool     `json:"release_date_tbd,omitempty" doc:"The game's release has not been dated yet. Left out when false."`
+	LoggedDate     *Date    `json:"logged_date" doc:"When the game was started, logged or finished."`
+	IGDBID         *uint64  `json:"igdb_id" doc:"IGDB game the game was identified as. Null when it was not." example:"26192"`
 
 	Platform   *string  `json:"platform" doc:"Name of the platform the game was played on." example:"Nintendo Switch"`
 	Genres     []string `json:"genres" doc:"Names of the genres of the game."`

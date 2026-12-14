@@ -54,6 +54,9 @@ type gameBody struct {
 	// be one more thing for a client to get wrong.
 	ReleaseDate *time.Time `json:"release_date,omitempty" doc:"Release date of the game, RFC 3339. Only the date part is stored." example:"2024-05-17T00:00:00Z"`
 	LoggedDate  *time.Time `json:"logged_date,omitempty" doc:"When the game was started, logged or finished, RFC 3339. Only the date part is stored." example:"2024-05-17T00:00:00Z"`
+	// A release date given along with it wins, rather than the request being
+	// refused: the two only disagree for a client that forgot one of them.
+	ReleaseDateTBD bool `json:"release_date_tbd,omitempty" doc:"The game's release date is TBD, to be determined: it has not been dated yet, as opposed to a date just not entered. Ignored with a release_date."`
 
 	PlatformID *uint64 `json:"platform_id,omitempty" doc:"Platform the game was played on. Must exist."`
 
@@ -158,20 +161,21 @@ func (b gameBody) platformLinks() []repository.IGDBLink {
 // model turns the request body into the pair the repository expects.
 func (b gameBody) model(id uint64) (*models.Game, repository.GameRelations) {
 	return &models.Game{
-			ID:            id,
-			Title:         strings.TrimSpace(b.Title),
-			Status:        b.Status,
-			Position:      b.Position,
-			Score:         b.Score,
-			Notes:         service.CleanOptional(b.Notes),
-			CoverImageURL: b.CoverImageURL,
-			CoverFocalX:   b.CoverFocalX,
-			CoverFocalY:   b.CoverFocalY,
-			CoverZoom:     b.CoverZoom,
-			ReleaseDate:   b.ReleaseDate,
-			LoggedDate:    b.LoggedDate,
-			PlatformID:    b.PlatformID,
-			IGDBID:        b.IGDBID,
+			ID:             id,
+			Title:          strings.TrimSpace(b.Title),
+			Status:         b.Status,
+			Position:       b.Position,
+			Score:          b.Score,
+			Notes:          service.CleanOptional(b.Notes),
+			CoverImageURL:  b.CoverImageURL,
+			CoverFocalX:    b.CoverFocalX,
+			CoverFocalY:    b.CoverFocalY,
+			CoverZoom:      b.CoverZoom,
+			ReleaseDate:    b.ReleaseDate,
+			ReleaseDateTBD: b.ReleaseDateTBD && b.ReleaseDate == nil,
+			LoggedDate:     b.LoggedDate,
+			PlatformID:     b.PlatformID,
+			IGDBID:         b.IGDBID,
 		}, repository.GameRelations{
 			GenreIDs:       b.GenreIDs,
 			DeveloperIDs:   b.DeveloperIDs,
