@@ -30,8 +30,8 @@ export function Welcome({ onNewGame, offline }: WelcomeProps) {
   const session = useSession()
 
   return (
-    <div className="mx-auto flex w-full max-w-sm flex-col gap-8 py-4 sm:py-10">
-      <div className="flex flex-col items-center gap-3 text-center">
+    <div className="flex w-full max-w-sm flex-col gap-8">
+      <div className="flex flex-col items-start gap-3">
         <h2 className="text-base font-semibold tracking-tight text-ink">Welcome to Gamelog</h2>
         <p className="text-[13px] text-ink-muted">Add the first game you want to keep track of.</p>
         <Button
@@ -112,11 +112,12 @@ function Settings({ user, offline }: { user: User; offline: boolean }) {
       {updateProfile.isError && <Notice tone="error">{errorMessage(updateProfile.error)}</Notice>}
 
       <p className="text-xs text-ink-faint">
-        These and the rest of your settings are in{' '}
+        These and the rest of your settings are located in the{' '}
         <Link to="/account" className="text-ink-muted transition-colors duration-75 hover:text-ink">
           Account
         </Link>
-        .
+        {' '}
+        page.
       </p>
     </fieldset>
   )
