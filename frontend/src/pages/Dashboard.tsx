@@ -27,6 +27,7 @@ import { LibraryTabs } from '../components/LibraryTabs'
 import { Notice } from '../components/Notice'
 import { GameCalendar } from '../components/GameCalendar'
 import { UpcomingRelease } from '../components/UpcomingRelease'
+import { Welcome } from '../components/Welcome'
 import { useEdgeFade } from '../hooks/useEdgeFade'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameModal } from '../hooks/useGameModal'
@@ -152,6 +153,9 @@ export function Dashboard() {
   const sensors = useSensors(isTouchDevice || offline ? undefined : pointerSensor)
 
   const all = useMemo(() => games.data ?? [], [games.data])
+  // A library with no games yet gets the Welcome in place of every section,
+  // and of the header's New game button, which it holds itself.
+  const empty = games.data?.length === 0
 
   // Coming up, Top rated and Best of each genre only show while they have
   // something to show: an empty section is a permanent empty box for
@@ -383,22 +387,26 @@ export function Dashboard() {
     <div className="mx-auto flex w-full max-w-[1880px] flex-col gap-8 px-4 py-5 sm:px-6 sm:py-6">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-lg font-semibold tracking-tight text-ink">Dashboard</h1>
-        <Button
-          variant="primary"
-          onClick={modal.openNew}
-          disabled={offline}
-          data-tooltip="Create a game"
-          data-tooltip-kbd="N"
-          aria-keyshortcuts="n"
-        >
-          <PlusIcon className="size-4" />
-          New game
-        </Button>
+        {!empty && (
+          <Button
+            variant="primary"
+            onClick={modal.openNew}
+            disabled={offline}
+            data-tooltip="Create a game"
+            data-tooltip-kbd="N"
+            aria-keyshortcuts="n"
+          >
+            <PlusIcon className="size-4" />
+            New game
+          </Button>
+        )}
       </div>
 
       {games.isError && !offline && <Notice tone="error">{errorMessage(games.error)}</Notice>}
 
-      {!games.isPending && (
+      {empty && <Welcome onNewGame={modal.openNew} offline={offline} />}
+
+      {!games.isPending && !empty && (
         <>
           {hasUpcoming && (
             <Section title="Coming up">
