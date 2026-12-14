@@ -157,8 +157,10 @@ func openAPIConfig() huma.Config {
 		"Everything but logging in and the first-run setup needs a session. A " +
 		"session is an `HttpOnly` cookie that `POST /api/auth/login` sets, which a " +
 		"browser then sends on its own, including from the console on this page, " +
-		"once you have logged in through it. Each account sees only its own: games, " +
-		"and the genres, developers, publishers and platforms it created."
+		"once you have logged in through it. A script or another service sends a " +
+		"personal API token instead, as `Authorization: Bearer <token>` (see the API " +
+		"tokens tag). Each account sees only its own: games, and the genres, " +
+		"developers, publishers and platforms it created."
 
 	// No `servers` list on purpose: with none, a client resolves the paths
 	// against the origin the document was served from. That is what makes the

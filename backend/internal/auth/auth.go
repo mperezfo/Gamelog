@@ -66,6 +66,7 @@ type Options struct {
 type Service struct {
 	users    *repository.UserRepository
 	sessions *repository.SessionRepository
+	tokens   *repository.APITokenRepository
 	options  Options
 }
 
@@ -74,6 +75,7 @@ func NewService(db *gorm.DB, options Options) *Service {
 	return &Service{
 		users:    repository.NewUserRepository(db),
 		sessions: repository.NewSessionRepository(db),
+		tokens:   repository.NewAPITokenRepository(db),
 		options:  options,
 	}
 }
