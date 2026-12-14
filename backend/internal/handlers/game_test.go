@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -306,6 +307,10 @@ func TestNamesOfNothingButSpacesAreRejected(t *testing.T) {
 			"title": "Celeste", "status": models.StatusPending, "position": 0,
 			"new_platform": map[string]any{"name": "  "},
 		}},
+		{player, http.MethodPost, "/api/games", map[string]any{
+			"title": "Celeste", "status": models.StatusPending, "position": 0,
+			"new_genres": []map[string]any{{"name": "  "}},
+		}},
 		{player, http.MethodPost, "/api/genres", map[string]any{"name": "  "}},
 		{player, http.MethodPut, "/api/auth/profile", map[string]any{"name": "  "}},
 		{admin, http.MethodPost, "/api/users", map[string]any{"username": "  ", "password": testPassword}},
@@ -316,6 +321,44 @@ func TestNamesOfNothingButSpacesAreRejected(t *testing.T) {
 
 	if games := listGames(t, player); len(games) != 0 {
 		t.Errorf("the library holds %d games, want none", len(games))
+	}
+}
+
+// TestGameWriteCreatesGenres: a genre named rather than numbered is created
+// with the game, and one the library has, spelled differently, is attached
+// rather than created again, once even when also given by id.
+func TestGameWriteCreatesGenres(t *testing.T) {
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+	rpg := createLookup(t, handler, "/api/genres", "Rol")
+
+	rec := request(t, handler, http.MethodPost, "/api/games", map[string]any{
+		"title":      "Hollow Knight",
+		"status":     models.StatusPlayed,
+		"position":   1,
+		"genre_ids":  []uint64{rpg},
+		"new_genres": []map[string]any{{"name": " Metroidvania "}, {"name": "ROL"}},
+	})
+	expectStatus(t, rec, http.StatusCreated, "creating a game with new genres")
+	var game models.Game
+	decode(t, rec, &game)
+
+	names := make([]string, 0, len(game.Genres))
+	for _, genre := range game.Genres {
+		names = append(names, genre.Name)
+	}
+	slices.Sort(names)
+	if !slices.Equal(names, []string{"Metroidvania", "Rol"}) {
+		t.Errorf("game genres = %v, want Metroidvania and Rol", names)
+	}
+
+	rec = request(t, handler, http.MethodGet, "/api/genres", nil)
+	expectStatus(t, rec, http.StatusOK, "listing genres")
+	var genres []struct {
+		Name string `json:"name"`
+	}
+	decode(t, rec, &genres)
+	if len(genres) != 2 {
+		t.Errorf("the library has %d genres, want 2: %v", len(genres), genres)
 	}
 }
 

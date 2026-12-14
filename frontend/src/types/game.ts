@@ -103,6 +103,7 @@ export interface GameInput {
   /** Created along with the game, in the same transaction, so a form that is
    * abandoned or a save that fails leaves no unused record behind. A name the
    * library already has is attached rather than created again. */
+  new_genres?: { name: string }[]
   new_developers?: NewLookup[]
   new_publishers?: NewLookup[]
   /** Ties existing records to the IGDB company each stands for. */

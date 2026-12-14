@@ -44,7 +44,7 @@ func (r *GameRepository) scoped(ctx context.Context) *gorm.DB {
 // game, which is what GORM would do with a fully populated association.
 //
 // The one way a game write does create a record is on request, through
-// NewDevelopers, NewPublishers and NewPlatform: a name the game is to carry
+// NewGenres, NewDevelopers, NewPublishers and NewPlatform: a name the game is to carry
 // that the library may not have yet. They are created in the same
 // transaction as the game, so a write that fails leaves nothing behind.
 type GameRelations struct {
@@ -52,8 +52,10 @@ type GameRelations struct {
 	DeveloperIDs []uint64
 	PublisherIDs []uint64
 
-	// NewDevelopers and NewPublishers are found by name, or created, and
-	// attached on top of DeveloperIDs and PublisherIDs.
+	// NewGenres, NewDevelopers and NewPublishers are found by name, or
+	// created, and attached on top of GenreIDs, DeveloperIDs and
+	// PublisherIDs. A genre has no IGDB record, so NewGenres carry names only.
+	NewGenres     []NewLookup
 	NewDevelopers []NewLookup
 	NewPublishers []NewLookup
 
@@ -517,11 +519,15 @@ func (r *GameRepository) filtered(ctx context.Context, filter GameFilter) (*gorm
 	return query, nil
 }
 
-// resolveNewLookups finds or creates the developers, publishers and platform
-// rel names rather than numbers, attaches them to the game, and turns the
+// resolveNewLookups finds or creates the genres, developers, publishers and
+// platform rel names rather than numbers, attaches them to the game, and turns the
 // IGDB record each one stands for into a link for linkIGDB to write.
 func (r *GameRepository) resolveNewLookups(ctx context.Context, tx *gorm.DB, game *models.Game, rel GameRelations) (GameRelations, error) {
 	var err error
+	rel.GenreIDs, _, err = findOrCreateLookups[models.Genre](ctx, tx, r.userID, rel.NewGenres, rel.GenreIDs, nil)
+	if err != nil {
+		return rel, err
+	}
 	rel.DeveloperIDs, rel.DeveloperLinks, err = findOrCreateLookups[models.Developer](
 		ctx, tx, r.userID, rel.NewDevelopers, rel.DeveloperIDs, rel.DeveloperLinks)
 	if err != nil {

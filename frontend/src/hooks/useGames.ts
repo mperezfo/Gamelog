@@ -50,12 +50,17 @@ function invalidateGames(queryClient: ReturnType<typeof useQueryClient>) {
   void queryClient.invalidateQueries({ queryKey: ['games'] })
 }
 
-/** After a save. One that created developers, publishers or a platform along
- * with the game (see GameInput's new_developers), or linked them to IGDB,
+/** After a save. One that created genres, developers, publishers or a
+ * platform along with the game (see GameInput's new_developers), or linked them to IGDB,
  * changed those lists too; the rest, a drag on the Dashboard's board above
  * all, leave them alone and do not refetch them. */
 function invalidateSavedGame(queryClient: ReturnType<typeof useQueryClient>, input: GameInput) {
   invalidateGames(queryClient)
+  // The form shows a game's genres from this list, so a genre created with
+  // it would be missing from the game until the list caught up.
+  if (input.new_genres?.length) {
+    void queryClient.invalidateQueries({ queryKey: ['genres'] })
+  }
   if (input.new_developers?.length || input.developer_links?.length) {
     void queryClient.invalidateQueries({ queryKey: ['developers'] })
   }
