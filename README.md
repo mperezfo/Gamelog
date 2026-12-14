@@ -35,6 +35,8 @@ Here are [more screenshots](docs/screenshots.md), in desktop and phone formats, 
 
 - **Multiple accounts**: Each account has its own private library and settings.
 
+- **AI assistants**: An AI assistant can answer questions about your library. See [MCP](docs/api.md#mcp).
+
 - **Self-hosted**: A single Docker image next to MariaDB, with a documented REST API.
 
 ## Running it

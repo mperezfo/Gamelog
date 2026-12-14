@@ -36,6 +36,7 @@ PUT    /api/auth/preferences                theme and view settings
 GET    /api/tokens                          your API tokens, never the tokens themselves
 POST   /api/tokens                          creates one, shown this once
 DELETE /api/tokens/{id}                     revokes one
+POST   /api/mcp                             the MCP server, for an AI assistant (see MCP)
 
 GET    /api/setup                           is the first run still pending?
 POST   /api/setup                           creates the admin, once
@@ -109,6 +110,32 @@ curl -H "Authorization: Bearer glt_..." https://gamelog.example/api/games?status
 ```
 
 Failures come back as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details: `401` without a session, `403` when the account is the wrong kind or a token cannot do what was asked, `404` for a missing record (including one belonging to somebody else), `409` for a name already taken and for deleting a record some game still uses, and `422` for a body or a parameter the schema rejects and for ids pointing at rows that do not exist.
+
+## MCP
+
+`/api/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so that an AI assistant can answer questions about a library ("which platformers did I score highest?"). It only ever reads, so it takes any of the account's API tokens, read-only or not, and nothing else: no session cookie. It speaks MCP's Streamable HTTP transport, statelessly and in plain JSON. Its three tools:
+
+- `library_overview`: how many games there are in each status, the average score, the first and last logged dates, and every platform, genre, developer and publisher with how many games it has.
+- `list_games`: the games, filtered by status, platform, genre, developer, publisher or part of the title, and sorted, as a tab-separated table: a whole library fits in what an assistant takes from one call.
+- `get_game`: one game in full, notes included, by its slug or its title.
+
+The Account page shows its address. A client that connects to a remote server with a header of its own takes the address and a token, usually in a configuration like this one:
+
+```json
+{
+  "mcpServers": {
+    "gamelog": {
+      "type": "http",
+      "url": "https://gamelog.example/api/mcp",
+      "headers": { "Authorization": "Bearer glt_..." }
+    }
+  }
+}
+```
+
+The connectors of assistants' own apps sign in with OAuth instead of a token, which Gamelog does not offer.
+
+The tools live in `backend/internal/mcpserver`, outside Huma, so they are not part of the OpenAPI document.
 
 ## Adding an operation
 

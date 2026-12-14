@@ -22,27 +22,72 @@ export function ApiTokensGroup() {
   const [created, setCreated] = useState<CreatedApiToken | null>(null)
 
   return (
-    <Section
-      title="API tokens"
-      description="Let a script or another service read or change your library through the API. A token works until it is revoked."
-    >
-      {created && <NewToken token={created} onDone={() => setCreated(null)} />}
+    <>
+      <Section
+        title="API tokens"
+        description="Let a script or another service read or change your library through the API. A token works until it is revoked."
+      >
+        {created && <NewToken token={created} onDone={() => setCreated(null)} />}
 
-      {tokens.isError && <Notice tone="error">{errorMessage(tokens.error)}</Notice>}
-      {tokens.data && tokens.data.length > 0 && (
-        <ul className="flex flex-col">
-          {tokens.data.map((token) => (
-            <TokenRow key={token.id} token={token} />
-          ))}
-        </ul>
-      )}
+        {tokens.isError && <Notice tone="error">{errorMessage(tokens.error)}</Notice>}
+        {tokens.data && tokens.data.length > 0 && (
+          <ul className="flex flex-col">
+            {tokens.data.map((token) => (
+              <TokenRow key={token.id} token={token} />
+            ))}
+          </ul>
+        )}
 
-      <CreateToken onCreated={setCreated} />
+        <CreateToken onCreated={setCreated} />
 
-      <a href="/api/docs" target="_blank" rel="noopener noreferrer" className="w-fit text-xs text-accent hover:underline">
-        API docs
-      </a>
-    </Section>
+        <a
+          href="/api/docs"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-fit text-xs text-accent hover:underline"
+        >
+          API docs
+        </a>
+      </Section>
+
+      {/* The MCP server, at the same origin as the page. */}
+      <Section
+        title="AI assistants"
+        description="Any assistant that speaks MCP can answer questions about your library at this address, with any of your tokens. It only ever reads."
+      >
+        <div className="sm:max-w-[420px]">
+          <CopyField value={`${window.location.origin}/api/mcp`} label="The MCP server's address" />
+        </div>
+      </Section>
+    </>
+  )
+}
+
+/** Something to copy: a field that selects all of it, and a button. */
+function CopyField({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false)
+
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        readOnly
+        value={value}
+        aria-label={label}
+        onFocus={(event) => event.currentTarget.select()}
+        // As tall as the button beside it.
+        className="h-8 min-w-0 flex-1 rounded-control bg-field px-2.5 font-mono text-xs text-ink shadow-field outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+      />
+      <Button
+        onClick={() => {
+          void copyText(value).then(() => setCopied(true))
+        }}
+        aria-label={`Copy ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
+        data-tooltip={copied ? 'Copied' : 'Copy'}
+        className="px-2"
+      >
+        {copied ? <CheckIcon /> : <CopyIcon />}
+      </Button>
+    </div>
   )
 }
 
@@ -118,8 +163,6 @@ function TokenRow({ token }: { token: ApiToken }) {
 
 /** A token just created, to copy: it is never shown again. */
 function NewToken({ token, onDone }: { token: CreatedApiToken; onDone: () => void }) {
-  const [copied, setCopied] = useState(false)
-
   return (
     <div className="flex flex-col gap-2 rounded-control bg-accent-soft p-3">
       <div className="flex items-start justify-between gap-3">
@@ -136,26 +179,7 @@ function NewToken({ token, onDone }: { token: CreatedApiToken; onDone: () => voi
           <XIcon className="size-3.5" />
         </button>
       </div>
-      <div className="flex items-center gap-2">
-        <input
-          readOnly
-          value={token.token}
-          aria-label={`The token ${token.name}`}
-          onFocus={(event) => event.currentTarget.select()}
-          // As tall as the button beside it.
-          className="h-8 min-w-0 flex-1 rounded-control bg-field px-2.5 font-mono text-xs text-ink shadow-field outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-        />
-        <Button
-          onClick={() => {
-            void copyText(token.token).then(() => setCopied(true))
-          }}
-          aria-label="Copy the token"
-          data-tooltip={copied ? 'Copied' : 'Copy'}
-          className="px-2"
-        >
-          {copied ? <CheckIcon /> : <CopyIcon />}
-        </Button>
-      </div>
+      <CopyField value={token.token} label={`The token ${token.name}`} />
     </div>
   )
 }
