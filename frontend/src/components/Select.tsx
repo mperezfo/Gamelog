@@ -13,6 +13,8 @@ interface SelectProps<T extends string> {
    * `w-auto` sizes the whole control. */
   className?: string
   align?: 'left' | 'right'
+  /** See Dropdown. */
+  onCreate?: (name: string) => void
 }
 
 /** A labelled dropdown, styled to match Field. See Dropdown for why this is
@@ -26,6 +28,7 @@ export function Select<T extends string>({
   disabled,
   className = '',
   align,
+  onCreate,
 }: SelectProps<T>) {
   const id = useId()
 
@@ -44,6 +47,7 @@ export function Select<T extends string>({
           options={options}
           disabled={disabled}
           align={align}
+          onCreate={onCreate}
           className="h-9 w-full rounded-control bg-field shadow-field px-2.5 text-sm text-ink transition-colors duration-75"
         />
       </div>

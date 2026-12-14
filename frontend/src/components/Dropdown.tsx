@@ -1,6 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 
-import { ChevronDownIcon } from './icons'
+import { foldCase } from '../lib/fuzzy'
+import { MAX_LOOKUP_NAME } from '../types/lookup'
+import { ChevronDownIcon, PlusIcon } from './icons'
 import { OptionRow } from './OptionRow'
 import { Popover } from './Popover'
 
@@ -29,6 +31,11 @@ interface DropdownProps<T extends string> {
   /** The small arrow on the trigger. Off for a trigger that sits inside a
    * larger control, which already reads as one. */
   chevron?: boolean
+  /** Puts a search field at the top of the list, which narrows it down, and
+   * lets what is typed there become a new option when none has that name,
+   * ignoring case and accents (a platform the library does not have yet).
+   * What the new option is, and when it is created, is the caller's. */
+  onCreate?: (name: string) => void
   ref?: Ref<HTMLButtonElement>
 }
 
@@ -58,9 +65,11 @@ export function Dropdown<T extends string>({
   className = '',
   align = 'left',
   chevron = true,
+  onCreate,
   ref,
 }: DropdownProps<T>) {
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const listId = useId()
@@ -71,6 +80,12 @@ export function Dropdown<T extends string>({
   // after a pointer press does not count as keyboard focus, so no ring
   // appears.
   const initial = selected?.value ?? options[0]?.value
+
+  const trimmedQuery = query.trim()
+  const foldedQuery = foldCase(trimmedQuery)
+  const shown = foldedQuery ? options.filter((option) => foldCase(option.label).includes(foldedQuery)) : options
+  const canCreate =
+    Boolean(onCreate) && trimmedQuery !== '' && !options.some((option) => foldCase(option.label) === foldedQuery)
 
   // The current choice in the middle of the list, for a long one such as
   // the years of the date picker. Before paint, so it never shows a frame
@@ -84,7 +99,27 @@ export function Dropdown<T extends string>({
 
   function close(refocus: boolean) {
     setOpen(false)
+    setQuery('')
     if (refocus) triggerRef.current?.focus()
+  }
+
+  function pick(next: T, refocus: boolean) {
+    if (next !== value) onChange(next)
+    close(refocus)
+  }
+
+  function create(refocus: boolean) {
+    onCreate?.(trimmedQuery)
+    close(refocus)
+  }
+
+  /** Enter in the search field picks the one option left, or creates the
+   * name typed, and never submits the form around the dropdown. */
+  function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    if (canCreate) create(true)
+    else if (shown.length === 1) pick(shown[0].value, true)
   }
 
   function handleTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -100,8 +135,10 @@ export function Dropdown<T extends string>({
   }
 
   function handleListKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const rows = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])
+    const rows = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[role="option"], [data-create]') ?? [])
     const index = rows.indexOf(document.activeElement as HTMLElement)
+    // In the search field, Home, End and Up move the caret instead.
+    if (event.target instanceof HTMLInputElement && event.key !== 'ArrowDown') return
 
     switch (event.key) {
       case 'ArrowDown':
@@ -159,37 +196,77 @@ export function Dropdown<T extends string>({
         ref={listRef}
         anchorRef={triggerRef}
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setOpen(false)
+          setQuery('')
+        }}
         placement={align === 'right' ? 'bottom-end' : 'bottom-start'}
-        role="listbox"
-        id={listId}
+        // With a search field the popover holds more than the list, which
+        // is then the part under it.
+        role={onCreate ? 'dialog' : 'listbox'}
+        id={onCreate ? undefined : listId}
         aria-label={ariaLabel}
         onKeyDown={handleListKeyDown}
         className={[
           'max-h-[min(40vh,var(--popover-available-height,40vh))] w-max min-w-(--popover-anchor-width)',
-          'max-w-[min(20rem,80vw)] overflow-y-auto p-1',
+          'max-w-[min(20rem,80vw)]',
+          onCreate ? 'flex flex-col overflow-hidden' : 'overflow-y-auto p-1',
         ].join(' ')}
       >
-        {options.map((option) => (
-          <OptionRow
-            key={option.value}
-            role="option"
-            aria-selected={option.value === value}
-            // Out of the Tab order: the arrow keys move through the list,
-            // and Tab leaves it (see Popover).
-            tabIndex={-1}
-            data-autofocus={option.value === initial ? '' : undefined}
-            label={option.label}
-            marker={option.marker}
-            active={option.value === value}
-            onClick={(event) => {
-              if (option.value !== value) onChange(option.value)
+        {onCreate && (
+          <input
+            autoComplete="off"
+            spellCheck={false}
+            data-autofocus=""
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={handleSearchKeyDown}
+            // What is typed here may become a new record's name.
+            maxLength={MAX_LOOKUP_NAME}
+            placeholder="Search…"
+            aria-label="Search"
+            className="w-full shrink-0 border-b border-line bg-transparent px-2.5 py-2 text-sm text-ink outline-none placeholder:text-ink-faint"
+          />
+        )}
+        <div
+          role={onCreate ? 'listbox' : undefined}
+          id={onCreate ? listId : undefined}
+          aria-label={onCreate ? ariaLabel : undefined}
+          className={onCreate ? 'min-h-0 overflow-y-auto p-1' : 'contents'}
+        >
+          {shown.map((option) => (
+            <OptionRow
+              key={option.value}
+              role="option"
+              aria-selected={option.value === value}
+              // Out of the Tab order: the arrow keys move through the list,
+              // and Tab leaves it (see Popover).
+              tabIndex={-1}
+              data-autofocus={!onCreate && option.value === initial ? '' : undefined}
+              label={option.label}
+              marker={option.marker}
+              active={option.value === value}
               // A keyboard "click" has no pointer position, which is how a
               // pick by Enter or Space is told from a tap.
-              close(event.detail === 0)
-            }}
-          />
-        ))}
+              onClick={(event) => pick(option.value, event.detail === 0)}
+            />
+          ))}
+          {onCreate && shown.length === 0 && !canCreate && (
+            <p className="px-2 py-2 text-xs text-ink-faint">No matches.</p>
+          )}
+          {canCreate && (
+            <button
+              type="button"
+              tabIndex={-1}
+              data-create=""
+              onClick={(event) => create(event.detail === 0)}
+              className="flex w-full items-center gap-1.5 rounded-control px-2 py-1.5 text-left text-sm text-accent transition-colors duration-75 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
+            >
+              <PlusIcon className="size-3.5 shrink-0" />
+              <span className="truncate">{`Create "${trimmedQuery}"`}</span>
+            </button>
+          )}
+        </div>
       </Popover>
     </>
   )
