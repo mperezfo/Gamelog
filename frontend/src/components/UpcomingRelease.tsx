@@ -76,9 +76,8 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
     return date
   }
 
-  if (upcoming.length === 0) {
-    return <p className="px-1.5 py-3 text-xs text-ink-faint">Nothing on the horizon. Set a release date on a game to see it here.</p>
-  }
+  // The Dashboard leaves the section out while nothing is to come.
+  if (upcoming.length === 0) return null
 
   const [next, ...rest] = upcoming
   // Null for a game whose date is TBD.
