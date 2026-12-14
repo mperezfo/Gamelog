@@ -53,6 +53,9 @@ export function Dashboard() {
 
   const modal = useGameModal()
   const offline = useOffline()
+  // A library with no games yet gets the Welcome in place of the whole
+  // page, header included.
+  const empty = games.data?.length === 0
   // N opens the "New game" panel, unless one is open already.
   useShortcut('n', modal.openNew, !offline && !modal.game && !modal.creating)
   const [activeGame, setActiveGame] = useState<Game | undefined>(undefined)
@@ -109,7 +112,9 @@ export function Dashboard() {
     // Refs are still null on the very first render: the whole board is
     // behind `!games.isPending` (see below), so there is nothing to measure
     // until that flips and the elements actually mount. The column grid
-    // also comes and goes with `isBoardLayout`.
+    // also comes and goes with `isBoardLayout`, and the whole board with
+    // `empty`: the Welcome takes its place, and the last height measured
+    // as the calendar left was 0.
     const calendarEl = calendarRef.current
     if (!calendarEl) return
 
@@ -125,7 +130,7 @@ export function Dashboard() {
     observer.observe(calendarEl)
     if (gridRef.current) observer.observe(gridRef.current)
     return () => observer.disconnect()
-  }, [games.isPending, isBoardLayout])
+  }, [games.isPending, isBoardLayout, empty])
 
   const boardColumnHeight =
     isWideLayout && calendarHeight != null ? Math.max(calendarHeight - headerOffset, 0) : undefined
@@ -153,9 +158,6 @@ export function Dashboard() {
   const sensors = useSensors(isTouchDevice || offline ? undefined : pointerSensor)
 
   const all = useMemo(() => games.data ?? [], [games.data])
-  // A library with no games yet gets the Welcome in place of the whole
-  // page, header included.
-  const empty = games.data?.length === 0
 
   // Coming up, Top rated and Best of each genre only show while they have
   // something to show: an empty section is a permanent empty box for
