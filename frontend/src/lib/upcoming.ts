@@ -38,6 +38,12 @@ export function isUnreleased(game: Pick<Game, 'release_date' | 'release_date_tbd
   return dateOnly(game.release_date) > todayIso()
 }
 
+/** A Wishlist game that is already out: released, but not owned yet. One not
+ * out yet has the unreleased look instead, which already says as much. */
+export function isWishlistReleased(game: Pick<Game, 'status' | 'release_date' | 'release_date_tbd'>): boolean {
+  return game.status === 'wishlist' && !isUnreleased(game)
+}
+
 /** Whole days between two date-only ISO strings, computed in UTC so the
  * local clock's own DST shifts can't knock the count off by one. */
 function daysBetween(fromIso: string, toIso: string): number {

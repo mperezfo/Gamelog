@@ -13,6 +13,7 @@ import { Button } from './Button'
 import { Dropdown } from './Dropdown'
 import { ChevronDownIcon, ChevronUpIcon } from './icons'
 import { CoverImage } from './CoverImage'
+import { WishlistCoverMark, WishlistTitleDot } from './WishlistMark'
 import { Emoji } from './Emoji'
 import { GamesPreview } from './GamesPreview'
 import { LookupIcon } from './LookupIcon'
@@ -379,7 +380,9 @@ function CoverDay({
             className="size-full rounded-[3px] bg-black/10 text-ink-faint"
             imageClassName={isUnreleased(first) ? UNRELEASED_IMAGE : ''}
             iconClassName="size-3"
-          />
+          >
+            <WishlistCoverMark game={first} slot="thumb" />
+          </CoverImage>
           {dayGames.length > 1 && (
             <span className="absolute top-0.5 right-0.5 rounded-[3px] bg-black/70 px-0.5 text-[10px] leading-3 font-medium">
               +{dayGames.length - 1}
@@ -484,7 +487,11 @@ function CalendarGame({ game, single, onSelect }: { game: Game; single: boolean;
         imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
         iconClassName={single ? 'size-3.5' : 'size-2.5'}
         overlay={single}
-      />
+      >
+        {single && <WishlistCoverMark game={game} slot="thumb" />}
+      </CoverImage>
+      {/* A row's cover is too small to mark: its title carries the dot. */}
+      {!single && <WishlistTitleDot game={game} />}
       <span className={single ? 'w-full truncate px-1.5 py-0.5 text-[11px]' : 'truncate'}>
         <Emoji value={game.title} />
       </span>
@@ -509,7 +516,9 @@ function DayRow({ game, onSelect }: { game: Game; onSelect: () => void }) {
         className="size-9 rounded-[3px] bg-well"
         imageClassName={isUnreleased(game) ? UNRELEASED_IMAGE : ''}
         iconClassName="size-3.5"
-      />
+      >
+        <WishlistCoverMark game={game} slot="thumb" />
+      </CoverImage>
       <GameLines game={game} />
     </button>
   )
