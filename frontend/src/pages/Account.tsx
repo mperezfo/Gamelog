@@ -182,7 +182,7 @@ function GroupContent({ id, user }: { id: GroupId; user: User }) {
   switch (id) {
     case 'profile':
       return (
-        <Section title="Profile" description="What you're called and shown as, throughout the application.">
+        <Section title="Profile" description="Name and picture shown throughout the application.">
           <ProfileForm user={user} />
         </Section>
       )
@@ -193,11 +193,11 @@ function GroupContent({ id, user }: { id: GroupId; user: User }) {
         <>
           <Section
             title="Username"
-            description="What you sign in with. It shows nowhere else in the application, and only the admin can change it."
+            description="Used to sign in. Shown nowhere else in the application; only the admin can change it."
           >
             <p className="text-sm font-medium text-ink">{user.username}</p>
           </Section>
-          <Section title="Password" description="Changing it signs out every other browser you are signed in on.">
+          <Section title="Password" description="Changing it signs out every other browser signed in to this account.">
             <ChangePassword />
           </Section>
         </>
@@ -210,7 +210,7 @@ function GroupContent({ id, user }: { id: GroupId; user: User }) {
           <ScheduledBackupsSection />
           <Section
             title="Export"
-            description="Your whole account as one file: games, lists, profile and password, with every cover and avatar."
+            description="The whole account as one file: games, lists, profile and password, with every cover and avatar."
           >
             <ExportBackup />
           </Section>

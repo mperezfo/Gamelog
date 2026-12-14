@@ -176,7 +176,7 @@ export function Stats() {
           </dl>
 
           {played.length === 0 ? (
-            <Empty>Mark a game as played to see what you have played here.</Empty>
+            <Empty>Games marked as played appear here.</Empty>
           ) : (
             <>
               <Section
