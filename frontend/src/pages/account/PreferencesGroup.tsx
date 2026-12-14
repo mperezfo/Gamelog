@@ -3,28 +3,17 @@ import { Select } from '../../components/Select'
 import { ThemeSwitch } from '../../components/ThemeSwitch'
 import { SortDirectionIcon } from '../../components/icons'
 import { usePreference, useUpdatePreferences } from '../../hooks/useSession'
-import { formatDate } from '../../lib/format'
+import { DATE_FORMAT_OPTIONS } from '../../lib/format'
 import {
   GAMES_SORT_FIELDS,
   SEARCH_KINDS,
   type CalendarView,
-  type DateFormat,
   type GamesSort,
   type GamesView,
   type SearchKind,
   type SortDir,
 } from '../../types/auth'
 import { useThemeChoice } from '../../theme/themeContext'
-
-/** The four layouts a date can be shown in, with a sample so the option
- * reads as what it produces rather than as a code. Sampled on a date with a
- * two-digit day and month, so the sample doesn't mislead about padding. */
-const DATE_FORMAT_OPTIONS: { value: DateFormat; label: string }[] = [
-  { value: 'long', label: formatDate('2023-12-31', 'long') },
-  { value: 'ymd', label: formatDate('2023-12-31', 'ymd') },
-  { value: 'dmy', label: formatDate('2023-12-31', 'dmy') },
-  { value: 'mdy', label: formatDate('2023-12-31', 'mdy') },
-]
 
 const GAMES_VIEW_OPTIONS: { value: GamesView; label: string }[] = [
   { value: 'table', label: 'Table' },

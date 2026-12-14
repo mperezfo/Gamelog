@@ -123,3 +123,14 @@ export function formatSize(bytes: number): string {
   if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`
   return `${(bytes / 1024 ** 3).toFixed(1)} GB`
 }
+
+/** The four layouts a date can be shown in, with a sample so the option
+ * reads as what it produces rather than as a code. Sampled on a date with a
+ * two-digit day and month, so the sample doesn't mislead about padding.
+ * Offered in Account and in the Dashboard's welcome. */
+export const DATE_FORMAT_OPTIONS: { value: DateFormat; label: string }[] = [
+  { value: 'long', label: formatDate('2023-12-31', 'long') },
+  { value: 'ymd', label: formatDate('2023-12-31', 'ymd') },
+  { value: 'dmy', label: formatDate('2023-12-31', 'dmy') },
+  { value: 'mdy', label: formatDate('2023-12-31', 'mdy') },
+]
