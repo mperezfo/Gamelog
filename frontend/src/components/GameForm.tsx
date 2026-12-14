@@ -125,15 +125,17 @@ export function GameForm({
   const [genreIds, setGenreIds] = useState((game?.genres ?? []).map((g) => g.id))
   const [developerIds, setDeveloperIds] = useState((game?.developers ?? []).map((d) => d.id))
   const [publisherIds, setPublisherIds] = useState((game?.publishers ?? []).map((p) => p.id))
-  // Developers and publishers to create, and links to IGDB to write, when the
-  // game is saved: never before, so that abandoning the form leaves nothing
-  // behind. A game never starts with any.
+  // Genres, developers and publishers to create, and links to IGDB to write,
+  // when the game is saved: never before, so that abandoning the form leaves
+  // nothing behind. A game never starts with any.
+  const [pendingGenres, setPendingGenres] = useState<NewLookup[]>([])
   const [pendingDevelopers, setPendingDevelopers] = useState<NewLookup[]>([])
   const [pendingPublishers, setPendingPublishers] = useState<NewLookup[]>([])
   const [developerLinks, setDeveloperLinks] = useState<CompanyLink[]>([])
   const [publisherLinks, setPublisherLinks] = useState<CompanyLink[]>([])
-  // The same for the platform, from Identify only: a platform to create
-  // (shown in the Platform field as PENDING_PLATFORM), or a link to write.
+  // The same for the platform: a platform to create, from Identify or typed
+  // in the Platform field (shown there as PENDING_PLATFORM), or a link to
+  // write, from Identify only.
   const [pendingPlatform, setPendingPlatform] = useState<NewPlatform | null>(null)
   const [platformLink, setPlatformLink] = useState<PlatformLink | null>(null)
   // The title Identify is looking up, or null while its panel is not
@@ -178,6 +180,7 @@ export function GameForm({
     !sameIds(genreIds, initial.genreIds) ||
     !sameIds(developerIds, initial.developerIds) ||
     !sameIds(publisherIds, initial.publisherIds) ||
+    pendingGenres.length > 0 ||
     pendingDevelopers.length > 0 ||
     pendingPublishers.length > 0 ||
     developerLinks.length > 0 ||
@@ -369,6 +372,7 @@ export function GameForm({
       genre_ids: genreIds,
       developer_ids: developerIds,
       publisher_ids: publisherIds,
+      new_genres: pendingGenres.map(({ name }) => ({ name })),
       new_developers: pendingDevelopers,
       new_publishers: pendingPublishers,
       // A link only matters while its record is still on the game: one
@@ -567,6 +571,11 @@ export function GameForm({
               if (value !== PENDING_PLATFORM) setPendingPlatform(null)
             }}
             align="right"
+            onCreate={(name) => {
+              setPendingPlatform({ name })
+              setPlatformId(PENDING_PLATFORM)
+              setPlatformLink(null)
+            }}
             options={[
               { value: '', label: '—' },
               ...(platforms.data ?? []).map((platform) => ({ value: String(platform.id), label: platform.name })),
@@ -605,6 +614,9 @@ export function GameForm({
             options={genres.data ?? []}
             selectedIds={genreIds}
             onChange={setGenreIds}
+            pending={pendingGenres}
+            onPendingChange={setPendingGenres}
+            newLabel="New genre"
           />
           <MultiSelectDropdown
             label="Developers"
