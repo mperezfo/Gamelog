@@ -269,15 +269,21 @@ export function GameForm({
     }
   }
 
+  const create = useCreateGame()
+  const update = useUpdateGame()
+
   // The form keeps titles unique, which the API does not enforce: an import
   // matches games by title, and two that share one are ambiguous to it.
   // Compared the case- and accent-insensitive way the database's collation
-  // compares them. Editing a game never collides with itself.
+  // compares them. Editing a game never collides with itself, and neither
+  // does a new one just created, which the library holds as soon as it is
+  // refetched, while the form is still on its way out.
+  const ownId = game?.id ?? create.data?.id
   const duplicateGame = useMemo(() => {
     const needle = foldCase(title.trim())
     if (!needle) return undefined
-    return (games.data ?? []).find((g) => g.id !== game?.id && foldCase(g.title.trim()) === needle)
-  }, [games.data, title, game?.id])
+    return (games.data ?? []).find((g) => g.id !== ownId && foldCase(g.title.trim()) === needle)
+  }, [games.data, title, ownId])
 
   // Two games can be the same IGDB game (nothing stops it), but it is more
   // often a mistake, so the form says so without refusing to save.
@@ -331,8 +337,6 @@ export function GameForm({
   // section. Closing the game panel asks on its own (see GamePanel).
   useUnsavedChanges(isDirty)
 
-  const create = useCreateGame()
-  const update = useUpdateGame()
   const remove = useDeleteGame()
 
   const saving = create.isPending || update.isPending
