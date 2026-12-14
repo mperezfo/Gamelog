@@ -91,10 +91,12 @@ export function Dropdown<T extends string>({
   // the years of the date picker. Before paint, so it never shows a frame
   // scrolled to the top.
   useLayoutEffect(() => {
-    const list = listRef.current
+    // With a search field, the list under it is what scrolls.
+    const list = listRef.current?.querySelector<HTMLElement>('[role="listbox"]') ?? listRef.current
     const row = list?.querySelector<HTMLElement>('[aria-selected="true"]')
     if (!open || !list || !row) return
-    list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2
+    const offset = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop
+    list.scrollTop = offset - (list.clientHeight - row.offsetHeight) / 2
   }, [open])
 
   function close(refocus: boolean) {
