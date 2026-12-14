@@ -78,7 +78,7 @@ func TestNormalizeStoredConvertsAndMovesEveryReference(t *testing.T) {
 		t.Fatalf("StoredNames = %v, want the three originals and no thumbnail", names)
 	}
 
-	dry, err := NormalizeStored(ctx, db, dir, names, true)
+	dry, err := NormalizeStored(ctx, db, nil, dir, names, testMaxSide, true)
 	if err != nil {
 		t.Fatalf("dry run: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestNormalizeStoredConvertsAndMovesEveryReference(t *testing.T) {
 			len(dry.Converted), exists(filepath.Join(dir, avifName)))
 	}
 
-	report, err := NormalizeStored(ctx, db, dir, names, false)
+	report, err := NormalizeStored(ctx, db, nil, dir, names, testMaxSide, false)
 	if err != nil {
 		t.Fatalf("NormalizeStored: %v", err)
 	}
@@ -129,7 +129,7 @@ func TestNormalizeStoredConvertsAndMovesEveryReference(t *testing.T) {
 	}
 
 	names, _ = StoredNames(dir)
-	again, err := NormalizeStored(ctx, db, dir, names, false)
+	again, err := NormalizeStored(ctx, db, nil, dir, names, testMaxSide, false)
 	if err != nil || len(again.Converted) != 0 {
 		t.Errorf("a second run converted %d (err %v), want nothing", len(again.Converted), err)
 	}

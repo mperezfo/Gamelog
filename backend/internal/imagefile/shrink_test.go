@@ -2,6 +2,7 @@ package imagefile
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"hash/crc32"
@@ -26,7 +27,7 @@ func TestShrinkScalesAnOpaqueImageToAJPEG(t *testing.T) {
 		img.Pix[i] = 0xff
 	}
 
-	out, err := Shrink(encodePNG(t, img), 200)
+	out, err := Shrink(context.Background(), nil, encodePNG(t, img), 200)
 	if err != nil {
 		t.Fatalf("Shrink: %v", err)
 	}
@@ -43,7 +44,7 @@ func TestShrinkKeepsTransparencyAsAPNG(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 100, 300))
 	img.Set(0, 0, color.NRGBA{R: 255, A: 128})
 
-	out, err := Shrink(encodePNG(t, img), 150)
+	out, err := Shrink(context.Background(), nil, encodePNG(t, img), 150)
 	if err != nil {
 		t.Fatalf("Shrink: %v", err)
 	}
@@ -62,7 +63,7 @@ func TestShrinkLeavesTheSizeOfASmallImage(t *testing.T) {
 		img.Pix[i] = 0xff
 	}
 
-	out, err := Shrink(encodePNG(t, img), 3840)
+	out, err := Shrink(context.Background(), nil, encodePNG(t, img), 3840)
 	if err != nil {
 		t.Fatalf("Shrink: %v", err)
 	}
@@ -77,17 +78,17 @@ func TestShrinkRefusesTooManyPixels(t *testing.T) {
 	data := encodePNG(t, image.NewNRGBA(image.Rect(0, 0, 1, 1)))
 	// The IHDR chunk follows the 8-byte signature: length, type, then the
 	// width and height, and a CRC over the type and the data.
-	binary.BigEndian.PutUint32(data[16:], 10000)
+	binary.BigEndian.PutUint32(data[16:], 10001)
 	binary.BigEndian.PutUint32(data[20:], 10000)
 	binary.BigEndian.PutUint32(data[29:], crc32.ChecksumIEEE(data[12:29]))
 
-	if _, err := Shrink(data, 3840); !errors.Is(err, ErrTooManyPixels) {
+	if _, err := Shrink(context.Background(), nil, data, 3840); !errors.Is(err, ErrTooManyPixels) {
 		t.Errorf("err = %v, want ErrTooManyPixels", err)
 	}
 }
 
 func TestShrinkRefusesWhatIsNotAnImage(t *testing.T) {
-	if _, err := Shrink([]byte("<!doctype html>"), 3840); !errors.Is(err, ErrUnsupported) {
+	if _, err := Shrink(context.Background(), nil, []byte("<!doctype html>"), 3840); !errors.Is(err, ErrUnsupported) {
 		t.Errorf("err = %v, want ErrUnsupported", err)
 	}
 }

@@ -67,6 +67,10 @@ type Config struct {
 	// by the sha256 of their bytes. Local disk rather than object storage for
 	// now: S3-compatible storage is a later step, not a v1 requirement.
 	ImagesDir string
+	// ImageMaxSide is how long the longer side of a stored image is at most:
+	// a larger one is scaled down to it on the way in (see
+	// imagefile.Normalize). 0 keeps every image at its own resolution.
+	ImageMaxSide int
 
 	// IGDBClientID and IGDBClientSecret are the credentials of a Twitch
 	// application (dev.twitch.tv/console), which is what IGDB authenticates
@@ -105,6 +109,16 @@ func (c Config) BackupsEnabled() bool {
 
 // maxIGDBSearchLimit is the most games IGDB returns for one query.
 const maxIGDBSearchLimit = 500
+
+// DefaultImageMaxSide is how long the longer side of a stored image is at
+// most unless GAMELOG_IMAGE_MAX_SIDE says otherwise: a 4K screen's width,
+// more than any view of the app shows a cover at.
+const DefaultImageMaxSide = 3840
+
+// MinImageMaxSide is the shortest GAMELOG_IMAGE_MAX_SIDE can be: the shorter
+// side of the largest thumbnail, the one the game's panel shows (see
+// handlers.thumbnailSizes).
+const MinImageMaxSide = 1200
 
 // IGDBEnabled reports whether IGDB credentials are configured.
 func (c Config) IGDBEnabled() bool {
@@ -179,6 +193,16 @@ func Load(dotEnvPath string) (Config, error) {
 		return Config{}, errors.New("GAMELOG_IGDB_CLIENT_ID and GAMELOG_IGDB_CLIENT_SECRET must be set together")
 	}
 
+	imageMaxSide, err := src.integer("GAMELOG_IMAGE_MAX_SIDE", DefaultImageMaxSide)
+	if err != nil {
+		return Config{}, err
+	}
+	// Smaller than the largest thumbnail, a cover would look worse in the
+	// game's panel than the views made from it.
+	if imageMaxSide != 0 && imageMaxSide < MinImageMaxSide {
+		return Config{}, fmt.Errorf("GAMELOG_IMAGE_MAX_SIDE: %d must be 0 or at least %d", imageMaxSide, MinImageMaxSide)
+	}
+
 	igdbSearchLimit, err := src.integer("GAMELOG_IGDB_SEARCH_LIMIT", 10)
 	if err != nil {
 		return Config{}, err
@@ -212,6 +236,7 @@ func Load(dotEnvPath string) (Config, error) {
 		AdminPassword:   src.text("GAMELOG_ADMIN_PASSWORD", ""),
 		ShutdownTimeout: 8 * time.Second,
 		ImagesDir:       src.text("GAMELOG_IMAGES_DIR", "./data/images"),
+		ImageMaxSide:    imageMaxSide,
 
 		IGDBClientID:     igdbClientID,
 		IGDBClientSecret: igdbClientSecret,

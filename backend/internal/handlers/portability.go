@@ -85,7 +85,8 @@ type importBackupOutput struct {
 
 // registerPortability registers the JSON import and export, and the full
 // account backup.
-func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service, imagesDir string) {
+func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service, stored Images, budget *imagefile.Budget) {
+	imagesDir := stored.Dir
 	huma.Register(api, huma.Operation{
 		OperationID: "export-library",
 		Method:      http.MethodGet,
@@ -259,14 +260,15 @@ func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service
 		}
 
 		// A backup made before uploads were normalised can carry images the
-		// backend cannot read (AVIF under a .png name). Converted only now,
+		// backend cannot read (AVIF under a .png name), or larger than they
+		// are stored at now. Converted only now,
 		// once the games and the account point at them, so that converting
 		// moves those references along.
 		names := make([]string, 0, len(images))
 		for name := range images {
 			names = append(names, name)
 		}
-		normalized, err := imagefile.NormalizeStored(ctx, db, imagesDir, names, false)
+		normalized, err := imagefile.NormalizeStored(ctx, db, budget, imagesDir, names, stored.MaxSide, false)
 		if err != nil {
 			return nil, err
 		}

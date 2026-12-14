@@ -70,6 +70,9 @@ type Conversion struct {
 	From  string
 	To    string
 	Found Format
+	// The sizes of both files, in bytes.
+	FromSize int64
+	ToSize   int64
 	// How many games and accounts pointed at From, and now point at To.
 	Games int64
 	Users int64
@@ -105,11 +108,12 @@ func StoredNames(dir string) ([]string, error) {
 	return names, nil
 }
 
-// NormalizeStored makes sure each of these stored images really is what its
-// name says, and of a type the backend can read (see Normalize).
+// NormalizeStored makes sure each of these stored images is what an upload
+// is stored as today (see Normalize): what its name says, of a type the
+// backend can read, and no larger than it needs to be.
 //
-// An image that is not is converted (or, for a readable type stored under
-// the wrong extension, renamed) and stored under its new name. Every game
+// An image that is not is converted or scaled down (or, for a readable type
+// stored under the wrong extension, renamed) and stored under its new name. Every game
 // cover and account picture that pointed at the old name is moved to the new
 // one, across all accounts, since the same bytes are one file whoever
 // uploaded them. The old file and its thumbnails are deleted after that.
@@ -117,7 +121,9 @@ func StoredNames(dir string) ([]string, error) {
 // It is safe to run again, and to interrupt: an image already right is left
 // alone, and one whose references were never moved is found again next time.
 // A dry run reports what would change and changes nothing.
-func NormalizeStored(ctx context.Context, db *gorm.DB, dir string, names []string, dryRun bool) (Report, error) {
+func NormalizeStored(
+	ctx context.Context, db *gorm.DB, budget *Budget, dir string, names []string, maxSide int, dryRun bool,
+) (Report, error) {
 	var report Report
 	for _, name := range names {
 		if !ValidName(name) {
@@ -132,18 +138,22 @@ func NormalizeStored(ctx context.Context, db *gorm.DB, dir string, names []strin
 			continue
 		}
 
-		ext := filepath.Ext(name)
-		found := Sniff(data)
-		if found == formatOf(ext) {
-			continue
-		}
-
-		normalized, newExt, err := Normalize(data)
+		normalized, newExt, err := Normalize(ctx, budget, data, maxSide)
 		if err != nil {
 			report.Failed = append(report.Failed, Failure{Name: name, Err: err})
 			continue
 		}
-		conversion := Conversion{From: name, To: Name(normalized, newExt), Found: found}
+		// Kept byte for byte under the extension it already has: nothing
+		// to do. Compared by bytes rather than by name, so a file restored
+		// under a name that is not its hash is left alone too.
+		if bytes.Equal(normalized, data) && formatOf(filepath.Ext(name)) == Sniff(data) {
+			continue
+		}
+		to := Name(normalized, newExt)
+		conversion := Conversion{
+			From: name, To: to, Found: Sniff(data),
+			FromSize: int64(len(data)), ToSize: int64(len(normalized)),
+		}
 
 		if dryRun {
 			conversion.Games, conversion.Users, err = countReferences(ctx, db, name)

@@ -67,12 +67,14 @@ var errImportRedirect = errors.New("redirected off the allowed hosts")
 // imageImporter downloads images to import.
 type imageImporter struct {
 	client *http.Client
+	// budget is what reducing an image waits for (see imagefile.Budget).
+	budget *imagefile.Budget
 }
 
 // newImageImporter builds an importer around client, or a client of its own
 // when it is nil. Redirects are only followed within importHosts, whatever
 // the client was configured to do.
-func newImageImporter(client *http.Client) *imageImporter {
+func newImageImporter(client *http.Client, budget *imagefile.Budget) *imageImporter {
 	own := http.Client{Timeout: importTimeout}
 	if client != nil {
 		own = *client
@@ -86,7 +88,7 @@ func newImageImporter(client *http.Client) *imageImporter {
 		}
 		return nil
 	}
-	return &imageImporter{client: &own}
+	return &imageImporter{client: &own, budget: budget}
 }
 
 // download fetches the image at raw, up to maxImportSize, and reduces it
@@ -131,7 +133,7 @@ func (i *imageImporter) download(ctx context.Context, raw string) ([]byte, error
 		return data, nil
 	}
 
-	shrunk, err := imagefile.Shrink(data, importMaxSide)
+	shrunk, err := imagefile.Shrink(ctx, i.budget, data, importMaxSide)
 	if errors.Is(err, imagefile.ErrTooManyPixels) {
 		return nil, errImportTooLarge()
 	}

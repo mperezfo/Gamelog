@@ -1,5 +1,5 @@
 /** The Cache Storage name src/sw.js keeps stored images under. */
-const IMAGES_CACHE = 'gamelog-images-v1'
+const IMAGES_CACHE = 'gamelog-images-v2'
 
 /** Registers src/sw.js, which keeps the app shell and every stored image the
  * app has shown, so that it opens and shows them from the device when the

@@ -74,8 +74,9 @@ export function coverFitStyle(
 
 /** The thumbnail sizes `GET /api/images/{name}?size=` serves, by the
  * length of their shorter side: `sm` (160 px) for row icons, search results,
- * the calendar and avatars, `md` (640 px) for cover cards. */
-export type ImageSize = 'sm' | 'md'
+ * the calendar and avatars, `md` (640 px) for cover cards, `lg` (1200 px)
+ * for the game panel's banner. Only the crop editor needs the original. */
+export type ImageSize = 'sm' | 'md' | 'lg'
 
 /** The URL of a stored image's thumbnail at `size`. Only images this
  * deployment stores have thumbnails; any other URL is returned unchanged. */
@@ -83,14 +84,34 @@ export function imageUrl(url: string, size: ImageSize): string {
   return url.startsWith('/api/images/') ? `${url}?size=${size}` : url
 }
 
+const originalSizes = new Map<string, Promise<{ w: number; h: number } | null>>()
+
+/** The size of a stored image's original, from the header its thumbnails
+ * are served with: read off the `md` one, which the card that opened the
+ * view has usually cached already, so that it costs no download of the
+ * original. Null when it cannot be told, such as from a copy cached before
+ * the header existed. */
+export function originalSize(url: string): Promise<{ w: number; h: number } | null> {
+  let size = originalSizes.get(url)
+  if (!size) {
+    size = fetch(imageUrl(url, 'md'))
+      .then((response) => {
+        const match = response.headers.get('X-Image-Size')?.match(/^(\d+)x(\d+)$/)
+        return match ? { w: Number(match[1]), h: Number(match[2]) } : null
+      })
+      .catch(() => null)
+    originalSizes.set(url, size)
+  }
+  return size
+}
+
 const preloaded = new Set<string>()
 
-/** Starts downloading an image into the browser cache, once per URL, so it
- * is already there by the time something shows it: the full-size cover the
- * crop editor needs, fetched as soon as the pointer reaches the card that
- * opens it. */
+/** Starts downloading a cover into the browser cache, once per cover, so
+ * that it is already there by the time the game's panel shows it: at the
+ * banner's size, fetched as soon as the pointer reaches what opens it. */
 export function preloadImage(url: string | null | undefined) {
   if (!url || preloaded.has(url)) return
   preloaded.add(url)
-  new Image().src = url
+  new Image().src = imageUrl(url, 'lg')
 }

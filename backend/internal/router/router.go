@@ -67,7 +67,7 @@ func New(cfg config.Config, db *gorm.DB, authentication *auth.Service, version s
 	// against the OpenAPI description of the API, which is generated from the
 	// same Go types that validate the requests (see the handlers package).
 	api := humachi.New(r, openAPIConfig())
-	handlers.Register(api, db, authentication, cfg.ImagesDir, version, handlers.Sources{
+	handlers.Register(api, db, authentication, handlers.Images{Dir: cfg.ImagesDir, MaxSide: cfg.ImageMaxSide}, version, handlers.Sources{
 		IGDB:        igdbSource(cfg),
 		SteamGridDB: steamGridDBSource(cfg),
 	}, handlers.ScheduledBackups{

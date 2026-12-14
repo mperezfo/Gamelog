@@ -2,6 +2,7 @@ package imagefile
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"image"
 	"image/jpeg"
@@ -11,10 +12,12 @@ import (
 )
 
 // MaxDecodePixels caps the images the backend decodes, to reduce one (Shrink),
-// convert one (Normalize) or make its thumbnails: decoded, one costs four
-// bytes a pixel, so this keeps a single one under 160 MiB of memory, however
-// few bytes its file takes. A banner or a cover is a fraction of it.
-const MaxDecodePixels = 40_000_000
+// convert one (Normalize) or make its thumbnails, and how many pixels it holds
+// decoded at once across them all (see Budget). Decoded, a pixel takes up to
+// four bytes, so this keeps the server under about 400 MiB for images however
+// many are being decoded and however few bytes their files take. A cover is
+// usually a fraction of it; the largest key art found online is about half.
+const MaxDecodePixels = 100_000_000
 
 // ErrTooManyPixels is returned for an image larger than MaxDecodePixels.
 var ErrTooManyPixels = errors.New("the image has too many pixels to be decoded")
@@ -28,7 +31,7 @@ var ErrTooManyPixels = errors.New("the image has too many pixels to be decoded")
 // Unlike Normalize, it always re-encodes, which loses a little quality, and
 // it reads no EXIF orientation: what it is given is artwork, not a phone
 // photo.
-func Shrink(data []byte, maxSide int) ([]byte, error) {
+func Shrink(ctx context.Context, budget *Budget, data []byte, maxSide int) ([]byte, error) {
 	config, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return nil, ErrUnsupported
@@ -39,34 +42,57 @@ func Shrink(data []byte, maxSide int) ([]byte, error) {
 		return nil, ErrTooManyPixels
 	}
 
+	release, err := budget.Acquire(ctx, config.Width*config.Height)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+
 	src, err := Decode(data)
 	if err != nil {
 		return nil, err
 	}
+	out, _, err := encode(fitInside(src, maxSide), opaque(src))
+	return out, err
+}
 
-	img := src
-	bounds := src.Bounds()
-	if width, height := bounds.Dx(), bounds.Dy(); max(width, height) > maxSide {
-		longer := max(width, height)
-		scaled := image.NewRGBA(image.Rect(0, 0,
-			max(1, (width*maxSide+longer/2)/longer),
-			max(1, (height*maxSide+longer/2)/longer),
-		))
-		draw.CatmullRom.Scale(scaled, scaled.Bounds(), src, bounds, draw.Src, nil)
-		img = scaled
+// fitInside scales img down so that its longer side is at most maxSide
+// pixels long, or returns it as it is when it already is.
+func fitInside(img image.Image, maxSide int) image.Image {
+	bounds := img.Bounds()
+	width, height := bounds.Dx(), bounds.Dy()
+	longer := max(width, height)
+	if longer <= maxSide {
+		return img
 	}
+	scaled := image.NewRGBA(image.Rect(0, 0,
+		max(1, (width*maxSide+longer/2)/longer),
+		max(1, (height*maxSide+longer/2)/longer),
+	))
+	draw.CatmullRom.Scale(scaled, scaled.Bounds(), img, bounds, draw.Src, nil)
+	return scaled
+}
 
+// opaque reports whether img has no transparency to keep, which is what
+// decides between a JPEG and a PNG.
+func opaque(img image.Image) bool {
+	o, ok := img.(interface{ Opaque() bool })
+	return ok && o.Opaque()
+}
+
+// encode writes img as a JPEG when it is opaque, or as a PNG otherwise, and
+// returns the extension it is stored under.
+func encode(img image.Image, opaque bool) ([]byte, string, error) {
 	var buf bytes.Buffer
-	// Opaque or not as the original is, the way Normalize decides.
-	if opaque, ok := src.(interface{ Opaque() bool }); ok && opaque.Opaque() {
+	if opaque {
 		if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: jpegQuality}); err != nil {
-			return nil, err
+			return nil, "", err
 		}
-		return buf.Bytes(), nil
+		return buf.Bytes(), stored[JPEG].ext, nil
 	}
 	encoder := png.Encoder{CompressionLevel: png.BestCompression}
 	if err := encoder.Encode(&buf, img); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return buf.Bytes(), nil
+	return buf.Bytes(), stored[PNG].ext, nil
 }

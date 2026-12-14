@@ -49,8 +49,10 @@ func main() {
 		"Read a new password for the admin account from stdin, set it, and exit. "+
 			"The way back into a deployment whose admin password was lost.")
 	flag.BoolVar(&tasks.normalizeImages, "normalize-images", false,
-		"Convert every stored image the backend cannot read (AVIF, typically) to JPEG or PNG, "+
-			"move the games and accounts that use it to the new file, and exit.")
+		"Bring every stored image to what an upload is stored as today: convert one the backend cannot "+
+			"read (AVIF, typically) to JPEG or PNG, scale one larger than GAMELOG_IMAGE_MAX_SIDE down to that, turn a "+
+			"PNG with no transparency over 1 MiB into a JPEG (each only when it comes out lighter), move the games and accounts that use it to "+
+			"the new file, and exit.")
 	flag.BoolVar(&tasks.pruneImages, "prune-images", false,
 		"Delete every stored image no game cover or account picture uses, with its thumbnails, "+
 			"and exit. Images from the last hour are kept, as they may be about to be used.")
@@ -133,7 +135,7 @@ func run(tasks maintenance) error {
 		return resetAdminPassword(ctx, authentication)
 	}
 	if tasks.normalizeImages {
-		return normalizeImages(ctx, db, cfg.ImagesDir, tasks.dryRun)
+		return normalizeImages(ctx, db, cfg.ImagesDir, cfg.ImageMaxSide, tasks.dryRun)
 	}
 	if tasks.pruneImages {
 		return pruneImages(ctx, db, cfg.ImagesDir, tasks.dryRun)
@@ -369,17 +371,19 @@ func resetAdminPassword(ctx context.Context, authentication *auth.Service) error
 	return nil
 }
 
-// normalizeImages converts every stored image the backend cannot read, the
-// way uploads have been converted on the way in since: images stored before
-// that (or restored from a backup made before it) can be AVIF files under a
-// .png name, which get no thumbnails and are slow to show.
-func normalizeImages(ctx context.Context, db *gorm.DB, dir string, dryRun bool) error {
+// normalizeImages brings every stored image to what an upload is stored as
+// today (see imagefile.Normalize). Images stored before (or restored from a
+// backup made before) can be AVIF files under a .png name, which get no
+// thumbnails, or far larger than any view shows, which weighs on every
+// backup and, past what thumbnails were made of, on every phone that shows
+// them.
+func normalizeImages(ctx context.Context, db *gorm.DB, dir string, maxSide int, dryRun bool) error {
 	names, err := imagefile.StoredNames(dir)
 	if err != nil {
 		return err
 	}
 
-	report, err := imagefile.NormalizeStored(ctx, db, dir, names, dryRun)
+	report, err := imagefile.NormalizeStored(ctx, db, nil, dir, names, maxSide, dryRun)
 	if err != nil {
 		return err
 	}
@@ -388,19 +392,23 @@ func normalizeImages(ctx context.Context, db *gorm.DB, dir string, dryRun bool) 
 	if dryRun {
 		verb = "would convert"
 	}
+	var saved int64
 	for _, conversion := range report.Converted {
 		found := string(conversion.Found)
 		if found == "" {
 			found = "unknown"
 		}
+		saved += conversion.FromSize - conversion.ToSize
 		slog.Info(verb, "from", conversion.From, "to", conversion.To, "found", found,
+			"from_kib", conversion.FromSize/1024, "to_kib", conversion.ToSize/1024,
 			"games", conversion.Games, "accounts", conversion.Users)
 	}
 	for _, failure := range report.Failed {
 		slog.Warn("could not read", "image", failure.Name, "error", failure.Err)
 	}
 	slog.Info("images checked", "checked", report.Checked, "converted", len(report.Converted),
-		"unreadable", len(report.Failed), "dry_run", dryRun)
+		"unreadable", len(report.Failed), "saved_mib", fmt.Sprintf("%.1f", float64(saved)/(1<<20)),
+		"dry_run", dryRun)
 	return nil
 }
 
