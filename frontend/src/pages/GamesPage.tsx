@@ -507,6 +507,8 @@ export function GamesPage() {
     getSortedRowModel: getSortedRowModel(),
   })
   const sortedRows = table.getRowModel().rows.map((row) => row.original)
+  // A library with no games at all is not one the filters emptied.
+  const emptyMessage = games.data?.length === 0 ? 'No games yet.' : 'No games match these filters.'
   const [coverSize, setCoverSize] = useGridCoverSize()
 
   // The list scrolls in a region of its own, under the filters.
@@ -631,13 +633,13 @@ export function GamesPage() {
             onRowClick={modal.openGame}
             onRowPointerEnter={(game) => preloadImage(game.cover_image_url)}
             rowMenu={gameRowMenu}
-            emptyMessage="No games match these filters."
+            emptyMessage={emptyMessage}
           />
         )}
         {games.data && view === 'grid' && (
           <>
             {sortedRows.length === 0 ? (
-              <p className="px-1 py-6 text-[13px] text-ink-faint">No games match these filters.</p>
+              <p className="px-1 py-6 text-[13px] text-ink-faint">{emptyMessage}</p>
             ) : (
               <div
                 className="grid gap-x-4 gap-y-6"
