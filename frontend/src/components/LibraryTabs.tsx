@@ -134,7 +134,12 @@ interface LibraryTabsProps {
  * game's status is still changed from its panel.
  */
 export function LibraryTabs({ byStatus, onOpenGame }: LibraryTabsProps) {
-  const [tab, setTab] = useLibraryTab()
+  const [tab, setTab] = useLibraryTab({
+    wishlist: byStatus.wishlist.length,
+    pending: byStatus.pending.length,
+    playing: byStatus.playing.length,
+    played: byStatus.played.length,
+  })
   const id = useId()
   const index = GAME_STATUSES.indexOf(tab)
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
