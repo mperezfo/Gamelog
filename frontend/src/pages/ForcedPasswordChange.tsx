@@ -11,8 +11,8 @@ export function ForcedPasswordChange() {
   useDocumentTitle('Change password')
   return (
     <AuthLayout
-      title="Change your password"
-      description="A backup was just restored onto this account, which replaced your password with the one it carried. Choose a new one to continue."
+      title="Change password"
+      description="A backup was just restored onto this account, which replaced the password with the one it carried. A new one is needed to continue."
     >
       <ChangePassword />
     </AuthLayout>

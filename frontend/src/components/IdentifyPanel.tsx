@@ -238,7 +238,7 @@ function CandidateRow({ candidate, linked, libraryGame, onPick }: CandidateRowPr
           <span className="truncate text-sm font-medium text-ink"><Emoji value={candidate.name} /></span>
           {linked && <LinkMark title="The IGDB game this game is linked to">linked</LinkMark>}
           {!linked && libraryGame && (
-            <span data-tooltip={`In your library as “${libraryGame.title}”`} className="shrink-0 text-xs text-ink-faint">
+            <span data-tooltip={`In the library as “${libraryGame.title}”`} className="shrink-0 text-xs text-ink-faint">
               In library
             </span>
           )}
@@ -447,7 +447,7 @@ function IdentifyConfirm({
         <p className="flex gap-1 text-[13px] text-ink-muted">
           <InfoMark />
           <span className="min-w-0">
-            Already in your library as{' '}
+            Already in the library as{' '}
             <button
               type="button"
               onClick={() => onOpenGame(libraryGame)}

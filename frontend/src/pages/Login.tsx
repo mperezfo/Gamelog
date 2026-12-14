@@ -28,7 +28,7 @@ export function Login() {
   return (
     <AuthLayout
       title="Gamelog"
-      description="Sign in to your library. Sessions last a long time, so this should be a rare screen."
+      description="Sign in to the library."
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
         <Field
@@ -58,7 +58,7 @@ export function Login() {
         </Button>
 
         <p className="text-xs leading-relaxed text-ink-faint">
-          Forgotten your password? The admin of this deployment can set a new one for you.
+          Forgotten password? The admin of this deployment can set a new one.
         </p>
       </form>
     </AuthLayout>

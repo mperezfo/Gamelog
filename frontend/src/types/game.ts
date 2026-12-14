@@ -19,10 +19,10 @@ export const STATUS_LABELS: Record<GameStatus, string> = {
  * none: an empty board column or Library tab explains itself, which is what
  * a new library mostly is. */
 export const STATUS_PURPOSES: Record<GameStatus, string> = {
-  wishlist: 'Games you want.',
-  pending: "Games you have and haven't started.",
-  playing: "What you're playing now.",
-  played: 'Games you finished or are done with.',
+  wishlist: 'Games wanted, not owned yet.',
+  pending: 'Games owned, not started yet.',
+  playing: 'Games in progress.',
+  played: 'Games finished or set aside.',
 }
 
 /** A small dot of color per status: the dashboard board and the global
