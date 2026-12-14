@@ -509,3 +509,40 @@ func TestImportReplaceEmptiesTheGamesOnly(t *testing.T) {
 		t.Errorf("the genres are %+v, want the one that was there to survive", genres)
 	}
 }
+
+// A TBD release date travels in a backup, and an import that sets it on a game
+// with a date clears the date, unless it gives one too.
+func TestImportCarriesReleaseDateTBD(t *testing.T) {
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+
+	created := request(t, handler, http.MethodPost, "/api/games", map[string]any{
+		"title":            "Hades II",
+		"status":           models.StatusWishlist,
+		"position":         1,
+		"release_date_tbd": true,
+	})
+	expectStatus(t, created, http.StatusCreated, "creating a game with its release date TBD")
+
+	document := exportLibrary(t, handler)
+	if len(document.Games) != 1 || !document.Games[0].ReleaseDateTBD {
+		t.Fatalf("exported games = %+v, want the one with its release date TBD", document.Games)
+	}
+	importLibrary(t, handler, "/api/import?mode=replace", document)
+	if game := listGames(t, handler)[0]; !game.ReleaseDateTBD {
+		t.Error("the game lost its TBD release date once imported back")
+	}
+
+	importLibrary(t, handler, "/api/import", map[string]any{
+		"games": []map[string]any{{"title": "Hades II", "release_date": "2025-09-25"}},
+	})
+	if game := listGames(t, handler)[0]; game.ReleaseDateTBD || game.ReleaseDate == nil {
+		t.Errorf("release_date_tbd = %v, release_date = %v, want the imported date to win", game.ReleaseDateTBD, game.ReleaseDate)
+	}
+
+	importLibrary(t, handler, "/api/import", map[string]any{
+		"games": []map[string]any{{"title": "Hades II", "release_date_tbd": true}},
+	})
+	if game := listGames(t, handler)[0]; !game.ReleaseDateTBD || game.ReleaseDate != nil {
+		t.Errorf("release_date_tbd = %v, release_date = %v, want the date cleared", game.ReleaseDateTBD, game.ReleaseDate)
+	}
+}

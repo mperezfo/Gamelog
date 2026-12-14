@@ -11,6 +11,10 @@ interface DatePickerProps {
   value: string
   /** yyyy-mm-dd, or empty once cleared. */
   onPick: (value: string) => void
+  /** "TBD" (to be determined) is on: offered beside Today when
+   * onUndatedChange is. */
+  undated?: boolean
+  onUndatedChange?: (undated: boolean) => void
 }
 
 /** How far back and ahead the month and year dropdowns reach. */
@@ -28,7 +32,7 @@ const YEARS_AHEAD = 10
  * own Dropdown rather than native selects. Weeks start on Monday, as in
  * GameCalendar.
  */
-export function DatePicker({ value, onPick }: DatePickerProps) {
+export function DatePicker({ value, onPick, undated = false, onUndatedChange }: DatePickerProps) {
   const selected = value ? parseDay(value) : undefined
   const today = new Date()
 
@@ -75,12 +79,23 @@ export function DatePicker({ value, onPick }: DatePickerProps) {
         }}
       />
 
-      <div className="flex items-center justify-between border-t border-line pt-2">
+      <div className="flex items-center gap-1 border-t border-line pt-2">
         <button type="button" onClick={() => onPick(dayKey(today))} className={FOOTER_BUTTON}>
           Today
         </button>
-        {value && (
-          <button type="button" onClick={() => onPick('')} className={FOOTER_BUTTON}>
+        {onUndatedChange && (
+          <button
+            type="button"
+            onClick={() => onUndatedChange(!undated)}
+            aria-pressed={undated}
+            data-tooltip="To be determined: not dated yet"
+            className={`${FOOTER_BUTTON} ${undated ? 'text-accent! hover:text-accent-strong!' : ''}`}
+          >
+            TBD
+          </button>
+        )}
+        {(value || undated) && (
+          <button type="button" onClick={() => onPick('')} className={`${FOOTER_BUTTON} ml-auto`}>
             Clear
           </button>
         )}

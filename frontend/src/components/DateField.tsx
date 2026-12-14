@@ -6,7 +6,7 @@ import type { DateFormat } from '../types/auth'
 import { usePreference } from '../hooks/useSession'
 import { DatePicker } from './DatePicker'
 import { Dropdown } from './Dropdown'
-import { CalendarIcon, InfoIcon } from './icons'
+import { CalendarIcon, InfoIcon, XIcon } from './icons'
 import { Popover } from './Popover'
 
 interface DateFieldProps {
@@ -21,6 +21,11 @@ interface DateFieldProps {
   /** Offers today's date as a one-tap "Today" chip while the field is
    * empty. Only ever a suggestion: nothing is set until it is tapped. */
   suggestToday?: boolean
+  /** "TBD": there is no date to enter yet, rather than one not entered.
+   * Shown in place of the date, which the field keeps meanwhile. */
+  undated?: boolean
+  /** Offers "TBD" in the date picker, and a way back from it. */
+  onUndatedChange?: (undated: boolean) => void
 }
 
 type SegmentKind = 'd' | 'm' | 'y'
@@ -73,7 +78,15 @@ const MONTH_OPTIONS = MONTH_ABBREVIATIONS.map((abbr, index) => ({ value: pad2(in
  * than the browser's: a pick from it lands in the segments through `value`,
  * like any other change from outside.
  */
-export function DateField({ label, value, onChange, info, suggestToday = false }: DateFieldProps) {
+export function DateField({
+  label,
+  value,
+  onChange,
+  info,
+  suggestToday = false,
+  undated = false,
+  onUndatedChange,
+}: DateFieldProps) {
   const id = useId()
   // The last note there was, so that the icon can fade out still saying it
   // rather than vanish the moment `info` goes. Never set for a field that has
@@ -272,43 +285,61 @@ export function DateField({ label, value, onChange, info, suggestToday = false }
         ref={fieldRef}
         className="relative flex h-9 items-center gap-1 rounded-control bg-field shadow-field pr-7 pl-2.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/40"
       >
-        {order.map((kind, index) => (
-          <span key={kind} className="flex items-center gap-1">
-            {index > 0 && separator && <span className="text-sm text-ink-faint">{separator}</span>}
+        {undated ? (
+          // A pill like a developer's in its field, and its own way back in
+          // place: the date the field had comes back, ready to be typed over.
+          <button
+            type="button"
+            onClick={() => {
+              onUndatedChange?.(false)
+              requestAnimationFrame(() => focusSegment(order[0]))
+            }}
+            className="group/tbd -ml-1 inline-flex items-center gap-1 rounded-[4px] bg-hover px-1.5 py-0.5 text-xs font-medium text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+            aria-label={`${label}: to be determined. Give it a date`}
+            data-tooltip="To be determined: give it a date"
+          >
+            TBD
+            <XIcon className="size-3 text-ink-faint transition-colors duration-75 group-hover/tbd:text-ink" />
+          </button>
+        ) : (
+          order.map((kind, index) => (
+            <span key={kind} className="flex items-center gap-1">
+              {index > 0 && separator && <span className="text-sm text-ink-faint">{separator}</span>}
 
-            {kind === 'm' && monthIsName ? (
-              <Dropdown
-                id={kind === order[0] ? id : undefined}
-                ref={monthSelectRef}
-                aria-label={`${label}, month`}
-                value={month}
-                onChange={handleMonthNameChange}
-                options={MONTH_OPTIONS}
-                placeholder="MMM"
-                chevron={false}
-                className="w-9 text-sm text-ink"
-              />
-            ) : (
-              <input
-                id={kind === order[0] ? id : undefined}
-                ref={refs[kind]}
-                type="text"
-                inputMode="numeric"
-                autoComplete="off"
-                placeholder={PLACEHOLDER[kind]}
-                value={VALUES[kind]}
-                onChange={(event) => handleSegmentInput(kind, event.target.value)}
-                onFocus={(event) => event.currentTarget.select()}
-                onKeyDown={handleSegmentKeyDown(kind)}
-                onBlur={(event) => handleSegmentBlur(kind, event)}
-                className={[
-                  WIDTH[kind],
-                  'bg-transparent text-center text-sm text-ink outline-none placeholder:text-ink-faint disabled:opacity-50',
-                ].join(' ')}
-              />
-            )}
-          </span>
-        ))}
+              {kind === 'm' && monthIsName ? (
+                <Dropdown
+                  id={kind === order[0] ? id : undefined}
+                  ref={monthSelectRef}
+                  aria-label={`${label}, month`}
+                  value={month}
+                  onChange={handleMonthNameChange}
+                  options={MONTH_OPTIONS}
+                  placeholder="MMM"
+                  chevron={false}
+                  className="w-9 text-sm text-ink"
+                />
+              ) : (
+                <input
+                  id={kind === order[0] ? id : undefined}
+                  ref={refs[kind]}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder={PLACEHOLDER[kind]}
+                  value={VALUES[kind]}
+                  onChange={(event) => handleSegmentInput(kind, event.target.value)}
+                  onFocus={(event) => event.currentTarget.select()}
+                  onKeyDown={handleSegmentKeyDown(kind)}
+                  onBlur={(event) => handleSegmentBlur(kind, event)}
+                  className={[
+                    WIDTH[kind],
+                    'bg-transparent text-center text-sm text-ink outline-none placeholder:text-ink-faint disabled:opacity-50',
+                  ].join(' ')}
+                />
+              )}
+            </span>
+          ))
+        )}
 
         <button
           ref={pickerButtonRef}
@@ -335,12 +366,21 @@ export function DateField({ label, value, onChange, info, suggestToday = false }
         aria-label={`Pick the ${label.toLowerCase()}`}
       >
         <DatePicker
-          value={value}
+          value={undated ? '' : value}
           onPick={(next) => {
             setPicking(false)
             pickerButtonRef.current?.focus()
             onChange(next)
           }}
+          undated={undated}
+          onUndatedChange={
+            onUndatedChange &&
+            ((next) => {
+              setPicking(false)
+              pickerButtonRef.current?.focus()
+              onUndatedChange(next)
+            })
+          }
         />
       </Popover>
     </div>

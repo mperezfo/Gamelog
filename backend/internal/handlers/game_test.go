@@ -318,3 +318,37 @@ func TestNamesOfNothingButSpacesAreRejected(t *testing.T) {
 		t.Errorf("the library holds %d games, want none", len(games))
 	}
 }
+
+// A game whose release date is TBD carries it as a flag of its own, which a release
+// date always clears.
+func TestGameReleaseDateTBD(t *testing.T) {
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+
+	created := request(t, handler, http.MethodPost, "/api/games", map[string]any{
+		"title":            "Hollow Knight: Silksong",
+		"status":           models.StatusWishlist,
+		"position":         1,
+		"release_date_tbd": true,
+	})
+	expectStatus(t, created, http.StatusCreated, "creating a game with its release date TBD")
+
+	var game models.Game
+	decode(t, created, &game)
+	if !game.ReleaseDateTBD || game.ReleaseDate != nil {
+		t.Errorf("release_date_tbd = %v, release_date = %v, want true and none", game.ReleaseDateTBD, game.ReleaseDate)
+	}
+
+	dated := request(t, handler, http.MethodPut, itemPath("/api/games", game.ID), map[string]any{
+		"title":            "Hollow Knight: Silksong",
+		"status":           models.StatusWishlist,
+		"position":         1,
+		"release_date":     "2025-09-04T00:00:00Z",
+		"release_date_tbd": true,
+	})
+	expectStatus(t, dated, http.StatusOK, "dating the game")
+
+	decode(t, dated, &game)
+	if game.ReleaseDateTBD || game.ReleaseDate == nil {
+		t.Errorf("release_date_tbd = %v, release_date = %v, want the date to win", game.ReleaseDateTBD, game.ReleaseDate)
+	}
+}

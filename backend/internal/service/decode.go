@@ -174,7 +174,9 @@ type ImportGame struct {
 	CoverZoom     *Number `json:"cover_zoom,omitempty" doc:"Zoom applied to the cover in portrait, from 1 to 3. Left out or null is no zoom."`
 
 	ReleaseDate *Date `json:"release_date,omitempty" doc:"Release date of the game."`
-	LoggedDate  *Date `json:"logged_date,omitempty" doc:"When the game was started, logged or finished."`
+	// Strict, unlike most fields here: only this app writes it.
+	ReleaseDateTBD *bool `json:"release_date_tbd,omitempty" doc:"Whether the game's release has not been dated yet. True clears a release date the game has, unless the entry gives one, which wins."`
+	LoggedDate     *Date `json:"logged_date,omitempty" doc:"When the game was started, logged or finished."`
 
 	IGDBID *IDList `json:"igdb_id,omitempty" doc:"IGDB game the game was identified as, as a number or a string. Empty unlinks it; anything that is not one id is left out, with a warning."`
 
@@ -271,6 +273,7 @@ var gameFields = map[string]string{
 	"releasedate": "release_date", "release": "release_date",
 	"released": "release_date", "launchdate": "release_date",
 	"lanzamiento": "release_date", "fechadelanzamiento": "release_date", "estreno": "release_date",
+	"releasedatetbd": "release_date_tbd",
 
 	"loggeddate": "logged_date", "date": "logged_date", "played": "logged_date",
 	"playedon": "logged_date", "datefinished": "logged_date", "finishdate": "logged_date",

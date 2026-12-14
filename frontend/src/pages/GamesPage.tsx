@@ -54,6 +54,7 @@ function gridCaption(game: Game, sortField: string, dateFormat: DateFormat): str
   const names = (items: { name: string }[] | null | undefined) => (items ?? []).map((item) => item.name).join(', ')
   switch (sortField) {
     case 'release_date':
+      if (game.release_date_tbd) return 'TBD'
       return game.release_date ? formatDate(game.release_date, dateFormat) : undefined
     case 'logged_date':
       return game.logged_date ? formatDate(game.logged_date, dateFormat) : undefined
@@ -100,7 +101,8 @@ const MISSING_FIELDS: Record<string, { label: string; test: (game: Game) => bool
     test: (g) =>
       !!g.cover_image_url && g.cover_focal_x == null && g.cover_focal_y == null && g.cover_zoom == null,
   },
-  release_date: { label: 'No release date', test: (g) => !g.release_date },
+  // A game whose date is TBD is not missing one: it has none to enter yet.
+  release_date: { label: 'No release date', test: (g) => !g.release_date && !g.release_date_tbd },
   // Played games only: those are the ones Stats leaves out without one (see
   // playedGames in lib/stats), and the date is not missing from a game not
   // played yet. Marked as such wherever it is offered or applied.
@@ -465,8 +467,15 @@ export function GamesPage() {
         id: 'release_date',
         header: 'Release date',
         size: 130,
-        accessorFn: (game) => game.release_date || undefined,
-        cell: (info) => formatDate(info.row.original.release_date, dateFormat),
+        // TBD sorts after every date, as the furthest away, and
+        // before the games with none entered.
+        accessorFn: (game) => game.release_date || (game.release_date_tbd ? '9999' : undefined),
+        cell: (info) =>
+          info.row.original.release_date_tbd ? (
+            <span className="text-ink-faint">TBD</span>
+          ) : (
+            formatDate(info.row.original.release_date, dateFormat)
+          ),
       },
       {
         id: 'logged_date',
