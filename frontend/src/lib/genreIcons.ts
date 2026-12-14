@@ -6,6 +6,7 @@
 const LIBRARIES = new Map([
   ['tabler', '/genre-icons/'],
   ['lucide', '/genre-icons/lucide/'],
+  ['uix', '/genre-icons/uix/'],
 ])
 
 /** The file a genre's icon is drawn from, or null for an emoji or a library
