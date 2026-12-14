@@ -18,6 +18,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mperezfo/gamelog/internal/auth"
+	"github.com/mperezfo/gamelog/internal/imagefile"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/repository"
 )
@@ -29,10 +30,11 @@ import (
 // mounted sub-router, and the OpenAPI document then describes the same paths
 // the frontend and the reverse proxy use.
 //
-// sources are the outside services games and their images are looked up on,
-// and scheduled is how the server takes backups on its own.
+// images is where uploaded images are kept, sources are the outside services
+// games and their images are looked up on, and scheduled is how the server
+// takes backups on its own.
 func Register(
-	api huma.API, db *gorm.DB, authentication *auth.Service, imagesDir, version string, sources Sources,
+	api huma.API, db *gorm.DB, authentication *auth.Service, images Images, version string, sources Sources,
 	scheduled ScheduledBackups,
 ) {
 	// Schema aliases have to be registered before the first operation, since
@@ -57,10 +59,20 @@ func Register(
 	registerAPITokens(api, authentication)
 	registerGames(api, db)
 	registerLookups(api, db)
-	registerPortability(api, db, authentication, imagesDir)
+	// One for every image the server decodes, whatever for.
+	budget := imagefile.NewBudget()
+	registerPortability(api, db, authentication, images, budget)
 	registerScheduledBackups(api, scheduled)
-	registerImages(api, imagesDir, sources.ImageClient)
+	registerImages(api, images, budget, sources.ImageClient)
 	registerMetadata(api, db, sources)
+}
+
+// Images is where the API keeps the images it stores, and how large.
+type Images struct {
+	Dir string
+	// MaxSide is how long the longer side of a stored image is at most, 0
+	// for no limit (see imagefile.Normalize).
+	MaxSide int
 }
 
 // Sources are the outside services the API looks games and their images up

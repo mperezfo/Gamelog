@@ -2,6 +2,9 @@ package handlers
 
 import (
 	"bytes"
+	"context"
+	"encoding/binary"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -10,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mperezfo/gamelog/internal/imagefile"
 )
 
 // halves is a width x height image, red on its left half and blue on its
@@ -132,7 +137,7 @@ func TestMakeThumbnailHonoursTheEXIFOrientation(t *testing.T) {
 
 func TestThumbnailPathIsMadeOnceAndNeverUpscales(t *testing.T) {
 	dir := t.TempDir()
-	store := newImageStore(dir)
+	store := newImageStore(dir, imagefile.NewBudget())
 
 	large := strings.Repeat("a", 64) + ".jpg"
 	if err := os.WriteFile(filepath.Join(dir, large), encodeJPEG(t, halves(1200, 800, 255)), 0o644); err != nil {
@@ -143,7 +148,7 @@ func TestThumbnailPathIsMadeOnceAndNeverUpscales(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	path, err := store.thumbnailPath(large, "sm")
+	path, err := store.thumbnailPath(context.Background(), large, "sm")
 	if err != nil {
 		t.Fatalf("thumbnailPath: %v", err)
 	}
@@ -156,7 +161,7 @@ func TestThumbnailPathIsMadeOnceAndNeverUpscales(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := store.thumbnailPath(large, "sm")
+	again, err := store.thumbnailPath(context.Background(), large, "sm")
 	if err != nil || again != path {
 		t.Fatalf("second thumbnailPath = %q, %v; want %q", again, err, path)
 	}
@@ -164,7 +169,7 @@ func TestThumbnailPathIsMadeOnceAndNeverUpscales(t *testing.T) {
 		t.Error("the thumbnail was made a second time")
 	}
 
-	path, err = store.thumbnailPath(small, "sm")
+	path, err = store.thumbnailPath(context.Background(), small, "sm")
 	if err != nil {
 		t.Fatalf("thumbnailPath: %v", err)
 	}
@@ -172,17 +177,18 @@ func TestThumbnailPathIsMadeOnceAndNeverUpscales(t *testing.T) {
 		t.Errorf("an image smaller than the size was served from %q, want the original %q", path, want)
 	}
 
-	if _, err := store.thumbnailPath(strings.Repeat("c", 64)+".jpg", "sm"); !os.IsNotExist(err) {
+	if _, err := store.thumbnailPath(context.Background(), strings.Repeat("c", 64)+".jpg", "sm"); !os.IsNotExist(err) {
 		t.Errorf("thumbnailPath of a missing image: err = %v, want not-exist", err)
 	}
 }
 
-// TestThumbnailPathServesTheOriginalPastThePixelCap: an image whose pixels
-// would take more memory than the cap allows is not decoded for a thumbnail,
-// however few bytes its file takes.
-func TestThumbnailPathServesTheOriginalPastThePixelCap(t *testing.T) {
+// TestThumbnailPathMakesAThumbnailOfAVeryLargeImage: one of tens of millions
+// of pixels, such as a key art downloaded at full size, still gets its
+// thumbnails, waiting for the decode budget, rather than every view being
+// sent the original to decode.
+func TestThumbnailPathMakesAThumbnailOfAVeryLargeImage(t *testing.T) {
 	dir := t.TempDir()
-	store := newImageStore(dir)
+	store := newImageStore(dir, imagefile.NewBudget())
 
 	// One byte a pixel while encoding, and a uniform one compresses to a
 	// few kilobytes.
@@ -196,7 +202,39 @@ func TestThumbnailPathServesTheOriginalPastThePixelCap(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	path, err := store.thumbnailPath(name, "md")
+	path, err := store.thumbnailPath(context.Background(), name, "md")
+	if err != nil {
+		t.Fatalf("thumbnailPath: %v", err)
+	}
+	if want := filepath.Join(dir, "thumbs", "md", strings.Repeat("d", 64)+".jpg"); path != want {
+		t.Errorf("a 48-megapixel image was served from %q, want its thumbnail %q", path, want)
+	}
+}
+
+// TestThumbnailPathServesTheOriginalPastThePixelCap: an image whose pixels
+// would take more memory than the cap allows is not decoded for a thumbnail,
+// however few bytes its file takes.
+func TestThumbnailPathServesTheOriginalPastThePixelCap(t *testing.T) {
+	dir := t.TempDir()
+	store := newImageStore(dir, imagefile.NewBudget())
+
+	// A header can claim any size, and the header is all that is read. The
+	// IHDR chunk follows the 8-byte signature: length, type, then the width
+	// and height, and a CRC over the type and the data.
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, image.NewNRGBA(image.Rect(0, 0, 1, 1))); err != nil {
+		t.Fatal(err)
+	}
+	data := encoded.Bytes()
+	binary.BigEndian.PutUint32(data[16:], 10001)
+	binary.BigEndian.PutUint32(data[20:], 10000)
+	binary.BigEndian.PutUint32(data[29:], crc32.ChecksumIEEE(data[12:29]))
+	name := strings.Repeat("d", 64) + ".png"
+	if err := os.WriteFile(filepath.Join(dir, name), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	path, err := store.thumbnailPath(context.Background(), name, "md")
 	if err != nil {
 		t.Fatalf("thumbnailPath: %v", err)
 	}

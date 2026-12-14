@@ -25,8 +25,11 @@ const SHELL_FILES = ['__SHELL_FILES__']
 const FONT_FILES = ['__FONT_FILES__']
 const FONTS_CACHE = 'gamelog-fonts-v1'
 
-// Bumping the version drops every image cached under the previous one.
-const IMAGES_CACHE = 'gamelog-images-v1'
+// Bumping the version drops every image cached under the previous one. v2:
+// a thumbnail the server could not make used to be answered with the
+// original, which a phone then decoded at full size wherever the cover
+// showed; it now makes one, and the old answers have to go.
+const IMAGES_CACHE = 'gamelog-images-v2'
 
 // The emoji images (see emojiPlugin in vite.config.ts), kept as each is first
 // shown rather than precached with the shell: there are close to four
@@ -141,7 +144,7 @@ async function cachedImage(event, request) {
   const cached = await cache.match(request)
   if (cached) return cached
 
-  const response = await fetch(request)
+  const response = await fetch(request, { cache: 'reload' })
   if (isStorable(response)) {
     event.waitUntil(cache.put(request, response.clone()))
   }
@@ -188,7 +191,10 @@ async function pruneFonts() {
 }
 
 /** Fetches and keeps every image not cached yet, a few at a time so that a
- * large library does not flood the connection. */
+ * large library does not flood the connection. Images are fetched past the
+ * browser's own HTTP cache (`reload`, as in cachedImage): this cache is the
+ * one that counts, and a copy left in the other one by an earlier version
+ * would otherwise come back in it. */
 async function cacheImages(urls) {
   const cache = await caches.open(IMAGES_CACHE)
   const queue = urls.filter((url) => typeof url === 'string' && url.startsWith('/api/images/'))
@@ -197,7 +203,7 @@ async function cacheImages(urls) {
     for (let url = queue.shift(); url !== undefined; url = queue.shift()) {
       try {
         if (await cache.match(url)) continue
-        const response = await fetch(url, { credentials: 'same-origin' })
+        const response = await fetch(url, { credentials: 'same-origin', cache: 'reload' })
         if (isStorable(response)) await cache.put(url, response)
       } catch {
         // The server went away halfway through: what is cached stays, and

@@ -186,6 +186,7 @@ Everything is configured through environment variables. Every variable has a def
 | `GAMELOG_SESSION_LIFETIME` | `8760h` | How long a session lasts unused. It renews itself while in use |
 | `GAMELOG_ADMIN_PASSWORD` | — | Creates the admin at startup, only on a deployment with no accounts |
 | `GAMELOG_IMAGES_DIR` | `/data/images` in the image | Where uploaded images are stored, content-addressed by the sha256 of their bytes |
+| `GAMELOG_IMAGE_MAX_SIDE` | `3840` | Longest side, in pixels, an image is stored at: a larger one is scaled down. `0` keeps every image at its own resolution, otherwise at least `1200`. See [Stored images](#stored-images) |
 | `GAMELOG_MIGRATE` | `true` | Apply pending migrations at startup. Set to `false` to control when the schema changes yourself |
 | `GAMELOG_DOCS` | `true` | Serve the interactive API documentation at `/api/docs` |
 | `GAMELOG_IGDB_CLIENT_ID` | — | Client ID of a Twitch application, for looking games up on IGDB. See [Game metadata](#game-metadata-igdb) |
@@ -222,7 +223,7 @@ The cover's **Search image** button looks the game's title up and shows its imag
 - **IGDB** needs nothing beyond the credentials of [Game metadata](#game-metadata-igdb).
 - **SteamGridDB** needs an API key: sign in to SteamGridDB (with a Steam account), open the [API page of your preferences](https://www.steamgriddb.com/profile/preferences/api), generate a key and set it as `GAMELOG_STEAMGRIDDB_API_KEY`. Animated images and those marked NSFW are left out.
 
-The thumbnails are loaded by the browser straight from IGDB and SteamGridDB, only to choose from. The picked image is downloaded by the backend and stored like an upload, so the library keeps its own copy and never depends on either site afterwards. An image over the 8 MiB an upload is capped at (some of SteamGridDB's banners are), up to 32 MiB, is stored reduced: at most 3840 pixels on its longer side, as a JPEG, or a PNG when it has transparency. The server needs outbound access to `www.steamgriddb.com` and its image CDN (`cdn2.steamgriddb.com`) for SteamGridDB, and to `images.igdb.com` for IGDB; images are only ever downloaded from those hosts.
+The thumbnails are loaded by the browser straight from IGDB and SteamGridDB, only to choose from. The picked image is downloaded by the backend and stored like an upload, so the library keeps its own copy and never depends on either site afterwards. An image over the 8 MiB an upload is capped at (some of SteamGridDB's banners are), up to 32 MiB, is accepted too, and every image is stored reduced as an upload is (see [Stored images](#stored-images)). The server needs outbound access to `www.steamgriddb.com` and its image CDN (`cdn2.steamgriddb.com`) for SteamGridDB, and to `images.igdb.com` for IGDB; images are only ever downloaded from those hosts.
 
 ## Accounts
 
@@ -297,14 +298,16 @@ or point any backup tool (restic, Borg, a NAS's own sync) at the volume's direct
 
 Covers and avatars are stored as JPEG, PNG, WebP or GIF, judged from the file's bytes rather than its name. An upload in any other format the backend can read, which in practice means AVIF (what many websites serve, even when the saved file ends in `.png`), is converted on the way in: to JPEG, or to PNG when it has transparency. Restoring a backup converts the images it carries the same way.
 
-Images uploaded before that conversion existed can still be AVIF under another name. They get no thumbnails, so the full image is sent and decoded wherever the cover is shown, which is slow on a phone. To find and convert them, see what would change first, then run it:
+An image is also stored no larger than it needs to be: one over 3840 pixels on its longer side (a 4K screen's width, or whatever `GAMELOG_IMAGE_MAX_SIDE` sets, `0` for no limit) is scaled down to that, and a PNG with no transparency over 1 MiB, such as a screenshot or a banner saved losslessly, becomes a JPEG (one drawn in a palette, flat colours that a JPEG would blur, stays a PNG). Neither happens when the result would be heavier than the original, and anything else is kept byte for byte. An image over 100 million pixels is refused. The server decodes images (to scale them down, or to make the thumbnails every view shows) a few at a time, so that it never holds more than 100 million pixels decoded at once, about 400 MiB.
+
+Images uploaded before these rules existed can still be AVIF under another name, or far larger than any view shows, which makes every backup heavier. To bring them in line, with the limit `GAMELOG_IMAGE_MAX_SIDE` sets, see what would change first, then run it:
 
 ```sh
 docker compose exec gamelog /app/server -normalize-images -dry-run
 docker compose exec gamelog /app/server -normalize-images
 ```
 
-Every converted image gets a new name, and the games and accounts that used it are moved to it; the old file and its thumbnails are deleted. A JPEG, PNG, WebP or GIF that was merely misnamed is renamed, never re-encoded. Running it again once there is nothing left to convert changes nothing.
+Every converted image gets a new name, and the games and accounts that used it are moved to it; the old file and its thumbnails are deleted. Each one is logged with its size before and after, and the last line says how much was saved. A JPEG, PNG, WebP or GIF that was merely misnamed is renamed, never re-encoded. Running it again once there is nothing left to convert changes nothing. Backups made before keep the images as they were, so only the next ones are lighter.
 
 ### Unused images
 

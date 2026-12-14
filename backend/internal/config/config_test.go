@@ -90,3 +90,31 @@ func TestBackupRetention(t *testing.T) {
 		}
 	}
 }
+
+func TestImageMaxSide(t *testing.T) {
+	tests := []struct {
+		value   string
+		want    int
+		wantErr bool
+	}{
+		{"", DefaultImageMaxSide, false},
+		{"0", 0, false},
+		{"2560", 2560, false},
+		{"1200", 1200, false},
+		{"1199", 0, true},
+		{"-1", 0, true},
+		{"4k", 0, true},
+	}
+	for _, test := range tests {
+		t.Setenv("GAMELOG_IMAGE_MAX_SIDE", test.value)
+
+		cfg, err := Load("")
+		if (err != nil) != test.wantErr {
+			t.Errorf("%q: err = %v, want an error: %v", test.value, err, test.wantErr)
+			continue
+		}
+		if err == nil && cfg.ImageMaxSide != test.want {
+			t.Errorf("%q: ImageMaxSide = %d, want %d", test.value, cfg.ImageMaxSide, test.want)
+		}
+	}
+}
