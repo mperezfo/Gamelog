@@ -136,6 +136,9 @@ func TestImageThumbnails(t *testing.T) {
 	if got := small.Header().Get("Cache-Control"); got != "private, max-age=31536000, immutable" {
 		t.Errorf("Cache-Control = %q, want the image cached privately for a year", got)
 	}
+	if got := small.Header().Get("X-Image-Size"); got != "1x1" {
+		t.Errorf("X-Image-Size = %q, want the original's 1x1", got)
+	}
 
 	unknown := request(t, handler, http.MethodGet, body.URL+"?size=huge", nil)
 	expectStatus(t, unknown, http.StatusUnprocessableEntity, "fetching a size that does not exist")

@@ -6,6 +6,7 @@ package imagefile
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -140,40 +141,86 @@ func Decode(data []byte) (image.Image, error) {
 	return nil, ErrUnsupported
 }
 
+// heavyPNG is the size past which a PNG with no transparency is stored as a
+// JPEG instead: a screenshot or a banner saved losslessly, many times the
+// size of the same picture as a JPEG for a difference no view of the app
+// shows. A smaller one, such as pixel art, keeps its crisp edges.
+const heavyPNG = 1 << 20
+
 // Normalize returns data as it should be stored, and the extension to store
-// it under. A JPEG, PNG, GIF or WebP comes back byte for byte, whatever its
-// file was called: re-encoding it would only lose quality. Anything else the
-// backend can read (AVIF, in practice) is converted, to JPEG or, if it has
-// transparency to keep, to PNG: the types every browser shows and the
-// thumbnails can be made from.
-func Normalize(data []byte) ([]byte, string, error) {
-	if s, ok := stored[Sniff(data)]; ok {
+// it under.
+//
+// A JPEG, PNG, GIF or WebP comes back byte for byte, whatever its file was
+// called, as long as it is not too large: one with a side longer than
+// maxSide is scaled down to it (0 scales nothing), and an opaque PNG heavier than heavyPNG
+// that is not drawn in a palette is converted, unless either would come out
+// heavier than it went in. Anything else the backend can read (AVIF, in practice) is
+// converted too, so that every browser shows it and thumbnails can be made
+// from it. A converted image is a JPEG or, if it has transparency to keep, a
+// PNG.
+//
+// Decoding waits for its share of budget, which may be nil.
+func Normalize(ctx context.Context, budget *Budget, data []byte, maxSide int) ([]byte, string, error) {
+	format := Sniff(data)
+	s, kept := stored[format]
+
+	// The header alone says how large the image is, and how much memory its
+	// pixels would take decoded.
+	config, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		// A type every browser shows that the backend cannot measure is kept
+		// as it is: there is nothing better to make of it.
+		if kept {
+			return data, s.ext, nil
+		}
+		return nil, "", ErrUnsupported
+	}
+	pixels := config.Width * config.Height
+	if pixels > MaxDecodePixels {
+		return nil, "", ErrTooManyPixels
+	}
+	tooLarge := maxSide > 0 && max(config.Width, config.Height) > maxSide
+	if kept && !tooLarge && !(format == PNG && len(data) > heavyPNG) {
 		return data, s.ext, nil
 	}
 
-	// Checked before decoding, as Shrink does: the header alone says how
-	// much memory the pixels would take.
-	if config, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil &&
-		config.Width*config.Height > MaxDecodePixels {
-		return nil, "", ErrTooManyPixels
-	}
-
-	img, err := Decode(data)
+	release, err := budget.Acquire(ctx, pixels)
 	if err != nil {
 		return nil, "", err
 	}
+	defer release()
 
-	var buf bytes.Buffer
-	if opaque, ok := img.(interface{ Opaque() bool }); ok && opaque.Opaque() {
-		if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: jpegQuality}); err != nil {
-			return nil, "", err
+	img, err := Decode(data)
+	if err != nil {
+		if kept {
+			return data, s.ext, nil
 		}
-		return buf.Bytes(), stored[JPEG].ext, nil
-	}
-	if err := png.Encode(&buf, img); err != nil {
 		return nil, "", err
 	}
-	return buf.Bytes(), stored[PNG].ext, nil
+	// A heavy PNG with transparency stays a PNG, which re-encoding would
+	// only lose its own compression settings for. So does one drawn in a
+	// palette: flat colours and hard edges, which a JPEG blurs.
+	if _, paletted := img.(*image.Paletted); format == PNG && !tooLarge && (!opaque(img) || paletted) {
+		return data, s.ext, nil
+	}
+
+	out := img
+	if tooLarge {
+		// Scaling drops the EXIF orientation browsers would have applied,
+		// so it is applied here.
+		out = Orient(fitInside(img, maxSide).(*image.RGBA), JPEGOrientation(data))
+	}
+	encoded, ext, err := encode(out, opaque(img))
+	if err != nil {
+		return nil, "", err
+	}
+	// Never heavier than what was given: a JPEG saved at a low quality can
+	// come out larger at this one, even with fewer pixels. The views are
+	// shown thumbnails either way.
+	if kept && len(encoded) >= len(data) {
+		return data, s.ext, nil
+	}
+	return encoded, ext, nil
 }
 
 // Name is what data is stored as: the sha256 of its bytes, so the same image

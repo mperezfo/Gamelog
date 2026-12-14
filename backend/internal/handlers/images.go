@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"net/http"
 	"os"
@@ -43,7 +44,7 @@ type importImageInput struct {
 
 type getImageInput struct {
 	Name string `path:"name" doc:"Filename returned by the upload." example:"3f2504e....jpg"`
-	Size string `query:"size" enum:"sm,md" doc:"A smaller copy whose shorter side is 160 (sm) or 640 (md) pixels long, made on the first request for it. Left out, the original is served. An original that is already smaller is served as it is."`
+	Size string `query:"size" enum:"sm,md,lg" doc:"A smaller copy whose shorter side is 160 (sm), 640 (md) or 1200 (lg) pixels long, made on the first request for it. Left out, the original is served. An original that is already smaller is served as it is."`
 }
 
 type getImageOutput struct {
@@ -52,7 +53,11 @@ type getImageOutput struct {
 	// points at different bytes and can be cached as if it never changes.
 	// Private, as only a signed-in account can fetch it.
 	CacheControl string `header:"Cache-Control"`
-	Body         []byte
+	// The original's size, whichever copy is served: the cover view shows
+	// it, and reads it off a thumbnail it already has rather than download
+	// the original for it.
+	ImageSize string `header:"X-Image-Size" doc:"Width and height of the original image in pixels, such as 3840x2160, whichever size is served. Left out when it cannot be read."`
+	Body      []byte
 }
 
 // registerImages registers cover image upload and retrieval.
@@ -60,9 +65,10 @@ type getImageOutput struct {
 // Notion-style external URLs are not supported here on purpose: a game's
 // cover_image_url only ever points at a file this deployment has a copy of,
 // so the library survives the day the original hosting page does not.
-func registerImages(api huma.API, dir string, client *http.Client) {
-	store := newImageStore(dir)
-	importer := newImageImporter(client)
+func registerImages(api huma.API, images Images, budget *imagefile.Budget, client *http.Client) {
+	dir := images.Dir
+	store := newImageStore(dir, budget)
+	importer := newImageImporter(client, budget)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "upload-image",
@@ -70,12 +76,15 @@ func registerImages(api huma.API, dir string, client *http.Client) {
 		Path:        "/api/images",
 		Summary:     "Upload a cover image",
 		Description: "Stores an image and returns the URL to use as a game's cover_image_url. " +
-			"Uploading the same bytes twice returns the same URL.",
+			"Uploading the same bytes twice returns the same URL. A JPEG, PNG, WebP or GIF is stored as it is, " +
+			"unless it is larger than 3840 pixels on its longer side (or the limit the deployment sets), which is scaled down to that, " +
+			"or a PNG with no transparency over 1 MiB, which becomes a JPEG, as long as that makes it lighter. An AVIF is converted to a JPEG " +
+			"(a PNG if it has transparency). An image over 100 million pixels is refused.",
 		Tags:          []string{"Images"},
 		DefaultStatus: http.StatusCreated,
 		Errors:        []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusRequestEntityTooLarge},
 	}, func(ctx context.Context, input *uploadImageInput) (*uploadImageOutput, error) {
-		return uploadImage(dir, input)
+		return uploadImage(ctx, images, budget, input)
 	})
 
 	huma.Register(api, huma.Operation{
@@ -96,7 +105,7 @@ func registerImages(api huma.API, dir string, client *http.Client) {
 		if err != nil {
 			return nil, err
 		}
-		return storeImage(dir, data)
+		return storeImage(ctx, images, budget, data)
 	})
 
 	huma.Register(api, huma.Operation{
@@ -111,11 +120,11 @@ func registerImages(api huma.API, dir string, client *http.Client) {
 		// their covers either.
 		Errors: []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *getImageInput) (*getImageOutput, error) {
-		return getImage(store, input)
+		return getImage(ctx, store, input)
 	})
 }
 
-func uploadImage(dir string, input *uploadImageInput) (*uploadImageOutput, error) {
+func uploadImage(ctx context.Context, images Images, budget *imagefile.Budget, input *uploadImageInput) (*uploadImageOutput, error) {
 	file := input.RawBody.Data().File
 	if file.Size > maxImageSize {
 		return nil, huma.Error413RequestEntityTooLarge("images are capped at 8 MiB")
@@ -128,15 +137,18 @@ func uploadImage(dir string, input *uploadImageInput) (*uploadImageOutput, error
 	if len(data) > maxImageSize {
 		return nil, huma.Error413RequestEntityTooLarge("images are capped at 8 MiB")
 	}
-	return storeImage(dir, data)
+	return storeImage(ctx, images, budget, data)
 }
 
-// storeImage keeps an image under dir, whether uploaded or imported, and
-// returns the URL it is served from.
-func storeImage(dir string, data []byte) (*uploadImageOutput, error) {
-	data, ext, err := imagefile.Normalize(data)
+// storeImage keeps an image under images.Dir, whether uploaded or imported,
+// and returns the URL it is served from.
+func storeImage(ctx context.Context, images Images, budget *imagefile.Budget, data []byte) (*uploadImageOutput, error) {
+	data, ext, err := imagefile.Normalize(ctx, budget, data, images.MaxSide)
 	if errors.Is(err, imagefile.ErrTooManyPixels) {
-		return nil, huma.Error413RequestEntityTooLarge("this image has too many pixels to be stored")
+		return nil, huma.Error413RequestEntityTooLarge("this image has too many pixels to be stored: at most 100 million")
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
 	}
 	if err != nil {
 		return nil, huma.Error422UnprocessableEntity(
@@ -146,7 +158,7 @@ func storeImage(dir string, data []byte) (*uploadImageOutput, error) {
 	// Content-addressed: identical bytes already on disk need no second write,
 	// and two uploads of the same cover image collapse onto the same URL.
 	name := imagefile.Name(data, ext)
-	if err := imagefile.Store(filepath.Join(dir, name), data); err != nil {
+	if err := imagefile.Store(filepath.Join(images.Dir, name), data); err != nil {
 		return nil, err
 	}
 
@@ -155,14 +167,14 @@ func storeImage(dir string, data []byte) (*uploadImageOutput, error) {
 	return out, nil
 }
 
-func getImage(store *imageStore, input *getImageInput) (*getImageOutput, error) {
+func getImage(ctx context.Context, store *imageStore, input *getImageInput) (*getImageOutput, error) {
 	if !imagefile.ValidName(input.Name) {
 		return nil, huma.Error404NotFound("no image with that name")
 	}
 
 	path := filepath.Join(store.dir, input.Name)
 	if input.Size != "" {
-		thumbnail, err := store.thumbnailPath(input.Name, input.Size)
+		thumbnail, err := store.thumbnailPath(ctx, input.Name, input.Size)
 		if os.IsNotExist(err) {
 			return nil, huma.Error404NotFound("no image with that name")
 		}
@@ -183,7 +195,23 @@ func getImage(store *imageStore, input *getImageInput) (*getImageOutput, error) 
 	out := &getImageOutput{
 		ContentType:  imagefile.ContentType(filepath.Ext(path)),
 		CacheControl: "private, max-age=31536000, immutable",
+		ImageSize:    originalSize(filepath.Join(store.dir, input.Name)),
 		Body:         data,
 	}
 	return out, nil
+}
+
+// originalSize is the size of the image at path, as "<width>x<height>", read
+// from its header alone. Empty when it cannot be read.
+func originalSize(path string) string {
+	file, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer file.Close()
+	config, _, err := image.DecodeConfig(file)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%dx%d", config.Width, config.Height)
 }

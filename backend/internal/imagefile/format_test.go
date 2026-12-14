@@ -2,6 +2,7 @@ package imagefile
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -82,7 +83,7 @@ func TestSniffFindsAVIFAmongTheCompatibleBrands(t *testing.T) {
 func TestNormalizeKeepsAReadableImageByteForByte(t *testing.T) {
 	original := encodeJPEG(t, square(8, red))
 
-	data, ext, err := Normalize(original)
+	data, ext, err := Normalize(context.Background(), nil, original, testMaxSide)
 	if err != nil {
 		t.Fatalf("Normalize: %v", err)
 	}
@@ -95,7 +96,7 @@ func TestNormalizeKeepsAReadableImageByteForByte(t *testing.T) {
 }
 
 func TestNormalizeConvertsAnOpaqueAVIFToJPEG(t *testing.T) {
-	data, ext, err := Normalize(encodeAVIF(t, square(16, red)))
+	data, ext, err := Normalize(context.Background(), nil, encodeAVIF(t, square(16, red)), testMaxSide)
 	if err != nil {
 		t.Fatalf("Normalize: %v", err)
 	}
@@ -116,7 +117,7 @@ func TestNormalizeConvertsAnOpaqueAVIFToJPEG(t *testing.T) {
 }
 
 func TestNormalizeConvertsATransparentAVIFToPNG(t *testing.T) {
-	data, ext, err := Normalize(encodeAVIF(t, square(16, color.NRGBA{R: 255, A: 64})))
+	data, ext, err := Normalize(context.Background(), nil, encodeAVIF(t, square(16, color.NRGBA{R: 255, A: 64})), testMaxSide)
 	if err != nil {
 		t.Fatalf("Normalize: %v", err)
 	}
@@ -126,7 +127,7 @@ func TestNormalizeConvertsATransparentAVIFToPNG(t *testing.T) {
 }
 
 func TestNormalizeRejectsWhatItCannotRead(t *testing.T) {
-	if _, _, err := Normalize([]byte("not an image at all")); err == nil {
+	if _, _, err := Normalize(context.Background(), nil, []byte("not an image at all"), testMaxSide); err == nil {
 		t.Error("Normalize accepted bytes that are not an image")
 	}
 }

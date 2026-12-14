@@ -11,7 +11,7 @@ import {
 
 import { importImage, uploadImage } from '../api/images'
 import { errorMessage } from '../api/client'
-import { coverFitStyle, cropSize } from '../lib/cover'
+import { coverFitStyle, cropSize, imageUrl, originalSize } from '../lib/cover'
 import { SOURCE_NAMES } from '../lib/imageSources'
 import { useContextMenu } from '../hooks/useContextMenu'
 import { useHistoryLayer } from '../hooks/useHistoryLayer'
@@ -174,22 +174,25 @@ export function CoverImageField({
   const [draftY, setDraftY] = useState(focalY ?? 0.5)
   const [draftZoom, setDraftZoom] = useState(zoom ?? MIN_ZOOM)
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null)
-  // The cover view's own copy: `natural` above only ever gets set once the
-  // crop editor's <img> loads, which hasn't happened yet the first time
-  // someone just hovers the plain cover to check its resolution.
-  const [coverNatural, setCoverNatural] = useState<{ w: number; h: number } | null>(null)
-  // Which original has finished loading. Until the current one has, its
-  // thumbnail (usually already cached by the card that opened this panel)
-  // stands in for it, so the cover never shows up as an empty box.
+  // The original's size, shown on the cover for checking its resolution.
+  // The banner shows a thumbnail, whose headers say it (see originalSize).
+  // When they do not, the original is fetched for it, only once the cover
+  // is pointed at or tapped, and never decoded.
+  const [coverNatural, setCoverNatural] = useState<{ url: string; w: number; h: number } | null>(null)
+  const [sizeUnknown, setSizeUnknown] = useState<string | null>(null)
+  const [sizeWanted, setSizeWanted] = useState(false)
+  // Which large thumbnail has finished loading. Until the current one has,
+  // the smaller one (usually already cached by the card that opened this
+  // panel) stands in for it, so the cover never shows up as an empty box.
   const [loadedCover, setLoadedCover] = useState<string | null>(null)
-  // An original that could not be loaded (offline, and never kept on this
-  // device) is dropped rather than left as a broken image over its
-  // thumbnail.
+  // A large thumbnail that could not be loaded (offline, and never kept on
+  // this device) is dropped rather than left as a broken image over the
+  // smaller one.
   const [failedCover, setFailedCover] = useState<string | null>(null)
   // The saved crop is applied to the banner below, which needs the shapes
-  // of both the cover and the banner. The cover's comes from the thumbnail
-  // or the original, whichever loads first, so the crop is in place from
-  // the start rather than jumping there once the original arrives.
+  // of both the cover and the banner. The cover's comes from either
+  // thumbnail, whichever loads first, so the crop is in place from the
+  // start rather than jumping there once the larger one arrives.
   const [coverAspect, setCoverAspect] = useState<{ url: string; aspect: number } | null>(null)
   const [boxAspect, setBoxAspect] = useState<number | null>(null)
 
@@ -205,6 +208,29 @@ export function CoverImageField({
     observer.observe(box)
     return () => observer.disconnect()
   }, [cropping])
+
+  useEffect(() => {
+    if (!value) return
+    let current = true
+    void originalSize(value).then((size) => {
+      if (!current) return
+      if (size) setCoverNatural({ url: value, ...size })
+      else setSizeUnknown(value)
+    })
+    return () => {
+      current = false
+    }
+  }, [value])
+
+  useEffect(() => {
+    if (!value || sizeUnknown !== value || !(sizeWanted || showOverlay) || coverNatural?.url === value) return
+    const original = new Image()
+    original.onload = () => setCoverNatural({ url: value, w: original.naturalWidth, h: original.naturalHeight })
+    original.src = value
+    return () => {
+      original.onload = null
+    }
+  }, [value, sizeUnknown, sizeWanted, showOverlay, coverNatural])
 
   const coverStyle =
     coverAspect?.url === value && boxAspect
@@ -543,6 +569,7 @@ export function CoverImageField({
           ref={setCoverMenuAnchor}
           className="group relative h-96 w-full overflow-hidden rounded-control bg-sunken"
           onClick={() => value && !readOnly && setShowOverlay((shown) => !shown)}
+          onMouseEnter={() => setSizeWanted(true)}
           onMouseLeave={() => setShowOverlay(false)}
           // Without these the box is simply not a drop target.
           onDragEnter={readOnly ? undefined : handleDragEnter}
@@ -570,11 +597,13 @@ export function CoverImageField({
               {failedCover !== value && (
                 <img
                   key={value}
-                  src={value}
+                  src={imageUrl(value, 'lg')}
                   alt=""
                   draggable={false}
+                  // Decoded before it is shown, so that it does not hold up
+                  // the panel as it slides in.
+                  decoding="async"
                   onLoad={(event) => {
-                    setCoverNatural({ w: event.currentTarget.naturalWidth, h: event.currentTarget.naturalHeight })
                     readCoverAspect(event.currentTarget)
                     setLoadedCover(value)
                   }}
@@ -587,7 +616,7 @@ export function CoverImageField({
               )}
               {/* With the buttons: on hover, or once a tap has brought them
                   out on a touch screen. */}
-              {coverNatural && !uploading && (
+              {coverNatural?.url === value && !uploading && (
                 <span
                   className={[
                     'pointer-events-none absolute right-2 bottom-2 rounded-[4px] bg-black/60 px-1.5 py-0.5 text-[11px] font-medium text-white transition-opacity duration-75',
