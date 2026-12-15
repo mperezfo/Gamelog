@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react'
+import { Link } from 'react-router-dom'
 
 import { scheduledBackupUrl } from '../api/backup'
 import { errorMessage } from '../api/client'
@@ -81,19 +82,14 @@ export function ScheduledBackupsSection() {
   if (!enabled) {
     return (
       <Section title="Scheduled">
-        <div className="flex flex-col gap-2 text-[13px] text-ink-muted">
-          <p>
-            Scheduled backups are off on this server. Whoever runs it can turn them on with these environment
-            variables, each one how many backups of that kind to keep:
-          </p>
-          <ul className="flex list-disc flex-col gap-1 pl-5 marker:text-ink-faint">
-            {['GAMELOG_BACKUP_DAILY', 'GAMELOG_BACKUP_WEEKLY', 'GAMELOG_BACKUP_MONTHLY'].map((variable) => (
-              <li key={variable}>
-                <code className="text-xs text-ink">{variable}</code>
-              </li>
-            ))}
-          </ul>
-        </div>
+        {/* How to turn them on is for whoever runs the server, and the
+            guide's to explain. */}
+        <p className="text-[13px] text-ink-muted">
+          Scheduled backups are off on this server.{' '}
+          <Link to="/guide#backups" className="text-accent hover:underline">
+            How to turn them on
+          </Link>
+        </p>
       </Section>
     )
   }
