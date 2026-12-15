@@ -51,8 +51,8 @@ func (r PruneReport) Freed() int64 {
 	return freed
 }
 
-// PruneStored deletes the stored images no game cover and no account
-// picture points at, across all accounts, along with their thumbnails, and
+// PruneStored deletes the stored images no game cover (a deleted game's
+// included, which a restore brings back) and no account picture points at, across all accounts, along with their thumbnails, and
 // any thumbnail whose original is already gone. Images are never deleted
 // otherwise: replacing or removing a cover, or abandoning a form after
 // picking one, leaves the file behind.
@@ -139,14 +139,20 @@ func PruneStored(ctx context.Context, db *gorm.DB, dir string, now time.Time, dr
 	return report, nil
 }
 
-// usedNames is the name of every stored image a game cover or an account
-// picture points at.
+// usedNames is the name of every stored image a game cover, a deleted
+// game's cover or an account picture points at.
 func usedNames(ctx context.Context, db *gorm.DB) (map[string]bool, error) {
 	var urls []string
 	if err := db.WithContext(ctx).Model(&models.Game{}).
 		Where("cover_image_url IS NOT NULL").Pluck("cover_image_url", &urls).Error; err != nil {
 		return nil, fmt.Errorf("reading game covers: %w", err)
 	}
+	var kept []string
+	if err := db.WithContext(ctx).Model(&models.DeletedItem{}).
+		Where("image_url IS NOT NULL").Pluck("image_url", &kept).Error; err != nil {
+		return nil, fmt.Errorf("reading the covers of deleted games: %w", err)
+	}
+	urls = append(urls, kept...)
 	var avatars []string
 	if err := db.WithContext(ctx).Model(&models.User{}).
 		Where("avatar_url IS NOT NULL").Pluck("avatar_url", &avatars).Error; err != nil {

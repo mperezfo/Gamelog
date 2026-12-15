@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { createGame, deleteGame, gameStats, getGame, listGames, updateGame } from '../api/games'
+import { deletedKey } from './useDeleted'
 import type { Game, GameFilter, GameInput } from '../types/game'
 
 const gamesKey = (filter: GameFilter = {}) => ['games', filter] as const
@@ -154,6 +155,10 @@ export function useDeleteGame() {
 
   return useMutation({
     mutationFn: (id: number) => deleteGame(id),
-    onSuccess: () => invalidateGames(queryClient),
+    onSuccess: () => {
+      invalidateGames(queryClient)
+      // It is kept there, to be restored.
+      void queryClient.invalidateQueries({ queryKey: deletedKey })
+    },
   })
 }

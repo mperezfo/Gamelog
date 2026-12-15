@@ -73,7 +73,8 @@ type Conversion struct {
 	// The sizes of both files, in bytes.
 	FromSize int64
 	ToSize   int64
-	// How many games and accounts pointed at From, and now point at To.
+	// How many games (deleted ones included) and accounts pointed at From,
+	// and now point at To.
 	Games int64
 	Users int64
 }
@@ -187,11 +188,15 @@ func replace(ctx context.Context, db *gorm.DB, dir string, original, normalized 
 		if games.Error != nil {
 			return fmt.Errorf("moving game covers: %w", games.Error)
 		}
+		kept := tx.Model(&models.DeletedItem{}).Where("image_url = ?", from).UpdateColumn("image_url", to)
+		if kept.Error != nil {
+			return fmt.Errorf("moving the covers of deleted games: %w", kept.Error)
+		}
 		users := tx.Model(&models.User{}).Where("avatar_url = ?", from).UpdateColumn("avatar_url", to)
 		if users.Error != nil {
 			return fmt.Errorf("moving account pictures: %w", users.Error)
 		}
-		conversion.Games, conversion.Users = games.RowsAffected, users.RowsAffected
+		conversion.Games, conversion.Users = games.RowsAffected+kept.RowsAffected, users.RowsAffected
 		return nil
 	})
 	if err != nil {
@@ -221,6 +226,11 @@ func countReferences(ctx context.Context, db *gorm.DB, name string) (games, user
 	if err := db.WithContext(ctx).Model(&models.Game{}).Where("cover_image_url = ?", url).Count(&games).Error; err != nil {
 		return 0, 0, fmt.Errorf("counting game covers: %w", err)
 	}
+	var kept int64
+	if err := db.WithContext(ctx).Model(&models.DeletedItem{}).Where("image_url = ?", url).Count(&kept).Error; err != nil {
+		return 0, 0, fmt.Errorf("counting the covers of deleted games: %w", err)
+	}
+	games += kept
 	if err := db.WithContext(ctx).Model(&models.User{}).Where("avatar_url = ?", url).Count(&users).Error; err != nil {
 		return 0, 0, fmt.Errorf("counting account pictures: %w", err)
 	}

@@ -183,6 +183,12 @@ func TestNormalizeStoredScalesDownAnOversizedCover(t *testing.T) {
 	if err := repository.NewGameRepository(db, user.ID).Create(ctx, game, repository.GameRelations{}); err != nil {
 		t.Fatalf("creating the game: %v", err)
 	}
+	// A deleted game kept for restoring, with the same cover.
+	kept := &models.DeletedItem{UserID: user.ID, Kind: models.DeletedGame, Name: "Path of Exile",
+		ImageURL: &cover, DeletedAt: time.Now(), Snapshot: []byte("{}")}
+	if err := db.Create(kept).Error; err != nil {
+		t.Fatalf("keeping a deleted game: %v", err)
+	}
 
 	report, err := NormalizeStored(ctx, db, nil, dir, []string{bigName}, testMaxSide, false)
 	if err != nil {
@@ -192,8 +198,8 @@ func TestNormalizeStoredScalesDownAnOversizedCover(t *testing.T) {
 		t.Fatalf("converted %d images, want the oversized one", len(report.Converted))
 	}
 	conversion := report.Converted[0]
-	if conversion.ToSize >= conversion.FromSize || conversion.Games != 1 {
-		t.Errorf("conversion = %+v, want a smaller file and the game moved to it", conversion)
+	if conversion.ToSize >= conversion.FromSize || conversion.Games != 2 {
+		t.Errorf("conversion = %+v, want a smaller file and both games moved to it", conversion)
 	}
 
 	var after models.Game
@@ -202,6 +208,13 @@ func TestNormalizeStoredScalesDownAnOversizedCover(t *testing.T) {
 	}
 	if after.CoverImageURL == nil || *after.CoverImageURL != URLPrefix+conversion.To {
 		t.Errorf("cover = %v, want %s", after.CoverImageURL, URLPrefix+conversion.To)
+	}
+	var keptAfter models.DeletedItem
+	if err := db.First(&keptAfter, kept.ID).Error; err != nil {
+		t.Fatalf("reading the deleted game: %v", err)
+	}
+	if keptAfter.ImageURL == nil || *keptAfter.ImageURL != URLPrefix+conversion.To {
+		t.Errorf("deleted game's cover = %v, want %s", keptAfter.ImageURL, URLPrefix+conversion.To)
 	}
 	if exists(filepath.Join(dir, bigName)) {
 		t.Error("the oversized file was left behind")

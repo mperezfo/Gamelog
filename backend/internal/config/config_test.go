@@ -118,3 +118,29 @@ func TestImageMaxSide(t *testing.T) {
 		}
 	}
 }
+
+func TestDeletedDays(t *testing.T) {
+	tests := []struct {
+		value   string
+		want    int
+		wantErr bool
+	}{
+		{"", DefaultDeletedDays, false},
+		{"0", 0, false},
+		{"90", 90, false},
+		{"-1", 0, true},
+		{"a month", 0, true},
+	}
+	for _, test := range tests {
+		t.Setenv("GAMELOG_DELETED_DAYS", test.value)
+
+		cfg, err := Load("")
+		if (err != nil) != test.wantErr {
+			t.Errorf("%q: err = %v, want an error: %v", test.value, err, test.wantErr)
+			continue
+		}
+		if err == nil && cfg.DeletedDays != test.want {
+			t.Errorf("%q: DeletedDays = %d, want %d", test.value, cfg.DeletedDays, test.want)
+		}
+	}
+}
