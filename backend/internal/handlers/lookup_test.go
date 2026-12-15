@@ -65,7 +65,7 @@ func TestLookupCRUD(t *testing.T) {
 	}
 
 	deleted := request(t, handler, http.MethodDelete, itemPath("/api/genres", genre.ID), nil)
-	expectStatus(t, deleted, http.StatusNoContent, "deleting a genre")
+	expectStatus(t, deleted, http.StatusOK, "deleting a genre")
 
 	gone := request(t, handler, http.MethodGet, itemPath("/api/genres", genre.ID), nil)
 	expectStatus(t, gone, http.StatusNotFound, "reading a deleted genre")

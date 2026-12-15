@@ -440,15 +440,14 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted) {
 	})
 
 	huma.Register(api, huma.Operation{
-		OperationID:   "delete-game",
-		Method:        http.MethodDelete,
-		Path:          "/api/games/{id}",
-		Summary:       "Delete a game",
-		Description:   "The game is kept in Deleted (see GET /api/deleted), where it can be restored from.",
-		Tags:          []string{"Games"},
-		DefaultStatus: http.StatusNoContent,
-		Errors:        []int{http.StatusUnauthorized, http.StatusNotFound},
-	}, func(ctx context.Context, input *gameIDInput) (*struct{}, error) {
+		OperationID: "delete-game",
+		Method:      http.MethodDelete,
+		Path:        "/api/games/{id}",
+		Summary:     "Delete a game",
+		Description: "The game is kept in Deleted (see GET /api/deleted): the answer names its copy there, which POST /api/deleted/{id}/restore brings back, to undo the delete.",
+		Tags:        []string{"Games"},
+		Errors:      []int{http.StatusUnauthorized, http.StatusNotFound},
+	}, func(ctx context.Context, input *gameIDInput) (*deleteOutput, error) {
 		repo, err := library(ctx, db)
 		if err != nil {
 			return nil, err
@@ -463,11 +462,12 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted) {
 		if err != nil {
 			return nil, err
 		}
-		if err := service.DeleteGame(ctx, db, user.ID, id); err != nil {
+		kept, err := service.DeleteGame(ctx, db, user.ID, id)
+		if err != nil {
 			return nil, apiError(err, "no game with that id")
 		}
 		deleted.purge(ctx, db)
-		return nil, nil
+		return newDeleteOutput(kept), nil
 	})
 }
 

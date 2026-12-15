@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { createLookup, deleteLookup, listLookups, unlinkLookupFromIgdb, updateLookup } from '../api/lookups'
 import type { LookupInput, LookupKind } from '../types/lookup'
-import { deletedKey } from './useDeleted'
+import { showNotice } from '../lib/notice'
+import { deletedKey, restoreAndRefresh } from './useDeleted'
 
 const lookupKey = (kind: LookupKind) => [kind] as const
 
@@ -43,16 +44,18 @@ export function useUpdateLookup(kind: LookupKind) {
   })
 }
 
+/** Deletes a record: the notice it leaves undoes it, from Deleted, where
+ * the record is kept either way (see useDeleteGame). */
 export function useDeleteLookup(kind: LookupKind) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (id: number) => deleteLookup(kind, id),
-    onSuccess: () => {
+    mutationFn: (record: { id: number; name: string }) => deleteLookup(kind, record.id),
+    onSuccess: ({ deleted_id }, record) => {
       void queryClient.invalidateQueries({ queryKey: lookupKey(kind) })
       void queryClient.invalidateQueries({ queryKey: ['games'] })
-      // It is kept there, to be restored.
       void queryClient.invalidateQueries({ queryKey: deletedKey })
+      showNotice(`Deleted ${record.name}`, { label: 'Undo', run: () => restoreAndRefresh(queryClient, deleted_id) })
     },
   })
 }

@@ -1,0 +1,237 @@
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
+
+import { errorMessage } from '../api/client'
+import { dismissNotice, showNotice, useNotice, type Notice } from '../lib/notice'
+
+/** How long a notice stays, unless pointed at. */
+const SHOWN_MS = 6000
+
+/** How a notice goes: back the way it came once its time is up or it is
+ * dismissed, or with a quick fade once its action is done, as what it
+ * reported is undone. */
+const LEAVING = {
+  expired: 'animate-[gl-notice-out_180ms_ease-in_forwards]',
+  done: 'animate-[gl-disappear_90ms_ease-out_forwards]',
+}
+
+/**
+ * The notice of the moment (see showNotice), low in the middle of the
+ * screen, clear of the phone's gesture bar: one at a time, each replacing
+ * the last. It goes by itself after a few seconds, or as soon as its action
+ * is done; pointed at or focused, it waits. A right-click or a swipe to the
+ * side puts it away sooner.
+ */
+export function NoticeBar() {
+  const notice = useNotice()
+  if (!notice) return null
+  return (
+    <div
+      className="pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-4"
+      style={{ bottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}
+    >
+      {/* Keyed, so that a new notice starts afresh: its own time, its own
+          way in. */}
+      <NoticeBox key={notice.id} notice={notice} />
+    </div>
+  )
+}
+
+function NoticeBox({ notice }: { notice: Notice }) {
+  const [held, setHeld] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [leaving, setLeaving] = useState<keyof typeof LEAVING | null>(null)
+  const swipe = useSwipeAway(() => dismissNotice(notice.id), setHeld)
+  const { action } = notice
+
+  function leave(how: keyof typeof LEAVING) {
+    // With no animation to wait for, it goes at once.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) dismissNotice(notice.id)
+    else setLeaving(how)
+  }
+
+  useEffect(() => {
+    if (held || busy || leaving) return
+    const timer = setTimeout(() => leave('expired'), SHOWN_MS)
+    return () => clearTimeout(timer)
+    // leave only reads the notice, which this box is keyed by.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [held, busy, leaving])
+
+  return (
+    <div
+      ref={swipe.ref}
+      role="status"
+      {...swipe.handlers}
+      onPointerEnter={(event) => event.pointerType === 'mouse' && setHeld(true)}
+      onPointerLeave={(event) => event.pointerType === 'mouse' && setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
+      // Right-clicked, it goes, the way it would once its time is up: the
+      // mouse's counterpart of a finger swiping it away.
+      onContextMenu={(event) => {
+        event.preventDefault()
+        // A finger held on it is a press to read it, not to put it away.
+        const touch = 'pointerType' in event.nativeEvent && event.nativeEvent.pointerType === 'touch'
+        if (!touch && !leaving && !busy) leave('expired')
+      }}
+      onAnimationEnd={(event) => {
+        if (leaving && event.target === event.currentTarget) dismissNotice(notice.id)
+      }}
+      className={`flex max-w-full touch-pan-y items-center gap-3 rounded-control bg-tooltip py-1.5 pr-1.5 pl-3 text-[13px] text-tooltip-ink shadow-tooltip ${
+        leaving ? `pointer-events-none ${LEAVING[leaving]}` : 'pointer-events-auto animate-[gl-notice-in_180ms_ease-out]'
+      } motion-reduce:animate-none`}
+    >
+      {/* A pixel down, here and in the button: the app font's letters sit
+          high in their line, and in a box this snug that shows. */}
+      <span className="relative top-px min-w-0 truncate">{notice.message}</span>
+      {action && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true)
+            action
+              .run()
+              .then(
+                () => leave('done'),
+                (error: unknown) => showNotice(errorMessage(error)),
+              )
+              .finally(() => setBusy(false))
+          }}
+          // While it runs, only dimmed: a label that changed would change
+          // the button's width just before the notice goes.
+          className="shrink-0 rounded-[4px] px-2 py-1 font-medium transition-[background-color,opacity] duration-75 hover:bg-white/15 disabled:opacity-60"
+        >
+          <span className="relative top-px">{action.label}</span>
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** How far a finger has to carry a notice, as a share of its width (and at
+ * least 64 px), or how fast it has to flick it (pixels a millisecond), for
+ * it to go. */
+const SWIPE_DISTANCE = 0.35
+const SWIPE_SPEED = 0.4
+/** How far a finger moves before the gesture counts as a swipe rather than a
+ * tap, or as a scroll when it moves up or down first. */
+const SLOP = 6
+
+interface Drag {
+  id: number
+  startX: number
+  startY: number
+  /** Whether the finger is carrying the notice: undecided until it has moved
+   * past SLOP one way or the other. */
+  swiping: boolean | null
+  x: number
+  /** The last two positions, for the speed it is let go at. */
+  lastX: number
+  lastT: number
+  speed: number
+}
+
+/**
+ * A notice swiped off the side by a finger (or a pen): it follows the
+ * finger exactly, fading as it goes, and once let go it carries on out of
+ * the way or springs back. Written to the element's style directly rather
+ * than through state, so that following the finger costs no render.
+ *
+ * While a finger is on it, it waits (hold), as it does under a mouse.
+ */
+function useSwipeAway(onGone: () => void, hold: (held: boolean) => void) {
+  const ref = useRef<HTMLDivElement>(null)
+  const drag = useRef<Drag | null>(null)
+  // A swipe ends in a click on whatever it started on, the Undo button
+  // say, which must not count.
+  const swiped = useRef(false)
+
+  function place(x: number, transition: string) {
+    const node = ref.current
+    if (!node) return
+    node.style.transition = transition
+    node.style.transform = x ? `translateX(${x}px)` : ''
+    // Faded by how far it has gone, as if over at least 200 px, so that a
+    // short notice does not vanish under the finger.
+    node.style.opacity = x ? String(Math.max(0, 1 - Math.abs(x) / Math.max(node.offsetWidth, 200))) : ''
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'mouse' || drag.current) return
+    swiped.current = false
+    const now = event.timeStamp
+    drag.current = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      swiping: null,
+      x: 0,
+      lastX: event.clientX,
+      lastT: now,
+      speed: 0,
+    }
+    hold(true)
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const current = drag.current
+    if (!current || current.id !== event.pointerId || current.swiping === false) return
+    const dx = event.clientX - current.startX
+    const dy = event.clientY - current.startY
+    if (current.swiping === null) {
+      if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return
+      current.swiping = Math.abs(dx) > Math.abs(dy)
+      if (!current.swiping) return
+      swiped.current = true
+      event.currentTarget.setPointerCapture(event.pointerId)
+    }
+    const elapsed = event.timeStamp - current.lastT
+    if (elapsed > 0) current.speed = (event.clientX - current.lastX) / elapsed
+    current.lastX = event.clientX
+    current.lastT = event.timeStamp
+    current.x = dx
+    place(dx, 'none')
+  }
+
+  function onPointerEnd(event: PointerEvent<HTMLDivElement>) {
+    const current = drag.current
+    if (!current || current.id !== event.pointerId) return
+    drag.current = null
+    hold(false)
+    if (!current.swiping) return
+
+    const node = ref.current
+    const width = node?.offsetWidth ?? 1
+    // A flick counts only in the direction it is already going.
+    const flicked = Math.abs(current.speed) > SWIPE_SPEED && Math.sign(current.speed) === Math.sign(current.x)
+    const far = Math.abs(current.x) > Math.max(width * SWIPE_DISTANCE, 64)
+    if (event.type === 'pointerup' && (far || flicked)) {
+      const direction = Math.sign(current.x) || Math.sign(current.speed) || 1
+      // Out at about the speed it was let go at, never slower than a brisk
+      // 140 ms for what is left of the way.
+      const rest = width + 24 - Math.abs(current.x)
+      const duration = Math.min(220, Math.max(140, rest / Math.max(Math.abs(current.speed), 0.01)))
+      node?.addEventListener('transitionend', onGone, { once: true })
+      place(direction * (width + 24), `transform ${duration}ms cubic-bezier(0.2, 0.8, 0.4, 1), opacity ${duration}ms linear`)
+      return
+    }
+    place(0, 'transform 220ms cubic-bezier(0.3, 1.3, 0.5, 1), opacity 180ms ease-out')
+  }
+
+  return {
+    ref,
+    handlers: {
+      onPointerDown,
+      onPointerMove,
+      onPointerUp: onPointerEnd,
+      onPointerCancel: onPointerEnd,
+      onClickCapture: (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+        if (!swiped.current) return
+        swiped.current = false
+        event.preventDefault()
+        event.stopPropagation()
+      },
+    },
+  }
+}

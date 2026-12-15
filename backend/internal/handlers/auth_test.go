@@ -335,9 +335,9 @@ func TestDeletingALookupInUseIsRefused(t *testing.T) {
 		http.StatusConflict, "deleting a genre a game still carries")
 
 	expectStatus(t, request(t, player, http.MethodDelete, "/api/games/"+itoa(game.ID), nil),
-		http.StatusNoContent, "deleting the game")
+		http.StatusOK, "deleting the game")
 	expectStatus(t, request(t, player, http.MethodDelete, "/api/genres/"+itoa(genre.ID), nil),
-		http.StatusNoContent, "deleting the genre once nothing uses it")
+		http.StatusOK, "deleting the genre once nothing uses it")
 }
 
 func TestChangingAPasswordEndsTheOtherSessions(t *testing.T) {

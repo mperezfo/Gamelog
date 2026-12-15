@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { createGame, deleteGame, gameStats, getGame, listGames, updateGame } from '../api/games'
-import { deletedKey } from './useDeleted'
+import { showNotice } from '../lib/notice'
+import { deletedKey, restoreAndRefresh } from './useDeleted'
 import type { Game, GameFilter, GameInput } from '../types/game'
 
 const gamesKey = (filter: GameFilter = {}) => ['games', filter] as const
@@ -150,15 +151,17 @@ export function useUpdateGame() {
   })
 }
 
+/** Deletes a game, from wherever: the notice it leaves undoes it, from
+ * Deleted, where the game is kept either way. */
 export function useDeleteGame() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (id: number) => deleteGame(id),
-    onSuccess: () => {
+    mutationFn: (game: Pick<Game, 'id' | 'title'>) => deleteGame(game.id),
+    onSuccess: ({ deleted_id }, game) => {
       invalidateGames(queryClient)
-      // It is kept there, to be restored.
       void queryClient.invalidateQueries({ queryKey: deletedKey })
+      showNotice(`Deleted ${game.title}`, { label: 'Undo', run: () => restoreAndRefresh(queryClient, deleted_id) })
     },
   })
 }

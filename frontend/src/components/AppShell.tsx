@@ -14,6 +14,7 @@ import type { Game } from '../types/game'
 import { Button } from './Button'
 import { DiscardPrompt } from './DiscardPrompt'
 import { GameMenuHost } from './GameContextMenu'
+import { NoticeBar } from './NoticeBar'
 import { GamePanel } from './GamePanel'
 import { MenuIcon } from './icons'
 import { OfflineBanner } from './OfflineBanner'
@@ -209,6 +210,7 @@ function LibraryShell({ user, children }: AppShellProps) {
       )}
       {/* Every game's menu, from wherever it was asked for (see useGameMenu). */}
       <GameMenuHost />
+      <NoticeBar />
       {import.meta.env.DEV && <CrashProbe />}
     </div>
   )
