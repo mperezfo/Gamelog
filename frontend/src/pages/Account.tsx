@@ -12,6 +12,7 @@ import { SimulateOffline } from '../components/SimulateOffline'
 import { SimulateScheduledBackups } from '../components/SimulateScheduledBackups'
 import {
   ArchiveIcon,
+  BulbIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   InfoIcon,
@@ -39,8 +40,9 @@ import type { DeletedItem } from '../types/deleted'
 import { ApiTokensGroup } from './account/ApiTokensGroup'
 import { DeletedGroup } from './account/DeletedGroup'
 import { PreferencesGroup } from './account/PreferencesGroup'
+import { TipsGroup } from './account/TipsGroup'
 
-type GroupId = 'profile' | 'preferences' | 'security' | 'api-tokens' | 'backups' | 'deleted' | 'about'
+type GroupId = 'profile' | 'preferences' | 'security' | 'api-tokens' | 'backups' | 'deleted' | 'tips' | 'about'
 
 /** The groups of the Account page, each at its own address. */
 const GROUPS: { id: GroupId; label: string; icon: ComponentType<{ className?: string }> }[] = [
@@ -50,6 +52,7 @@ const GROUPS: { id: GroupId; label: string; icon: ComponentType<{ className?: st
   { id: 'api-tokens', label: 'API tokens', icon: KeyIcon },
   { id: 'backups', label: 'Backups', icon: ArchiveIcon },
   { id: 'deleted', label: 'Deleted', icon: TrashIcon },
+  { id: 'tips', label: 'Tips', icon: BulbIcon },
   { id: 'about', label: 'About', icon: InfoIcon },
 ]
 
@@ -96,6 +99,7 @@ function useSummaries(user: User | null | undefined): Record<GroupId, string> {
     'api-tokens': tokensSummary(tokens),
     backups: backupsSummary(scheduled),
     deleted: deletedSummary(deleted?.items),
+    tips: 'Shortcuts and gestures',
     about: version || 'Version and API',
   }
 }
@@ -237,6 +241,8 @@ function GroupContent({ id, user }: { id: GroupId; user: User }) {
       )
     case 'deleted':
       return <DeletedGroup />
+    case 'tips':
+      return <TipsGroup />
     case 'about':
       return <AboutGroup />
   }
