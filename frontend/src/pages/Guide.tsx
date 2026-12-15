@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
+import { Key } from '../components/Key'
 import { PageContainer } from '../components/PageContainer'
 import { useScheduledBackups } from '../hooks/useBackup'
 import { useDeleted } from '../hooks/useDeleted'
@@ -22,7 +23,7 @@ const SECTIONS = [
   { id: 'app', title: 'The installed app' },
 ] as const
 
-type SectionId = (typeof SECTIONS)[number]['id']
+export type GuideSectionId = (typeof SECTIONS)[number]['id']
 
 /** Where whoever runs the server finds how to set it up. */
 const SELF_HOSTING_DOCS = 'https://github.com/mperezfo/Gamelog/blob/main/docs/self-hosting.md'
@@ -307,7 +308,7 @@ function ScheduledBackupsText() {
 }
 
 /** A section, its heading the one in SECTIONS. */
-function GuideSection({ id, children }: { id: SectionId; children: ReactNode }) {
+function GuideSection({ id, children }: { id: GuideSectionId; children: ReactNode }) {
   const title = SECTIONS.find((section) => section.id === id)!.title
   return (
     // Clear of the top of the page when jumped to.
@@ -333,15 +334,6 @@ function List({ children }: { children: ReactNode }) {
 /** A name as the app shows it: a button, a field, a status. */
 function B({ children }: { children: ReactNode }) {
   return <span className="font-medium text-ink">{children}</span>
-}
-
-/** A key, drawn as the tooltips draw one. */
-function Key({ children }: { children: ReactNode }) {
-  return (
-    <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-control border border-line-strong px-1 align-[1px] font-sans text-[11px] leading-none text-ink">
-      {children}
-    </kbd>
-  )
 }
 
 function Code({ children }: { children: ReactNode }) {

@@ -464,6 +464,16 @@ export function InfoIcon(props: IconProps) {
   )
 }
 
+/** A tip: something worth knowing about the app. */
+export function BulbIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M15 14c.2-1 .7-1.7 1.5-2.5A5.5 5.5 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+      <path d="M9 18h6M10 21.5h4" />
+    </Icon>
+  )
+}
+
 /** Copies something to the clipboard. */
 export function CopyIcon(props: IconProps) {
   return (
