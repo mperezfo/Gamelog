@@ -134,7 +134,7 @@ func (f *fakeSearcher) ReleaseDates(_ context.Context, ids []uint64) ([]igdb.Rel
 func newMetadataRouter(db *gorm.DB, source handlers.IGDB) http.Handler {
 	r := chi.NewRouter()
 	api := humachi.New(r, huma.DefaultConfig("Gamelog API", "test"))
-	handlers.Register(api, db, newAuthService(db), handlers.Images{Dir: os.TempDir()}, "test", handlers.Sources{IGDB: source}, handlers.ScheduledBackups{Now: time.Now})
+	handlers.Register(api, db, newAuthService(db), handlers.Images{Dir: os.TempDir()}, "test", handlers.Sources{IGDB: source}, handlers.ScheduledBackups{Now: time.Now}, handlers.Deleted{Now: time.Now})
 	return r
 }
 

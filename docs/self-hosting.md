@@ -186,6 +186,7 @@ Everything is configured through environment variables. Every variable has a def
 | `GAMELOG_SESSION_LIFETIME` | `8760h` | How long a session lasts unused. It renews itself while in use |
 | `GAMELOG_ADMIN_PASSWORD` | — | Creates the admin at startup, only on a deployment with no accounts |
 | `GAMELOG_IMAGES_DIR` | `/data/images` in the image | Where uploaded images are stored, content-addressed by the sha256 of their bytes |
+| `GAMELOG_DELETED_DAYS` | `30` | Days a deleted game or record is kept on the Account page's Deleted, to be restored, before it is deleted for good. `0` keeps them until deleted by hand |
 | `GAMELOG_IMAGE_MAX_SIDE` | `3840` | Longest side, in pixels, an image is stored at: a larger one is scaled down. `0` keeps every image at its own resolution, otherwise at least `1200`. See [Stored images](#stored-images) |
 | `GAMELOG_MIGRATE` | `true` | Apply pending migrations at startup. Set to `false` to control when the schema changes yourself |
 | `GAMELOG_DOCS` | `true` | Serve the interactive API documentation at `/api/docs` |
@@ -318,6 +319,6 @@ docker compose exec gamelog /app/server -prune-images -dry-run
 docker compose exec gamelog /app/server -prune-images
 ```
 
-Each image is checked against every game cover and account picture of every account, since the same bytes are one file whoever uploaded them. An unused image goes with its thumbnails, and so do thumbnails left of images that are already gone. Images from the last hour are kept, used or not: one of them may be in a form that is still open, or in a backup that is being restored. Running it again once there is nothing left to delete changes nothing.
+Each image is checked against every game cover (a deleted game's included, until it is deleted for good) and account picture of every account, since the same bytes are one file whoever uploaded them. An unused image goes with its thumbnails, and so do thumbnails left of images that are already gone. Images from the last hour are kept, used or not: one of them may be in a form that is still open, or in a backup that is being restored. Running it again once there is nothing left to delete changes nothing.
 
 A backup only carries the images its games and account use, so pruning changes nothing it would restore.

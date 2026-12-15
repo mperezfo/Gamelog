@@ -72,6 +72,11 @@ type Config struct {
 	// imagefile.Normalize). 0 keeps every image at its own resolution.
 	ImageMaxSide int
 
+	// DeletedDays is how many days a deleted game or record is kept to be
+	// restored before it is deleted for good. 0 keeps it until it is deleted
+	// by hand.
+	DeletedDays int
+
 	// IGDBClientID and IGDBClientSecret are the credentials of a Twitch
 	// application (dev.twitch.tv/console), which is what IGDB authenticates
 	// with. They are what the game form's Identify button looks games up
@@ -114,6 +119,10 @@ const maxIGDBSearchLimit = 500
 // most unless GAMELOG_IMAGE_MAX_SIDE says otherwise: a 4K screen's width,
 // more than any view of the app shows a cover at.
 const DefaultImageMaxSide = 3840
+
+// DefaultDeletedDays is how long a deleted game or record is kept, in days,
+// when GAMELOG_DELETED_DAYS does not say: what a trash usually keeps.
+const DefaultDeletedDays = 30
 
 // MinImageMaxSide is the shortest GAMELOG_IMAGE_MAX_SIDE can be: the shorter
 // side of the largest thumbnail, the one the game's panel shows (see
@@ -203,6 +212,14 @@ func Load(dotEnvPath string) (Config, error) {
 		return Config{}, fmt.Errorf("GAMELOG_IMAGE_MAX_SIDE: %d must be 0 or at least %d", imageMaxSide, MinImageMaxSide)
 	}
 
+	deletedDays, err := src.integer("GAMELOG_DELETED_DAYS", DefaultDeletedDays)
+	if err != nil {
+		return Config{}, err
+	}
+	if deletedDays < 0 {
+		return Config{}, fmt.Errorf("GAMELOG_DELETED_DAYS: %d must be 0 or more", deletedDays)
+	}
+
 	igdbSearchLimit, err := src.integer("GAMELOG_IGDB_SEARCH_LIMIT", 10)
 	if err != nil {
 		return Config{}, err
@@ -237,6 +254,7 @@ func Load(dotEnvPath string) (Config, error) {
 		ShutdownTimeout: 8 * time.Second,
 		ImagesDir:       src.text("GAMELOG_IMAGES_DIR", "./data/images"),
 		ImageMaxSide:    imageMaxSide,
+		DeletedDays:     deletedDays,
 
 		IGDBClientID:     igdbClientID,
 		IGDBClientSecret: igdbClientSecret,

@@ -35,7 +35,7 @@ import (
 // takes backups on its own.
 func Register(
 	api huma.API, db *gorm.DB, authentication *auth.Service, images Images, version string, sources Sources,
-	scheduled ScheduledBackups,
+	scheduled ScheduledBackups, deleted Deleted,
 ) {
 	// Schema aliases have to be registered before the first operation, since
 	// Huma builds each schema as the operation using it is registered.
@@ -57,8 +57,9 @@ func Register(
 	registerAuth(api, authentication)
 	registerUsers(api, authentication, scheduled.Dir)
 	registerAPITokens(api, authentication)
-	registerGames(api, db)
-	registerLookups(api, db)
+	registerGames(api, db, deleted)
+	registerLookups(api, db, deleted)
+	registerDeleted(api, db, deleted)
 	// One for every image the server decodes, whatever for.
 	budget := imagefile.NewBudget()
 	registerPortability(api, db, authentication, images, budget)

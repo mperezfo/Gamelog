@@ -124,6 +124,14 @@ func run(tasks maintenance) error {
 		slog.Warn("migrations skipped", "reason", "GAMELOG_MIGRATE=false")
 	}
 
+	// Deleted games and records kept past their time, while the server was
+	// down or since anything was last deleted, go now.
+	if purged, err := service.PurgeDeleted(ctx, db, cfg.DeletedDays, time.Now()); err != nil {
+		slog.Error("deleting expired deleted items", "error", err)
+	} else if purged > 0 {
+		slog.Info("deleted expired deleted items", "count", purged, "kept_days", cfg.DeletedDays)
+	}
+
 	authentication := auth.NewService(db, auth.Options{
 		Lifetime:     cfg.SessionLifetime,
 		SecureCookie: cfg.SecureCookie,
