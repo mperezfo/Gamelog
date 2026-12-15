@@ -18,10 +18,12 @@ import {
   KeyIcon,
   LockIcon,
   SlidersIcon,
+  TrashIcon,
   UserIcon,
 } from '../components/icons'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useApiTokens } from '../hooks/useApiTokens'
+import { useDeleted } from '../hooks/useDeleted'
 import { useScheduledBackups } from '../hooks/useBackup'
 import { useHealth } from '../hooks/useHealth'
 import { useOffline } from '../hooks/useOffline'
@@ -33,10 +35,12 @@ import { useThemeChoice } from '../theme/themeContext'
 import type { ApiToken } from '../types/apiToken'
 import type { User } from '../types/auth'
 import type { ScheduledBackups } from '../types/backup'
+import type { DeletedItem } from '../types/deleted'
 import { ApiTokensGroup } from './account/ApiTokensGroup'
+import { DeletedGroup } from './account/DeletedGroup'
 import { PreferencesGroup } from './account/PreferencesGroup'
 
-type GroupId = 'profile' | 'preferences' | 'security' | 'api-tokens' | 'backups' | 'about'
+type GroupId = 'profile' | 'preferences' | 'security' | 'api-tokens' | 'backups' | 'deleted' | 'about'
 
 /** The groups of the Account page, each at its own address. */
 const GROUPS: { id: GroupId; label: string; icon: ComponentType<{ className?: string }> }[] = [
@@ -45,6 +49,7 @@ const GROUPS: { id: GroupId; label: string; icon: ComponentType<{ className?: st
   { id: 'security', label: 'Security', icon: LockIcon },
   { id: 'api-tokens', label: 'API tokens', icon: KeyIcon },
   { id: 'backups', label: 'Backups', icon: ArchiveIcon },
+  { id: 'deleted', label: 'Deleted', icon: TrashIcon },
   { id: 'about', label: 'About', icon: InfoIcon },
 ]
 
@@ -68,6 +73,12 @@ function tokensSummary(tokens: ApiToken[] | undefined): string {
   return tokens.length === 1 ? '1 token' : `${tokens.length} tokens`
 }
 
+/** How many deleted items there are, in a few words. */
+function deletedSummary(items: DeletedItem[] | undefined): string {
+  if (!items || items.length === 0) return 'Nothing deleted'
+  return items.length === 1 ? '1 item' : `${items.length} items`
+}
+
 /** A group's one line in the phone's list: what it holds at a glance. */
 function useSummaries(user: User | null | undefined): Record<GroupId, string> {
   const { theme } = useThemeChoice()
@@ -76,6 +87,7 @@ function useSummaries(user: User | null | undefined): Record<GroupId, string> {
   const version = health?.version === 'dev' ? 'Development build' : health?.version && `Version ${health.version}`
   const { data: scheduled } = useScheduledBackups()
   const { data: tokens } = useApiTokens()
+  const { data: deleted } = useDeleted()
 
   return {
     profile: user?.name ?? '',
@@ -83,6 +95,7 @@ function useSummaries(user: User | null | undefined): Record<GroupId, string> {
     security: user ? `Signs in as ${user.username}` : '',
     'api-tokens': tokensSummary(tokens),
     backups: backupsSummary(scheduled),
+    deleted: deletedSummary(deleted?.items),
     about: version || 'Version and API',
   }
 }
@@ -222,6 +235,8 @@ function GroupContent({ id, user }: { id: GroupId; user: User }) {
           </Section>
         </>
       )
+    case 'deleted':
+      return <DeletedGroup />
     case 'about':
       return <AboutGroup />
   }

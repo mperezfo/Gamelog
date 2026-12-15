@@ -670,7 +670,7 @@ export function GameForm({
             <>
               {confirmingDelete ? (
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-ink-muted">Delete for good?</span>
+                  <span className="text-xs text-ink-muted">Delete?</span>
                   <Button
                     variant="danger"
                     className="border border-danger/30"

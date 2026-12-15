@@ -84,26 +84,26 @@ type unlinkIGDBInput struct {
 // Listing the games of one of them is not a route of its own: it is the
 // genre_id, developer_id, publisher_id or platform_id filter of GET
 // /api/games, which already has to support the same joins.
-func registerLookups(api huma.API, db *gorm.DB) {
-	registerLookup(api, db,
+func registerLookups(api huma.API, db *gorm.DB, deleted Deleted) {
+	registerLookup(api, db, deleted,
 		lookupMeta{singular: "genre", plural: "genres", tag: "Genres"},
 		func(id uint64, body lookupBody) models.Genre {
 			return models.Genre{ID: id, Name: body.name(), Icon: body.icon(), Color: body.Color}
 		})
 
-	registerLookup(api, db,
+	registerLookup(api, db, deleted,
 		lookupMeta{singular: "developer", plural: "developers", tag: "Developers", igdb: "IGDB company"},
 		func(id uint64, body lookupBody) models.Developer {
 			return models.Developer{ID: id, Name: body.name(), Country: body.Country}
 		})
 
-	registerLookup(api, db,
+	registerLookup(api, db, deleted,
 		lookupMeta{singular: "publisher", plural: "publishers", tag: "Publishers", igdb: "IGDB company"},
 		func(id uint64, body lookupBody) models.Publisher {
 			return models.Publisher{ID: id, Name: body.name(), Country: body.Country}
 		})
 
-	registerLookup(api, db,
+	registerLookup(api, db, deleted,
 		lookupMeta{singular: "platform", plural: "platforms", tag: "Platforms", igdb: "IGDB platform"},
 		func(id uint64, body lookupBody) models.Platform {
 			return models.Platform{ID: id, Name: body.name(), Color: body.Color}
@@ -155,6 +155,7 @@ func validCountry(code *string, location string) []error {
 func registerLookup[T repository.Lookup](
 	api huma.API,
 	db *gorm.DB,
+	deleted Deleted,
 	meta lookupMeta,
 	build func(id uint64, body lookupBody) T,
 ) {
@@ -250,18 +251,20 @@ func registerLookup[T repository.Lookup](
 		Path:        item,
 		Summary:     "Delete a " + meta.singular,
 		Description: "Refused with 409 while any game still carries the " + meta.singular + ": " +
-			"take it off those games first, so that no game loses it as a side effect.",
+			"take it off those games first, so that no game loses it as a side effect. " +
+			"The " + meta.singular + " is kept in Deleted (see GET /api/deleted), where it can be restored from.",
 		Tags:          tags,
 		DefaultStatus: http.StatusNoContent,
 		Errors:        []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusConflict},
 	}, func(ctx context.Context, input *lookupIDInput) (*struct{}, error) {
-		repo, err := lookupRepo[T](ctx, db)
+		user, err := currentUser(ctx)
 		if err != nil {
 			return nil, err
 		}
-		if err := repo.Delete(ctx, input.ID); err != nil {
+		if err := service.DeleteLookup[T](ctx, db, user.ID, input.ID); err != nil {
 			return nil, apiError(err, notFound)
 		}
+		deleted.purge(ctx, db)
 		return nil, nil
 	})
 

@@ -318,7 +318,7 @@ func library(ctx context.Context, db *gorm.DB) (*repository.GameRepository, erro
 // Every one of them acts on the caller's own library and cannot see another
 // account's games: an id belonging to somebody else is a 404, exactly like an
 // id that never existed.
-func registerGames(api huma.API, db *gorm.DB) {
+func registerGames(api huma.API, db *gorm.DB, deleted Deleted) {
 	huma.Register(api, huma.Operation{
 		OperationID: "list-games",
 		Method:      http.MethodGet,
@@ -444,6 +444,7 @@ func registerGames(api huma.API, db *gorm.DB) {
 		Method:        http.MethodDelete,
 		Path:          "/api/games/{id}",
 		Summary:       "Delete a game",
+		Description:   "The game is kept in Deleted (see GET /api/deleted), where it can be restored from.",
 		Tags:          []string{"Games"},
 		DefaultStatus: http.StatusNoContent,
 		Errors:        []int{http.StatusUnauthorized, http.StatusNotFound},
@@ -458,9 +459,14 @@ func registerGames(api huma.API, db *gorm.DB) {
 			return nil, err
 		}
 
-		if err := repo.Delete(ctx, id); err != nil {
+		user, err := currentUser(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := service.DeleteGame(ctx, db, user.ID, id); err != nil {
 			return nil, apiError(err, "no game with that id")
 		}
+		deleted.purge(ctx, db)
 		return nil, nil
 	})
 }

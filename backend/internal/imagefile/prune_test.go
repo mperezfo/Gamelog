@@ -39,6 +39,7 @@ func TestPruneStoredDeletesWhatNothingUses(t *testing.T) {
 	}
 
 	cover := storeAged(8, old)
+	deletedCover := storeAged(9, old)
 	avatar := storeAged(10, old)
 	unused := storeAged(12, old)
 	recent := storeAged(14, now.Add(-time.Minute))
@@ -68,7 +69,15 @@ func TestPruneStoredDeletesWhatNothingUses(t *testing.T) {
 		t.Fatalf("creating the bare game: %v", err)
 	}
 
-	everything := []string{cover, avatar, unused, recent, coverThumbnail, stray, filepath.Join("thumbs", "sm", "notes.txt")}
+	// The cover of a deleted game, kept for a restore.
+	deletedURL := URLPrefix + deletedCover
+	kept := &models.DeletedItem{UserID: user.ID, Kind: models.DeletedGame, Name: "Gris",
+		ImageURL: &deletedURL, DeletedAt: now, Snapshot: []byte("{}")}
+	if err := db.Create(kept).Error; err != nil {
+		t.Fatalf("keeping a deleted game: %v", err)
+	}
+
+	everything := []string{cover, deletedCover, avatar, unused, recent, coverThumbnail, stray, filepath.Join("thumbs", "sm", "notes.txt")}
 	everything = append(everything, unusedThumbnails...)
 
 	dry, err := PruneStored(ctx, db, dir, now, true)
@@ -78,8 +87,8 @@ func TestPruneStoredDeletesWhatNothingUses(t *testing.T) {
 	if len(dry.Pruned) != 1 || dry.Pruned[0].Name != unused || dry.Pruned[0].Thumbnails != 2 {
 		t.Errorf("dry run would prune %+v, want %s and its two thumbnails", dry.Pruned, unused)
 	}
-	if dry.Checked != 4 || dry.Recent != 1 || dry.StrayThumbnails != 1 || dry.Freed() == 0 {
-		t.Errorf("dry run report = %+v, want 4 checked, 1 recent, 1 stray thumbnail and bytes to free", dry)
+	if dry.Checked != 5 || dry.Recent != 1 || dry.StrayThumbnails != 1 || dry.Freed() == 0 {
+		t.Errorf("dry run report = %+v, want 5 checked, 1 recent, 1 stray thumbnail and bytes to free", dry)
 	}
 	for _, path := range everything {
 		if !exists(filepath.Join(dir, path)) {
@@ -100,7 +109,7 @@ func TestPruneStoredDeletesWhatNothingUses(t *testing.T) {
 			t.Errorf("%s is still there", path)
 		}
 	}
-	for _, path := range []string{cover, avatar, recent, coverThumbnail, filepath.Join("thumbs", "sm", "notes.txt")} {
+	for _, path := range []string{cover, deletedCover, avatar, recent, coverThumbnail, filepath.Join("thumbs", "sm", "notes.txt")} {
 		if !exists(filepath.Join(dir, path)) {
 			t.Errorf("%s was deleted, want it kept", path)
 		}

@@ -36,24 +36,16 @@ func (e *Exporter) Export(ctx context.Context) (*Document, error) {
 	}
 
 	var err error
-	if document.Platforms, err = exportLookups(ctx, e.db, e.userID, func(p models.Platform) LookupEntry {
-		return LookupEntry{Name: p.Name, Color: p.Color, IGDBPlatformIDs: p.IGDBPlatformIDs}
-	}); err != nil {
+	if document.Platforms, err = exportLookups[models.Platform](ctx, e.db, e.userID); err != nil {
 		return nil, err
 	}
-	if document.Genres, err = exportLookups(ctx, e.db, e.userID, func(g models.Genre) LookupEntry {
-		return LookupEntry{Name: g.Name, Icon: g.Icon, Color: g.Color}
-	}); err != nil {
+	if document.Genres, err = exportLookups[models.Genre](ctx, e.db, e.userID); err != nil {
 		return nil, err
 	}
-	if document.Developers, err = exportLookups(ctx, e.db, e.userID, func(d models.Developer) LookupEntry {
-		return LookupEntry{Name: d.Name, Country: d.Country, IGDBCompanyIDs: d.IGDBCompanyIDs}
-	}); err != nil {
+	if document.Developers, err = exportLookups[models.Developer](ctx, e.db, e.userID); err != nil {
 		return nil, err
 	}
-	if document.Publishers, err = exportLookups(ctx, e.db, e.userID, func(p models.Publisher) LookupEntry {
-		return LookupEntry{Name: p.Name, Country: p.Country, IGDBCompanyIDs: p.IGDBCompanyIDs}
-	}); err != nil {
+	if document.Publishers, err = exportLookups[models.Publisher](ctx, e.db, e.userID); err != nil {
 		return nil, err
 	}
 
@@ -72,7 +64,7 @@ func (e *Exporter) Export(ctx context.Context) (*Document, error) {
 
 // exportLookups reads one of the four simple entities the user owns, ordered
 // by name.
-func exportLookups[T repository.Lookup](ctx context.Context, db *gorm.DB, userID uint64, entry func(T) LookupEntry) ([]LookupEntry, error) {
+func exportLookups[T repository.Lookup](ctx context.Context, db *gorm.DB, userID uint64) ([]LookupEntry, error) {
 	records, err := repository.NewLookupRepository[T](db, userID).List(ctx)
 	if err != nil {
 		return nil, err
@@ -80,9 +72,24 @@ func exportLookups[T repository.Lookup](ctx context.Context, db *gorm.DB, userID
 
 	entries := make([]LookupEntry, 0, len(records))
 	for _, record := range records {
-		entries = append(entries, entry(record))
+		entries = append(entries, exportLookup(record))
 	}
 	return entries, nil
+}
+
+// exportLookup writes one record, with the attributes its entity has.
+func exportLookup[T repository.Lookup](record T) LookupEntry {
+	switch r := any(record).(type) {
+	case models.Platform:
+		return LookupEntry{Name: r.Name, Color: r.Color, IGDBPlatformIDs: r.IGDBPlatformIDs}
+	case models.Genre:
+		return LookupEntry{Name: r.Name, Icon: r.Icon, Color: r.Color}
+	case models.Developer:
+		return LookupEntry{Name: r.Name, Country: r.Country, IGDBCompanyIDs: r.IGDBCompanyIDs}
+	case models.Publisher:
+		return LookupEntry{Name: r.Name, Country: r.Country, IGDBCompanyIDs: r.IGDBCompanyIDs}
+	}
+	panic("unreachable: Lookup has four members")
 }
 
 // exportGame writes one game, naming its relations instead of numbering them.

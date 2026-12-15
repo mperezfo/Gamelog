@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { createLookup, deleteLookup, listLookups, unlinkLookupFromIgdb, updateLookup } from '../api/lookups'
 import type { LookupInput, LookupKind } from '../types/lookup'
+import { deletedKey } from './useDeleted'
 
 const lookupKey = (kind: LookupKind) => [kind] as const
 
@@ -50,6 +51,8 @@ export function useDeleteLookup(kind: LookupKind) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: lookupKey(kind) })
       void queryClient.invalidateQueries({ queryKey: ['games'] })
+      // It is kept there, to be restored.
+      void queryClient.invalidateQueries({ queryKey: deletedKey })
     },
   })
 }

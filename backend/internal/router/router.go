@@ -75,7 +75,7 @@ func New(cfg config.Config, db *gorm.DB, authentication *auth.Service, version s
 		Retention: backups.Retention{Daily: cfg.BackupDaily, Weekly: cfg.BackupWeekly, Monthly: cfg.BackupMonthly},
 		Started:   time.Now(),
 		Now:       time.Now,
-	})
+	}, handlers.Deleted{Days: cfg.DeletedDays, Now: time.Now})
 
 	// Outside Huma, since the page is ours. Left out, the route simply does
 	// not exist: the documentation is what grants a stranger a console onto
