@@ -27,17 +27,21 @@ Here are [more screenshots](docs/screenshots.md), in desktop and phone formats, 
 
 - **Identify from IGDB**: Fill in a game's release date, platform, developers and publishers from [IGDB](https://www.igdb.com), and link it to its page there. See [Game metadata](docs/self-hosting.md#game-metadata-igdb).
 
-- **Search and filters**: Search from any page, and filter the games list by status, platform, genre, developer, publisher, their country, year or a field still left empty.
+- **Search and filters**: Search from any page, filter the games list by status, platform, genre, developer, publisher, their country, year or a field still left empty, and download it as CSV.
 
 - **Installable and offline**: Add it to a phone's home screen as a PWA. Without a connection it still opens, read-only.
 
-- **Export and backups**: Download your whole library, images included, as a `.zip` with the games in plain JSON, and restore it later.
+- **Export and backups**: Download your whole library, images included, as a `.zip` with the games in plain JSON, and restore it later. The server can also take one every day.
+
+- **Deleted, not gone**: A deleted game or record can be undone right away, or restored within 30 days.
+
+- **Built-in guide**: How the app works, its shortcuts and gestures, explained inside it.
 
 - **Multiple accounts**: Each account has its own private library and settings.
 
 - **AI assistants**: An AI assistant can answer questions about your library. See [MCP](docs/api.md#mcp).
 
-- **Self-hosted**: A single Docker image next to MariaDB, with a documented REST API.
+- **Self-hosted**: A single Docker image next to MariaDB, with a documented REST API and personal API tokens.
 
 ## Running it
 
