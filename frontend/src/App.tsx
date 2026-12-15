@@ -26,6 +26,7 @@ import { Dashboard } from './pages/Dashboard'
 import { GameDetail } from './pages/GameDetail'
 import { ForcedPasswordChange } from './pages/ForcedPasswordChange'
 import { GamesPage } from './pages/GamesPage'
+import { Guide } from './pages/Guide'
 import { LookupPage } from './pages/LookupPage'
 import { Login } from './pages/Login'
 import { Setup } from './pages/Setup'
@@ -170,6 +171,7 @@ function UserRoutes() {
       <Route path="/platforms" element={<LookupPage key="platforms" kind="platforms" title="Platforms" />} />
       <Route path="/account" element={<Account />} />
       <Route path="/account/:group" element={<Account />} />
+      <Route path="/guide" element={<Guide />} />
       {/* A mistyped or outdated address lands on the dashboard rather than
           on an empty page. */}
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -139,6 +139,8 @@ scripts/format-docs.sh --check  # only reports, as CI does
 
 It needs nothing but Node: the script runs a pinned Prettier version through `npx`, with the rules in [`.prettierrc.json`](../.prettierrc.json). Editors that format with Prettier, such as Zed or VS Code with its extension, pick up the same file.
 
+The user guide is not under `docs/` but in the app itself, at `/guide` (`frontend/src/pages/Guide.tsx`), written for whoever uses Gamelog rather than whoever runs it, in plain words and without "you". A pull request that changes something a section describes changes that section too. The app links to sections by their ids (`/guide#backups`), so an id stays once something links to it.
+
 Screenshots live in `docs/screenshots/`, a light and a dark version of each, compressed with `pngquant --quality 75-92`. The README's hero image is built from a desktop screenshot and a phone mockup:
 
 ```sh
