@@ -68,9 +68,9 @@ func TestDeletedGameIsRestoredAsItWas(t *testing.T) {
 	decode(t, created, &game)
 
 	expectStatus(t, request(t, handler, http.MethodDelete, itemPath("/api/games", game.ID), nil),
-		http.StatusNoContent, "deleting the game")
+		http.StatusOK, "deleting the game")
 	expectStatus(t, request(t, handler, http.MethodDelete, itemPath("/api/genres", genre.ID), nil),
-		http.StatusNoContent, "deleting its genre, now unused")
+		http.StatusOK, "deleting its genre, now unused")
 
 	entries := listDeleted(t, handler)
 	if len(entries) != 2 || entries[0].Kind != models.DeletedGenre || entries[1].Kind != models.DeletedGame {
@@ -125,12 +125,12 @@ func TestRestoreNeverWritesOver(t *testing.T) {
 
 	gameID := createGame(t, handler, "Celeste")
 	expectStatus(t, request(t, handler, http.MethodDelete, itemPath("/api/games", gameID), nil),
-		http.StatusNoContent, "deleting the game")
+		http.StatusOK, "deleting the game")
 	createGame(t, handler, "Celeste")
 
 	genreID := createLookup(t, handler, "/api/genres", "Platformer")
 	expectStatus(t, request(t, handler, http.MethodDelete, itemPath("/api/genres", genreID), nil),
-		http.StatusNoContent, "deleting the genre")
+		http.StatusOK, "deleting the genre")
 	createLookup(t, handler, "/api/genres", "platformer")
 
 	for _, entry := range listDeleted(t, handler) {
@@ -171,7 +171,7 @@ func TestDeletedItemsCanBeDeletedForGood(t *testing.T) {
 	for _, title := range []string{"Gris", "Inside", "Limbo"} {
 		id := createGame(t, handler, title)
 		expectStatus(t, request(t, handler, http.MethodDelete, itemPath("/api/games", id), nil),
-			http.StatusNoContent, "deleting "+title)
+			http.StatusOK, "deleting "+title)
 	}
 	entries := listDeleted(t, handler)
 	if len(entries) != 3 {
@@ -211,7 +211,7 @@ func TestDeletedItemsExpire(t *testing.T) {
 	for _, title := range []string{"Old", "Recent"} {
 		id := createGame(t, handler, title)
 		expectStatus(t, request(t, handler, http.MethodDelete, itemPath("/api/games", id), nil),
-			http.StatusNoContent, "deleting "+title)
+			http.StatusOK, "deleting "+title)
 	}
 	// One kept past its time, one with a day left.
 	now := time.Now().UTC()
@@ -232,6 +232,30 @@ func TestDeletedItemsExpire(t *testing.T) {
 	expires := list.Items[0].ExpiresAt
 	if expires == nil || expires.Sub(now) < 23*time.Hour || expires.Sub(now) > 25*time.Hour {
 		t.Errorf("expires_at = %v, want about a day from now", expires)
+	}
+}
+
+// TestDeletingAGameNamesItsCopy: the answer to a delete is what undoes it.
+func TestDeletingAGameNamesItsCopy(t *testing.T) {
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+
+	id := createGame(t, handler, "Tunic")
+	rec := request(t, handler, http.MethodDelete, itemPath("/api/games", id), nil)
+	expectStatus(t, rec, http.StatusOK, "deleting the game")
+	var answer struct {
+		DeletedID uint64 `json:"deleted_id"`
+	}
+	decode(t, rec, &answer)
+	if entries := listDeleted(t, handler); len(entries) != 1 || entries[0].ID != answer.DeletedID {
+		t.Fatalf("deleted_id = %d, deleted = %+v, want the id of its copy", answer.DeletedID, entries)
+	}
+
+	expectStatus(t, request(t, handler, http.MethodPost, "/api/deleted/"+itoa(answer.DeletedID)+"/restore", nil),
+		http.StatusNoContent, "undoing the delete")
+	var games []models.Game
+	decode(t, request(t, handler, http.MethodGet, "/api/games", nil), &games)
+	if len(games) != 1 || games[0].Title != "Tunic" {
+		t.Errorf("games = %+v, want Tunic back", games)
 	}
 }
 

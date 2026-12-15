@@ -85,6 +85,10 @@ export function ContextMenu({ menu, label, header, keepFocus, children }: Contex
 
 interface MenuItemProps {
   icon?: ReactNode
+  /** Danger for an entry that deletes, in the colour of the app's other
+   * delete buttons. */
+  tone?: 'danger'
+  disabled?: boolean
   /** What choosing it does, before the menu closes or `to` is gone to. */
   onSelect?: () => void
   /** For an entry that leaves the page: the app's address it goes to. The
@@ -94,15 +98,23 @@ interface MenuItemProps {
   children: ReactNode
 }
 
-export function MenuItem({ icon, onSelect, to, children }: MenuItemProps) {
+export function MenuItem({ icon, tone, disabled, onSelect, to, children }: MenuItemProps) {
+  const danger = tone === 'danger'
   return (
     <MenuAction
       role="menuitem"
       onSelect={onSelect}
       to={to}
-      className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm text-ink transition-colors duration-75 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none sm:py-2"
+      disabled={disabled}
+      className={`flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm transition-colors duration-75 focus-visible:outline-none disabled:opacity-50 sm:py-2 ${
+        danger
+          ? 'text-danger enabled:hover:bg-danger-soft focus-visible:bg-danger-soft'
+          : 'text-ink enabled:hover:bg-hover focus-visible:bg-hover'
+      }`}
     >
-      {icon && <span className="flex size-4 shrink-0 items-center justify-center text-ink-muted">{icon}</span>}
+      {icon && (
+        <span className={`flex size-4 shrink-0 items-center justify-center ${danger ? '' : 'text-ink-muted'}`}>{icon}</span>
+      )}
       <span className="min-w-0 flex-1">{children}</span>
     </MenuAction>
   )
@@ -116,6 +128,7 @@ export function MenuAction({
   role,
   className,
   tooltip,
+  disabled,
   children,
 }: {
   /** See MenuItem's. */
@@ -125,6 +138,7 @@ export function MenuAction({
   role?: 'menuitem'
   className?: string
   tooltip?: string
+  disabled?: boolean
   children: ReactNode
 }) {
   const { close, leave } = useContext(CloseMenu)
@@ -134,6 +148,7 @@ export function MenuAction({
       role={role}
       data-menu-action=""
       data-tooltip={tooltip}
+      disabled={disabled}
       // Pressing it leaves focus where it was: in the menu, or in the field
       // a menu that keeps focus was opened from (see Popover's keepFocus).
       onMouseDown={(event) => event.preventDefault()}

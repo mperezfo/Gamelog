@@ -1,8 +1,11 @@
 import { useMemo, type HTMLAttributes, type ReactElement } from 'react'
 
+import { errorMessage } from '../api/client'
 import type { ContextMenuState, ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useGameMenu } from '../hooks/useGameMenu'
-import { useGames } from '../hooks/useGames'
+import { useDeleteGame, useGames } from '../hooks/useGames'
+import { useOffline } from '../hooks/useOffline'
+import { showNotice } from '../lib/notice'
 import { NestedPanels } from '../hooks/useNestedPanel'
 import { copyText } from '../lib/clipboard'
 import { coverFocalStyle } from '../lib/cover'
@@ -13,7 +16,7 @@ import type { Game } from '../types/game'
 import { ContextMenu, MenuAction, MenuItem, MenuSeparator } from './ContextMenu'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
-import { CopyIcon, DownloadIcon, ExpandIcon, ExternalLinkIcon, LinkIcon } from './icons'
+import { CopyIcon, DownloadIcon, ExpandIcon, ExternalLinkIcon, LinkIcon, TrashIcon } from './icons'
 import { PlatformBadge } from './PlatformBadge'
 
 /** A box standing for a game, with its menu: for a card whose button
@@ -87,6 +90,14 @@ function GameContextMenu({
   onLeave?: () => void
 }) {
   const path = gamePath(game)
+  const offline = useOffline()
+  const remove = useDeleteGame()
+
+  // At once, with no confirmation: the notice it leaves undoes it (see
+  // useDeleteGame). A failure says so the same way, the menu being gone.
+  function deleteGame() {
+    remove.mutateAsync(game).catch((error: unknown) => showNotice(errorMessage(error)))
+  }
 
   return (
     <ContextMenu
@@ -150,6 +161,11 @@ function GameContextMenu({
           Save cover
         </MenuItem>
       )}
+      {/* Last and apart, in the colour of the app's other delete buttons. */}
+      <MenuSeparator />
+      <MenuItem icon={<TrashIcon />} tone="danger" disabled={offline} onSelect={deleteGame}>
+        Delete
+      </MenuItem>
     </ContextMenu>
   )
 }

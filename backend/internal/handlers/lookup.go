@@ -252,20 +252,21 @@ func registerLookup[T repository.Lookup](
 		Summary:     "Delete a " + meta.singular,
 		Description: "Refused with 409 while any game still carries the " + meta.singular + ": " +
 			"take it off those games first, so that no game loses it as a side effect. " +
-			"The " + meta.singular + " is kept in Deleted (see GET /api/deleted), where it can be restored from.",
-		Tags:          tags,
-		DefaultStatus: http.StatusNoContent,
-		Errors:        []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusConflict},
-	}, func(ctx context.Context, input *lookupIDInput) (*struct{}, error) {
+			"The " + meta.singular + " is kept in Deleted (see GET /api/deleted): the answer names its copy there, " +
+			"which POST /api/deleted/{id}/restore brings back, to undo the delete.",
+		Tags:   tags,
+		Errors: []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusConflict},
+	}, func(ctx context.Context, input *lookupIDInput) (*deleteOutput, error) {
 		user, err := currentUser(ctx)
 		if err != nil {
 			return nil, err
 		}
-		if err := service.DeleteLookup[T](ctx, db, user.ID, input.ID); err != nil {
+		kept, err := service.DeleteLookup[T](ctx, db, user.ID, input.ID)
+		if err != nil {
 			return nil, apiError(err, notFound)
 		}
 		deleted.purge(ctx, db)
-		return nil, nil
+		return newDeleteOutput(kept), nil
 	})
 
 	if meta.igdb == "" {

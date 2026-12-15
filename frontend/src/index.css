@@ -354,6 +354,22 @@
   }
 }
 
+/* A notice rising into place at the bottom of the screen (see NoticeBar). */
+@keyframes gl-notice-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+/* A notice going back down the way it came, once its time is up. */
+@keyframes gl-notice-out {
+  to {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
 /* A step of a menu going out, then the next one coming in (see MenuSteps). */
 @keyframes gl-step-in {
   from {

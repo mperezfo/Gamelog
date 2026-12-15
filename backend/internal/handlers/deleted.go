@@ -36,6 +36,20 @@ func (d Deleted) purge(ctx context.Context, db *gorm.DB) {
 	}
 }
 
+// deleteOutput answers the delete of a game or a record with its copy in
+// Deleted, to undo it with.
+type deleteOutput struct {
+	Body struct {
+		DeletedID uint64 `json:"deleted_id" doc:"Id of the copy in Deleted, to restore it from." example:"12"`
+	}
+}
+
+func newDeleteOutput(kept uint64) *deleteOutput {
+	output := &deleteOutput{}
+	output.Body.DeletedID = kept
+	return output
+}
+
 type deletedListOutput struct {
 	Body struct {
 		KeepDays int                    `json:"keep_days" doc:"How many days a deleted item is kept before it is deleted for good. 0 when it is kept until deleted by hand." example:"30"`
