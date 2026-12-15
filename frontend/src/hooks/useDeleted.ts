@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { emptyDeleted, forgetDeleted, listDeleted, restoreDeleted } from '../api/deleted'
 import type { LookupKind } from '../types/lookup'
@@ -12,18 +12,27 @@ export function useDeleted() {
 
 /** Restoring brings back a game or a record, and with a game the records it
  * names that were deleted after it: every list may have changed. */
+function refreshAfterRestore(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: deletedKey })
+  void queryClient.invalidateQueries({ queryKey: ['games'] })
+  for (const kind of ['platforms', 'genres', 'developers', 'publishers'] satisfies LookupKind[]) {
+    void queryClient.invalidateQueries({ queryKey: [kind] })
+  }
+}
+
 export function useRestoreDeleted() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: restoreDeleted,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: deletedKey })
-      void queryClient.invalidateQueries({ queryKey: ['games'] })
-      for (const kind of ['platforms', 'genres', 'developers', 'publishers'] satisfies LookupKind[]) {
-        void queryClient.invalidateQueries({ queryKey: [kind] })
-      }
-    },
+    onSuccess: () => refreshAfterRestore(queryClient),
   })
+}
+
+/** Restores an item from outside any component that stays mounted, such as
+ * a notice's Undo, which outlives the menu it came from. */
+export async function restoreAndRefresh(queryClient: QueryClient, id: number) {
+  await restoreDeleted(id)
+  refreshAfterRestore(queryClient)
 }
 
 export function useForgetDeleted() {

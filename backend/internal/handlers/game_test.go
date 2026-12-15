@@ -136,7 +136,7 @@ func TestGameCRUD(t *testing.T) {
 	}
 
 	deleted := request(t, handler, http.MethodDelete, itemPath("/api/games", game.ID), nil)
-	expectStatus(t, deleted, http.StatusNoContent, "deleting a game")
+	expectStatus(t, deleted, http.StatusOK, "deleting a game")
 
 	gone := request(t, handler, http.MethodGet, itemPath("/api/games", game.ID), nil)
 	expectStatus(t, gone, http.StatusNotFound, "reading a deleted game")

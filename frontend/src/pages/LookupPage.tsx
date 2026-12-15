@@ -7,7 +7,6 @@ import { ColorField } from '../components/ColorField'
 import { CountryField } from '../components/CountryField'
 import { CountryFlag } from '../components/CountryFlag'
 import { DiscardPrompt } from '../components/DiscardPrompt'
-import { Emoji } from '../components/Emoji'
 import { Field } from '../components/Field'
 import { HighlightMatch } from '../components/HighlightMatch'
 import { IconField } from '../components/IconField'
@@ -462,7 +461,6 @@ function LookupRow({
   count: number
   onEdit: () => void
 }) {
-  const [confirming, setConfirming] = useState(false)
   const remove = useDeleteLookup(kind)
   const offline = useOffline()
   const links = igdbLinksOf(kind, item)
@@ -518,37 +516,24 @@ function LookupRow({
           >
             <PencilIcon />
           </Button>
+          {/* At once: the notice it leaves undoes it (see useDeleteLookup).
+              One a game uses cannot go, so it says why rather than fail. */}
           <Button
             variant="danger"
             className="px-2"
-            data-tooltip="Delete"
+            data-tooltip={count > 0 ? `Used by ${count} ${count === 1 ? 'game' : 'games'}` : 'Delete'}
             aria-label={`Delete ${item.name}`}
-            onClick={() => setConfirming(true)}
-            disabled={offline}
+            onClick={() => remove.mutate(item)}
+            disabled={offline || count > 0 || remove.isPending}
           >
             <TrashIcon />
           </Button>
         </RowActions>
       </div>
 
-      {confirming && (
-        <div className="flex flex-col gap-2 pb-3 sm:max-w-[420px]">
-          <p className="text-[13px] leading-relaxed text-ink-muted">
-            Deleting <span className="font-medium text-ink"><Emoji value={item.name} /></span> is refused while any
-            game still uses it.
-          </p>
-          {remove.isError && <Notice tone="error">{errorMessage(remove.error)}</Notice>}
-          <div className="flex gap-2">
-            <Button
-              variant="danger"
-              className="border border-danger/30"
-              disabled={remove.isPending || offline}
-              onClick={() => remove.mutate(item.id, { onSuccess: () => setConfirming(false) })}
-            >
-              {remove.isPending ? 'Deleting…' : 'Delete'}
-            </Button>
-            <Button onClick={() => setConfirming(false)}>Cancel</Button>
-          </div>
+      {remove.isError && (
+        <div className="pb-3 sm:max-w-[420px]">
+          <Notice tone="error">{errorMessage(remove.error)}</Notice>
         </div>
       )}
     </li>

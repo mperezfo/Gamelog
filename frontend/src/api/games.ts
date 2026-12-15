@@ -36,6 +36,8 @@ export function updateGame(id: number, input: GameInput): Promise<Game> {
   return apiSend<Game>(`/games/${id}`, 'PUT', input)
 }
 
-export function deleteGame(id: number): Promise<void> {
-  return apiFetch<void>(`/games/${id}`, { method: 'DELETE' })
+/** Deletes a game, keeping it in Deleted: the answer names its copy there,
+ * to undo the delete with (see restoreDeleted). */
+export function deleteGame(id: number): Promise<{ deleted_id: number }> {
+  return apiFetch<{ deleted_id: number }>(`/games/${id}`, { method: 'DELETE' })
 }

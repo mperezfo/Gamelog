@@ -38,10 +38,12 @@ type RestoreConflictError struct {
 
 func (e *RestoreConflictError) Error() string { return e.Reason }
 
-// DeleteGame deletes one of the user's games and keeps a copy of it. The copy
-// and the delete are one transaction.
-func DeleteGame(ctx context.Context, db *gorm.DB, userID, id uint64) error {
-	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+// DeleteGame deletes one of the user's games and keeps a copy of it, and
+// returns the copy's id, to restore it from. The copy and the delete are one
+// transaction.
+func DeleteGame(ctx context.Context, db *gorm.DB, userID, id uint64) (uint64, error) {
+	var kept uint64
+	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		games := repository.NewGameRepository(tx, userID)
 		game, err := games.Get(ctx, id)
 		if err != nil {
@@ -52,18 +54,21 @@ func DeleteGame(ctx context.Context, db *gorm.DB, userID, id uint64) error {
 		// The cover is kept in a column of its own (see migration 00030).
 		image := entry.CoverImageURL
 		entry.CoverImageURL = nil
-		if err := keep(ctx, tx, userID, models.DeletedGame, game.Title, image, entry); err != nil {
+		if kept, err = keep(ctx, tx, userID, models.DeletedGame, game.Title, image, entry); err != nil {
 			return err
 		}
 		return games.Delete(ctx, id)
 	})
+	return kept, err
 }
 
 // DeleteLookup deletes one of the user's platforms, genres, developers or
-// publishers and keeps a copy of it. It is refused with
-// repository.ErrInUse, and nothing kept, while a game carries it.
-func DeleteLookup[T repository.Lookup](ctx context.Context, db *gorm.DB, userID, id uint64) error {
-	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+// publishers and keeps a copy of it, and returns the copy's id. It is
+// refused with repository.ErrInUse, and nothing kept, while a game carries
+// it.
+func DeleteLookup[T repository.Lookup](ctx context.Context, db *gorm.DB, userID, id uint64) (uint64, error) {
+	var kept uint64
+	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		records := repository.NewLookupRepository[T](tx, userID)
 		record, err := records.Get(ctx, id)
 		if err != nil {
@@ -73,23 +78,29 @@ func DeleteLookup[T repository.Lookup](ctx context.Context, db *gorm.DB, userID,
 			return err
 		}
 		entry := exportLookup(*record)
-		return keep(ctx, tx, userID, lookupKind[T](), entry.Name, nil, entry)
+		kept, err = keep(ctx, tx, userID, lookupKind[T](), entry.Name, nil, entry)
+		return err
 	})
+	return kept, err
 }
 
-// keep stores the copy of a deleted item.
-func keep(ctx context.Context, tx *gorm.DB, userID uint64, kind models.DeletedKind, name string, image *string, entry any) error {
+// keep stores the copy of a deleted item, and returns its id.
+func keep(ctx context.Context, tx *gorm.DB, userID uint64, kind models.DeletedKind, name string, image *string, entry any) (uint64, error) {
 	snapshot, err := json.Marshal(entry)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	return repository.NewDeletedRepository(tx, userID).Create(ctx, &models.DeletedItem{
+	item := &models.DeletedItem{
 		Kind:      kind,
 		Name:      name,
 		ImageURL:  image,
 		DeletedAt: time.Now().UTC(),
 		Snapshot:  snapshot,
-	})
+	}
+	if err := repository.NewDeletedRepository(tx, userID).Create(ctx, item); err != nil {
+		return 0, err
+	}
+	return item.ID, nil
 }
 
 // ListDeleted returns the user's deleted items, most recently deleted first,

@@ -142,7 +142,6 @@ export function GameForm({
   // there. It outlives identifyOpen by the length of the closing animation.
   const [identifyTitle, setIdentifyTitle] = useState<string | null>(null)
   const [identifyOpen, setIdentifyOpen] = useState(false)
-  const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   const [initial] = useState(() => ({
     title: game?.title ?? '',
@@ -666,34 +665,18 @@ export function GameForm({
             {onCancel && <Button onClick={onCancel}>Cancel</Button>}
           </div>
 
+          {/* At once: the notice it leaves undoes it (see useDeleteGame). */}
           {game && onDeleted && (
-            <>
-              {confirmingDelete ? (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-ink-muted">Delete?</span>
-                  <Button
-                    variant="danger"
-                    className="border border-danger/30"
-                    disabled={remove.isPending || offline}
-                    onClick={() => remove.mutate(game.id, { onSuccess: onDeleted })}
-                  >
-                    {remove.isPending ? 'Deleting…' : 'Delete'}
-                  </Button>
-                  <Button onClick={() => setConfirmingDelete(false)}>Cancel</Button>
-                </div>
-              ) : (
-                <Button
-                  variant="danger"
-                  className="px-2"
-                  data-tooltip="Delete this game"
-                  aria-label="Delete this game"
-                  onClick={() => setConfirmingDelete(true)}
-                  disabled={offline}
-                >
-                  <TrashIcon />
-                </Button>
-              )}
-            </>
+            <Button
+              variant="danger"
+              className="px-2"
+              data-tooltip="Delete this game"
+              aria-label="Delete this game"
+              onClick={() => remove.mutate(game, { onSuccess: onDeleted })}
+              disabled={remove.isPending || offline}
+            >
+              <TrashIcon />
+            </Button>
           )}
         </div>
       </ActionsBar>

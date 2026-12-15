@@ -21,6 +21,8 @@ export function unlinkLookupFromIgdb(kind: LookupKind, id: number, igdbId: numbe
   return apiFetch<void>(`/${kind}/${id}/igdb/${igdbId}`, { method: 'DELETE' })
 }
 
-export function deleteLookup(kind: LookupKind, id: number): Promise<void> {
-  return apiFetch<void>(`/${kind}/${id}`, { method: 'DELETE' })
+/** Deletes a record, keeping it in Deleted: the answer names its copy there,
+ * to undo the delete with (see restoreDeleted). */
+export function deleteLookup(kind: LookupKind, id: number): Promise<{ deleted_id: number }> {
+  return apiFetch<{ deleted_id: number }>(`/${kind}/${id}`, { method: 'DELETE' })
 }
