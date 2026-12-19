@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 
 interface SectionProps {
   title: string
-  description?: string
+  /** A line or two under the title, a link to say more included. */
+  description?: ReactNode
   /** Left out for a section that its description says all of. */
   children?: ReactNode
 }

@@ -1,5 +1,8 @@
+import { Link } from 'react-router-dom'
+
 import { Section } from '../../components/Section'
 import { Select } from '../../components/Select'
+import { Switch } from '../../components/Switch'
 import { ThemeSwitch } from '../../components/ThemeSwitch'
 import { SortDirectionIcon } from '../../components/icons'
 import { usePreference, useUpdatePreferences } from '../../hooks/useSession'
@@ -101,8 +104,8 @@ function SearchKindsField({ hidden, onChange }: { hidden: SearchKind[]; onChange
   )
 }
 
-/** How the application looks and opens, and what the search looks through:
- * all of it travels with the account. */
+/** How the application looks and opens, what the search looks through, and
+ * whether the single-key shortcuts work: all of it travels with the account. */
 export function PreferencesGroup() {
   const { theme, setTheme } = useThemeChoice()
   const updatePreferences = useUpdatePreferences()
@@ -113,6 +116,7 @@ export function PreferencesGroup() {
   const gamesSortDir = usePreference('games_sort_dir')
   const calendarView = usePreference('calendar_view')
   const searchHidden = usePreference('search_hidden')
+  const keyboardShortcuts = usePreference('keyboard_shortcuts')
 
   return (
     <>
@@ -162,6 +166,29 @@ export function PreferencesGroup() {
           hidden={searchHidden}
           onChange={(hidden) => updatePreferences.mutate({ search_hidden: hidden })}
         />
+      </Section>
+
+      <Section
+        title="Keyboard shortcuts"
+        description={
+          <>
+            Single keys pressed outside a text field, such as N to add a game or F to search. Esc, the arrow keys and
+            Enter work either way.{' '}
+            {/* Every shortcut, in the guide: the list is kept there only. */}
+            <Link to="/guide#shortcuts" className="whitespace-nowrap text-accent hover:underline">
+              More
+            </Link>
+          </>
+        }
+      >
+        {/* Its state beside it, the section's title above naming it. */}
+        <Switch
+          checked={keyboardShortcuts === 'on'}
+          onChange={(on) => updatePreferences.mutate({ keyboard_shortcuts: on ? 'on' : 'off' })}
+          aria-label="Keyboard shortcuts"
+        >
+          {keyboardShortcuts === 'on' ? 'Enabled' : 'Disabled'}
+        </Switch>
       </Section>
     </>
   )

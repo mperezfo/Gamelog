@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { useShortcutsOn } from '../hooks/useShortcut'
 import { LONG_PRESS_MS, PRESS_SLOP, swallowNextClick } from '../lib/longPress'
 import { Emoji } from './Emoji'
 
@@ -68,6 +69,8 @@ export function Tooltips() {
   const id = useId()
   const [tip, setTip] = useState<Tip | null>(null)
   const tipRef = useRef<HTMLDivElement>(null)
+  // A key is only named while the shortcuts are on (see useShortcutsOn).
+  const shortcutsOn = useShortcutsOn()
 
   useEffect(() => {
     // What the pointer is over or has focus, whether or not its tooltip is
@@ -331,7 +334,7 @@ export function Tooltips() {
     >
       <Emoji value={tip.text} />
       {/* Drawn like the key the search box advertises (see GlobalSearch). */}
-      {tip.kbd && (
+      {tip.kbd && shortcutsOn && (
         <kbd className="ml-1.5 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-control border border-current/30 px-1 align-[1px] font-sans text-[10.5px] leading-none font-normal opacity-80">
           {tip.kbd}
         </kbd>

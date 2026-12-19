@@ -221,7 +221,11 @@ export function Guide() {
               goes back to the one before.
             </li>
           </List>
-          <P>A button with a shortcut names it in its tooltip.</P>
+          <P>
+            A button with a shortcut names it in its tooltip. The single keys (<Key>N</Key>, <Key>F</Key>,{' '}
+            <Key>/</Key>) can be turned off in <AppLink to="/account/preferences">Account → Preferences</AppLink>;{' '}
+            <Key>Esc</Key>, the arrow keys and <Key>Enter</Key> keep working.
+          </P>
           <P>
             A right-click on a game anywhere (a card, a row, a search result, a calendar day) opens its menu: open
             its full page or a new tab, copy its title or link, save its cover, or delete it. A right-click on a link

@@ -28,7 +28,7 @@ import { useCreateLookup, useDeleteLookup, useLookups, useUpdateLookup } from '.
 import { useUnsavedChanges } from '../hooks/unsavedChanges'
 import { useOffline } from '../hooks/useOffline'
 import { useReloadScroll } from '../hooks/useReloadScroll'
-import { useShortcut } from '../hooks/useShortcut'
+import { useShortcut, useShortcutsOn } from '../hooks/useShortcut'
 import { fuzzyMatch } from '../lib/fuzzy'
 import { focusAtEnd } from '../lib/keyboard'
 import type { Game } from '../types/game'
@@ -237,6 +237,7 @@ export function LookupPage({ kind, title }: LookupPageProps) {
 
   // N opens the create form, unless a form is open already.
   useShortcut('n', () => setEditing('new'), !offline && editing === null)
+  const shortcutsOn = useShortcutsOn()
   // / puts the cursor in the search box, as on the Games page.
   const searchRef = useRef<HTMLDivElement>(null)
   useShortcut('/', () => focusAtEnd(searchRef.current?.querySelector('input')))
@@ -356,7 +357,7 @@ export function LookupPage({ kind, title }: LookupPageProps) {
             disabled={offline}
             data-tooltip={`Create a ${KIND_NOUN[kind]}`}
             data-tooltip-kbd="N"
-            aria-keyshortcuts="n"
+            aria-keyshortcuts={shortcutsOn ? 'n' : undefined}
           >
             <PlusIcon className="size-4" />
             New
@@ -371,7 +372,7 @@ export function LookupPage({ kind, title }: LookupPageProps) {
           <Field
             label=""
             aria-label={`Search ${title.toLowerCase()}`}
-            aria-keyshortcuts="/"
+            aria-keyshortcuts={shortcutsOn ? '/' : undefined}
             autoComplete="off"
             spellCheck={false}
             placeholder={`Search ${title.toLowerCase()}…`}
