@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+
 import { Section } from '../../components/Section'
 import { Select } from '../../components/Select'
 import { Switch } from '../../components/Switch'
@@ -168,7 +170,16 @@ export function PreferencesGroup() {
 
       <Section
         title="Keyboard shortcuts"
-        description="Single keys pressed outside a text field, such as N to add a game or F to search. Esc, the arrow keys and Enter work either way."
+        description={
+          <>
+            Single keys pressed outside a text field, such as N to add a game or F to search. Esc, the arrow keys and
+            Enter work either way.{' '}
+            {/* Every shortcut, in the guide: the list is kept there only. */}
+            <Link to="/guide#shortcuts" className="whitespace-nowrap text-accent hover:underline">
+              More
+            </Link>
+          </>
+        }
       >
         <Switch
           checked={keyboardShortcuts === 'on'}
