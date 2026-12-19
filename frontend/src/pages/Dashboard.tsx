@@ -31,7 +31,8 @@ import { Welcome } from '../components/Welcome'
 import { useEdgeFade } from '../hooks/useEdgeFade'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameModal } from '../hooks/useGameModal'
-import { useShortcut, useShortcutsOn } from '../hooks/useShortcut'
+import { useCommand } from '../hooks/useCommand'
+import { useShortcutsOn } from '../hooks/useShortcut'
 import { useGames, useUpdateGame } from '../hooks/useGames'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../hooks/useOffline'
@@ -57,7 +58,15 @@ export function Dashboard() {
   // page, header included.
   const empty = games.data?.length === 0
   // N opens the "New game" panel, unless one is open already.
-  useShortcut('n', modal.openNew, !offline && !modal.game && !modal.creating)
+  useCommand({
+    id: 'new-game',
+    group: 'page',
+    label: 'New game',
+    icon: <PlusIcon className="size-4" />,
+    shortcut: 'n',
+    run: modal.openNew,
+    enabled: !offline && !modal.game && !modal.creating,
+  })
   const shortcutsOn = useShortcutsOn()
   const [activeGame, setActiveGame] = useState<Game | undefined>(undefined)
   // Which column to highlight as the drop target. Tracked separately from

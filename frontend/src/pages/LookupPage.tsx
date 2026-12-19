@@ -28,7 +28,8 @@ import { useCreateLookup, useDeleteLookup, useLookups, useUpdateLookup } from '.
 import { useUnsavedChanges } from '../hooks/unsavedChanges'
 import { useOffline } from '../hooks/useOffline'
 import { useReloadScroll } from '../hooks/useReloadScroll'
-import { useShortcut, useShortcutsOn } from '../hooks/useShortcut'
+import { useCommand } from '../hooks/useCommand'
+import { useShortcutsOn } from '../hooks/useShortcut'
 import { fuzzyMatch } from '../lib/fuzzy'
 import { focusAtEnd } from '../lib/keyboard'
 import type { Game } from '../types/game'
@@ -236,11 +237,26 @@ export function LookupPage({ kind, title }: LookupPageProps) {
   const prompt = pending && <DiscardPrompt onDiscard={discard} onKeep={() => setPending(null)} />
 
   // N opens the create form, unless a form is open already.
-  useShortcut('n', () => setEditing('new'), !offline && editing === null)
+  useCommand({
+    id: 'new-entry',
+    group: 'page',
+    label: `New ${KIND_NOUN[kind]}`,
+    icon: <PlusIcon className="size-4" />,
+    shortcut: 'n',
+    run: () => setEditing('new'),
+    enabled: !offline && editing === null,
+  })
   const shortcutsOn = useShortcutsOn()
   // / puts the cursor in the search box, as on the Games page.
   const searchRef = useRef<HTMLDivElement>(null)
-  useShortcut('/', () => focusAtEnd(searchRef.current?.querySelector('input')))
+  useCommand({
+    id: 'search-list',
+    group: 'page',
+    label: `Search the ${title.toLowerCase()}`,
+    icon: <SearchIcon className="size-4" />,
+    shortcut: '/',
+    run: () => focusAtEnd(searchRef.current?.querySelector('input')),
+  })
   // Kept in the URL, same as GamesPage's own sort: a link built or bookmarked
   // with one of these open reproduces the same order, and each of the four
   // routes this page serves (genres, developers, publishers, platforms) gets

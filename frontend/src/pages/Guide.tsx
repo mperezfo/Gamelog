@@ -211,6 +211,12 @@ export function Guide() {
               same, so they can be pressed without looking. Any other key puts them away.
             </li>
             <li>
+              <Key>Ctrl</Key> <Key>K</Key> or <Key>Ctrl</Key> <Key>P</Key> (<Key>⌘</Key> on a Mac) lists what is done
+              most often where one is, with each command's keys beside it: the open game's, the page's, the other
+              sections. Typing looks through every command, the theme and signing out included, and{' '}
+              <Key>Enter</Key> runs the one picked.
+            </li>
+            <li>
               <Key>/</Key> goes to the page's own search field, or to the sidebar's on the Dashboard.
             </li>
             <li>
@@ -228,7 +234,8 @@ export function Guide() {
           </List>
           <P>
             A button with a shortcut names it in its tooltip. The single keys (<Key>N</Key>, <Key>F</Key>,{' '}
-            <Key>/</Key>, <Key>G</Key>) can be turned off in <AppLink to="/account/preferences">Account → Preferences</AppLink>;{' '}
+            <Key>/</Key>, <Key>G</Key>) can be turned off in{' '}
+            <AppLink to="/account/preferences">Account → Preferences</AppLink>; <Key>Ctrl</Key> <Key>K</Key>,{' '}
             <Key>Esc</Key>, the arrow keys and <Key>Enter</Key> keep working.
           </P>
           <P>

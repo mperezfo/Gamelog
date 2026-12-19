@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactElement } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { matchPath, NavLink, useLocation, useNavigate } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
 import { useHealth } from '../hooks/useHealth'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../hooks/useOffline'
-import { SECTION_KEY_ATTRIBUTE, useSectionKeys } from '../hooks/useSectionKeys'
+import { useCommands } from '../hooks/useCommand'
+import { clickSection, SECTION_KEY_ATTRIBUTE, useSectionKeys } from '../hooks/useSectionKeys'
 import { useSectionLink } from '../hooks/useSectionLink'
 import { useLinkMenu } from '../hooks/useLinkMenu'
 import { useLogout } from '../hooks/useSession'
@@ -17,6 +18,7 @@ import { Avatar } from './Avatar'
 import { Button } from './Button'
 import { GlobalSearch } from './GlobalSearch'
 import { HomeLink } from './HomeLink'
+import { KeyHint } from './KeyHint'
 import { Logo } from './Logo'
 import {
   BriefcaseIcon,
@@ -24,6 +26,7 @@ import {
   ChartIcon,
   DeviceIcon,
   HomeIcon,
+  InfoIcon,
   SearchIcon,
   SidebarIcon,
   SignOutIcon,
@@ -60,17 +63,9 @@ const LIBRARY_ITEMS: NavItem[] = [
 /** The account link's key after `G`. */
 const ACCOUNT_SHORTCUT = 'a'
 
-/** A link's key while `G` shows them: drawn like the `F` in the search box
- * (see GlobalSearch), at the end of the row. */
+/** A link's key while `G` shows them, at the end of the row. */
 function SectionKey({ children }: { children: string }) {
-  return (
-    <kbd
-      aria-hidden="true"
-      className="ml-auto flex h-[17px] min-w-[17px] shrink-0 animate-[gl-appear_100ms_ease-out] items-center justify-center rounded-control border border-line px-1 font-sans text-[10.5px] leading-none font-normal text-ink-faint uppercase shadow-[0_1px_0_var(--color-line)] motion-reduce:animate-none"
-    >
-      {children}
-    </kbd>
-  )
+  return <KeyHint className="ml-auto animate-[gl-appear_100ms_ease-out] motion-reduce:animate-none">{children}</KeyHint>
 }
 
 /** Every nav-style row (the main/library links, the account link) shares
@@ -229,6 +224,58 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
   const unsaved = useUnsavedChangesContext()
   const navigate = useNavigate()
   const { guardLeave, scrollIfCurrent } = useSectionLink()
+
+  // The palette's way to every other section, by the same click as `G`'s
+  // keys, which it shows beside each, as NavLink tells the one open now;
+  // and to the guide, which has no link here.
+  const { pathname } = useLocation()
+  const elsewhere = (to: string, end?: boolean) => !matchPath({ path: to, end: end ?? false }, pathname)
+  useCommands([
+    ...[...MAIN_ITEMS, ...LIBRARY_ITEMS]
+      .filter((item) => elsewhere(item.to, item.end))
+      .map((item) => ({
+        id: `goto-${item.to}`,
+        group: 'goto' as const,
+        label: item.label,
+        icon: <item.icon className="size-4" />,
+        keys: ['G', item.shortcut.toUpperCase()],
+        run: () => clickSection(item.shortcut),
+      })),
+    ...(elsewhere('/account')
+      ? [
+          {
+            id: 'goto-account',
+            group: 'goto' as const,
+            label: 'Account',
+            icon: <Avatar avatarUrl={user.avatar_url} className="size-4" />,
+            keys: ['G', ACCOUNT_SHORTCUT.toUpperCase()],
+            run: () => clickSection(ACCOUNT_SHORTCUT),
+          },
+        ]
+      : []),
+    ...(elsewhere('/guide')
+      ? [
+          {
+            id: 'guide',
+            group: 'app' as const,
+            label: 'User guide',
+            icon: <InfoIcon className="size-4" />,
+            run: () => unsaved.requestLeave(() => navigate('/guide')),
+          },
+        ]
+      : []),
+    ...(isDesktop
+      ? [
+          {
+            id: 'sidebar',
+            group: 'app' as const,
+            label: pinned ? 'Collapse the sidebar' : 'Expand the sidebar',
+            icon: <SidebarIcon className="size-4" />,
+            run: onTogglePinned,
+          },
+        ]
+      : []),
+  ])
 
   /** Collapsing has to clear the hover and focus the click itself just
    * created, or the rail stays open on its own account: the button keeps
@@ -567,6 +614,16 @@ function SidebarFooter({
   // Signing out needs the server to end the session, so it waits for it
   // like any other change.
   const offline = useOffline()
+  useCommands(offline ? [] : [
+          {
+            id: 'sign-out',
+            group: 'app',
+            label: 'Sign out',
+            icon: <SignOutIcon className="size-4" />,
+            run: () => signOut.mutate(),
+            last: true,
+          },
+        ])
 
   return (
     <div className="flex shrink-0 flex-col gap-1 border-t border-line px-3 py-3">
