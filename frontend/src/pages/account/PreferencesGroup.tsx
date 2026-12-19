@@ -167,7 +167,7 @@ export function PreferencesGroup() {
       </Section>
 
       <Section
-        title="Keyboard"
+        title="Keyboard shortcuts"
         description="Single keys pressed outside a text field, such as N to add a game or F to search. Esc, the arrow keys and Enter work either way."
       >
         <Switch
