@@ -31,7 +31,7 @@ import { Welcome } from '../components/Welcome'
 import { useEdgeFade } from '../hooks/useEdgeFade'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameModal } from '../hooks/useGameModal'
-import { useShortcut } from '../hooks/useShortcut'
+import { useShortcut, useShortcutsOn } from '../hooks/useShortcut'
 import { useGames, useUpdateGame } from '../hooks/useGames'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../hooks/useOffline'
@@ -58,6 +58,7 @@ export function Dashboard() {
   const empty = games.data?.length === 0
   // N opens the "New game" panel, unless one is open already.
   useShortcut('n', modal.openNew, !offline && !modal.game && !modal.creating)
+  const shortcutsOn = useShortcutsOn()
   const [activeGame, setActiveGame] = useState<Game | undefined>(undefined)
   // Which column to highlight as the drop target. Tracked separately from
   // dnd-kit's own per-column isOver (which only lights up when the pointer
@@ -398,7 +399,7 @@ export function Dashboard() {
             disabled={offline}
             data-tooltip="Create a game"
             data-tooltip-kbd="N"
-            aria-keyshortcuts="n"
+            aria-keyshortcuts={shortcutsOn ? 'n' : undefined}
           >
             <PlusIcon className="size-4" />
             New game

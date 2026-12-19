@@ -31,6 +31,9 @@ type Preferences struct {
 	// later is searched for everyone. Never all of them, so that the search
 	// box always searches something.
 	SearchHidden []string `gorm:"column:search_hidden;serializer:json" json:"search_hidden" doc:"Which kinds of record the global search leaves out. At least one kind stays in."`
+	// KeyboardShortcuts is whether the single-key shortcuts work: N, F, /
+	// and the rest, pressed outside a text field.
+	KeyboardShortcuts string `gorm:"column:keyboard_shortcuts" json:"keyboard_shortcuts" doc:"Whether the single-key keyboard shortcuts work: on or off."`
 }
 
 // Preference describes one field of Preferences: one that holds a single
@@ -100,6 +103,12 @@ var preferences = []Preference{
 		// One kind stays searched.
 		MaxItems: 4,
 		list:     func(p *Preferences) *[]string { return &p.SearchHidden },
+	},
+	{
+		Key:     "keyboard_shortcuts",
+		Values:  []string{"on", "off"},
+		Default: "on",
+		field:   func(p *Preferences) *string { return &p.KeyboardShortcuts },
 	},
 }
 

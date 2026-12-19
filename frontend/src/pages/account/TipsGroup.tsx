@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Key } from '../../components/Key'
 import { Section } from '../../components/Section'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { useShortcutsOn } from '../../hooks/useShortcut'
 import type { GuideSectionId } from '../Guide'
 
 interface Tip {
@@ -13,6 +14,8 @@ interface Tip {
   text: ReactNode
   /** The guide's section that says more, when one line is not enough. */
   more?: GuideSectionId
+  /** About a single-key shortcut: left out while they are turned off. */
+  shortcut?: boolean
 }
 
 /**
@@ -32,6 +35,7 @@ const TIPS: Tip[] = [
         <Key>N</Key> adds a game, or a new entry on the pages of genres, developers, publishers and platforms.
       </>
     ),
+    shortcut: true,
   },
   {
     on: 'pointer',
@@ -40,6 +44,7 @@ const TIPS: Tip[] = [
         <Key>F</Key> goes to the global search box from anywhere, <Key>/</Key> to the page's own search.
       </>
     ),
+    shortcut: true,
   },
   {
     on: 'pointer',
@@ -79,10 +84,13 @@ const TIPS: Tip[] = [
 ]
 
 /** The tips for this device and those for every device, then the way to
- * the whole guide. */
+ * the whole guide. Those about single-key shortcuts only while they are on. */
 export function TipsGroup() {
   const touch = useMediaQuery('(pointer: coarse)')
-  const shown = TIPS.filter((tip) => tip.on === 'both' || tip.on === (touch ? 'touch' : 'pointer'))
+  const shortcutsOn = useShortcutsOn()
+  const shown = TIPS.filter(
+    (tip) => (tip.on === 'both' || tip.on === (touch ? 'touch' : 'pointer')) && (shortcutsOn || !tip.shortcut),
+  )
 
   return (
     <Section title="Tips">

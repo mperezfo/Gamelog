@@ -25,7 +25,7 @@ import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameModal } from '../hooks/useGameModal'
-import { useShortcut } from '../hooks/useShortcut'
+import { useShortcut, useShortcutsOn } from '../hooks/useShortcut'
 import { usePreference } from '../hooks/useSession'
 import { useGames } from '../hooks/useGames'
 import { COVER_MIN_WIDTH, useGridCoverSize } from '../hooks/useGridCoverSize'
@@ -228,6 +228,7 @@ export function GamesPage() {
   const offline = useOffline()
   // N opens the "New game" panel, unless one is open already.
   useShortcut('n', modal.openNew, !offline && !modal.game && !modal.creating)
+  const shortcutsOn = useShortcutsOn()
   // / puts the cursor in the search box, after what is written in it.
   const searchRef = useRef<HTMLDivElement>(null)
   useShortcut('/', () => focusAtEnd(searchRef.current?.querySelector('input')), !modal.game && !modal.creating)
@@ -532,7 +533,7 @@ export function GamesPage() {
           <Field
             label=""
             aria-label="Search games"
-            aria-keyshortcuts="/"
+            aria-keyshortcuts={shortcutsOn ? '/' : undefined}
             autoComplete="off"
             spellCheck={false}
             placeholder="Search games…"
@@ -626,7 +627,7 @@ export function GamesPage() {
           disabled={offline}
           data-tooltip="Create a game"
           data-tooltip-kbd="N"
-          aria-keyshortcuts="n"
+          aria-keyshortcuts={shortcutsOn ? 'n' : undefined}
         >
           <PlusIcon className="size-4" />
           New game

@@ -5,7 +5,7 @@ import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useGames } from '../hooks/useGames'
 import { useLookups } from '../hooks/useLookups'
 import { usePreference } from '../hooks/useSession'
-import { useShortcut } from '../hooks/useShortcut'
+import { useShortcut, useShortcutsOn } from '../hooks/useShortcut'
 import { coverFocalStyle, preloadImage } from '../lib/cover'
 import { isGameMenuOpen } from '../lib/gameMenu'
 import { fuzzySearch, type FuzzyMatch } from '../lib/fuzzy'
@@ -112,6 +112,7 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
   // "/" on the Dashboard, which has no search of its own for it (see
   // GamesPage).
   useShortcut('f', () => inputRef.current?.focus())
+  const shortcutsOn = useShortcutsOn()
   useShortcut('/', () => inputRef.current?.focus(), useLocation().pathname === '/')
 
   useEffect(() => {
@@ -199,7 +200,7 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
         value={query}
         placeholder="Search…"
         aria-label="Search the library"
-        aria-keyshortcuts="f"
+        aria-keyshortcuts={shortcutsOn ? 'f' : undefined}
         onChange={(event) => {
           setQuery(event.target.value)
           setActiveIndex(0)
@@ -216,7 +217,7 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
         onKeyDown={handleKeyDown}
         className={[
           'peer h-8 w-full rounded-control bg-field shadow-field pl-7 text-sm text-ink',
-          query ? 'pr-7' : 'pr-2.5 sm:pr-8',
+          query ? 'pr-7' : shortcutsOn ? 'pr-2.5 sm:pr-8' : 'pr-2.5',
           'placeholder:text-ink-faint outline-none transition-colors duration-75',
           'focus-visible:ring-2 focus-visible:ring-accent/40',
         ].join(' ')}
@@ -226,7 +227,7 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
           to press it with, and steps aside once the box has focus or the
           clear button needs the spot. It sits 7px from the top so that,
           counting its 1px bottom edge, it is centred on whole pixels. */}
-      {!query && (
+      {!query && shortcutsOn && (
         <kbd
           aria-hidden="true"
           className="pointer-events-none absolute top-[7px] right-2 hidden h-[17px] min-w-[17px] items-center justify-center rounded-control border border-line px-1 font-sans text-[10.5px] leading-none font-normal text-ink-faint shadow-[0_1px_0_var(--color-line)] transition-opacity duration-100 peer-focus:opacity-0 sm:flex"

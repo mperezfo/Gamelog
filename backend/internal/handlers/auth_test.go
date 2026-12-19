@@ -483,13 +483,14 @@ func TestPreferencesUpdateOnlyWhatIsSent(t *testing.T) {
 	handler := signedIn(t, bare, db, "player", false)
 
 	expectStatus(t, request(t, handler, http.MethodPut, "/api/auth/preferences", map[string]any{
-		"theme":          "dark",
-		"date_format":    "ymd",
-		"games_view":     "grid",
-		"games_sort":     "score",
-		"games_sort_dir": "desc",
-		"calendar_view":  "logged",
-		"search_hidden":  []string{"genres", "platforms"},
+		"theme":              "dark",
+		"date_format":        "ymd",
+		"games_view":         "grid",
+		"games_sort":         "score",
+		"games_sort_dir":     "desc",
+		"calendar_view":      "logged",
+		"search_hidden":      []string{"genres", "platforms"},
+		"keyboard_shortcuts": "off",
 	}), http.StatusOK, "setting every preference")
 
 	updated := request(t, handler, http.MethodPut, "/api/auth/preferences", map[string]any{"games_view": "table"})
@@ -498,7 +499,7 @@ func TestPreferencesUpdateOnlyWhatIsSent(t *testing.T) {
 	decode(t, updated, &after)
 	want := models.Preferences{
 		Theme: "dark", DateFormat: "ymd", GamesView: "table", GamesSort: "score", GamesSortDir: "desc",
-		CalendarView: "logged", SearchHidden: []string{"genres", "platforms"},
+		CalendarView: "logged", SearchHidden: []string{"genres", "platforms"}, KeyboardShortcuts: "off",
 	}
 	if !reflect.DeepEqual(after.Preferences, want) {
 		t.Errorf("preferences = %+v, want %+v", after.Preferences, want)
@@ -510,6 +511,7 @@ func TestPreferencesUpdateOnlyWhatIsSent(t *testing.T) {
 		{"games_sort": "playtime"},
 		{"games_sort_dir": "up"},
 		{"search_hidden": []string{"series"}},
+		{"keyboard_shortcuts": "sometimes"},
 		{"search_hidden": []string{"games", "games"}},
 		// The search box always searches something.
 		{"search_hidden": []string{"games", "developers", "publishers", "platforms", "genres"}},
@@ -561,6 +563,9 @@ func TestPreferencesDefaultAndCanBeChanged(t *testing.T) {
 	}
 	if before.SearchHidden == nil || len(before.SearchHidden) != 0 {
 		t.Errorf("search_hidden = %v, want it to default to an empty list", before.SearchHidden)
+	}
+	if before.KeyboardShortcuts != "on" {
+		t.Errorf("keyboard_shortcuts = %q, want it to default to %q", before.KeyboardShortcuts, "on")
 	}
 
 	updated := request(t, handler, http.MethodPut, "/api/auth/preferences", map[string]any{

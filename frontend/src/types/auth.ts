@@ -78,6 +78,8 @@ export interface Preferences {
   /** The kinds the global search leaves out: never all of them. Stored as
    * those left out, so that a kind it learns later is searched for all. */
   search_hidden: SearchKind[]
+  /** Whether the single-key shortcuts (N, F, /...) work, and are shown. */
+  keyboard_shortcuts: 'on' | 'off'
 }
 
 /** What an account starts with, and what is shown while it loads, the same
@@ -90,6 +92,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   games_sort_dir: 'asc',
   calendar_view: 'release',
   search_hidden: [],
+  keyboard_shortcuts: 'on',
 }
 
 /** An account, as every endpoint that returns one describes it. */
