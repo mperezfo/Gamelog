@@ -181,11 +181,13 @@ export function PreferencesGroup() {
           </>
         }
       >
+        {/* Its state beside it, the section's title above naming it. */}
         <Switch
           checked={keyboardShortcuts === 'on'}
           onChange={(on) => updatePreferences.mutate({ keyboard_shortcuts: on ? 'on' : 'off' })}
+          aria-label="Keyboard shortcuts"
         >
-          Keyboard shortcuts
+          {keyboardShortcuts === 'on' ? 'Enabled' : 'Disabled'}
         </Switch>
       </Section>
     </>
