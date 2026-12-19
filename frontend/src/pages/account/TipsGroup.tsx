@@ -50,6 +50,16 @@ const TIPS: Tip[] = [
     on: 'pointer',
     text: (
       <>
+        <Key>G</Key> marks each section of the sidebar with a key that goes to it.
+      </>
+    ),
+    more: 'shortcuts',
+    shortcut: true,
+  },
+  {
+    on: 'pointer',
+    text: (
+      <>
         <Key>Esc</Key> closes the game panel, a menu or a popover.
       </>
     ),

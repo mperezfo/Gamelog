@@ -153,6 +153,7 @@ function LibraryShell({ user, children }: AppShellProps) {
       <Sidebar
         user={user}
         open={sidebarOpen}
+        onOpen={() => setSidebarOpen(true)}
         onClose={() => setSidebarOpen(false)}
         onSelectGame={modal.openGame}
         pinned={sidebarPinned}

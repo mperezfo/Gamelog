@@ -206,6 +206,11 @@ export function Guide() {
               <Key>F</Key> goes to the search box in the sidebar, from anywhere.
             </li>
             <li>
+              <Key>G</Key> shows a key beside each section of the sidebar, opening it if it is closed, and that key
+              goes there: <Key>G</Key> <Key>G</Key> to Games, <Key>G</Key> <Key>S</Key> to Stats. The keys stay the
+              same, so they can be pressed without looking. Any other key puts them away.
+            </li>
+            <li>
               <Key>/</Key> goes to the page's own search field, or to the sidebar's on the Dashboard.
             </li>
             <li>
@@ -223,7 +228,7 @@ export function Guide() {
           </List>
           <P>
             A button with a shortcut names it in its tooltip. The single keys (<Key>N</Key>, <Key>F</Key>,{' '}
-            <Key>/</Key>) can be turned off in <AppLink to="/account/preferences">Account → Preferences</AppLink>;{' '}
+            <Key>/</Key>, <Key>G</Key>) can be turned off in <AppLink to="/account/preferences">Account → Preferences</AppLink>;{' '}
             <Key>Esc</Key>, the arrow keys and <Key>Enter</Key> keep working.
           </P>
           <P>

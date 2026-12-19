@@ -6,6 +6,7 @@ import { useHealth } from '../hooks/useHealth'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../hooks/useOffline'
+import { SECTION_KEY_ATTRIBUTE, useSectionKeys } from '../hooks/useSectionKeys'
 import { useSectionLink } from '../hooks/useSectionLink'
 import { useLinkMenu } from '../hooks/useLinkMenu'
 import { useLogout } from '../hooks/useSession'
@@ -36,20 +37,41 @@ interface NavItem {
   label: string
   icon: (props: { className?: string }) => ReactElement
   end?: boolean
+  /** The key that goes there after `G` (see useSectionKeys): fixed, so that
+   * it can be pressed without looking once learnt. */
+  shortcut: string
 }
 
 const MAIN_ITEMS: NavItem[] = [
-  { to: '/', label: 'Dashboard', icon: HomeIcon, end: true },
-  { to: '/stats', label: 'Stats', icon: ChartIcon },
+  // H for home, its icon: D is Developers'.
+  { to: '/', label: 'Dashboard', icon: HomeIcon, end: true, shortcut: 'h' },
+  { to: '/stats', label: 'Stats', icon: ChartIcon, shortcut: 's' },
 ]
 
+// Where two start alike, the one more often reached keeps the first letter.
 const LIBRARY_ITEMS: NavItem[] = [
-  { to: '/games', label: 'Games', icon: TableIcon },
-  { to: '/genres', label: 'Genres', icon: TagIcon },
-  { to: '/developers', label: 'Developers', icon: BuildingIcon },
-  { to: '/publishers', label: 'Publishers', icon: BriefcaseIcon },
-  { to: '/platforms', label: 'Platforms', icon: DeviceIcon },
+  { to: '/games', label: 'Games', icon: TableIcon, shortcut: 'g' },
+  { to: '/genres', label: 'Genres', icon: TagIcon, shortcut: 'e' },
+  { to: '/developers', label: 'Developers', icon: BuildingIcon, shortcut: 'd' },
+  { to: '/publishers', label: 'Publishers', icon: BriefcaseIcon, shortcut: 'u' },
+  { to: '/platforms', label: 'Platforms', icon: DeviceIcon, shortcut: 'p' },
 ]
+
+/** The account link's key after `G`. */
+const ACCOUNT_SHORTCUT = 'a'
+
+/** A link's key while `G` shows them: drawn like the `F` in the search box
+ * (see GlobalSearch), at the end of the row. */
+function SectionKey({ children }: { children: string }) {
+  return (
+    <kbd
+      aria-hidden="true"
+      className="ml-auto flex h-[17px] min-w-[17px] shrink-0 animate-[gl-appear_100ms_ease-out] items-center justify-center rounded-control border border-line px-1 font-sans text-[10.5px] leading-none font-normal text-ink-faint uppercase shadow-[0_1px_0_var(--color-line)] motion-reduce:animate-none"
+    >
+      {children}
+    </kbd>
+  )
+}
 
 /** Every nav-style row (the main/library links, the account link) shares
  * this exact, unconditional padding: see the component doc comment for
@@ -65,6 +87,8 @@ const NAV_ROW_CLASS = 'h-8 w-full items-center gap-2 rounded-control px-2'
 interface SidebarProps {
   user: User
   open: boolean
+  /** Opens the drawer below `sm`, for the keys `G` shows. */
+  onOpen: () => void
   onClose: () => void
   onSelectGame: (game: Game) => void
   /** Whether the sidebar stays fully open (today's behaviour) or collapses
@@ -105,8 +129,25 @@ interface SidebarProps {
  * is a discrete, unanimatable change, exactly what produced the flicker
  * this was rewritten to avoid.
  */
-export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePinned, searchFocusRequest }: SidebarProps) {
+export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onTogglePinned, searchFocusRequest }: SidebarProps) {
   const isDesktop = useMediaQuery('(min-width: 640px)')
+  // `G`'s keys beside the links, in a sidebar that opens for them: the
+  // rail widens as on hover, and a closed drawer comes out, to go back in
+  // if nothing is picked (picking a link closes it anyway).
+  const showingKeys = useSectionKeys()
+  const drawerForKeys = useRef(false)
+  useEffect(() => {
+    if (showingKeys) {
+      if (isDesktop || open) return
+      drawerForKeys.current = true
+      onOpen()
+    } else if (drawerForKeys.current) {
+      drawerForKeys.current = false
+      onClose()
+    }
+    // Not on `onOpen` and `onClose`, new on every render of the shell.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showingKeys, isDesktop, open])
   // Hover and keyboard focus are tracked separately, not folded into one
   // "interacting" flag: typing in the search box can easily outlast the
   // pointer staying over the sidebar (reading results while the mouse
@@ -153,7 +194,7 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
     if (focused instanceof HTMLElement && asideRef.current?.contains(focused)) focused.blur()
   }, [])
 
-  const expanded = pinned || hovering || focusWithin || menuOpen
+  const expanded = pinned || hovering || focusWithin || menuOpen || showingKeys
   // Mobile's drawer has nothing beside it to save room from, so it always
   // shows full content regardless of the desktop pin/collapse preference.
   const showFull = !isDesktop || expanded
@@ -329,6 +370,7 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
             items={MAIN_ITEMS}
             onNavigate={onClose}
             showFull={showFull}
+            showKeys={showingKeys}
             onNavClick={blurAfterClick}
             onLeave={guardLeave}
             onReselect={scrollIfCurrent}
@@ -339,6 +381,7 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
             items={LIBRARY_ITEMS}
             onNavigate={onClose}
             showFull={showFull}
+            showKeys={showingKeys}
             onNavClick={blurAfterClick}
             onLeave={guardLeave}
             onReselect={scrollIfCurrent}
@@ -349,6 +392,7 @@ export function Sidebar({ user, open, onClose, onSelectGame, pinned, onTogglePin
         <SidebarFooter
           user={user}
           showFull={showFull}
+          showKey={showingKeys}
           showToggle={isDesktop}
           pinned={pinned}
           onTogglePinned={handleTogglePinned}
@@ -396,6 +440,7 @@ function NavGroup({
   items,
   onNavigate,
   showFull,
+  showKeys,
   onNavClick,
   onLeave,
   onReselect,
@@ -405,6 +450,7 @@ function NavGroup({
   items: NavItem[]
   onNavigate: () => void
   showFull: boolean
+  showKeys: boolean
   onNavClick: (event: MouseEvent<HTMLElement>) => void
   onLeave: (event: MouseEvent<HTMLAnchorElement>, to: string) => void
   onReselect: (to: string) => void
@@ -432,6 +478,7 @@ function NavGroup({
           key={item.to}
           item={item}
           showFull={showFull}
+          showKey={showKeys}
           onClick={(event) => {
             onLeave(event, item.to)
             onReselect(item.to)
@@ -451,12 +498,14 @@ function NavGroup({
 function NavRow({
   item,
   showFull,
+  showKey,
   onClick,
   onAuxClick,
   onMenuOpenChange,
 }: {
   item: NavItem
   showFull: boolean
+  showKey: boolean
   onClick: (event: MouseEvent<HTMLAnchorElement>) => void
   onAuxClick: (event: MouseEvent<HTMLElement>) => void
   onMenuOpenChange: (open: boolean) => void
@@ -468,6 +517,7 @@ function NavRow({
         {...linkMenu.triggerProps}
         to={item.to}
         end={item.end}
+        {...{ [SECTION_KEY_ATTRIBUTE]: item.shortcut }}
         onClick={onClick}
         onAuxClick={onAuxClick}
         data-tooltip={showFull ? undefined : item.label}
@@ -482,6 +532,7 @@ function NavRow({
       >
         <item.icon className="size-4 shrink-0" />
         {showFull && <span className="truncate">{item.label}</span>}
+        {showKey && <SectionKey>{item.shortcut}</SectionKey>}
       </NavLink>
       {linkMenu.menu}
     </>
@@ -491,6 +542,7 @@ function NavRow({
 function SidebarFooter({
   user,
   showFull,
+  showKey,
   showToggle,
   pinned,
   onTogglePinned,
@@ -501,6 +553,7 @@ function SidebarFooter({
 }: {
   user: User
   showFull: boolean
+  showKey: boolean
   showToggle: boolean
   pinned: boolean
   onTogglePinned: (event: MouseEvent<HTMLElement>) => void
@@ -521,6 +574,7 @@ function SidebarFooter({
         <NavLink
           {...linkMenu.triggerProps}
           to="/account"
+          {...{ [SECTION_KEY_ATTRIBUTE]: ACCOUNT_SHORTCUT }}
           onClick={(event) => {
             onLeave(event, '/account')
             onReselect('/account')
@@ -543,6 +597,7 @@ function SidebarFooter({
               {showFull && (
                 <span className={`min-w-0 flex-1 truncate ${isActive ? 'font-medium text-ink' : ''}`}>{user.name}</span>
               )}
+              {showKey && <SectionKey>{ACCOUNT_SHORTCUT}</SectionKey>}
             </>
           )}
         </NavLink>
