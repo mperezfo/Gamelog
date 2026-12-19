@@ -25,7 +25,8 @@ import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameModal } from '../hooks/useGameModal'
-import { useShortcut, useShortcutsOn } from '../hooks/useShortcut'
+import { useCommand, useCommands } from '../hooks/useCommand'
+import { useShortcutsOn } from '../hooks/useShortcut'
 import { usePreference } from '../hooks/useSession'
 import { useGames } from '../hooks/useGames'
 import { COVER_MIN_WIDTH, useGridCoverSize } from '../hooks/useGridCoverSize'
@@ -227,11 +228,41 @@ export function GamesPage() {
   const modal = useGameModal()
   const offline = useOffline()
   // N opens the "New game" panel, unless one is open already.
-  useShortcut('n', modal.openNew, !offline && !modal.game && !modal.creating)
+  useCommand({
+    id: 'new-game',
+    group: 'page',
+    label: 'New game',
+    icon: <PlusIcon className="size-4" />,
+    shortcut: 'n',
+    run: modal.openNew,
+    enabled: !offline && !modal.game && !modal.creating,
+  })
   const shortcutsOn = useShortcutsOn()
   // / puts the cursor in the search box, after what is written in it.
   const searchRef = useRef<HTMLDivElement>(null)
-  useShortcut('/', () => focusAtEnd(searchRef.current?.querySelector('input')), !modal.game && !modal.creating)
+  useCommand({
+    id: 'search-list',
+    group: 'page',
+    label: 'Search the games',
+    icon: <SearchIcon className="size-4" />,
+    shortcut: '/',
+    run: () => focusAtEnd(searchRef.current?.querySelector('input')),
+    enabled: !modal.game && !modal.creating,
+  })
+  // The other layout, as the switch beside the New game button offers it.
+  useCommands(
+    modal.game || modal.creating
+      ? []
+      : [
+          {
+            id: 'view',
+            group: 'page',
+            label: view === 'table' ? 'Show as grid' : 'Show as table',
+            icon: view === 'table' ? <GridIcon className="size-4" /> : <TableIcon className="size-4" />,
+            run: () => setFilter('view', view === 'table' ? 'grid' : 'table'),
+          },
+        ],
+  )
 
   // The search box is local state, not `filters.q` directly: a value bound
   // straight to the URL snaps back to it on every re-render, and a fast

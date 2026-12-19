@@ -172,8 +172,8 @@ export function PreferencesGroup() {
         title="Keyboard shortcuts"
         description={
           <>
-            Single keys pressed outside a text field, such as N to add a game or F to search. Esc, the arrow keys and
-            Enter work either way.{' '}
+            Single keys pressed outside a text field, such as N to add a game or F to search. Ctrl+K, Esc, the arrow
+            keys and Enter work either way.{' '}
             {/* Every shortcut, in the guide: the list is kept there only. */}
             <Link to="/guide#shortcuts" className="whitespace-nowrap text-accent hover:underline">
               More

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+import { useCommands } from '../hooks/useCommand'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useGameActions } from '../hooks/useGameActions'
 import { useOffline } from '../hooks/useOffline'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
 import type { Game } from '../types/game'
@@ -161,9 +163,21 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
       />
 
       {/* A dialog, so that the page's own shortcuts (F, N) leave it alone
-          while it covers the page (see useShortcut). */}
+          while it covers the page (see useShortcut); one the palette still
+          opens over, for the game's own commands (see CommandPalette). */}
+      {game && !closing && (
+        <GameCommands
+          game={game}
+          openFullPage={() => {
+            if (needsConfirm) setPendingDiscard('fullPage')
+            else navigate(`/games/${game.slug}`)
+          }}
+          onDeleted={closeNow}
+        />
+      )}
       <div
         role="dialog"
+        data-game-panel=""
         aria-modal="true"
         aria-label={game ? game.title : 'New game'}
         className={[
@@ -238,4 +252,24 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
       </div>
     </div>
   )
+}
+
+/** The game's menu, as commands for the palette while the panel shows it,
+ * going to its full page the panel's way, asking first when changes would
+ * be lost. */
+function GameCommands({ game, openFullPage, onDeleted }: { game: Game; openFullPage: () => void; onDeleted: () => void }) {
+  const actions = useGameActions(game, { openFullPage, onDeleted })
+  useCommands(
+    actions
+      .filter((action) => !action.disabled)
+      .map((action) => ({
+        id: `game-${action.id}`,
+        group: 'game',
+        label: action.label,
+        icon: action.icon,
+        run: action.run,
+        danger: action.danger,
+      })),
+  )
+  return null
 }

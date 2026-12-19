@@ -60,6 +60,16 @@ const TIPS: Tip[] = [
     on: 'pointer',
     text: (
       <>
+        <Key>Ctrl</Key> <Key>K</Key> or <Key>Ctrl</Key> <Key>P</Key> lists what can be done on the page, with the
+        keys for each.
+      </>
+    ),
+    more: 'shortcuts',
+  },
+  {
+    on: 'pointer',
+    text: (
+      <>
         <Key>Esc</Key> closes the game panel, a menu or a popover.
       </>
     ),

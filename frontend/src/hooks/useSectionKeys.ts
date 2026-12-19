@@ -6,6 +6,11 @@ import { useShortcut } from './useShortcut'
 /** The attribute a sidebar link names its key with, for the key to find it. */
 export const SECTION_KEY_ATTRIBUTE = 'data-section-key'
 
+/** Clicks the sidebar's link with that key, as its key after `G` does. */
+export function clickSection(key: string) {
+  document.querySelector<HTMLElement>(`[${SECTION_KEY_ATTRIBUTE}="${CSS.escape(key)}"]`)?.click()
+}
+
 /** Keys that only modify another, and so neither pick nor put away. */
 const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'OS'])
 
@@ -48,8 +53,7 @@ export function useSectionKeys() {
       event.stopPropagation()
       hide()
       if (event.repeat) return
-      const link = document.querySelector<HTMLElement>(`[${SECTION_KEY_ATTRIBUTE}="${CSS.escape(event.key.toLowerCase())}"]`)
-      link?.click()
+      clickSection(event.key.toLowerCase())
     }
     // Capturing on the window, ahead of every other key listener.
     window.addEventListener('keydown', handleKeyDown, true)

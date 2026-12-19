@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 
+import { CommandsContext, type Command } from '../hooks/useCommand'
 import { useGameModal } from '../hooks/useGameModal'
 import { useScrollToTop } from '../hooks/useScrollToTop'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
@@ -12,6 +13,7 @@ import { useThemeChoice } from '../theme/themeContext'
 import type { User } from '../types/auth'
 import type { Game } from '../types/game'
 import { Button } from './Button'
+import { CommandPalette } from './CommandPalette'
 import { DiscardPrompt } from './DiscardPrompt'
 import { GameMenuHost } from './GameContextMenu'
 import { NoticeBar } from './NoticeBar'
@@ -43,7 +45,9 @@ export function AppShell({ user, children }: AppShellProps) {
 
   return (
     <UnsavedChangesProvider>
-      <LibraryShell user={user}>{children}</LibraryShell>
+      <CommandsProvider>
+        <LibraryShell user={user}>{children}</LibraryShell>
+      </CommandsProvider>
     </UnsavedChangesProvider>
   )
 }
@@ -56,6 +60,12 @@ export function AppShell({ user, children }: AppShellProps) {
 /** The query parameter an address can carry to start somewhere: see
  * LibraryShell's `?focus=search`. */
 const FOCUS_PARAM = 'focus'
+
+/** Where the commands on screen are kept for the palette (see useCommand). */
+function CommandsProvider({ children }: { children: ReactNode }) {
+  const [registry] = useState(() => new Map<symbol, Command[]>())
+  return <CommandsContext value={registry}>{children}</CommandsContext>
+}
 
 function LibraryShell({ user, children }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -211,6 +221,7 @@ function LibraryShell({ user, children }: AppShellProps) {
       )}
       {/* Every game's menu, from wherever it was asked for (see useGameMenu). */}
       <GameMenuHost />
+      <CommandPalette />
       <NoticeBar />
       {import.meta.env.DEV && <CrashProbe />}
     </div>

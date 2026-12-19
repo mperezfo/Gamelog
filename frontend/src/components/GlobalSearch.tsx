@@ -5,6 +5,7 @@ import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useGames } from '../hooks/useGames'
 import { useLookups } from '../hooks/useLookups'
 import { usePreference } from '../hooks/useSession'
+import { useCommand } from '../hooks/useCommand'
 import { useShortcut, useShortcutsOn } from '../hooks/useShortcut'
 import { coverFocalStyle, preloadImage } from '../lib/cover'
 import { isGameMenuOpen } from '../lib/gameMenu'
@@ -111,7 +112,14 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
   // Pressing "f" anywhere on the page focuses the search box, and so does
   // "/" on the Dashboard, which has no search of its own for it (see
   // GamesPage).
-  useShortcut('f', () => inputRef.current?.focus())
+  useCommand({
+    id: 'search',
+    group: 'app',
+    label: 'Search the library',
+    icon: <SearchIcon className="size-4" />,
+    shortcut: 'f',
+    run: () => inputRef.current?.focus(),
+  })
   const shortcutsOn = useShortcutsOn()
   useShortcut('/', () => inputRef.current?.focus(), useLocation().pathname === '/')
 

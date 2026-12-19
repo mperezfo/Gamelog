@@ -1,22 +1,16 @@
-import { useMemo, type HTMLAttributes, type ReactElement } from 'react'
+import { Fragment, useMemo, type HTMLAttributes, type ReactElement } from 'react'
 
-import { errorMessage } from '../api/client'
 import type { ContextMenuState, ContextMenuTriggerProps } from '../hooks/useContextMenu'
+import { useGameActions } from '../hooks/useGameActions'
 import { useGameMenu } from '../hooks/useGameMenu'
-import { useDeleteGame, useGames } from '../hooks/useGames'
-import { useOffline } from '../hooks/useOffline'
-import { showNotice } from '../lib/notice'
+import { useGames } from '../hooks/useGames'
 import { NestedPanels } from '../hooks/useNestedPanel'
-import { copyText } from '../lib/clipboard'
 import { coverFocalStyle } from '../lib/cover'
-import { isInstalled } from '../lib/display'
-import { downloadFile } from '../lib/download'
-import { closeGameMenu, gamePath, useGameMenuStore } from '../lib/gameMenu'
+import { closeGameMenu, useGameMenuStore } from '../lib/gameMenu'
 import type { Game } from '../types/game'
 import { ContextMenu, MenuAction, MenuItem, MenuSeparator } from './ContextMenu'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
-import { CopyIcon, DownloadIcon, ExpandIcon, ExternalLinkIcon, LinkIcon, TrashIcon } from './icons'
 import { PlatformBadge } from './PlatformBadge'
 
 /** A box standing for a game, with its menu: for a card whose button
@@ -89,15 +83,7 @@ function GameContextMenu({
   keepFocus?: boolean
   onLeave?: () => void
 }) {
-  const path = gamePath(game)
-  const offline = useOffline()
-  const remove = useDeleteGame()
-
-  // At once, with no confirmation: the notice it leaves undoes it (see
-  // useDeleteGame). A failure says so the same way, the menu being gone.
-  function deleteGame() {
-    remove.mutateAsync(game).catch((error: unknown) => showNotice(errorMessage(error)))
-  }
+  const actions = useGameActions(game, { onLeave })
 
   return (
     <ContextMenu
@@ -132,40 +118,23 @@ function GameContextMenu({
         </div>
       }
     >
-      <MenuItem icon={<ExpandIcon />} onSelect={onLeave} to={path}>
-        Open full page
-      </MenuItem>
-      {/* The installed app has no tabs. */}
-      {!isInstalled() && (
-        <MenuItem
-          icon={<ExternalLinkIcon />}
-          onSelect={() => {
-            onLeave?.()
-            window.open(path, '_blank', 'noopener')
-          }}
-        >
-          Open in new tab
-        </MenuItem>
-      )}
-      <MenuSeparator />
-      <MenuItem icon={<CopyIcon />} onSelect={() => void copyText(game.title)}>
-        Copy title
-      </MenuItem>
-      {!isInstalled() && (
-        <MenuItem icon={<LinkIcon />} onSelect={() => void copyText(new URL(path, window.location.origin).href)}>
-          Copy link
-        </MenuItem>
-      )}
-      {game.cover_image_url && (
-        <MenuItem icon={<DownloadIcon />} onSelect={() => downloadFile(game.cover_image_url!, game.title)}>
-          Save cover
-        </MenuItem>
-      )}
-      {/* Last and apart, in the colour of the app's other delete buttons. */}
-      <MenuSeparator />
-      <MenuItem icon={<TrashIcon />} tone="danger" disabled={offline} onSelect={deleteGame}>
-        Delete
-      </MenuItem>
+      {actions.map((action, index) => (
+        <Fragment key={action.id}>
+          {/* The delete last and apart, in the colour of the app's other
+              delete buttons. */}
+          {index > 0 && actions[index - 1].section !== action.section && <MenuSeparator />}
+          <MenuItem
+            icon={action.icon}
+            tone={action.danger ? 'danger' : undefined}
+            disabled={action.disabled}
+            // A link, for the menu to open it as one (see MenuItem).
+            to={action.to}
+            onSelect={action.to ? onLeave : action.run}
+          >
+            {action.label}
+          </MenuItem>
+        </Fragment>
+      ))}
     </ContextMenu>
   )
 }
