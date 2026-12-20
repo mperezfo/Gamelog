@@ -16,22 +16,19 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 
-import { Button } from '../components/Button'
 import { Empty } from '../components/Empty'
 import { GameCard } from '../components/GameCard'
 import { GameCoverCard } from '../components/GameCoverCard'
 import { Gallery } from '../components/Gallery'
-import { PlusIcon } from '../components/icons'
 import { LibraryTabs } from '../components/LibraryTabs'
 import { ErrorNotice } from '../components/Notice'
 import { GameCalendar } from '../components/GameCalendar'
 import { UpcomingRelease } from '../components/UpcomingRelease'
 import { Welcome } from '../components/Welcome'
+import { NewGameButton } from '../components/NewGameButton'
 import { useEdgeFade } from '../hooks/useEdgeFade'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameModal } from '../hooks/useGameModal'
-import { COMMANDS } from '../commands/catalogue'
-import { useCommand, useKeyHint } from '../commands/registry'
 import { useGames, useUpdateGame } from '../hooks/useGames'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../hooks/useOffline'
@@ -56,9 +53,6 @@ export function Dashboard() {
   // A library with no games yet gets the Welcome in place of the whole
   // page, header included.
   const empty = games.data?.length === 0
-  // N opens the "New game" panel, unless one is open already.
-  useCommand(COMMANDS.newGame, { run: modal.openNew, enabled: !offline && !modal.game && !modal.creating })
-  const newGameKey = useKeyHint(COMMANDS.newGame)
   const [activeGame, setActiveGame] = useState<Game | undefined>(undefined)
   // Which column to highlight as the drop target. Tracked separately from
   // dnd-kit's own per-column isOver (which only lights up when the pointer
@@ -377,22 +371,13 @@ export function Dashboard() {
       {!empty && (
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-lg font-semibold tracking-tight text-ink">Dashboard</h1>
-          <Button
-            variant="primary"
-            onClick={modal.openNew}
-            disabled={offline}
-            data-tooltip="Create a game"
-            {...newGameKey}
-          >
-            <PlusIcon className="size-4" />
-            New game
-          </Button>
+          <NewGameButton />
         </div>
       )}
 
       {!offline && <ErrorNotice error={games.error} />}
 
-      {empty && <Welcome onNewGame={modal.openNew} offline={offline} />}
+      {empty && <Welcome offline={offline} />}
 
       {!games.isPending && !empty && (
         <>

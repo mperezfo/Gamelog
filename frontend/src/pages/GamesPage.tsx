@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, type ReactElement, type ReactNode } from 'react'
 
 import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from '@tanstack/react-table'
 
-import { Button } from '../components/Button'
 import { CoverImage } from '../components/CoverImage'
 import { WishlistCoverMark } from '../components/WishlistMark'
 import { DataTable } from '../components/DataTable'
-import { Field } from '../components/Field'
 import { FilterBar, type FilterField, type FilterOption } from '../components/FilterBar'
 import { GameMenuTrigger } from '../components/GameContextMenu'
 import { GameCoverCard } from '../components/GameCoverCard'
@@ -15,13 +13,15 @@ import { GridSortControl } from '../components/GridSortControl'
 import { GamesStats } from '../components/GamesStats'
 import { GenreTag } from '../components/GenreTag'
 import { IgdbLink } from '../components/IgdbLink'
-import { DownloadIcon, GridIcon, PlusIcon, SearchIcon, TableIcon, XIcon } from '../components/icons'
+import { DownloadIcon, GridIcon, TableIcon } from '../components/icons'
+import { NewGameButton } from '../components/NewGameButton'
+import { SearchBox } from '../components/SearchBox'
 import { ErrorNotice } from '../components/Notice'
 import { Pill } from '../components/Pill'
 import { PlatformBadge } from '../components/PlatformBadge'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
 import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
-import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import { useSearchText } from '../hooks/useSearchText'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameModal } from '../hooks/useGameModal'
 import { COMMANDS } from '../commands/catalogue'
@@ -230,9 +230,6 @@ export function GamesPage() {
   const modal = useGameModal()
   const offline = useOffline()
   const panelOpen = Boolean(modal.game || modal.creating)
-  // N opens the "New game" panel, unless one is open already.
-  useCommand(COMMANDS.newGame, { run: modal.openNew, enabled: !offline && !panelOpen })
-  const newGameKey = useKeyHint(COMMANDS.newGame)
   // / puts the cursor in the search box, after what is written in it.
   const searchRef = useRef<HTMLDivElement>(null)
   useCommand(COMMANDS.searchGames, {
@@ -246,23 +243,8 @@ export function GamesPage() {
     { command: COMMANDS.showAsTable, run: () => setFilter('view', 'table'), enabled: !panelOpen && view === 'grid' },
   ])
 
-  // The search box is local state, not `filters.q` directly: a value bound
-  // straight to the URL snaps back to it on every re-render, and a fast
-  // typist outruns how quickly a search-param update round-trips through
-  // the router, dropping characters. Typed text is source of truth locally;
-  // `filters.q` only seeds it once (so a reload or a hand-built link still
-  // works) and is written back debounced, same as the filtering below.
-  const [search, setSearch] = useState(filters.q)
-  const debouncedSearch = useDebouncedValue(search, 150)
-
-  useEffect(() => {
-    setFilter('q', debouncedSearch)
-    // Only the debounced value should push to the URL: filters.q itself is
-    // deliberately not a dependency, or a change to any *other* filter
-    // (which also updates `filters`) would re-fire this and re-set `q` to
-    // whatever it already is, which is harmless but pointless churn.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch])
+  const search = useSearchText(filters.q, (q) => setFilter('q', q))
+  const debouncedSearch = search.debounced
 
   const releaseYears = useMemo(
     () => uniqueYears((games.data ?? []).map((g) => g.release_date)),
@@ -541,21 +523,15 @@ export function GamesPage() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-3 sm:px-6">
-        <div ref={searchRef} className="relative order-1 min-w-0 flex-1 sm:order-none sm:flex-none">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-faint" />
-          <Field
-            label=""
-            aria-label="Search games"
-            aria-keyshortcuts={searchKey['aria-keyshortcuts']}
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="Search games…"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            onKeyDown={(event) => event.key === 'Escape' && event.currentTarget.blur()}
-            className={`h-9 w-full pl-7 sm:w-56 ${search ? 'pr-[4.5rem]' : 'pr-10'}`}
-          />
-          <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-0.5">
+        <SearchBox
+          ref={searchRef}
+          label="Search games"
+          value={search.text}
+          onChange={search.setText}
+          aria-keyshortcuts={searchKey['aria-keyshortcuts']}
+          className="order-1 min-w-0 flex-1 sm:order-none sm:flex-none"
+          fieldClassName="sm:w-56"
+          extra={
             <button
               type="button"
               onClick={() => setFilter('exact', exactMatch ? '' : '1')}
@@ -569,18 +545,8 @@ export function GamesPage() {
             >
               Aa
             </button>
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                aria-label="Clear search"
-                className="flex size-5 items-center justify-center rounded-full text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink"
-              >
-                <XIcon className="size-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
+          }
+        />
 
         <FilterBar fields={filterFields} values={filters} onChange={(key, value) => setFilter(key as keyof typeof filters, value)} />
 
@@ -607,17 +573,7 @@ export function GamesPage() {
           />
         </div>
 
-        <Button
-          variant="primary"
-          className="order-6 sm:order-none"
-          onClick={modal.openNew}
-          disabled={offline}
-          data-tooltip="Create a game"
-          {...newGameKey}
-        >
-          <PlusIcon className="size-4" />
-          New game
-        </Button>
+        <NewGameButton className="order-6 sm:order-none" />
       </div>
 
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-persistent px-4 py-3 sm:px-6">

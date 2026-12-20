@@ -23,6 +23,8 @@ export const queryKeys = {
   /** What IGDB and SteamGridDB answer, under this root. */
   metadata: ['metadata'],
   releaseDates: ['igdbReleaseDates'],
+  /** A stored image's original size, which never changes. */
+  imageSize: (url: string) => ['imageSize', url],
 } as const
 
 function rootsOf(...keys: readonly (readonly unknown[])[]): ReadonlySet<unknown> {
@@ -35,9 +37,16 @@ const KEPT_SIGNED_OUT = rootsOf(queryKeys.session, queryKeys.setup, queryKeys.he
 
 /** What makes no sense to show from the copy on the device: the API's live
  * health, the admin's account list and the API tokens, which stay behind a
- * connection, and IGDB's answers, which offline could not be acted on
- * anyway. */
-const LEFT_OFF_DEVICE = rootsOf(queryKeys.health, queryKeys.users, queryKeys.metadata, queryKeys.apiTokens)
+ * connection, IGDB's answers, which offline could not be acted on anyway,
+ * and the covers' sizes, one per cover ever opened, which are cheap to ask
+ * again. */
+const LEFT_OFF_DEVICE = rootsOf(
+  queryKeys.health,
+  queryKeys.users,
+  queryKeys.metadata,
+  queryKeys.apiTokens,
+  queryKeys.imageSize(''),
+)
 
 /** What the copy on the device may keep showing once restored rather than
  * asking again: IGDB's release dates, kept for a day on purpose (see

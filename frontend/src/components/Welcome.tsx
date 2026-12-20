@@ -1,22 +1,18 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { COMMANDS } from '../commands/catalogue'
-import { useKeyHint } from '../commands/registry'
 import { usePreference, useSession, useUpdatePreferences, useUpdateProfile } from '../hooks/useSession'
 import { DATE_FORMAT_OPTIONS } from '../lib/format'
 import { useThemeChoice } from '../theme/themeContext'
 import { MAX_NAME, type User } from '../types/auth'
 import { AvatarField } from './AvatarField'
-import { Button } from './Button'
 import { Field } from './Field'
-import { PlusIcon } from './icons'
+import { NewGameButton } from './NewGameButton'
 import { ErrorNotice } from './Notice'
 import { Select } from './Select'
 import { ThemeSwitch } from './ThemeSwitch'
 
 interface WelcomeProps {
-  onNewGame: () => void
   offline: boolean
 }
 
@@ -28,26 +24,15 @@ interface WelcomeProps {
  * about having seen it. Every setting here is also in Account. Its heading
  * is the page's own, since the Dashboard leaves its title out meanwhile.
  */
-export function Welcome({ onNewGame, offline }: WelcomeProps) {
+export function Welcome({ offline }: WelcomeProps) {
   const session = useSession()
-  const newGameKey = useKeyHint(COMMANDS.newGame)
 
   return (
     <div className="mx-auto flex w-full max-w-sm flex-col gap-8 py-6 sm:py-16">
       <div className="flex flex-col items-center gap-3 text-center">
         <h1 className="text-base font-semibold tracking-tight text-ink">No games yet</h1>
         <p className="text-[13px] text-ink-muted">Add a game to start the library.</p>
-        <Button
-          variant="primary"
-          onClick={onNewGame}
-          disabled={offline}
-          data-tooltip="Create a game"
-          {...newGameKey}
-          className="mt-1"
-        >
-          <PlusIcon className="size-4" />
-          New game
-        </Button>
+        <NewGameButton className="mt-1" />
         <Link to="/account/backups" className="text-xs text-ink-faint transition-colors duration-75 hover:text-ink">
           or restore a backup
         </Link>
