@@ -352,8 +352,7 @@ func (l library) getGame(ctx context.Context, _ *mcp.CallToolRequest, in getGame
 			case 0:
 				return nil, gameDetail{}, fmt.Errorf("no game has the slug or title %q: list_games can search titles", ref)
 			case 1:
-				// Read again by id: Get is the one that fills in the IGDB name.
-				game, err = repo.Get(ctx, matches[0].ID)
+				game = &matches[0]
 			default:
 				slugs := make([]string, len(matches))
 				for i, match := range matches {

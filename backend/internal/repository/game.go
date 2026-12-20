@@ -115,13 +115,15 @@ type GameStats struct {
 	LastLoggedDate  *time.Time `json:"last_logged_date"`
 }
 
-// relationNames maps each association to its join table and column, so the
-// three N:M relations share one code path.
-var relationNames = map[string]struct{ table, column string }{
-	"Genres":     {"game_genres", "genre_id"},
-	"Developers": {"game_developers", "developer_id"},
-	"Publishers": {"game_publishers", "publisher_id"},
-}
+// relationTable is the join table of one of the three N:M relations, and
+// its column for the other side, so that the three share one code path.
+type relationTable struct{ table, column string }
+
+var (
+	genresTable     = relationTable{"game_genres", "genre_id"}
+	developersTable = relationTable{"game_developers", "developer_id"}
+	publishersTable = relationTable{"game_publishers", "publisher_id"}
+)
 
 // Create inserts a game together with its relations, in a transaction.
 func (r *GameRepository) Create(ctx context.Context, game *models.Game, rel GameRelations) error {
@@ -203,39 +205,12 @@ func (r *GameRepository) checkOwnership(tx *gorm.DB, platformID *uint64, rel Gam
 
 // Get returns a game with its platform and its three relations loaded.
 func (r *GameRepository) Get(ctx context.Context, id uint64) (*models.Game, error) {
-	var game models.Game
-	err := r.scoped(ctx).
-		Preload("Platform").
-		Preload("Genres", orderByName).
-		Preload("Developers", orderByName).
-		Preload("Publishers", orderByName).
-		First(&game, id).Error
-	if err != nil {
-		return nil, translate(err)
-	}
-	if err := r.attachIGDBNames(ctx, []*models.Game{&game}); err != nil {
-		return nil, err
-	}
-	return &game, nil
+	return r.loadOne(ctx, r.scoped(ctx).Where("games.id = ?", id))
 }
 
-// GetBySlug returns a game by its slug, with the same preloads as Get.
+// GetBySlug returns a game by its slug, loaded as Get loads one.
 func (r *GameRepository) GetBySlug(ctx context.Context, gameSlug string) (*models.Game, error) {
-	var game models.Game
-	err := r.scoped(ctx).
-		Preload("Platform").
-		Preload("Genres", orderByName).
-		Preload("Developers", orderByName).
-		Preload("Publishers", orderByName).
-		Where("slug = ?", gameSlug).
-		First(&game).Error
-	if err != nil {
-		return nil, translate(err)
-	}
-	if err := r.attachIGDBNames(ctx, []*models.Game{&game}); err != nil {
-		return nil, err
-	}
-	return &game, nil
+	return r.loadOne(ctx, r.scoped(ctx).Where("slug = ?", gameSlug))
 }
 
 // Resolve turns a path segment that is either a numeric id or a slug into the
@@ -245,11 +220,47 @@ func (r *GameRepository) Resolve(ctx context.Context, ref string) (uint64, error
 	if id, err := strconv.ParseUint(ref, 10, 64); err == nil {
 		return id, nil
 	}
-	game, err := r.GetBySlug(ctx, ref)
-	if err != nil {
-		return 0, err
+	var game models.Game
+	if err := r.scoped(ctx).Select("games.id").Where("slug = ?", ref).Take(&game).Error; err != nil {
+		return 0, translate(err)
 	}
 	return game.ID, nil
+}
+
+// load runs query for games, every read's way: with the platform, the
+// genres, developers and publishers by name, and the name of the IGDB game
+// each is linked to.
+func (r *GameRepository) load(ctx context.Context, query *gorm.DB) ([]models.Game, error) {
+	var games []models.Game
+	err := query.
+		Preload("Platform").
+		Preload("Genres", orderByName).
+		Preload("Developers", orderByName).
+		Preload("Publishers", orderByName).
+		Find(&games).Error
+	if err != nil {
+		return nil, translate(err)
+	}
+	loaded := make([]*models.Game, 0, len(games))
+	for i := range games {
+		loaded = append(loaded, &games[i])
+	}
+	if err := r.attachIGDBNames(ctx, loaded); err != nil {
+		return nil, err
+	}
+	return games, nil
+}
+
+// loadOne is load for the one game query finds, or ErrNotFound.
+func (r *GameRepository) loadOne(ctx context.Context, query *gorm.DB) (*models.Game, error) {
+	games, err := r.load(ctx, query.Limit(1))
+	if err != nil {
+		return nil, err
+	}
+	if len(games) == 0 {
+		return nil, ErrNotFound
+	}
+	return &games[0], nil
 }
 
 // assignSlug computes a unique slug for a title, scoped to this repository's
@@ -394,25 +405,7 @@ func (r *GameRepository) List(ctx context.Context, filter GameFilter) ([]models.
 	// Tie-break on id so paging and repeated reads are stable.
 	order += ", games.id"
 
-	var games []models.Game
-	err = query.
-		Preload("Platform").
-		Preload("Genres", orderByName).
-		Preload("Developers", orderByName).
-		Preload("Publishers", orderByName).
-		Order(order).
-		Find(&games).Error
-	if err != nil {
-		return nil, translate(err)
-	}
-	linked := make([]*models.Game, 0, len(games))
-	for i := range games {
-		linked = append(linked, &games[i])
-	}
-	if err := r.attachIGDBNames(ctx, linked); err != nil {
-		return nil, err
-	}
-	return games, nil
+	return r.load(ctx, query.Order(order))
 }
 
 // attachIGDBNames fills in the name of the IGDB game each game is linked
@@ -501,18 +494,21 @@ func (r *GameRepository) filtered(ctx context.Context, filter GameFilter) (*gorm
 	// One join per active relation filter. Each join table has (game_id, x_id)
 	// as its primary key, so a game can match at most one row and no DISTINCT
 	// is needed.
-	for name, id := range map[string]*uint64{
-		"Genres":     filter.GenreID,
-		"Developers": filter.DeveloperID,
-		"Publishers": filter.PublisherID,
+	for _, by := range []struct {
+		rel relationTable
+		id  *uint64
+	}{
+		{genresTable, filter.GenreID},
+		{developersTable, filter.DeveloperID},
+		{publishersTable, filter.PublisherID},
 	} {
-		if id == nil {
+		if by.id == nil {
 			continue
 		}
-		rel := relationNames[name]
+		rel := by.rel
 		query = query.Joins(
 			fmt.Sprintf("JOIN %s ON %s.game_id = games.id AND %s.%s = ?", rel.table, rel.table, rel.table, rel.column),
-			*id,
+			*by.id,
 		)
 	}
 
@@ -597,12 +593,15 @@ func (r *GameRepository) linkIGDB(ctx context.Context, tx *gorm.DB, rel GameRela
 // it is a delete plus one batch insert, and it cannot touch the genre,
 // developer or publisher rows themselves.
 func replaceRelations(tx *gorm.DB, gameID uint64, rel GameRelations) error {
-	for name, ids := range map[string][]uint64{
-		"Genres":     rel.GenreIDs,
-		"Developers": rel.DeveloperIDs,
-		"Publishers": rel.PublisherIDs,
+	for _, relation := range []struct {
+		meta relationTable
+		ids  []uint64
+	}{
+		{genresTable, rel.GenreIDs},
+		{developersTable, rel.DeveloperIDs},
+		{publishersTable, rel.PublisherIDs},
 	} {
-		meta := relationNames[name]
+		meta, ids := relation.meta, relation.ids
 
 		if err := tx.Exec(
 			fmt.Sprintf("DELETE FROM %s WHERE game_id = ?", meta.table), gameID,
@@ -653,27 +652,15 @@ func dedupe(ids []uint64) []uint64 {
 // orderByName keeps preloaded relations in a stable, readable order.
 func orderByName(db *gorm.DB) *gorm.DB { return db.Order("name") }
 
-// FindByTitle returns the games whose title matches, with their platform and
-// their relations loaded. The comparison is the column's collation, so it
+// FindByTitle returns the games whose title matches, loaded as Get loads
+// one. The comparison is the column's collation, so it
 // ignores case and accents.
 //
 // It returns every match rather than the first one because games have no
 // unique title: the import needs to know when a title is ambiguous instead of
 // silently overwriting one of two records that share it.
 func (r *GameRepository) FindByTitle(ctx context.Context, title string) ([]models.Game, error) {
-	var games []models.Game
-	err := r.scoped(ctx).
-		Preload("Platform").
-		Preload("Genres", orderByName).
-		Preload("Developers", orderByName).
-		Preload("Publishers", orderByName).
-		Where("title = ?", title).
-		Order("games.id").
-		Find(&games).Error
-	if err != nil {
-		return nil, translate(err)
-	}
-	return games, nil
+	return r.load(ctx, r.scoped(ctx).Where("title = ?", title).Order("games.id"))
 }
 
 // DeleteAll removes every game of this repository's user, and with it every
