@@ -182,25 +182,19 @@ func registerAuth(api huma.API, service *auth.Service) {
 		Errors:   []int{http.StatusUnauthorized, http.StatusTooManyRequests},
 	}, func(ctx context.Context, input *loginInput) (*sessionOutput, error) {
 		limiter := service.Limiter()
-		if limiter != nil {
-			if wait := limiter.Wait(input.Body.Username, input.address); wait > 0 {
-				return nil, tooManyAttempts(wait)
-			}
+		if wait := limiter.Wait(input.Body.Username, input.address); wait > 0 {
+			return nil, tooManyAttempts(wait)
 		}
 
 		user, session, err := service.Login(ctx, input.Body.Username, input.Body.Password)
 		if err != nil {
 			if errors.Is(err, auth.ErrInvalidCredentials) {
-				if limiter != nil {
-					limiter.Failed(input.Body.Username, input.address)
-				}
+				limiter.Failed(input.Body.Username, input.address)
 				return nil, huma.Error401Unauthorized("invalid username or password")
 			}
 			return nil, apiError(err, "no such account")
 		}
-		if limiter != nil {
-			limiter.Succeeded(input.Body.Username, input.address)
-		}
+		limiter.Succeeded(input.Body.Username, input.address)
 
 		return &sessionOutput{SetCookie: service.Cookie(session), Body: user}, nil
 	})
@@ -264,7 +258,7 @@ func registerAuth(api huma.API, service *auth.Service) {
 		}
 
 		if err := service.SetPassword(ctx, user.ID, input.Body.NewPassword); err != nil {
-			return nil, passwordError(err, "no such account")
+			return nil, apiError(err, "no such account")
 		}
 		// SetPassword clears the flag in the database; user was read before
 		// that write, so the copy has to be told by hand.
@@ -372,10 +366,7 @@ func registerSetup(api huma.API, service *auth.Service) {
 	}, func(ctx context.Context, input *setupInput) (*sessionOutput, error) {
 		user, err := service.Bootstrap(ctx, input.Body.Password)
 		if err != nil {
-			if errors.Is(err, auth.ErrAlreadySetUp) {
-				return nil, huma.Error409Conflict("this deployment already has accounts")
-			}
-			return nil, passwordError(err, "no such account")
+			return nil, apiError(err, "no such account")
 		}
 
 		session, err := service.Open(ctx, user.ID)
@@ -399,13 +390,4 @@ func currentUser(ctx context.Context) (*models.User, error) {
 		return nil, huma.Error500InternalServerError("internal error")
 	}
 	return user, nil
-}
-
-// passwordError maps a rejected password onto a 422, and anything else onto
-// the shared mapping.
-func passwordError(err error, notFound string) error {
-	if errors.Is(err, auth.ErrWeakPassword) {
-		return huma.Error422UnprocessableEntity(auth.ErrWeakPassword.Error())
-	}
-	return apiError(err, notFound)
 }

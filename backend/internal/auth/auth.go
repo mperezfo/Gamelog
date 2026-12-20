@@ -80,7 +80,8 @@ func NewService(db *gorm.DB, options Options) *Service {
 	}
 }
 
-// Limiter is what holds logins back after too many failures, or nil.
+// Limiter is what holds logins back after too many failures. A nil one,
+// for a service built without, limits nothing.
 func (s *Service) Limiter() *LoginLimiter { return s.options.Limiter }
 
 // Users exposes the account repository, which the admin's management

@@ -32,7 +32,8 @@ const (
 // LoginLimiter counts failed logins for a username from an address, and
 // holds further attempts back once there have been too many (see the
 // constants above). Counts live in memory: a restart forgets them, and they
-// expire on their own. It is safe for concurrent use.
+// expire on their own. It is safe for concurrent use, and a nil one limits
+// nothing, so that a caller never has to ask whether there is one.
 type LoginLimiter struct {
 	now func() time.Time
 
@@ -68,6 +69,9 @@ func userPrefix(username string) string {
 // Wait returns how long a login for username from address has to wait
 // before it is tried at all, or zero when it may go ahead.
 func (l *LoginLimiter) Wait(username, address string) time.Duration {
+	if l == nil {
+		return 0
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -83,6 +87,9 @@ func (l *LoginLimiter) Wait(username, address string) time.Duration {
 // Failed counts a failed login, and locks the next ones out once the free
 // attempts are used up.
 func (l *LoginLimiter) Failed(username, address string) {
+	if l == nil {
+		return
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -106,6 +113,9 @@ func (l *LoginLimiter) Failed(username, address string) {
 
 // Succeeded clears the count of a username from an address.
 func (l *LoginLimiter) Succeeded(username, address string) {
+	if l == nil {
+		return
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	delete(l.failures, loginKey(username, address))
@@ -114,6 +124,9 @@ func (l *LoginLimiter) Succeeded(username, address string) {
 // LockedUntil is when the latest lock on username, from any address, ends,
 // or the zero time when none is in force: what the admin sees of it.
 func (l *LoginLimiter) LockedUntil(username string) time.Time {
+	if l == nil {
+		return time.Time{}
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -131,6 +144,9 @@ func (l *LoginLimiter) LockedUntil(username string) time.Time {
 // Forget clears every count of username, from every address: the admin
 // unlocking the account, or giving it a new password.
 func (l *LoginLimiter) Forget(username string) {
+	if l == nil {
+		return
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -147,6 +163,9 @@ func (l *LoginLimiter) Forget(username string) {
 // starts the count over. A count the new name already had (from attempts at
 // it while no account had it) gives way to the account's own.
 func (l *LoginLimiter) Rename(from, to string) {
+	if l == nil {
+		return
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 

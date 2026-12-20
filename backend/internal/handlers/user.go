@@ -68,9 +68,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		if err != nil {
 			return err
 		}
-		if limiter := service.Limiter(); limiter != nil {
-			limiter.Forget(user.Username)
-		}
+		service.Limiter().Forget(user.Username)
 		return nil
 	}
 
@@ -92,10 +90,8 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		accounts := make([]account, len(list))
 		for i, user := range list {
 			accounts[i] = account{User: user}
-			if limiter := service.Limiter(); limiter != nil {
-				if until := limiter.LockedUntil(user.Username); !until.IsZero() {
-					accounts[i].LockedUntil = &until
-				}
+			if until := service.Limiter().LockedUntil(user.Username); !until.IsZero() {
+				accounts[i].LockedUntil = &until
 			}
 		}
 		return &userListOutput{Body: accounts}, nil
@@ -117,7 +113,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 	}, func(ctx context.Context, input *createUserInput) (*userOutput, error) {
 		hash, err := auth.HashPassword(input.Body.Password)
 		if err != nil {
-			return nil, passwordError(err, "no such account")
+			return nil, apiError(err, "no such account")
 		}
 
 		user := &models.User{Username: input.Body.Username, PasswordHash: hash}
@@ -212,9 +208,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 			}
 			return nil, apiError(err, "no account with that id")
 		}
-		if limiter := service.Limiter(); limiter != nil {
-			limiter.Rename(old.Username, updated.Username)
-		}
+		service.Limiter().Rename(old.Username, updated.Username)
 
 		slog.Info("account renamed", "id", old.ID, "from", old.Username, "to", updated.Username)
 		return &userOutput{Body: updated}, nil
@@ -239,7 +233,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		}
 
 		if err := service.SetPassword(ctx, input.ID, input.Body.Password); err != nil {
-			return nil, passwordError(err, "no account with that id")
+			return nil, apiError(err, "no account with that id")
 		}
 		if err := forget(ctx, input.ID); err != nil {
 			return nil, apiError(err, "no account with that id")

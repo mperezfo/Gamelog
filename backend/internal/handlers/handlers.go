@@ -22,6 +22,7 @@ import (
 	"github.com/mperezfo/gamelog/internal/imagefile"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/repository"
+	"github.com/mperezfo/gamelog/internal/service"
 )
 
 // Register wires every operation of the API onto api.
@@ -133,7 +134,8 @@ func (statusSchema) Schema(huma.Registry) *huma.Schema {
 	}
 }
 
-// apiError maps the repository sentinels onto HTTP responses.
+// apiError maps the repository's, the services' and authentication's errors
+// onto HTTP responses.
 //
 // It is the single place that decides which failures are the client's fault:
 // anything unrecognised is logged and reported as a 500 with no detail, so
@@ -154,6 +156,12 @@ func apiError(err error, notFound string) error {
 		return huma.Error422UnprocessableEntity("a platform, genre, developer or publisher id does not exist")
 	case errors.Is(err, repository.ErrInvalidSort):
 		return huma.Error422UnprocessableEntity(err.Error())
+	case errors.As(err, new(*service.RestoreConflictError)):
+		return huma.Error409Conflict(err.Error())
+	case errors.Is(err, auth.ErrAlreadySetUp):
+		return huma.Error409Conflict("this deployment already has accounts")
+	case errors.Is(err, auth.ErrWeakPassword):
+		return huma.Error422UnprocessableEntity(auth.ErrWeakPassword.Error())
 	default:
 		slog.Error("unexpected error while serving a request", "error", err)
 		return huma.Error500InternalServerError("internal error")

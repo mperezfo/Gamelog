@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"path/filepath"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -16,10 +17,6 @@ import (
 	"github.com/mperezfo/gamelog/internal/imagefile"
 	"github.com/mperezfo/gamelog/internal/service"
 )
-
-// maxBackupSize caps a backup upload before it is read into memory: a
-// library's own covers add up, but nothing legitimate needs more than this.
-const maxBackupSize = 128 << 20 // 128 MiB
 
 // maxImportDocumentSize caps the document POST /api/import reads, in place
 // of the 1 MiB every other body is held to: the export of a large library,
@@ -228,33 +225,36 @@ func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service
 		}
 
 		file := input.RawBody.Data().File
-		if file.Size > maxBackupSize {
+		if file.Size > service.MaxBackupSize {
 			return nil, huma.Error422UnprocessableEntity("backups are capped at 128 MiB")
 		}
 
-		data, err := io.ReadAll(io.LimitReader(file, maxBackupSize+1))
+		data, err := io.ReadAll(io.LimitReader(file, service.MaxBackupSize+1))
 		if err != nil {
 			return nil, fmt.Errorf("reading the uploaded backup: %w", err)
 		}
 
-		importDoc, account, images, err := readBackupZip(data)
+		backup, err := service.ReadBackup(data)
 		if err != nil {
 			return nil, huma.Error422UnprocessableEntity(err.Error())
 		}
 
-		for name, content := range images {
-			if err := restoreImage(imagesDir, name, content); err != nil {
+		// Each name is content-addressed, so a file already on disk under it
+		// keeps its bytes, which are already right, as with a duplicate upload.
+		for name, content := range backup.Images {
+			if err := imagefile.Store(filepath.Join(imagesDir, name), content); err != nil {
 				return nil, fmt.Errorf("restoring %s: %w", name, err)
 			}
 		}
 
-		report, err := service.NewImporter(db, user.ID).Import(ctx, importDoc, service.ImportOptions{
+		report, err := service.NewImporter(db, user.ID).Import(ctx, backup.Library, service.ImportOptions{
 			Mode: service.ImportModeReplace,
 		})
 		if err != nil {
 			return nil, apiError(err, "nothing to import")
 		}
 
+		account := backup.Account
 		if err := authentication.RestoreAccount(ctx, user.ID, account.Name, account.AvatarURL, account.PasswordHash, account.Preferences.Normalise()); err != nil {
 			return nil, apiError(err, "no such account")
 		}
@@ -264,8 +264,8 @@ func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service
 		// are stored at now. Converted only now,
 		// once the games and the account point at them, so that converting
 		// moves those references along.
-		names := make([]string, 0, len(images))
-		for name := range images {
+		names := make([]string, 0, len(backup.Images))
+		for name := range backup.Images {
 			names = append(names, name)
 		}
 		normalized, err := imagefile.NormalizeStored(ctx, db, budget, imagesDir, names, stored.MaxSide, false)
