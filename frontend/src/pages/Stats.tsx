@@ -7,7 +7,7 @@ import { ChevronLeftIcon, XIcon } from '../components/icons'
 import { ErrorNotice } from '../components/Notice'
 import { PlayedChart } from '../components/PlayedChart'
 import { ScoreHistogram } from '../components/ScoreHistogram'
-import { SlidingThumb } from '../components/SlidingThumb'
+import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useHistoryParam } from '../hooks/useHistoryParam'
 import { useGameModal } from '../hooks/useGameModal'
@@ -54,12 +54,19 @@ function timeAfterRelease(game: Game) {
   return days == null ? null : formatAfterRelease(days)
 }
 
-const BREAKDOWN_LABELS: Record<BreakdownKind, string> = {
-  platforms: 'Platforms',
-  genres: 'Genres',
-  developers: 'Developers',
-  publishers: 'Publishers',
-}
+const BREAKDOWN_OPTIONS: SegmentedOption<BreakdownKind>[] = [
+  { value: 'platforms', label: 'Platforms' },
+  { value: 'genres', label: 'Genres' },
+  { value: 'developers', label: 'Developers' },
+  { value: 'publishers', label: 'Publishers' },
+]
+
+/** Whether the developers' and publishers' breakdown lists the companies or
+ * the countries they are from. */
+const BY_COUNTRY_OPTIONS: SegmentedOption<boolean>[] = [
+  { value: false, label: 'Companies' },
+  { value: true, label: 'Countries' },
+]
 
 /**
  * What has been played, over time and by what, from the library the app
@@ -226,61 +233,32 @@ export function Stats() {
                       <div
                         inert={!isCompanyKind(kind)}
                         className={[
-                          'relative flex items-center gap-0.5 rounded-control bg-sunken p-0.5',
                           'transition-opacity duration-200 ease-out motion-reduce:transition-none',
                           isCompanyKind(kind) ? 'opacity-100' : 'opacity-0',
                         ].join(' ')}
                       >
-                        <SlidingThumb selected={byCountry} />
-                        {[
-                          { value: false, label: 'Companies' },
-                          { value: true, label: 'Countries' },
-                        ].map((option) => (
-                          <button
-                            key={option.label}
-                            type="button"
-                            aria-pressed={byCountry === option.value}
-                            data-selected={byCountry === option.value}
-                            data-no-tap
-                            onClick={() => {
-                              setByCountry(option.value)
-                              setPreview(null)
-                            }}
-                            className={[
-                              'relative rounded-[3px] px-2.5 py-1 text-xs font-medium transition-colors duration-75',
-                              byCountry === option.value
-                                ? 'text-ink'
-                                : 'text-ink-faint hover:text-ink-muted',
-                            ].join(' ')}
-                          >
-                            {option.label}
-                          </button>
-                        ))}
+                        <SegmentedControl
+                          aria-label="List by"
+                          options={BY_COUNTRY_OPTIONS}
+                          value={byCountry}
+                          onChange={(next) => {
+                            setByCountry(next)
+                            setPreview(null)
+                          }}
+                        />
                       </div>
                     }
                   >
-                    <div className="relative flex items-center gap-0.5 self-start overflow-x-auto rounded-control bg-sunken p-0.5">
-                      <SlidingThumb selected={kind} />
-                      {(Object.keys(BREAKDOWN_LABELS) as BreakdownKind[]).map((value) => (
-                        <button
-                          key={value}
-                          type="button"
-                          aria-pressed={kind === value}
-                          data-selected={kind === value}
-                          data-no-tap
-                          onClick={() => {
-                            setKind(value)
-                            setPreview(null)
-                          }}
-                          className={[
-                            'relative shrink-0 rounded-[3px] px-2.5 py-1 text-xs font-medium transition-colors duration-75',
-                            kind === value ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
-                          ].join(' ')}
-                        >
-                          {BREAKDOWN_LABELS[value]}
-                        </button>
-                      ))}
-                    </div>
+                    <SegmentedControl
+                      aria-label="Breakdown"
+                      options={BREAKDOWN_OPTIONS}
+                      value={kind}
+                      onChange={(next) => {
+                        setKind(next)
+                        setPreview(null)
+                      }}
+                      className="self-start overflow-x-auto"
+                    />
                     <div>
                       <div ref={breakdownStartRef} style={{ height: alignment?.breakdownOffset }} aria-hidden="true" />
                       {/* Keyed by what it lists, so that a new tab, or the
