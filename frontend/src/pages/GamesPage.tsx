@@ -19,7 +19,7 @@ import { DownloadIcon, GridIcon, PlusIcon, SearchIcon, TableIcon, XIcon } from '
 import { ErrorNotice } from '../components/Notice'
 import { Pill } from '../components/Pill'
 import { PlatformBadge } from '../components/PlatformBadge'
-import { SlidingThumb } from '../components/SlidingThumb'
+import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
 import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -35,7 +35,7 @@ import { useBackScroll } from '../hooks/useBackScroll'
 import { useReloadScroll } from '../hooks/useReloadScroll'
 import { useScrollToTop } from '../hooks/useScrollToTop'
 import { STATUS_LABELS, type Game } from '../types/game'
-import type { DateFormat } from '../types/auth'
+import type { DateFormat, GamesView } from '../types/auth'
 import type { Lookup } from '../types/lookup'
 import { dateRange, dateRangeSpan, formatDate, formatScore, yearOf } from '../lib/format'
 import { preloadImage } from '../lib/cover'
@@ -91,6 +91,11 @@ function gameRowMenu(
 function PlayedOnly() {
   return <span className="shrink-0 text-xs font-normal text-ink-faint">(played only)</span>
 }
+
+const VIEW_OPTIONS: SegmentedOption<GamesView>[] = [
+  { value: 'table', label: 'Table view', tooltip: 'Table', icon: TableIcon },
+  { value: 'grid', label: 'Grid view', tooltip: 'Grid', icon: GridIcon },
+]
 
 /** Every field a game can be missing, and how to tell it's missing: the
  * options behind the "Missing" filter below. Checked against `games.data`
@@ -593,39 +598,13 @@ export function GamesPage() {
           >
             <DownloadIcon className="size-4" />
           </button>
-          <div className="relative flex items-center gap-0.5 rounded-control bg-sunken p-0.5">
-            <SlidingThumb selected={view} />
-            <button
-              type="button"
-              onClick={() => setFilter('view', 'table')}
-              aria-label="Table view"
-              data-tooltip="Table"
-              aria-pressed={view === 'table'}
-              data-selected={view === 'table'}
-              data-no-tap
-              className={[
-                'relative flex size-7 items-center justify-center rounded-[3px] transition-colors duration-75',
-                view === 'table' ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
-              ].join(' ')}
-            >
-              <TableIcon className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilter('view', 'grid')}
-              aria-label="Grid view"
-              data-tooltip="Grid"
-              aria-pressed={view === 'grid'}
-              data-selected={view === 'grid'}
-              data-no-tap
-              className={[
-                'relative flex size-7 items-center justify-center rounded-[3px] transition-colors duration-75',
-                view === 'grid' ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
-              ].join(' ')}
-            >
-              <GridIcon className="size-4" />
-            </button>
-          </div>
+          <SegmentedControl
+            aria-label="View"
+            options={VIEW_OPTIONS}
+            value={view}
+            onChange={(next) => setFilter('view', next)}
+            className="h-8"
+          />
         </div>
 
         <Button

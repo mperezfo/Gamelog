@@ -20,14 +20,14 @@ import { LookupIcon } from './LookupIcon'
 import { PlatformBadge } from './PlatformBadge'
 import { Popover } from './Popover'
 import { PressShield } from './PressShield'
-import { SlidingThumb } from './SlidingThumb'
+import { SegmentedControl, type SegmentedOption } from './SegmentedControl'
 
 type DateField = 'release_date' | 'logged_date'
 
-const FIELD_LABELS: Record<DateField, string> = {
-  release_date: 'Release dates',
-  logged_date: 'Logged dates',
-}
+const FIELD_OPTIONS: SegmentedOption<DateField>[] = [
+  { value: 'release_date', label: 'Release dates' },
+  { value: 'logged_date', label: 'Logged dates' },
+]
 
 /** The date each of the account's calendar view preferences opens on. */
 const VIEW_FIELDS: Record<CalendarView, DateField> = {
@@ -122,24 +122,13 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="relative flex items-center gap-0.5 self-start rounded-control bg-sunken p-0.5">
-        <SlidingThumb selected={field} />
-        {(Object.keys(FIELD_LABELS) as DateField[]).map((value) => (
-          <button
-            key={value}
-            type="button"
-            data-selected={field === value}
-            data-no-tap
-            onClick={() => setField(value)}
-            className={[
-              'relative rounded-[3px] px-2.5 py-1 text-xs font-medium transition-colors duration-75',
-              field === value ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
-            ].join(' ')}
-          >
-            {FIELD_LABELS[value]}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        aria-label="Dates shown"
+        options={FIELD_OPTIONS}
+        value={field}
+        onChange={setField}
+        className="self-start"
+      />
 
       <div className="flex items-center justify-between gap-2">
         <div>
