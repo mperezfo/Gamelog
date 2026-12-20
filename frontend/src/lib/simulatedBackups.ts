@@ -1,5 +1,6 @@
 import type { ScheduledBackups, StoredBackup } from '../types/backup'
-import { dayKey } from './calendar'
+import { dayKey } from './dates'
+import { readStored, store } from './storage'
 
 /**
  * Development only: what the scheduled backups look like in each state they
@@ -22,12 +23,7 @@ const listeners = new Set<() => void>()
 let simulated: SimulatedBackups = import.meta.env.DEV ? read() : ''
 
 function read(): SimulatedBackups {
-  try {
-    const value = localStorage.getItem(KEY) ?? ''
-    return SIMULATED_BACKUPS.some((option) => option.value === value) ? (value as SimulatedBackups) : ''
-  } catch {
-    return ''
-  }
+  return readStored(KEY, SIMULATED_BACKUPS.map((option) => option.value), '')
 }
 
 export function getSimulatedBackups(): SimulatedBackups {
@@ -36,12 +32,7 @@ export function getSimulatedBackups(): SimulatedBackups {
 
 export function setSimulatedBackups(value: SimulatedBackups) {
   simulated = value
-  try {
-    if (value) localStorage.setItem(KEY, value)
-    else localStorage.removeItem(KEY)
-  } catch {
-    // Kept for this page only.
-  }
+  store(KEY, value || null)
   listeners.forEach((listener) => listener())
 }
 

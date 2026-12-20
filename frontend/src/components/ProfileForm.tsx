@@ -1,12 +1,11 @@
 import { useState, type FormEvent } from 'react'
 
-import { errorMessage } from '../api/client'
 import { useUpdateProfile } from '../hooks/useSession'
 import { MAX_NAME, type User } from '../types/auth'
 import { AvatarField } from './AvatarField'
 import { Button } from './Button'
 import { Field } from './Field'
-import { Notice } from './Notice'
+import { ErrorNotice, Notice } from './Notice'
 
 /** Name and profile picture: what the application shows, as opposed to the
  * username the login screen asks for. */
@@ -32,7 +31,7 @@ export function ProfileForm({ user }: { user: User }) {
         maxLength={MAX_NAME}
       />
 
-      {update.isError && <Notice tone="error">{errorMessage(update.error)}</Notice>}
+      <ErrorNotice error={update.error} />
       {update.isSuccess && <Notice tone="ok">Saved.</Notice>}
 
       <div>

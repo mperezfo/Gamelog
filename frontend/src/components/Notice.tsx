@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { errorMessage } from '../api/client'
 import { InfoIcon } from './icons'
 
 interface NoticeProps {
@@ -34,6 +35,13 @@ export function Notice({ tone, children }: NoticeProps) {
       )}
     </p>
   )
+}
+
+/** What went wrong with a request, as a notice, or nothing while nothing
+ * has. */
+export function ErrorNotice({ error }: { error: unknown }) {
+  if (!error) return null
+  return <Notice tone="error">{errorMessage(error)}</Notice>
 }
 
 /**

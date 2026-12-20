@@ -9,6 +9,7 @@
  * last-known theme instead of flashing light and then repainting dark.
  */
 
+import { readStored, store } from '../lib/storage'
 import type { Theme } from '../types/auth'
 export type { Theme }
 
@@ -21,24 +22,12 @@ export const THEMES: readonly Theme[] = ['light', 'dark', 'system']
 
 /** Reads the stored choice, defaulting to following the system. */
 export function readTheme(): Theme {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored === 'light' || stored === 'dark' || stored === 'system') {
-      return stored
-    }
-  } catch {
-    // Storage can be blocked entirely; the default is still fine.
-  }
-  return 'system'
+  return readStored(STORAGE_KEY, THEMES, 'system')
 }
 
-/** Stores a choice, ignoring a browser that refuses to keep it. */
+/** Stores a choice. */
 export function storeTheme(theme: Theme): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, theme)
-  } catch {
-    // The choice then lasts for this page only, which is better than failing.
-  }
+  store(STORAGE_KEY, theme)
 }
 
 /** Whether a choice means a dark page right now. */

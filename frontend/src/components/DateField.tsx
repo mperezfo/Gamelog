@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type FocusEvent, type KeyboardEvent, type RefObject } from 'react'
 
-import { dayKey } from '../lib/calendar'
+import { pad2, today } from '../lib/dates'
 import { MONTH_ABBREVIATIONS } from '../lib/format'
 import type { DateFormat } from '../types/auth'
 import { usePreference } from '../hooks/useSession'
@@ -45,10 +45,6 @@ const SEPARATOR: Record<DateFormat, string> = { long: '', ymd: '/', dmy: '/', md
 
 const SEGMENT_LENGTH: Record<SegmentKind, number> = { d: 2, m: 2, y: 4 }
 const SEGMENT_MAX: Record<SegmentKind, number> = { d: 31, m: 12, y: 9999 }
-
-function pad2(n: number): string {
-  return String(n).padStart(2, '0')
-}
 
 const MONTH_OPTIONS = MONTH_ABBREVIATIONS.map((abbr, index) => ({ value: pad2(index + 1), label: abbr }))
 
@@ -268,7 +264,7 @@ export function DateField({
         {todayOffered && (
           <button
             type="button"
-            onClick={() => onChange(dayKey(new Date()))}
+            onClick={() => onChange(today())}
             className={[
               '-m-1.5 rounded-control p-1.5 text-[10px] leading-none font-semibold tracking-wide text-accent uppercase',
               'transition-[color,opacity,visibility] duration-150 ease-out hover:text-accent-strong motion-reduce:transition-none starting:opacity-0',

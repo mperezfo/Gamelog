@@ -3,6 +3,7 @@
  * in one place so that every band reads as exactly one filter. */
 
 import type { Game } from '../types/game'
+import { dateOnly, daysBetween } from './dates'
 import { parseRange, type Bound, type Range } from './range'
 
 export const YEAR_DAYS = 365.25
@@ -27,8 +28,7 @@ const UNIT_NAMES: Record<string, { one: string; many: string }> = {
  * copy) counts as no time at all. */
 export function daysAfterRelease(game: Game): number | null {
   if (!game.release_date || !game.logged_date) return null
-  const days = (Date.parse(game.logged_date.slice(0, 10)) - Date.parse(game.release_date.slice(0, 10))) / 86_400_000
-  return Math.max(days, 0)
+  return Math.max(daysBetween(dateOnly(game.release_date), dateOnly(game.logged_date)), 0)
 }
 
 export function boundDays(bound: Bound): number {

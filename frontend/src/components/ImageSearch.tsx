@@ -1,6 +1,5 @@
 import { useState } from 'react'
 
-import { errorMessage } from '../api/client'
 import { SOURCE_NAMES } from '../lib/imageSources'
 import { useGameImages } from '../hooks/useMetadata'
 import type { GameImage, ImageKind, ImageSearchGame, ImageSource } from '../types/metadata'
@@ -9,7 +8,7 @@ import { Dialog } from './Dialog'
 import { Dots } from './Dots'
 import { Dropdown } from './Dropdown'
 import { XIcon } from './icons'
-import { Notice } from './Notice'
+import { ErrorNotice } from './Notice'
 import { Emoji } from './Emoji'
 
 const KIND_NAMES: Record<ImageKind, string> = {
@@ -158,7 +157,7 @@ function SourceImages({
             <Dots />
           </p>
         ) : shown.isError ? (
-          <Notice tone="error">{errorMessage(shown.error)}</Notice>
+          <ErrorNotice error={shown.error} />
         ) : shown.data.game_id === null ? (
           <p className="text-sm text-ink-faint">No games found on {SOURCE_NAMES[source]}.</p>
         ) : shown.data.images.length === 0 ? (

@@ -1,9 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react'
 
-import { errorMessage } from '../api/client'
 import { useGameCandidates } from '../hooks/useMetadata'
 import { usePreference } from '../hooks/useSession'
-import { dayKey } from '../lib/calendar'
+import { today as todayKey } from '../lib/dates'
 import { formatDate } from '../lib/format'
 import { foldCase } from '../lib/fuzzy'
 import type { CompanyLink, Game, NewLookup, NewPlatform, PlatformLink } from '../types/game'
@@ -15,7 +14,7 @@ import { Dots } from './Dots'
 import { Dropdown } from './Dropdown'
 import { Emoji } from './Emoji'
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, PlusIcon, XIcon } from './icons'
-import { InfoMark, Notice } from './Notice'
+import { ErrorNotice, InfoMark } from './Notice'
 import { Popover } from './Popover'
 import { Reveal } from './Reveal'
 import { Switch } from './Switch'
@@ -174,7 +173,7 @@ export function IdentifyPanel({
             <Dots />
           </p>
         ) : candidates.isError ? (
-          <Notice tone="error">{errorMessage(candidates.error)}</Notice>
+          <ErrorNotice error={candidates.error} />
         ) : ordered.length === 0 ? (
           <p className="text-sm text-ink-faint">No games found on IGDB.</p>
         ) : (
@@ -392,7 +391,7 @@ function IdentifyConfirm({
   // on purpose. On when IGDB has a year or quarter still to come, and the
   // form no date; off when IGDB knows nothing, which an old game can be.
   const igdbDay = candidate.release_date?.slice(0, 10) ?? ''
-  const today = dayKey(new Date())
+  const today = todayKey()
   const igdbUndated = !candidate.release_date_exact && (igdbDay === '' || igdbDay > today)
   const igdbDate = igdbUndated ? '' : igdbDay
   const offerTBD =

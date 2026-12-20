@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useStoredState } from './useStoredState'
 
 /** Whether the sidebar stays fully open, or collapses to an icon rail that
  * expands on hover: see Sidebar.tsx. A per-browser preference like the
@@ -7,28 +7,9 @@ import { useEffect, useState } from 'react'
  * to another device. */
 const STORAGE_KEY = 'gamelog.sidebarPinned'
 
-function readStored(): boolean {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored === 'true' || stored === 'false') return stored === 'true'
-  } catch {
-    // Storage can be blocked entirely; the default is still fine.
-  }
-  return true
-}
-
 /** Whether the sidebar is pinned open from `sm` up. Pinned by default: the
  * narrow rail is something to choose. */
 export function useSidebarPinned(): [boolean, (pinned: boolean) => void] {
-  const [pinned, setPinned] = useState(readStored)
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, String(pinned))
-    } catch {
-      // The choice then lasts for this page only, which is better than failing.
-    }
-  }, [pinned])
-
-  return [pinned, setPinned]
+  const [stored, setStored] = useStoredState(STORAGE_KEY, ['true', 'false'], 'true')
+  return [stored === 'true', (pinned) => setStored(pinned ? 'true' : 'false')]
 }

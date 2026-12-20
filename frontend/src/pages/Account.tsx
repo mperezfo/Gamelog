@@ -30,7 +30,7 @@ import { useHealth } from '../hooks/useHealth'
 import { useOffline } from '../hooks/useOffline'
 import { useSectionLink } from '../hooks/useSectionLink'
 import { usePreference, useSession } from '../hooks/useSession'
-import { dayKey } from '../lib/calendar'
+import { daysBetween, today } from '../lib/dates'
 import { formatDate } from '../lib/format'
 import { useThemeChoice } from '../theme/themeContext'
 import type { ApiToken } from '../types/apiToken'
@@ -64,7 +64,7 @@ function backupsSummary(scheduled: ScheduledBackups | undefined): string {
   if (!scheduled.enabled) return 'Scheduled backups off'
   const newest = scheduled.backups[0]
   if (!newest) return scheduled.overdue ? 'No backup yet' : 'First backup on its way'
-  const days = Math.round((new Date(dayKey(new Date())).getTime() - new Date(newest.date).getTime()) / 86_400_000)
+  const days = daysBetween(newest.date, today())
   if (days <= 0) return 'Last backup today'
   if (days === 1) return 'Last backup yesterday'
   return `Last backup ${days} days ago`

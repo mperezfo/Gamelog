@@ -1,11 +1,10 @@
 import { useState, type FormEvent } from 'react'
 
-import { errorMessage } from '../api/client'
 import { useChangePassword } from '../hooks/useSession'
 import { MAX_PASSWORD } from '../types/auth'
 import { Button } from './Button'
 import { Field } from './Field'
-import { Notice } from './Notice'
+import { ErrorNotice, Notice } from './Notice'
 
 /**
  * Changing your own password.
@@ -79,7 +78,7 @@ export function ChangePassword() {
       />
 
       {mismatch && <Notice tone="error">The two new passwords are not the same.</Notice>}
-      {change.isError && <Notice tone="error">{errorMessage(change.error)}</Notice>}
+      <ErrorNotice error={change.error} />
       {done && (
         <Notice tone="ok">
           Password changed. Every other browser signed in to this account has been signed out.

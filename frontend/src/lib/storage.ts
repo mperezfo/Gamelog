@@ -1,0 +1,29 @@
+/** What this browser keeps across visits, outside the account: choices about
+ * this screen (the sidebar, the covers' size), the theme to paint before the
+ * account is read, and development switches.
+ *
+ * Storage can be blocked entirely. Reading then gives the default, and
+ * storing keeps nothing, so a choice lasts for the page only: better than
+ * failing. */
+
+/** The value kept under `key`, when it is one of `allowed`; `fallback`
+ * otherwise. */
+export function readStored<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+  try {
+    const stored = localStorage.getItem(key)
+    if (allowed.includes(stored as T)) return stored as T
+  } catch {
+    // Blocked: the default it is.
+  }
+  return fallback
+}
+
+/** Keeps `value` under `key`, or forgets the key for null. */
+export function store(key: string, value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
+  } catch {
+    // Blocked: kept for this page only.
+  }
+}

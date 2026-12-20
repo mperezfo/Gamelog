@@ -4,30 +4,7 @@
  * calendar). */
 
 import type { Game } from '../types/game'
-
-function pad2(n: number): string {
-  return String(n).padStart(2, '0')
-}
-
-/** Today, as a date-only string in the same "YYYY-MM-DD" shape release_date
- * is stored in: local time, since that's what "today" means to whoever is
- * looking at the screen. */
-function todayIso(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`
-}
-
-/** release_date comes back from the API as a full RFC3339 timestamp at
- * midnight UTC ("2026-12-03T00:00:00Z"), not the bare "YYYY-MM-DD" it's
- * edited as: the calendar date it names is always the first 10
- * characters, regardless of the viewer's own timezone (unlike
- * `new Date(iso).getDate()`, which reads it back in local time and can
- * land on the day before for anyone west of UTC). Every comparison below
- * goes through this first so it's never comparing a date against a
- * timestamp. */
-function dateOnly(iso: string): string {
-  return iso.slice(0, 10)
-}
+import { dateOnly, daysBetween, today } from './dates'
 
 /** A game counts as upcoming when its release date is later than today, or
  * when it has not been dated yet. String comparison is enough since both
@@ -35,7 +12,7 @@ function dateOnly(iso: string): string {
  * out. */
 export function isUnreleased(game: Pick<Game, 'release_date' | 'release_date_tbd'>): boolean {
   if (game.release_date == null) return game.release_date_tbd ?? false
-  return dateOnly(game.release_date) > todayIso()
+  return dateOnly(game.release_date) > today()
 }
 
 /** A Wishlist game that is already out: released, but not owned yet. One not
@@ -44,27 +21,17 @@ export function isWishlistReleased(game: Pick<Game, 'status' | 'release_date' | 
   return game.status === 'wishlist' && !isUnreleased(game)
 }
 
-/** Whole days between two date-only ISO strings, computed in UTC so the
- * local clock's own DST shifts can't knock the count off by one. */
-function daysBetween(fromIso: string, toIso: string): number {
-  const [fy, fm, fd] = fromIso.split('-').map(Number)
-  const [ty, tm, td] = toIso.split('-').map(Number)
-  const from = Date.UTC(fy, fm - 1, fd)
-  const to = Date.UTC(ty, tm - 1, td)
-  return Math.round((to - from) / 86_400_000)
-}
-
 /** Whether a game comes out today: already out everywhere else (see
  * isUnreleased), but still in Coming up for the day, as "Out now". */
 function isOutToday(game: Pick<Game, 'release_date'>): boolean {
-  return game.release_date != null && dateOnly(game.release_date) === todayIso()
+  return game.release_date != null && dateOnly(game.release_date) === today()
 }
 
 /** How many days remain until a game's release. Only meaningful for a dated
  * game upcomingGames returns, so the result is always >= 0: 0 is a game out
  * today. */
 export function daysUntilRelease(releaseDate: string): number {
-  return daysBetween(todayIso(), dateOnly(releaseDate))
+  return daysBetween(today(), dateOnly(releaseDate))
 }
 
 /** Every unreleased game, and those out today, soonest first, then those

@@ -16,7 +16,6 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 
-import { errorMessage } from '../api/client'
 import { Button } from '../components/Button'
 import { Empty } from '../components/Empty'
 import { GameCard } from '../components/GameCard'
@@ -24,7 +23,7 @@ import { GameCoverCard } from '../components/GameCoverCard'
 import { Gallery } from '../components/Gallery'
 import { PlusIcon } from '../components/icons'
 import { LibraryTabs } from '../components/LibraryTabs'
-import { Notice } from '../components/Notice'
+import { ErrorNotice } from '../components/Notice'
 import { GameCalendar } from '../components/GameCalendar'
 import { UpcomingRelease } from '../components/UpcomingRelease'
 import { Welcome } from '../components/Welcome'
@@ -97,17 +96,10 @@ export function Dashboard() {
   // the height the "Library" heading itself takes up, which each column's
   // available height has to be reduced by.
   const [headerOffset, setHeaderOffset] = useState(0)
-  const [isWideLayout, setIsWideLayout] = useState(false)
+  // The calendar beside the board, from `xl` up, sets the columns' height.
+  const isWideLayout = useMediaQuery('(min-width: 1280px)')
   // The four columns side by side, from `lg` up; below it, LibraryTabs.
   const isBoardLayout = useMediaQuery('(min-width: 1024px)')
-
-  useEffect(() => {
-    const query = window.matchMedia('(min-width: 1280px)')
-    const update = () => setIsWideLayout(query.matches)
-    update()
-    query.addEventListener('change', update)
-    return () => query.removeEventListener('change', update)
-  }, [])
 
   useEffect(() => {
     // Refs are still null on the very first render: the whole board is
@@ -141,15 +133,7 @@ export function Dashboard() {
   // dragging cards by accident. Rather than tune activation constraints
   // around that, it is simplest to just not offer dragging at all when
   // there is no fine pointer to use it with.
-  const [isTouchDevice, setIsTouchDevice] = useState(false)
-
-  useEffect(() => {
-    const query = window.matchMedia('(pointer: coarse)')
-    const update = () => setIsTouchDevice(query.matches)
-    update()
-    query.addEventListener('change', update)
-    return () => query.removeEventListener('change', update)
-  }, [])
+  const isTouchDevice = useMediaQuery('(pointer: coarse)')
 
   // A small activation distance so a plain click still opens the panel: only
   // a real drag (pointer actually moving) starts one.
@@ -406,7 +390,7 @@ export function Dashboard() {
         </div>
       )}
 
-      {games.isError && !offline && <Notice tone="error">{errorMessage(games.error)}</Notice>}
+      {!offline && <ErrorNotice error={games.error} />}
 
       {empty && <Welcome onNewGame={modal.openNew} offline={offline} />}
 

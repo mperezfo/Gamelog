@@ -6,7 +6,7 @@ import { RowActions } from '../components/RowActions'
 import { ChangePassword } from '../components/ChangePassword'
 import { Field } from '../components/Field'
 import { KeyIcon, PencilIcon, TrashIcon } from '../components/icons'
-import { Notice } from '../components/Notice'
+import { ErrorNotice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { Section } from '../components/Section'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -19,8 +19,7 @@ import {
   useUnlockUser,
   useUsers,
 } from '../hooks/useUsers'
-import { dayKey } from '../lib/calendar'
-import { formatDate } from '../lib/format'
+import { formatDayOf } from '../lib/format'
 import { MAX_PASSWORD, MAX_USERNAME, type Account, type User } from '../types/auth'
 
 /**
@@ -41,7 +40,7 @@ export function Admin({ admin }: { admin: User }) {
           description="Everybody who can sign in to this deployment. Each one has a library of its own that nobody else can see."
         >
           {users.isPending && <p className="text-[13px] text-ink-faint">Loading…</p>}
-          {users.isError && <Notice tone="error">{errorMessage(users.error)}</Notice>}
+          <ErrorNotice error={users.error} />
 
           {users.data && (
             <ul className="flex flex-col">
@@ -87,7 +86,7 @@ function UserRow({ user, isSelf }: { user: Account; isSelf: boolean }) {
             )}
           </p>
           <p className="mt-0.5 text-xs text-ink-faint">
-            Added {formatDate(dayKey(new Date(user.created_at)), dateFormat)}
+            Added {formatDayOf(user.created_at, dateFormat)}
           </p>
           {user.locked_until && (
             <p className="mt-0.5 text-xs text-danger">
@@ -181,7 +180,7 @@ function RenameUser({ user, onDone }: { user: User; onDone: () => void }) {
         autoFocus
         required
       />
-      {rename.isError && <Notice tone="error">{errorMessage(rename.error)}</Notice>}
+      <ErrorNotice error={rename.error} />
       <div className="flex gap-2">
         <Button type="submit" variant="primary" disabled={rename.isPending || !username.trim()}>
           {rename.isPending ? 'Renaming…' : 'Rename'}
@@ -216,7 +215,7 @@ function ResetPassword({ user, onDone }: { user: User; onDone: () => void }) {
         autoFocus
         required
       />
-      {reset.isError && <Notice tone="error">{errorMessage(reset.error)}</Notice>}
+      <ErrorNotice error={reset.error} />
       <div className="flex gap-2">
         <Button type="submit" variant="primary" disabled={reset.isPending}>
           {reset.isPending ? 'Setting…' : 'Set password'}
@@ -238,7 +237,7 @@ function DeleteUser({ user, onCancel }: { user: User; onCancel: () => void }) {
         that was only ever theirs (games, genres, developers, publishers and platforms) and
         cannot be undone.
       </p>
-      {remove.isError && <Notice tone="error">{errorMessage(remove.error)}</Notice>}
+      <ErrorNotice error={remove.error} />
       <div className="flex gap-2">
         <Button
           variant="danger"
@@ -311,7 +310,7 @@ function CreateUser() {
         required
       />
 
-      {create.isError && <Notice tone="error">{errorMessage(create.error)}</Notice>}
+      <ErrorNotice error={create.error} />
 
       <div className="flex gap-2">
         <Button type="submit" variant="primary" disabled={create.isPending || !username.trim()}>

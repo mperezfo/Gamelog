@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from 'react'
 
-import { errorMessage } from '../api/client'
 import { AuthLayout } from '../components/AuthLayout'
 import { Button } from '../components/Button'
 import { Field } from '../components/Field'
-import { Notice } from '../components/Notice'
+import { ErrorNotice, Notice } from '../components/Notice'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useRunSetup } from '../hooks/useSetup'
 import { MAX_PASSWORD } from '../types/auth'
@@ -79,7 +78,7 @@ export function Setup({ adminUsername }: SetupProps) {
         />
 
         {mismatch && <Notice tone="error">The two passwords are not the same.</Notice>}
-        {setup.isError && <Notice tone="error">{errorMessage(setup.error)}</Notice>}
+        <ErrorNotice error={setup.error} />
 
         <Button type="submit" variant="primary" block disabled={setup.isPending}>
           {setup.isPending ? 'Creating…' : 'Create the admin account'}

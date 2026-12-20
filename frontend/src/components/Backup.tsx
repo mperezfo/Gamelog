@@ -2,16 +2,15 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 
 import { scheduledBackupUrl } from '../api/backup'
-import { errorMessage } from '../api/client'
 import { useExportBackup, useImportBackup, useScheduledBackups, type ExportProgress } from '../hooks/useBackup'
 import { useOffline } from '../hooks/useOffline'
 import { usePreference } from '../hooks/useSession'
-import { dayKey } from '../lib/calendar'
+import { dayKey } from '../lib/dates'
 import { formatDate, formatSize } from '../lib/format'
 import type { ScheduledBackups } from '../types/backup'
 import { Button } from './Button'
 import { DownloadIcon, InfoIcon } from './icons'
-import { Notice } from './Notice'
+import { ErrorNotice, Notice } from './Notice'
 import { Section } from './Section'
 
 /** How many backups the list shows before "Show all". */
@@ -73,7 +72,7 @@ export function ScheduledBackupsSection() {
   if (scheduled.isError) {
     return (
       <Section title="Scheduled">
-        <Notice tone="error">{errorMessage(scheduled.error)}</Notice>
+        <ErrorNotice error={scheduled.error} />
       </Section>
     )
   }
@@ -198,7 +197,7 @@ export function ExportBackup() {
           }}
         />
       </div>
-      {exportBackup.isError && <Notice tone="error">{errorMessage(exportBackup.error)}</Notice>}
+      <ErrorNotice error={exportBackup.error} />
     </div>
   )
 }
@@ -274,7 +273,7 @@ export function RestoreBackup() {
         </div>
       )}
 
-      {importBackup.isError && <Notice tone="error">{errorMessage(importBackup.error)}</Notice>}
+      <ErrorNotice error={importBackup.error} />
 
       {imported && (
         <Notice tone="ok">Backup restored. Change the password to continue.</Notice>

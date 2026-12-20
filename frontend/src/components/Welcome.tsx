@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { errorMessage } from '../api/client'
 import { COMMANDS } from '../commands/catalogue'
 import { useKeyHint } from '../commands/registry'
 import { usePreference, useSession, useUpdatePreferences, useUpdateProfile } from '../hooks/useSession'
@@ -12,7 +11,7 @@ import { AvatarField } from './AvatarField'
 import { Button } from './Button'
 import { Field } from './Field'
 import { PlusIcon } from './icons'
-import { Notice } from './Notice'
+import { ErrorNotice } from './Notice'
 import { Select } from './Select'
 import { ThemeSwitch } from './ThemeSwitch'
 
@@ -112,7 +111,7 @@ function Settings({ user, offline }: { user: User; offline: boolean }) {
         />
       </div>
 
-      {updateProfile.isError && <Notice tone="error">{errorMessage(updateProfile.error)}</Notice>}
+      <ErrorNotice error={updateProfile.error} />
 
       <p className="text-xs text-ink-faint">
         These and the other settings are on the{' '}

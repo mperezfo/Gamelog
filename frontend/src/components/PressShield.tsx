@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useNestedPanel } from '../hooks/useNestedPanel'
@@ -22,6 +22,8 @@ export function PressShield({ open, onClose }: { open: boolean; onClose: () => v
   const shieldRef = useRef<HTMLDivElement>(null)
   // The press that closed the panel, until its click is done.
   const [pressing, setPressing] = useState(false)
+  const releaseTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(releaseTimer.current), [])
   const shielded = open || pressing
   const [shieldContains] = useState(() => (node: Node) => Boolean(shieldRef.current?.contains(node)))
   useNestedPanel(shielded, shieldContains)
@@ -39,8 +41,17 @@ export function PressShield({ open, onClose }: { open: boolean; onClose: () => v
       // Nor does it take focus away from where it was, such as the search
       // box a menu was opened from.
       onMouseDown={(event) => event.preventDefault()}
-      // After the click, which a browser sends right after this.
-      onPointerUp={() => setTimeout(() => setPressing(false))}
+      // After the click. A tap's click comes after the finger lifts, not
+      // always in the same go: the shield waits for it, or a moment if none
+      // comes.
+      onPointerUp={() => {
+        clearTimeout(releaseTimer.current)
+        releaseTimer.current = setTimeout(() => setPressing(false), 400)
+      }}
+      onClick={() => {
+        clearTimeout(releaseTimer.current)
+        setPressing(false)
+      }}
       onPointerCancel={() => setPressing(false)}
       onContextMenu={(event) => {
         event.preventDefault()

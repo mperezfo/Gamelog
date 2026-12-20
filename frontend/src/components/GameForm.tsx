@@ -1,8 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-import { errorMessage } from '../api/client'
-import { igdbPage } from '../api/metadata'
 import { useGameModal } from '../hooks/useGameModal'
 import { useUnsavedChanges } from '../hooks/unsavedChanges'
 import { useCreateGame, useDeleteGame, useGames, useUpdateGame } from '../hooks/useGames'
@@ -17,12 +15,13 @@ import { ChipMultiSelect } from './ChipMultiSelect'
 import { CoverImageField } from './CoverImageField'
 import { DateField } from './DateField'
 import { Field } from './Field'
-import { ExternalLinkIcon, SearchIcon, TrashIcon } from './icons'
+import { SearchIcon, TrashIcon } from './icons'
+import { IgdbLink } from './IgdbLink'
 import { IdentifyPanel, type IdentifyCurrent, type IdentifyResult } from './IdentifyPanel'
 import { MultiSelectDropdown } from './MultiSelectDropdown'
 import { NewMark } from './NewMark'
 import { Reveal } from './Reveal'
-import { Notice } from './Notice'
+import { ErrorNotice, Notice } from './Notice'
 import { Select } from './Select'
 import { Textarea } from './Textarea'
 import { Emoji } from './Emoji'
@@ -43,6 +42,28 @@ function dateValue(iso: string | null | undefined): string {
  */
 function toApiDate(value: string): string | null {
   return value ? `${value}T00:00:00Z` : null
+}
+
+/** The fields' values for a game, or for a new one. */
+function formValues(game: Game | undefined) {
+  return {
+    title: game?.title ?? '',
+    status: game?.status ?? ('wishlist' as GameStatus),
+    score: game?.score != null ? String(game.score) : '',
+    notes: game?.notes ?? '',
+    coverImageUrl: game?.cover_image_url ?? '',
+    coverFocalX: game?.cover_focal_x ?? null,
+    coverFocalY: game?.cover_focal_y ?? null,
+    coverZoom: game?.cover_zoom ?? null,
+    releaseDate: dateValue(game?.release_date),
+    releaseDateTBD: game?.release_date_tbd ?? false,
+    loggedDate: dateValue(game?.logged_date),
+    platformId: game?.platform_id ? String(game.platform_id) : '',
+    igdbId: game?.igdb_id ?? null,
+    genreIds: (game?.genres ?? []).map((g) => g.id),
+    developerIds: (game?.developers ?? []).map((d) => d.id),
+    publisherIds: (game?.publishers ?? []).map((p) => p.id),
+  }
 }
 
 interface GameFormProps {
@@ -99,32 +120,35 @@ export function GameForm({
   const capabilities = useMetadataCapabilities()
   const offline = useOffline()
 
-  const [title, setTitle] = useState(game?.title ?? '')
+  // What the fields start as, and what they are compared with to tell
+  // whether anything changed.
+  const [initial] = useState(() => formValues(game))
+  const [title, setTitle] = useState(initial.title)
   const titleRef = useRef<HTMLInputElement>(null)
-  const [status, setStatus] = useState<GameStatus>(game?.status ?? 'wishlist')
-  const [score, setScore] = useState(game?.score != null ? String(game.score) : '')
-  const [notes, setNotes] = useState(game?.notes ?? '')
-  const [coverImageUrl, setCoverImageUrl] = useState(game?.cover_image_url ?? '')
-  const [coverFocalX, setCoverFocalX] = useState(game?.cover_focal_x ?? null)
-  const [coverFocalY, setCoverFocalY] = useState(game?.cover_focal_y ?? null)
-  const [coverZoom, setCoverZoom] = useState(game?.cover_zoom ?? null)
-  const [releaseDate, setReleaseDate] = useState(dateValue(game?.release_date))
+  const [status, setStatus] = useState<GameStatus>(initial.status)
+  const [score, setScore] = useState(initial.score)
+  const [notes, setNotes] = useState(initial.notes)
+  const [coverImageUrl, setCoverImageUrl] = useState(initial.coverImageUrl)
+  const [coverFocalX, setCoverFocalX] = useState(initial.coverFocalX)
+  const [coverFocalY, setCoverFocalY] = useState(initial.coverFocalY)
+  const [coverZoom, setCoverZoom] = useState(initial.coverZoom)
+  const [releaseDate, setReleaseDate] = useState(initial.releaseDate)
   // "TBD", to be determined. The date stays in releaseDate meanwhile, so that turning
   // it off brings back whatever date the field had.
-  const [releaseDateTBD, setReleaseDateTBD] = useState(game?.release_date_tbd ?? false)
+  const [releaseDateTBD, setReleaseDateTBD] = useState(initial.releaseDateTBD)
   const effectiveReleaseDate = releaseDateTBD ? '' : releaseDate
-  const [loggedDate, setLoggedDate] = useState(dateValue(game?.logged_date))
-  const [platformId, setPlatformId] = useState(game?.platform_id ? String(game.platform_id) : '')
-  const [igdbId, setIgdbId] = useState(game?.igdb_id ?? null)
+  const [loggedDate, setLoggedDate] = useState(initial.loggedDate)
+  const [platformId, setPlatformId] = useState(initial.platformId)
+  const [igdbId, setIgdbId] = useState(initial.igdbId)
   // The IGDB game Identify picked, by id and name, for the link under the
   // title to name it before it is saved (the saved one is named by the
   // server's copy, see shownIgdbName).
   const [pickedIgdb, setPickedIgdb] = useState<{ id: number; name: string } | null>(null)
   // The IGDB game Unlink just took off, for Undo to put back.
   const [unlinkedIgdbId, setUnlinkedIgdbId] = useState<number | null>(null)
-  const [genreIds, setGenreIds] = useState((game?.genres ?? []).map((g) => g.id))
-  const [developerIds, setDeveloperIds] = useState((game?.developers ?? []).map((d) => d.id))
-  const [publisherIds, setPublisherIds] = useState((game?.publishers ?? []).map((p) => p.id))
+  const [genreIds, setGenreIds] = useState(initial.genreIds)
+  const [developerIds, setDeveloperIds] = useState(initial.developerIds)
+  const [publisherIds, setPublisherIds] = useState(initial.publisherIds)
   // Genres, developers and publishers to create, and links to IGDB to write,
   // when the game is saved: never before, so that abandoning the form leaves
   // nothing behind. A game never starts with any.
@@ -142,25 +166,6 @@ export function GameForm({
   // there. It outlives identifyOpen by the length of the closing animation.
   const [identifyTitle, setIdentifyTitle] = useState<string | null>(null)
   const [identifyOpen, setIdentifyOpen] = useState(false)
-
-  const [initial] = useState(() => ({
-    title: game?.title ?? '',
-    status: game?.status ?? 'wishlist',
-    score: game?.score != null ? String(game.score) : '',
-    notes: game?.notes ?? '',
-    coverImageUrl: game?.cover_image_url ?? '',
-    coverFocalX: game?.cover_focal_x ?? null,
-    coverFocalY: game?.cover_focal_y ?? null,
-    coverZoom: game?.cover_zoom ?? null,
-    releaseDate: dateValue(game?.release_date),
-    releaseDateTBD: game?.release_date_tbd ?? false,
-    loggedDate: dateValue(game?.logged_date),
-    platformId: game?.platform_id ? String(game.platform_id) : '',
-    igdbId: game?.igdb_id ?? null,
-    genreIds: (game?.genres ?? []).map((g) => g.id),
-    developerIds: (game?.developers ?? []).map((d) => d.id),
-    publisherIds: (game?.publishers ?? []).map((p) => p.id),
-  }))
 
   const isDirty =
     title !== initial.title ||
@@ -482,7 +487,6 @@ export function GameForm({
               id={shownIgdbId}
               name={shownIgdbName}
               unlinked={igdbId === null}
-              canOpen={Boolean(capabilities.data?.identify)}
               onUnlink={() => {
                 setUnlinkedIgdbId(igdbId)
                 setIgdbId(null)
@@ -653,8 +657,8 @@ export function GameForm({
       </fieldset>
 
       <ActionsBar target={actionsTarget}>
-        {saveError && <Notice tone="error">{errorMessage(saveError)}</Notice>}
-        {remove.isError && <Notice tone="error">{errorMessage(remove.error)}</Notice>}
+        <ErrorNotice error={saveError} />
+        <ErrorNotice error={remove.error} />
         {actionsNotice}
 
         <div className="flex items-center justify-between gap-2">
@@ -703,8 +707,6 @@ interface IgdbGameLinkProps {
   name: string | null
   /** Unlinked on this form, not saved yet: shown struck through, with Undo. */
   unlinked: boolean
-  /** Whether the API can find the page, which needs IGDB credentials. */
-  canOpen: boolean
   onUnlink: () => void
   onUndo: () => void
 }
@@ -716,29 +718,18 @@ interface IgdbGameLinkProps {
  * Dropping it waits for Save like any other field, and reads struck through
  * until then, the way Identify shows what goes away.
  */
-function IgdbGameLink({ id, name, unlinked, canOpen, onUnlink, onUndo }: IgdbGameLinkProps) {
-  const named = name ? `${name} on IGDB` : undefined
-  const label =
-    canOpen && !unlinked ? (
-      <a
-        href={igdbPage('games', id)}
-        target="_blank"
-        rel="noopener noreferrer"
-        data-tooltip={named ?? 'View on IGDB'}
-        className="inline-flex items-center gap-1 transition-colors duration-75 hover:text-ink"
-      >
-        Linked to IGDB
-        <ExternalLinkIcon className="size-3 shrink-0" />
-      </a>
-    ) : (
-      <span data-tooltip={named} className={unlinked ? 'line-through decoration-ink-faint' : undefined}>
-        Linked to IGDB
-      </span>
-    )
-
+function IgdbGameLink({ id, name, unlinked, onUnlink, onUndo }: IgdbGameLinkProps) {
   return (
     <p className="flex items-center gap-1.5 text-xs text-ink-faint">
-      {label}
+      {unlinked ? (
+        <span data-tooltip={name ? `${name} on IGDB` : undefined} className="line-through decoration-ink-faint">
+          Linked to IGDB
+        </span>
+      ) : (
+        <IgdbLink kind="games" id={id} name={name}>
+          Linked to IGDB
+        </IgdbLink>
+      )}
       <span aria-hidden="true">·</span>
       <button
         type="button"
