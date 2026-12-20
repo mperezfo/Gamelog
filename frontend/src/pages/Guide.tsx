@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import { COMMANDS, listingOf, PLACES, placesOf, type CommandSpec, type Place } from '../commands/catalogue'
-import { ChevronRightIcon } from '../components/icons'
+import { ChevronRightIcon, SearchIcon } from '../components/icons'
 import { Key, Keys } from '../components/Key'
 import { PageContainer } from '../components/PageContainer'
 import { useScheduledBackups } from '../queries/useBackup'
@@ -67,7 +67,7 @@ export function Guide() {
         </header>
 
         <GuideSection id="statuses">
-          <P>Every game has one of four statuses, which follow it from wanting it to finishing it:</P>
+          <P>Every game has one of four statuses. They follow a game from wanting it to finishing it:</P>
           <List>
             <li>
               <B>Wishlist</B>: wanted, not owned yet.
@@ -83,98 +83,105 @@ export function Guide() {
             </li>
           </List>
           <P>
-            On a wide screen the Dashboard shows them as a board, one column each. A game dragged to another column
-            changes status; dragged within its column, it changes places with games of the same logged date, the
-            rest staying in date order. On a smaller screen the board becomes tabs, one status at a time, which a
-            swipe moves between, and a game's status changes from its form.
+            On a wide screen the Dashboard shows the statuses as a board, with one column each. Drag a game to
+            another column to change its status. Within a column, a game can only change places with games of the
+            same logged date. The other games stay in date order. On a smaller screen the board becomes tabs, one
+            per status. Swipe to move between them. To change a game's status, use its form.
           </P>
           <P>
-            A game still to come shows its cover faded, with a dashed outline. A game on the wishlist that is already
-            out carries a small tag on its cover, as a reminder that it can be bought.
+            A game that is not out yet has a faded cover with a dashed outline. A wishlist game that is already out
+            has a small tag on its cover, as a reminder that it has not been bought yet.
           </P>
         </GuideSection>
 
         <GuideSection id="details">
           <List>
             <li>
-              <B>Score</B>: from 0 to 10, with one decimal. Stats average it.
+              <B>Score</B>: from 0 to 10, with one decimal. Stats shows the average.
             </li>
             <li>
-              <B>Logged date</B>: the day that matters for the game, usually the day it was finished. The board puts
-              the most recently logged games first, Stats count each played game in the month of its logged date,
-              and the calendar can show logged dates instead of release dates. A played game without one is left out
-              of Stats, so marking a game as played offers today.
+              <B>Logged date</B>: the day that matters for the game, usually the day it was finished. The board shows
+              the most recently logged games first. Stats places each played game in the month of its logged date.
+              The calendar can switch between release dates and logged dates. A played game without a logged date
+              does not appear in Stats. That is why the field offers a <B>Today</B> button when a game is marked as
+              played.
             </li>
             <li>
-              <B>Release date</B>: when the game came out, or comes out. <B>TBD</B>, in the date picker, marks a game
-              announced without a date. Games still to come are listed under Coming up on the Dashboard.
+              <B>Release date</B>: when the game came out, or will come out. For a game announced without a date,
+              pick <B>TBD</B> in the date picker. The Dashboard lists the games not out yet under Coming up.
             </li>
             <li>
-              <B>Cover</B>: an image file, uploaded or dropped onto the cover, or one found with{' '}
-              <B>Search image</B> on IGDB and SteamGridDB. Once picked, it can be moved and zoomed to frame well in
-              the grid.
+              <B>Cover</B>: an image file, uploaded or dropped onto the cover.{' '}
+              <B>
+                <InlineIcon icon={SearchIcon} /> Search an image
+              </B>{' '}
+              finds one on IGDB and SteamGridDB. Once picked, the cover can be moved and zoomed so it looks right in the grid.
             </li>
             <li>
               <B>Notes</B>: anything else worth keeping about the game.
             </li>
           </List>
           <P>
-            Genres, developers, publishers and a platform can be picked from the existing ones or typed in: a new
-            name is marked <B>new</B>, and created when the game is saved.
+            Genres, developers, publishers and the platform can be picked from the existing ones or typed in. A name
+            that does not exist yet shows a small <B>new</B> tag. It is only created when the game is saved.
           </P>
         </GuideSection>
 
         <GuideSection id="identify">
           <P>
-            <B>Identify</B>, in a game's form, looks its title up on IGDB and fills in the release date, platform,
-            developers and publishers from it. It takes two steps, since a title alone is often ambiguous (an
-            original and its remake share one): pick the game among the results, then confirm what it would change.
+            <B>Identify</B>, in a game's form, looks up the title on IGDB. It fills in the release date, platform,
+            developers and publishers. It takes two steps, because a title alone is often ambiguous (an original
+            and its remake share one, for example). First pick the game from the results, then choose which fields
+            to change.
           </P>
           <P>
-            Nothing is saved until the game is: Apply only fills in the form. The game is then linked to its IGDB
-            page, and the developers, publishers and platform it brought are linked too, so that the next game
-            identified finds them.
+            <B>Apply</B> only fills in the form: nothing is saved until the game is saved. Then the game is linked
+            to its IGDB page. The developers, publishers and platform it brought are linked too, so Identify reuses
+            them for the next game.
           </P>
           <P>
-            The quickest way to add a game is to type its title, Identify it, and pick a cover with Search image.
+            The quickest way to add a game is to type its title, Identify it, and pick a cover with{' '}
+            <B>
+              <InlineIcon icon={SearchIcon} /> Search an image
+            </B>
+            .
           </P>
         </GuideSection>
 
         <GuideSection id="finding">
           <P>
-            The search box in the sidebar finds games, developers, publishers, platforms and genres from any page. A
-            game picked opens it; anything else opens the Games page with the games that have it.
+            The search box in the sidebar finds games, developers, publishers, platforms and genres from any page.
+            Picking a game opens it. Picking anything else opens the Games page with the games that have it.
           </P>
           <P>
             The Games page lists the whole library, as a table or as a grid of covers. Its own search narrows the
-            list (<B>Aa</B> asks for the exact words), <B>Filter</B> keeps the games of a status, platform, genre,
-            developer, publisher, their country or a year, or those with a field still empty, and <B>Sort</B> orders
-            them. Clicking a column header of the table sorts by it, and again turns the order around. The view and
-            the order it opens in are set in <AppLink to="/account/preferences">Preferences</AppLink>. What is shown
-            can be downloaded as a spreadsheet (CSV).
+            list, and <B>Aa</B> matches the exact words. <B>Filter</B> keeps only the games with a given status,
+            platform, genre, developer, publisher, country or year. It can also keep only the games where a given
+            field is empty. <B>Sort</B> changes the order. In the table, click a column header to sort by it, and
+            click it again to reverse the order. <AppLink to="/account/preferences">Preferences</AppLink> sets the
+            default view and order. The games shown can be downloaded as a CSV file.
           </P>
         </GuideSection>
 
         <GuideSection id="stats">
           <P>
-            Stats is about the games played: each one counts in the month of its logged date, so a played game
-            without one is left out. A year can be picked to narrow the whole page to it.
+            Stats only looks at played games. Each one is placed in the month of its logged date, so a played game
+            without a logged date is left out. Pick a specific year to see the whole page for that year only.
           </P>
           <P>
-            Pointing at a count or a bar previews the games behind it, and clicking it shows them on the Games page.
-            On a phone, holding it does the preview.
+            Point at a count or a bar to preview its games. Click it to see them on the Games page. On a phone,
+            touch and hold it to see the preview.
           </P>
         </GuideSection>
 
         <GuideSection id="records">
           <P>
-            Genres, developers, publishers and platforms have pages of their own, each a list with how many games
-            have them. The count opens those games. A record can have an icon or an emoji and a colour, and a
-            developer or publisher a country, which Stats break down by.
+            The Genres, Developers, Publishers and Platforms pages list these records, with how many games have
+            each one. Click the count to see those games. A record can have an icon or an emoji, and a colour. Developers and publishers can also have a country, and Stats groups games by it.
           </P>
           <P>
-            A record some game still uses cannot be deleted: its delete button is disabled, and says by how many
-            games. On a phone, the actions of a row are behind its <B>⋯</B>.
+            A record that a game still uses cannot be deleted. Its delete button is disabled, and its tooltip says
+            how many games use it. On a phone, a row's actions are behind its <B>⋯</B>.
           </P>
         </GuideSection>
 
@@ -184,15 +191,15 @@ export function Guide() {
 
         <GuideSection id="backups">
           <P>
-            <AppLink to="/account/backups">Account → Backups</AppLink> downloads the whole account as one .zip file:
-            every game, genre, developer, publisher and platform, the profile, and every cover and avatar. What is in
-            Deleted is not included.
+            <AppLink to="/account/backups">Account → Backups</AppLink> downloads the whole account as one .zip file.
+            It holds every game, genre, developer, publisher and platform, the profile, and every cover and avatar.
+            Games and records waiting in Deleted are not included.
           </P>
           <P>
-            Restoring a backup replaces the games, the profile and the password with what it holds, and adds its
-            genres, developers, publishers and platforms to the existing ones. The password must be changed
-            afterwards, and every other browser signed in to the account is signed out. It is meant for moving to
-            another server or recovering from a lost one, not for combining two libraries.
+            Restoring a backup replaces the games, the profile and the password with the ones in the backup. Its
+            genres, developers, publishers and platforms are added to the existing ones. Afterwards, the password
+            must be changed, and every other browser signed in to the account is signed out. Restoring is meant for
+            moving to another server or recovering from a lost one. It should not be used to merge two libraries.
           </P>
           <ScheduledBackupsText />
         </GuideSection>
@@ -200,63 +207,63 @@ export function Guide() {
         <GuideSection id="shortcuts">
           <P>
             On a computer, <Keys of={COMMANDS.palette} /> (<Key>⌘</Key> on a Mac) opens the command palette. It
-            lists what is done most often where one is (the open game's commands, the page's, the other sections),
-            and typing looks through every command, the theme, signing out and each page's sorts, filters and
-            controls included. <Key>Enter</Key> runs the one picked. The page's own wait while the game panel
-            covers it.
+            shows the most common commands for the current screen. Type to search through every command, including
+            the theme, signing out and each page's sorts, filters and controls.
+            Press <Key>Enter</Key> to run the selected one. While the game panel is open, the page's commands are
+            hidden.
           </P>
           <EveryCommand />
-          <P>Those with keys run from the keyboard too, and a few other keys help:</P>
+          <P>Commands with a shortcut also run from the keyboard. Other useful keys:</P>
           <List>
             <li>
-              <Keys of={COMMANDS.goGames} prefix /> shows a key beside each section of the sidebar, opening it if it
-              is closed, and that key goes there: <Keys of={COMMANDS.goGames} /> to Games,{' '}
-              <Keys of={COMMANDS.goStats} /> to Stats. The keys stay the same, so they can be pressed without
-              looking. Any other key puts them away.
+              <Keys of={COMMANDS.goGames} prefix /> shows a key next to each section in the sidebar (and opens the
+              sidebar if it is closed). Press that key to go to the section: <Keys of={COMMANDS.goGames} /> goes to
+              Games, <Keys of={COMMANDS.goStats} /> to Stats, and so on. The keys always stay the same, so they soon
+              become muscle memory. Any other key hides them.
             </li>
             <li>
               <Key>Esc</Key> closes the game panel, a menu or a popover.
             </li>
             <li>
-              In the search results, <Key>↑</Key> <Key>↓</Key> move through them and <Key>Enter</Key> opens the
-              one picked. In menus, the arrow keys move between entries.
+              In the search results, <Key>↑</Key> <Key>↓</Key> move through the list, and <Key>Enter</Key> opens
+              the selected result. In menus, the arrow keys move between entries.
             </li>
             <li>
-              In a date field, the numbers can be typed straight through: it moves on to the next part by itself,{' '}
-              <Key>←</Key> <Key>→</Key> move between day, month and year, and <Key>Backspace</Key> on an empty part
-              goes back to the one before.
+              In a date field, the numbers can be typed in one go: the field moves on to the next part by itself.{' '}
+              <Key>←</Key> <Key>→</Key> move between day, month and year. <Key>Backspace</Key> on an empty part goes
+              back to the previous one.
             </li>
           </List>
           <P>
-            A button with a shortcut names it in its tooltip. The single keys (<Keys of={COMMANDS.newGame} />,{' '}
-            <Keys of={COMMANDS.search} />, <Keys of={COMMANDS.searchGames} />, <Keys of={COMMANDS.goGames} prefix />)
-            can be turned off in <AppLink to="/account/preferences">Account → Preferences</AppLink>;{' '}
-            <Keys of={COMMANDS.palette} onlyFirst />, <Key>Esc</Key>, the arrow keys and <Key>Enter</Key> keep
-            working.
+            A button's tooltip shows its shortcut (if it has one). The single-key shortcuts (
+            <Keys of={COMMANDS.newGame} />, <Keys of={COMMANDS.search} />, <Keys of={COMMANDS.searchGames} />,{' '}
+            <Keys of={COMMANDS.goGames} prefix />) can be turned off in{' '}
+            <AppLink to="/account/preferences">Account → Preferences</AppLink>. <Keys of={COMMANDS.palette} onlyFirst />,{' '}
+            <Key>Esc</Key>, the arrow keys and <Key>Enter</Key> still work.
           </P>
           <P>
-            A right-click on a game anywhere (a card, a row, a search result, a calendar day) opens its menu: open
-            its full page or a new tab, copy its title or link, save its cover, or delete it. A right-click on a link
-            inside the app offers to open it in a new tab or copy it. On a phone, holding the game or the link does
-            the same, and holding anything with a tooltip shows it.
+            Right-click a game anywhere to open its menu: on a card, a row, a search result or a calendar day. The
+            menu can open the game's full page or a new tab, copy its title or link, save its cover, or delete the
+            game. Right-click a link inside the app to open it in a new tab or copy it. On a phone, touch and hold
+            the game or the link instead. Touch and hold anything with a tooltip to see the tooltip.
           </P>
           <P>
-            The notice left by a delete goes by itself after a few seconds; a right-click, or a swipe to the side on
-            a phone, puts it away sooner.
+            After a delete, a notice shows for a few seconds and then goes away. To close it sooner, right-click it,
+            or swipe it to the side on a phone.
           </P>
         </GuideSection>
 
         <GuideSection id="app">
           <P>
-            Gamelog can be installed, with <B>Add to Home Screen</B> on a phone or the install button of the
-            browser on a computer, and then opens in a window of its own. Holding its icon offers shortcuts: a new
-            game, the search, and the games being played.
+            Gamelog can be installed as an app. On a phone, use the browser's <B>Add to Home Screen</B> option (some
+            browsers call it <B>Install app</B>). Touch and hold the app's icon for shortcuts: create a new game, open
+            the search, or see the games being played.
           </P>
           <P>
-            When the server cannot be reached, the app still opens, read-only, with the library and its covers as
-            they were the last time it reached the server. A strip at the top says so, and editing stays disabled
-            until the server answers again. That copy is kept on each device after signing in on it once, and
-            deleted on signing out.
+            When the server cannot be reached, Gamelog still opens, as an app or in the browser, but in read-only
+            mode. It shows the library and its covers as they were the last time it reached the server. A strip at
+            the top says so, and editing stays off until the server answers again. Each device keeps this copy once someone has signed in on it, and
+            deletes it on signing out.
           </P>
         </GuideSection>
       </article>
@@ -272,18 +279,18 @@ function DeletedText() {
     days === undefined
       ? 'for as long as the server keeps them'
       : days === 0
-        ? 'until removed from there'
+        ? 'until they are removed by hand'
         : `for ${days === 1 ? 'a day' : `${days} days`}`
 
   return (
     <>
       <P>
-        Nothing is lost on a delete. A game or a record deleted leaves a notice with <B>Undo</B> for a few
-        seconds, and is kept in <AppLink to="/account/deleted">Account → Deleted</AppLink> {kept}, from where it can
-        be restored. After that it is deleted for good.
+        Nothing is lost on a delete. When a game or a record is deleted, a notice with <B>Undo</B> shows for a
+        few seconds. Deleted games and records go to <AppLink to="/account/deleted">Account → Deleted</AppLink>,
+        where they can be restored. They are kept there {kept}. After that, they are deleted for good.
       </P>
       <P>
-        A game restored brings back with it the deleted records it had. Restoring is refused while something else
+        Restoring a game also restores the deleted records it had. Nothing can be restored while something else
         has the same name.
       </P>
     </>
@@ -297,14 +304,14 @@ function ScheduledBackupsText() {
   return (
     <>
       <P>
-        The server can also take that same backup of every account by itself, every day, and keep a history of
-        them, listed under Backups, each one a download.
-        {data && (data.enabled ? ' This server takes them.' : ' This server does not take them yet.')}
+        The server can also back up every account by itself each day, and keep a history of these backups. They
+        are listed under Backups, and each one can be downloaded.
+        {data && (data.enabled ? ' They are turned on for this server.' : ' They are not turned on for this server yet.')}
       </P>
       <P>
-        Whoever runs the server turns them on by saying how many daily, weekly and monthly backups to keep, with
-        the settings <Code>GAMELOG_BACKUP_DAILY</Code>, <Code>GAMELOG_BACKUP_WEEKLY</Code> and{' '}
-        <Code>GAMELOG_BACKUP_MONTHLY</Code>. The{' '}
+        Whoever runs the server turns them on. The settings <Code>GAMELOG_BACKUP_DAILY</Code>,{' '}
+        <Code>GAMELOG_BACKUP_WEEKLY</Code> and <Code>GAMELOG_BACKUP_MONTHLY</Code> set how many daily, weekly and
+        monthly backups to keep. The{' '}
         <a
           href={`${SELF_HOSTING_DOCS}#scheduled-backups`}
           target="_blank"
@@ -313,7 +320,7 @@ function ScheduledBackupsText() {
         >
           server documentation
         </a>{' '}
-        has the details.
+        has more details.
       </P>
     </>
   )
@@ -387,6 +394,11 @@ function List({ children }: { children: ReactNode }) {
 /** A name as the app shows it: a button, a field, a status. */
 function B({ children }: { children: ReactNode }) {
   return <span className="font-medium text-ink">{children}</span>
+}
+
+/** A button's icon in running text, the size of the text around it. */
+function InlineIcon({ icon: Icon }: { icon: (props: { className?: string }) => ReactNode }) {
+  return <Icon className="inline size-3.5 align-[-2px]" />
 }
 
 function Code({ children }: { children: ReactNode }) {
