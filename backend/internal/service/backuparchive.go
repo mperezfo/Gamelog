@@ -210,8 +210,11 @@ func ReadBackup(data []byte) (Backup, error) {
 
 	images := map[string][]byte{}
 	for _, file := range archive.File {
+		// Only a stored image's own kind of name: a hash and an extension,
+		// which leaves no way to reach outside the images directory. The
+		// check for ".." says so outright, for whoever reads this.
 		name, ok := strings.CutPrefix(file.Name, "images/")
-		if !ok || name == "" || !imagefile.ValidName(name) {
+		if !ok || name == "" || strings.Contains(name, "..") || !imagefile.ValidName(name) {
 			continue
 		}
 
