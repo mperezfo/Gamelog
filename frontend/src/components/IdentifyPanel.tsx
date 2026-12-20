@@ -41,7 +41,7 @@ export interface IdentifyCurrent {
 
 /** What one role (developers or publishers) resolves to: records the library
  * already has, links to write for them, and records to create on save. */
-export interface CompanyResolution {
+interface CompanyResolution {
   ids: number[]
   links: CompanyLink[]
   pending: NewLookup[]
@@ -67,7 +67,7 @@ export interface IdentifyResult {
 /** What the platform resolves to: a platform the library has, with a link
  * to write when it is not linked to the IGDB platform yet, or one to create
  * on save. */
-export type PlatformResolution = { id: number; link: PlatformLink | null } | { pending: NewPlatform }
+type PlatformResolution = { id: number; link: PlatformLink | null } | { pending: NewPlatform }
 
 interface IdentifyPanelProps {
   title: string
@@ -986,7 +986,7 @@ function Leader() {
 function LinkMark({ title, children }: { title: string; children: ReactNode }) {
   return (
     // On the baseline its capitals are shorter than the name's and read as
-    // sitting low; lifted by 1.5px (measured), they centre on the name's
+    // sitting low; lifted by a pixel (measured), they centre on the name's
     // capitals instead.
     <span
       data-tooltip={title}

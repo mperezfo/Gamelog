@@ -8,12 +8,10 @@ function pad2(n: number): string {
 }
 
 /** The twelve month abbreviations 'long' is written with: index 0 is
- * January, matching `Date#getMonth()`. Fixed in English regardless of the
- * viewer's own browser locale: the project is English-only, and
- * `toLocaleDateString` with no explicit locale was reading whatever locale
- * the browser happened to be in, which could silently violate that. Shared with DateField, whose month dropdown has to offer
- * exactly these twelve spellings for 'long' to stay editable in the same
- * format it's displayed in. */
+ * January, matching `Date#getMonth()`. Fixed in English whatever the
+ * browser's locale, as the app is. Shared with DateField, whose month
+ * dropdown offers exactly these spellings so that 'long' stays editable in
+ * the format it is shown in. */
 export const MONTH_ABBREVIATIONS = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ] as const
@@ -86,7 +84,7 @@ function pluralize(n: number, word: string): string {
  * months", "3 months", "6 days"), rounded down to whichever pair of units
  * reads best, the way a human would describe it rather than an exact
  * duration. */
-export function formatDurationSpan(fromIso: string, toIso: string, format: DateFormat = 'long'): string {
+function formatDurationSpan(fromIso: string, toIso: string, format: DateFormat = 'long'): string {
   const from = calendarDate(fromIso)
   const to = calendarDate(toIso)
   if (from.getTime() === to.getTime()) return formatDate(fromIso, format)

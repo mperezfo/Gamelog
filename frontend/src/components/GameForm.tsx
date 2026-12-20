@@ -48,8 +48,8 @@ function toApiDate(value: string): string | null {
 interface GameFormProps {
   game?: Game
   onSaved: (game: Game) => void
-  onDeleted?: () => void
-  onCancel?: () => void
+  onDeleted: () => void
+  onCancel: () => void
   /** Reports whether the fields differ from what they started as, so a
    * container can warn before discarding them (see GamePanel). */
   onDirtyChange?: (dirty: boolean) => void
@@ -662,11 +662,11 @@ export function GameForm({
             <Button type="submit" form={formId} variant="primary" disabled={saving || coverBusy || offline || Boolean(duplicateGame) || !title.trim()}>
               {saving ? 'Saving…' : coverBusy ? 'Storing cover…' : game ? 'Save' : 'Create game'}
             </Button>
-            {onCancel && <Button onClick={onCancel}>Cancel</Button>}
+            <Button onClick={onCancel}>Cancel</Button>
           </div>
 
           {/* At once: the notice it leaves undoes it (see useDeleteGame). */}
-          {game && onDeleted && (
+          {game && (
             <Button
               variant="danger"
               className="px-2"

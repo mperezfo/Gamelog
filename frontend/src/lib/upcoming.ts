@@ -56,7 +56,7 @@ function daysBetween(fromIso: string, toIso: string): number {
 
 /** Whether a game comes out today: already out everywhere else (see
  * isUnreleased), but still in Coming up for the day, as "Out now". */
-export function isOutToday(game: Pick<Game, 'release_date'>): boolean {
+function isOutToday(game: Pick<Game, 'release_date'>): boolean {
   return game.release_date != null && dateOnly(game.release_date) === todayIso()
 }
 

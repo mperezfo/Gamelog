@@ -17,8 +17,8 @@ function readStored(): boolean {
   return true
 }
 
-/** Defaults to pinned (today's always-open sidebar), so nobody's layout
- * changes underneath them until they deliberately collapse it. */
+/** Whether the sidebar is pinned open from `sm` up. Pinned by default: the
+ * narrow rail is something to choose. */
 export function useSidebarPinned(): [boolean, (pinned: boolean) => void] {
   const [pinned, setPinned] = useState(readStored)
 

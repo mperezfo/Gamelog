@@ -6,7 +6,7 @@ import { dayKey } from './calendar'
  * can be in, without setting the server up for each (see
  * SimulateScheduledBackups). Kept per browser, like the offline one.
  */
-export type SimulatedBackups = '' | 'year' | 'overdue' | 'off' | 'first' | 'none-overdue'
+type SimulatedBackups = '' | 'year' | 'overdue' | 'off' | 'first' | 'none-overdue'
 
 export const SIMULATED_BACKUPS: { value: SimulatedBackups; label: string }[] = [
   { value: '', label: 'As they are' },

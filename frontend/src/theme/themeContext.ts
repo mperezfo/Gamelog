@@ -2,7 +2,7 @@ import { createContext, use } from 'react'
 
 import type { Theme } from './theme'
 
-export interface ThemeChoice {
+interface ThemeChoice {
   theme: Theme
   setTheme: (theme: Theme) => void
 }

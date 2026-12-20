@@ -5,7 +5,7 @@ import { HexInput } from './HexInput'
 
 /** The chroma at full saturation for a genre's icon: soft rather than loud,
  * so that two genres of any hues sit well side by side. */
-export const SOFT_CHROMA = 0.11
+const SOFT_CHROMA = 0.11
 
 /** The chroma at full saturation for a platform: as vivid as a brand's
  * colour (Nintendo's red is about 0.24), which sRGB holds at most hues. */

@@ -13,7 +13,7 @@ import { useOffline } from './useOffline'
 
 /** One thing that can be done with a game, from its menu or the palette:
  * what it is called and drawn with is its command's (see the catalogue). */
-export interface GameAction {
+interface GameAction {
   command: StaticCommand
   /** Actions of one section sit together, apart from the next. */
   section: 'open' | 'copy' | 'delete'
