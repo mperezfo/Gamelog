@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom'
 import { autoUpdate, flip, offset, shift, size, useFloating, type Placement } from '@floating-ui/react-dom'
 
 import { useClosing } from '../hooks/useClosing'
+import { useFocusReturn } from '../hooks/useFocusReturn'
 import { NestedPanels, useNestedPanel } from '../hooks/useNestedPanel'
 
 
@@ -22,8 +23,9 @@ interface PopoverProps {
   /** What the popover hangs off. */
   anchorRef: RefObject<HTMLElement | null>
   open: boolean
-  /** After Escape focus also goes back to the anchor; after a press
-   * elsewhere it stays wherever that press put it. */
+  /** After Escape focus also goes back to the trigger, or to wherever it
+   * was when something else opened the popover (see useFocusReturn); after
+   * a press elsewhere it stays wherever that press put it. */
   onClose: () => void
   /** The button that opens and closes it, where it is not the anchor itself
    * (a field drawn around one, say). A press on it is not "outside", since
@@ -154,6 +156,8 @@ export function Popover({
   // inline one leaves the panel unset on every render for a moment. A child
   // that takes focus as it mounts (the "+ Filter" value list, say) would do
   // so right then, and the focus would read as having left the panel.
+  const returnFocus = useFocusReturn(open)
+
   const setPanel = useCallback(
     (node: HTMLDivElement | null) => {
       panelRef.current = node
@@ -253,7 +257,7 @@ export function Popover({
           if (event.key !== 'Escape') return
           event.stopPropagation()
           onClose()
-          triggerRef.current?.focus()
+          returnFocus(triggerRef.current)
         }}
         onAnimationEnd={(event) => {
           if (event.animationName === 'gl-disappear') closed()

@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 
+import { useFocusReturn } from '../hooks/useFocusReturn'
 import { foldCase } from '../lib/fuzzy'
 import { MAX_LOOKUP_NAME } from '../types/lookup'
 import { ChevronDownIcon } from './icons'
@@ -52,7 +53,8 @@ interface DropdownProps<T extends string> {
  * Keyboard: Arrow keys open it and move through it, Enter or Space picks,
  * Escape closes it and returns to the trigger, Tab leaves it. Focus only
  * goes back to the trigger after a keyboard pick: after a tap that would
- * paint the focus ring this component exists to avoid.
+ * paint the focus ring this component exists to avoid. Opened from
+ * elsewhere (the palette), it goes back there instead (see useFocusReturn).
  */
 export function Dropdown<T extends string>({
   id,
@@ -99,10 +101,12 @@ export function Dropdown<T extends string>({
     list.scrollTop = offset - (list.clientHeight - row.offsetHeight) / 2
   }, [open])
 
+  const returnFocus = useFocusReturn(open)
+
   function close(refocus: boolean) {
     setOpen(false)
     setQuery('')
-    if (refocus) triggerRef.current?.focus()
+    if (refocus) returnFocus(triggerRef.current)
   }
 
   function pick(next: T, refocus: boolean) {
