@@ -1,5 +1,8 @@
 import { apiFetch, apiSend, TRANSFER_TIMEOUT_MS } from './client'
 
+/** The image types the server takes, for a file input's `accept`. */
+export const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/avif'
+
 /** Uploads a cover image and returns the path it is served from. */
 export function uploadImage(file: File): Promise<{ url: string }> {
   const form = new FormData()

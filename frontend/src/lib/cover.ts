@@ -84,25 +84,18 @@ export function imageUrl(url: string, size: ImageSize): string {
   return url.startsWith('/api/images/') ? `${url}?size=${size}` : url
 }
 
-const originalSizes = new Map<string, Promise<{ w: number; h: number } | null>>()
-
 /** The size of a stored image's original, from the header its thumbnails
  * are served with: read off the `md` one, which the card that opened the
  * view has usually cached already, so that it costs no download of the
  * original. Null when it cannot be told, such as from a copy cached before
  * the header existed. */
 export function originalSize(url: string): Promise<{ w: number; h: number } | null> {
-  let size = originalSizes.get(url)
-  if (!size) {
-    size = fetch(imageUrl(url, 'md'))
-      .then((response) => {
-        const match = response.headers.get('X-Image-Size')?.match(/^(\d+)x(\d+)$/)
-        return match ? { w: Number(match[1]), h: Number(match[2]) } : null
-      })
-      .catch(() => null)
-    originalSizes.set(url, size)
-  }
-  return size
+  return fetch(imageUrl(url, 'md'))
+    .then((response) => {
+      const match = response.headers.get('X-Image-Size')?.match(/^(\d+)x(\d+)$/)
+      return match ? { w: Number(match[1]), h: Number(match[2]) } : null
+    })
+    .catch(() => null)
 }
 
 const preloaded = new Set<string>()

@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 
-import { errorMessage } from '../api/client'
-import { uploadImage } from '../api/images'
+import { IMAGE_ACCEPT } from '../api/images'
+import { useUploadImage } from '../hooks/useImages'
 import { Avatar } from './Avatar'
 import { CameraIcon } from './icons'
-import { Notice } from './Notice'
+import { ErrorNotice } from './Notice'
 
 interface AvatarFieldProps {
   value: string
@@ -15,22 +15,18 @@ interface AvatarFieldProps {
  * instead of a box art. */
 export function AvatarField({ value, onChange }: AvatarFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [uploading, setUploading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const upload = useUploadImage()
+  const uploading = upload.isPending
 
-  async function handleFile(file: File | undefined) {
+  function handleFile(file: File | undefined) {
     if (!file) return
-    setUploading(true)
-    setError(null)
-    try {
-      const { url } = await uploadImage(file)
-      onChange(url)
-    } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setUploading(false)
-      if (inputRef.current) inputRef.current.value = ''
-    }
+    upload.mutate(file, {
+      onSuccess: ({ url }) => onChange(url),
+      // So that picking the same file again still counts as a change.
+      onSettled: () => {
+        if (inputRef.current) inputRef.current.value = ''
+      },
+    })
   }
 
   return (
@@ -38,9 +34,9 @@ export function AvatarField({ value, onChange }: AvatarFieldProps) {
       <input
         ref={inputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+        accept={IMAGE_ACCEPT}
         className="hidden"
-        onChange={(event) => void handleFile(event.target.files?.[0])}
+        onChange={(event) => handleFile(event.target.files?.[0])}
       />
 
       <div className="flex items-center gap-3">
@@ -68,7 +64,7 @@ export function AvatarField({ value, onChange }: AvatarFieldProps) {
         </div>
       </div>
 
-      {error && <Notice tone="error">{error}</Notice>}
+      <ErrorNotice error={upload.error} />
     </div>
   )
 }

@@ -10,7 +10,8 @@ import { Field } from '../components/Field'
 import { HighlightMatch } from '../components/HighlightMatch'
 import { IconField } from '../components/IconField'
 import { IgdbLink } from '../components/IgdbLink'
-import { ExternalLinkIcon, PencilIcon, PlusIcon, SearchIcon, TrashIcon, XIcon } from '../components/icons'
+import { ExternalLinkIcon, PencilIcon, PlusIcon, TrashIcon, XIcon } from '../components/icons'
+import { SearchBox } from '../components/SearchBox'
 import { RowActions } from '../components/RowActions'
 import { LookupIcon } from '../components/LookupIcon'
 import { ErrorNotice } from '../components/Notice'
@@ -18,7 +19,7 @@ import { PageContainer } from '../components/PageContainer'
 import { PlatformBadge } from '../components/PlatformBadge'
 import { Popover } from '../components/Popover'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
-import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import { useSearchText } from '../hooks/useSearchText'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useFilterParams } from '../hooks/useFilterParams'
 import { useGames } from '../hooks/useGames'
@@ -263,15 +264,8 @@ export function LookupPage({ kind, title }: LookupPageProps) {
   const sortMode: SortMode = filters.sort === 'name' ? 'name' : 'count'
   const setSortMode = (mode: SortMode) => setFilter('sort', mode)
 
-  // Local and written back debounced, for the reason GamesPage gives for
-  // its own search box; `q` only seeds it, so a reload keeps the search.
-  const [search, setSearch] = useState(filters.q)
-  const debouncedSearch = useDebouncedValue(search, 150)
-
-  useEffect(() => {
-    setFilter('q', debouncedSearch)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch])
+  const search = useSearchText(filters.q, (q) => setFilter('q', q))
+  const debouncedSearch = search.debounced
 
   // How many of the signed-in account's own games carry each entry. Both the
   // list and the games it is tallied against are already this account's own
@@ -350,31 +344,14 @@ export function LookupPage({ kind, title }: LookupPageProps) {
 
       {/* Kept in reach at the top of a long list as it scrolls. */}
       <div className="sticky top-0 z-10 -mx-4 mb-3 bg-canvas px-4 py-2">
-        <div ref={searchRef} className="relative sm:w-64">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-faint" />
-          <Field
-            label=""
-            aria-label={`Search ${title.toLowerCase()}`}
-            aria-keyshortcuts={searchKey['aria-keyshortcuts']}
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={`Search ${title.toLowerCase()}…`}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            onKeyDown={(event) => event.key === 'Escape' && event.currentTarget.blur()}
-            className={`pl-7 ${search ? 'pr-9' : ''}`}
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              aria-label="Clear search"
-              className="absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded-full text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink"
-            >
-              <XIcon className="size-3.5" />
-            </button>
-          )}
-        </div>
+        <SearchBox
+          ref={searchRef}
+          label={`Search ${title.toLowerCase()}`}
+          value={search.text}
+          onChange={search.setText}
+          aria-keyshortcuts={searchKey['aria-keyshortcuts']}
+          className="sm:w-64"
+        />
       </div>
 
       {!offline && <ErrorNotice error={list.error} />}

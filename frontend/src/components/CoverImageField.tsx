@@ -9,12 +9,12 @@ import {
   type PointerEvent,
 } from 'react'
 
-import { importImage, uploadImage } from '../api/images'
-import { errorMessage } from '../api/client'
-import { coverFitStyle, cropSize, imageUrl, originalSize } from '../lib/cover'
+import { IMAGE_ACCEPT } from '../api/images'
+import { coverFitStyle, cropSize, imageUrl } from '../lib/cover'
 import { SOURCE_NAMES } from '../lib/imageSources'
 import { useContextMenu } from '../hooks/useContextMenu'
 import { useHistoryLayer } from '../hooks/useHistoryLayer'
+import { useImportImage, useOriginalSize, useUploadImage } from '../hooks/useImages'
 import { isInstalled } from '../lib/display'
 import { downloadFile } from '../lib/download'
 import { Button } from './Button'
@@ -24,7 +24,7 @@ import { CoverImage } from './CoverImage'
 import { Dots } from './Dots'
 import { CropIcon, DownloadIcon, ExternalLinkIcon, ImageIcon, SearchIcon, TrashIcon, UploadIcon } from './icons'
 import { ImageSearch } from './ImageSearch'
-import { Notice } from './Notice'
+import { ErrorNotice } from './Notice'
 
 interface CoverImageFieldProps {
   /** The stored path (e.g. `/api/images/…`), or empty for no cover. */
@@ -131,8 +131,9 @@ export function CoverImageField({
     triggerProps: { ref: setCoverMenuAnchor, ...coverMenuProps },
     menu: coverMenu,
   } = useContextMenu<HTMLDivElement>(setCoverBox)
-  const [uploading, setUploading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const upload = useUploadImage()
+  const uploading = upload.isPending
+  const importer = useImportImage()
   // The buttons overlay is hover-only, which leaves no way to reach it
   // on a touch screen. `showOverlay` covers that case: a tap on the cover
   // toggles it, on top of (not instead of) the existing `group-hover`.
@@ -178,8 +179,13 @@ export function CoverImageField({
   // The banner shows a thumbnail, whose headers say it (see originalSize).
   // When they do not, the original is fetched for it, only once the cover
   // is pointed at or tapped, and never decoded.
-  const [coverNatural, setCoverNatural] = useState<{ url: string; w: number; h: number } | null>(null)
-  const [sizeUnknown, setSizeUnknown] = useState<string | null>(null)
+  const headerSize = useOriginalSize(value)
+  const [loadedSize, setLoadedSize] = useState<{ url: string; w: number; h: number } | null>(null)
+  const coverNatural = headerSize.data
+    ? { url: value, ...headerSize.data }
+    : loadedSize?.url === value
+      ? loadedSize
+      : null
   const [sizeWanted, setSizeWanted] = useState(false)
   // Which large thumbnail has finished loading. Until the current one has,
   // the smaller one (usually already cached by the card that opened this
@@ -209,28 +215,17 @@ export function CoverImageField({
     return () => observer.disconnect()
   }, [cropping])
 
+  // Without a header to tell, the original itself, once wanted.
+  const sizeUnknown = headerSize.data === null
   useEffect(() => {
-    if (!value) return
-    let current = true
-    void originalSize(value).then((size) => {
-      if (!current) return
-      if (size) setCoverNatural({ url: value, ...size })
-      else setSizeUnknown(value)
-    })
-    return () => {
-      current = false
-    }
-  }, [value])
-
-  useEffect(() => {
-    if (!value || sizeUnknown !== value || !(sizeWanted || showOverlay) || coverNatural?.url === value) return
+    if (!value || !sizeUnknown || !(sizeWanted || showOverlay) || loadedSize?.url === value) return
     const original = new Image()
-    original.onload = () => setCoverNatural({ url: value, w: original.naturalWidth, h: original.naturalHeight })
+    original.onload = () => setLoadedSize({ url: value, w: original.naturalWidth, h: original.naturalHeight })
     original.src = value
     return () => {
       original.onload = null
     }
-  }, [value, sizeUnknown, sizeWanted, showOverlay, coverNatural])
+  }, [value, sizeUnknown, sizeWanted, showOverlay, loadedSize])
 
   const coverStyle =
     coverAspect?.url === value && boxAspect
@@ -274,16 +269,14 @@ export function CoverImageField({
 
   async function handleFile(file: File | undefined) {
     if (!file || importing) return
-    setUploading(true)
     onBusyChange?.(true)
-    setError(null)
+    importer.reset()
     try {
-      const { url } = await uploadImage(file)
+      const { url } = await upload.mutateAsync(file)
       applyImage(url)
-    } catch (err) {
-      setError(errorMessage(err))
+    } catch {
+      // Shown from upload.error.
     } finally {
-      setUploading(false)
       onBusyChange?.(false)
       if (inputRef.current) inputRef.current.value = ''
     }
@@ -294,15 +287,15 @@ export function CoverImageField({
     setPreview({ thumb: image.thumb_url, stored: null })
     setShowOverlay(false)
     onBusyChange?.(true)
-    setError(null)
+    upload.reset()
     try {
-      const { url } = await importImage(image.url)
+      const { url } = await importer.mutateAsync(image.url)
       applyImage(url)
       setPreview({ thumb: image.thumb_url, stored: url })
-    } catch (err) {
+    } catch {
       // Back to the cover there was, which the form never stopped holding.
+      // The error is shown from importer.error.
       setPreview(null)
-      setError(errorMessage(err))
     } finally {
       onBusyChange?.(false)
     }
@@ -442,7 +435,8 @@ export function CoverImageField({
         label={searchLabel()}
         disabled={busy || !canSearch}
         onClick={() => {
-          setError(null)
+          upload.reset()
+          importer.reset()
           search.show()
         }}
       >
@@ -477,7 +471,7 @@ export function CoverImageField({
       <input
         ref={inputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+        accept={IMAGE_ACCEPT}
         className="hidden"
         onChange={(event) => void handleFile(event.target.files?.[0])}
       />
@@ -697,7 +691,7 @@ export function CoverImageField({
         </div>
       )}
 
-      {error && <Notice tone="error">{error}</Notice>}
+      <ErrorNotice error={upload.error ?? importer.error} />
 
       {/* Outside the cover box: the dialog is drawn elsewhere, but its
           events still bubble through here, and a click in it would toggle
