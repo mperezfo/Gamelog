@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -116,11 +115,7 @@ func registerDeleted(api huma.API, db *gorm.DB, deleted Deleted) {
 		}
 		// Past its time, it is gone already, as the list would have shown.
 		deleted.purge(ctx, db)
-		err = service.RestoreDeleted(ctx, db, user.ID, input.ID)
-		if conflict := (*service.RestoreConflictError)(nil); errors.As(err, &conflict) {
-			return nil, huma.Error409Conflict(conflict.Reason)
-		}
-		if err != nil {
+		if err := service.RestoreDeleted(ctx, db, user.ID, input.ID); err != nil {
 			return nil, apiError(err, notFound)
 		}
 		return nil, nil

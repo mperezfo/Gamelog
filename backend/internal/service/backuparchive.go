@@ -2,6 +2,7 @@ package service
 
 import (
 	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -144,4 +145,120 @@ func referencedImages(document *Document, avatarURL *string) []string {
 		add(game.CoverImageURL)
 	}
 	return names
+}
+
+// MaxBackupSize caps a backup upload before it is read into memory: a
+// library's own covers add up, but nothing legitimate needs more than this.
+const MaxBackupSize = 128 << 20 // 128 MiB
+
+// maxBackupEntry caps one file of a backup once decompressed, and
+// maxBackupContents all of them together, so that a small archive cannot
+// decompress into more than the server can hold. An image is at most what an
+// upload or an import stores, and the images, already compressed, take about
+// as much room in the archive as out of it.
+const (
+	maxBackupEntry    = 64 << 20 // 64 MiB
+	maxBackupContents = 4 * MaxBackupSize
+)
+
+// errBackupTooLarge is a backup whose files decompress past those caps.
+var errBackupTooLarge = errors.New("the backup decompresses into more than a backup can hold")
+
+// Backup is what a backup .zip holds.
+type Backup struct {
+	// Library is the games and records, to import in replace mode.
+	Library ImportDocument
+	Account AccountEntry
+	// Images are keyed by the content-addressed name they are restored
+	// under, already checked to be one.
+	Images map[string][]byte
+}
+
+// ReadBackup splits a backup .zip into the library, the account section and
+// the images it carries.
+func ReadBackup(data []byte) (Backup, error) {
+	var empty Backup
+
+	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return empty, fmt.Errorf("not a valid .zip file: %w", err)
+	}
+
+	body, err := readZipFile(archive, BackupDocumentName)
+	if errors.Is(err, errBackupTooLarge) {
+		return empty, err
+	}
+	if err != nil {
+		return empty, fmt.Errorf("the archive has no %s: %w", BackupDocumentName, err)
+	}
+	total := len(body)
+
+	var library ImportDocument
+	if err := json.Unmarshal(body, &library); err != nil {
+		return empty, fmt.Errorf("reading the library: %w", err)
+	}
+
+	var wrapper struct {
+		Account AccountEntry `json:"account"`
+	}
+	if err := json.Unmarshal(body, &wrapper); err != nil {
+		return empty, fmt.Errorf("reading the account: %w", err)
+	}
+	if err := wrapper.Account.Validate(); err != nil {
+		return empty, err
+	}
+
+	images := map[string][]byte{}
+	for _, file := range archive.File {
+		name, ok := strings.CutPrefix(file.Name, "images/")
+		if !ok || name == "" || !imagefile.ValidName(name) {
+			continue
+		}
+
+		content, err := readZipEntry(file)
+		if errors.Is(err, errBackupTooLarge) {
+			return empty, err
+		}
+		if err != nil {
+			return empty, fmt.Errorf("reading %s: %w", file.Name, err)
+		}
+		if total += len(content); total > maxBackupContents {
+			return empty, errBackupTooLarge
+		}
+		images[name] = content
+	}
+
+	return Backup{Library: library, Account: wrapper.Account, Images: images}, nil
+}
+
+func readZipFile(archive *zip.Reader, name string) ([]byte, error) {
+	file, err := archive.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	return readCapped(file)
+}
+
+func readZipEntry(file *zip.File) ([]byte, error) {
+	reader, err := file.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	return readCapped(reader)
+}
+
+// readCapped reads one decompressed file of a backup, up to maxBackupEntry.
+// The sizes the archive declares are not trusted: they are whatever whoever
+// made it wrote.
+func readCapped(reader io.Reader) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(reader, maxBackupEntry+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxBackupEntry {
+		return nil, errBackupTooLarge
+	}
+	return data, nil
 }
