@@ -91,25 +91,25 @@ func registerLookups(api huma.API, db *gorm.DB, deleted Deleted) {
 	registerLookup(api, db, deleted,
 		lookupMeta{singular: "genre", plural: "genres", tag: "Genres"},
 		func(id uint64, body lookupBody) models.Genre {
-			return models.Genre{ID: id, Name: body.name(), Icon: body.icon(), Color: body.Color}
+			return models.Genre{Record: models.Record{ID: id, Name: body.name()}, Icon: body.icon(), Color: body.Color}
 		})
 
 	registerLookup(api, db, deleted,
 		lookupMeta{singular: "developer", plural: "developers", tag: "Developers", igdb: "IGDB company"},
 		func(id uint64, body lookupBody) models.Developer {
-			return models.Developer{ID: id, Name: body.name(), Country: body.Country}
+			return models.Developer{Record: models.Record{ID: id, Name: body.name()}, Country: body.Country}
 		})
 
 	registerLookup(api, db, deleted,
 		lookupMeta{singular: "publisher", plural: "publishers", tag: "Publishers", igdb: "IGDB company"},
 		func(id uint64, body lookupBody) models.Publisher {
-			return models.Publisher{ID: id, Name: body.name(), Country: body.Country}
+			return models.Publisher{Record: models.Record{ID: id, Name: body.name()}, Country: body.Country}
 		})
 
 	registerLookup(api, db, deleted,
 		lookupMeta{singular: "platform", plural: "platforms", tag: "Platforms", igdb: "IGDB platform"},
 		func(id uint64, body lookupBody) models.Platform {
-			return models.Platform{ID: id, Name: body.name(), Color: body.Color}
+			return models.Platform{Record: models.Record{ID: id, Name: body.name()}, Color: body.Color}
 		})
 }
 

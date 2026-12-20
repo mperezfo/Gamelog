@@ -199,7 +199,7 @@ func newImportRun(tx *gorm.DB, userID uint64, report *ImportReport) *importRun {
 		// all four is worth fields some of them do nothing with.
 		platforms: newLookupImporter(tx, userID,
 			func(id uint64, name string, a lookupAttributes) models.Platform {
-				return models.Platform{ID: id, Name: name, Color: a.Color}
+				return models.Platform{Record: models.Record{ID: id, Name: name}, Color: a.Color}
 			},
 			func(p *models.Platform) (uint64, lookupAttributes) {
 				return p.ID, lookupAttributes{Color: p.Color}
@@ -207,7 +207,7 @@ func newImportRun(tx *gorm.DB, userID uint64, report *ImportReport) *importRun {
 
 		genres: newLookupImporter(tx, userID,
 			func(id uint64, name string, a lookupAttributes) models.Genre {
-				return models.Genre{ID: id, Name: name, Icon: a.Icon, Color: a.Color}
+				return models.Genre{Record: models.Record{ID: id, Name: name}, Icon: a.Icon, Color: a.Color}
 			},
 			func(g *models.Genre) (uint64, lookupAttributes) {
 				return g.ID, lookupAttributes{Icon: g.Icon, Color: g.Color}
@@ -215,7 +215,7 @@ func newImportRun(tx *gorm.DB, userID uint64, report *ImportReport) *importRun {
 
 		developers: newLookupImporter(tx, userID,
 			func(id uint64, name string, a lookupAttributes) models.Developer {
-				return models.Developer{ID: id, Name: name, Country: a.Country}
+				return models.Developer{Record: models.Record{ID: id, Name: name}, Country: a.Country}
 			},
 			func(d *models.Developer) (uint64, lookupAttributes) {
 				return d.ID, lookupAttributes{Country: d.Country}
@@ -223,7 +223,7 @@ func newImportRun(tx *gorm.DB, userID uint64, report *ImportReport) *importRun {
 
 		publishers: newLookupImporter(tx, userID,
 			func(id uint64, name string, a lookupAttributes) models.Publisher {
-				return models.Publisher{ID: id, Name: name, Country: a.Country}
+				return models.Publisher{Record: models.Record{ID: id, Name: name}, Country: a.Country}
 			},
 			func(p *models.Publisher) (uint64, lookupAttributes) {
 				return p.ID, lookupAttributes{Country: p.Country}

@@ -37,12 +37,12 @@ func TestBackfillCompanyCountriesRunsOnce(t *testing.T) {
 		}
 		return developer.ID
 	}
-	nintendo := create(models.Developer{Name: "Nintendo"})
-	capcom := create(models.Developer{Name: "Capcom", Country: &jp})
-	unknown := create(models.Developer{Name: "Nobody Knows"})
-	unlinked := create(models.Developer{Name: "Not Linked"})
+	nintendo := create(models.Developer{Record: models.Record{Name: "Nintendo"}})
+	capcom := create(models.Developer{Record: models.Record{Name: "Capcom"}, Country: &jp})
+	unknown := create(models.Developer{Record: models.Record{Name: "Nobody Knows"}})
+	unlinked := create(models.Developer{Record: models.Record{Name: "Not Linked"}})
 
-	devolver := models.Publisher{Name: "Devolver Digital"}
+	devolver := models.Publisher{Record: models.Record{Name: "Devolver Digital"}}
 	if err := publishers.Create(ctx, &devolver); err != nil {
 		t.Fatalf("creating Devolver Digital: %v", err)
 	}

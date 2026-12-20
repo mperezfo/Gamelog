@@ -73,10 +73,11 @@ type Game struct {
 	UpdatedAt time.Time `gorm:"column:updated_at" json:"updated_at"`
 }
 
-// Genre is a game genre.
-type Genre struct {
+// Record is what a genre, developer, publisher and platform have in
+// common: one account's own named record, reached by its slug.
+type Record struct {
 	ID uint64 `gorm:"column:id;primaryKey" json:"id"`
-	// UserID is the owner: like a game, this is one account's own record, not
+	// UserID is the owner: like a game, a record is one account's own, not
 	// shared with anybody else. Not part of the JSON for the same reason as
 	// Game.UserID: a caller only ever sees their own. See migration 00013.
 	UserID uint64 `gorm:"column:user_id" json:"-"`
@@ -85,7 +86,16 @@ type Genre struct {
 	// and LookupRepository.assignSlug. It is never set directly by a caller,
 	// and it is the only one of the two other code should ever put in a URL:
 	// the id is purely internal. See migration 00011.
-	Slug string  `gorm:"column:slug" json:"slug"`
+	Slug string `gorm:"column:slug" json:"slug"`
+}
+
+// Base is the record itself: how code written for any of the four reaches
+// the fields they share.
+func (r *Record) Base() *Record { return r }
+
+// Genre is a game genre.
+type Genre struct {
+	Record
 	Icon *string `gorm:"column:icon" json:"icon"`
 	// Color is a hex code ("#3b82f6") for the icon, when it is one of the
 	// app's icon sets rather than an emoji. See migration 00023.
@@ -94,10 +104,7 @@ type Genre struct {
 
 // Developer is a game developer.
 type Developer struct {
-	ID     uint64 `gorm:"column:id;primaryKey" json:"id"`
-	UserID uint64 `gorm:"column:user_id" json:"-"`
-	Name   string `gorm:"column:name" json:"name"`
-	Slug   string `gorm:"column:slug" json:"slug"`
+	Record
 	// Country is where the developer is from, as an ISO 3166-1 two-letter
 	// code ("ES"), in place of the icon a genre has.
 	// See migration 00019.
@@ -120,10 +127,7 @@ type IGDBName struct {
 
 // Publisher is a game publisher.
 type Publisher struct {
-	ID     uint64 `gorm:"column:id;primaryKey" json:"id"`
-	UserID uint64 `gorm:"column:user_id" json:"-"`
-	Name   string `gorm:"column:name" json:"name"`
-	Slug   string `gorm:"column:slug" json:"slug"`
+	Record
 	// Country: see Developer.Country.
 	Country *string `gorm:"column:country" json:"country"`
 	// IGDBCompanyIDs: see Developer.IGDBCompanyIDs.
@@ -134,10 +138,7 @@ type Publisher struct {
 
 // Platform is a system a game was played.
 type Platform struct {
-	ID     uint64 `gorm:"column:id;primaryKey" json:"id"`
-	UserID uint64 `gorm:"column:user_id" json:"-"`
-	Name   string `gorm:"column:name" json:"name"`
-	Slug   string `gorm:"column:slug" json:"slug"`
+	Record
 	// Color is a hex code ("#3b82f6") shown wherever a game's platform is.
 	// Platform only: see migration 00003.
 	Color *string `gorm:"column:color" json:"color"`
@@ -146,4 +147,21 @@ type Platform struct {
 	IGDBPlatformIDs []uint64 `gorm:"-" json:"igdb_platform_ids,omitempty"`
 	// IGDBNames: see Developer.IGDBNames.
 	IGDBNames []IGDBName `gorm:"-" json:"igdb_names,omitempty"`
+}
+
+// SetIGDBLinks fills in the IGDB companies the developer stands for, and
+// the names IGDB gives them.
+func (d *Developer) SetIGDBLinks(ids []uint64, names []IGDBName) {
+	d.IGDBCompanyIDs, d.IGDBNames = ids, names
+}
+
+// SetIGDBLinks: see Developer.SetIGDBLinks.
+func (p *Publisher) SetIGDBLinks(ids []uint64, names []IGDBName) {
+	p.IGDBCompanyIDs, p.IGDBNames = ids, names
+}
+
+// SetIGDBLinks fills in the IGDB platforms the platform stands for, and the
+// names IGDB gives them.
+func (p *Platform) SetIGDBLinks(ids []uint64, names []IGDBName) {
+	p.IGDBPlatformIDs, p.IGDBNames = ids, names
 }

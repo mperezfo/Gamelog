@@ -52,7 +52,7 @@ func addGame(t *testing.T, db *gorm.DB, userID uint64, game models.Game, platfor
 		platforms := repository.NewLookupRepository[models.Platform](db, userID)
 		found, err := platforms.FindByName(ctx, platform)
 		if err != nil {
-			found = &models.Platform{Name: platform}
+			found = &models.Platform{Record: models.Record{Name: platform}}
 			if err := platforms.Create(ctx, found); err != nil {
 				t.Fatalf("creating the platform %q: %v", platform, err)
 			}

@@ -30,15 +30,15 @@ func TestFillIGDBNamesNamesWhatIsMissing(t *testing.T) {
 	publishers := repository.NewLookupRepository[models.Publisher](db, owners[1])
 	platforms := repository.NewLookupRepository[models.Platform](db, owners[1])
 
-	nintendo := models.Developer{Name: "Nintendo"}
+	nintendo := models.Developer{Record: models.Record{Name: "Nintendo"}}
 	if err := developers.Create(ctx, &nintendo); err != nil {
 		t.Fatalf("creating Nintendo: %v", err)
 	}
-	devolver := models.Publisher{Name: "Devolver Digital"}
+	devolver := models.Publisher{Record: models.Record{Name: "Devolver Digital"}}
 	if err := publishers.Create(ctx, &devolver); err != nil {
 		t.Fatalf("creating Devolver Digital: %v", err)
 	}
-	pc := models.Platform{Name: "PC"}
+	pc := models.Platform{Record: models.Record{Name: "PC"}}
 	if err := platforms.Create(ctx, &pc); err != nil {
 		t.Fatalf("creating PC: %v", err)
 	}

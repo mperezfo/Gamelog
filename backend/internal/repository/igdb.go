@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"reflect"
 	"slices"
 	"strings"
 
@@ -45,8 +44,6 @@ type igdbLinkSpec struct {
 	// igdbColumn holds the IGDB id, and recordColumn the entity's.
 	igdbColumn   string
 	recordColumn string
-	// field is the entity's field the links are read into.
-	field string
 	// exclusive is whether an IGDB record stands for one record at most, so
 	// that linking it again moves it: true for companies, false for
 	// platforms (see migration 00018).
@@ -60,17 +57,11 @@ type igdbLinkSpec struct {
 
 // igdbLinkTable describes the link table of T. Genres have none.
 func igdbLinkTable[T Lookup]() (igdbLinkSpec, bool) {
-	var zero T
-	switch any(zero).(type) {
-	case models.Developer:
-		return igdbLinkSpec{"developer_igdb_companies", "igdb_company_id", "developer_id", "IGDBCompanyIDs", true, "developers", IGDBCompany}, true
-	case models.Publisher:
-		return igdbLinkSpec{"publisher_igdb_companies", "igdb_company_id", "publisher_id", "IGDBCompanyIDs", true, "publishers", IGDBCompany}, true
-	case models.Platform:
-		return igdbLinkSpec{"platform_igdb_platforms", "igdb_platform_id", "platform_id", "IGDBPlatformIDs", false, "", IGDBPlatform}, true
-	default:
+	spec := tablesOf[T]().igdb
+	if spec == nil {
 		return igdbLinkSpec{}, false
 	}
+	return *spec, true
 }
 
 // igdbLinks returns the IGDB records each of the owner's records is linked
@@ -227,8 +218,7 @@ func (r *LookupRepository[T]) UnlinkIGDB(ctx context.Context, id, igdbID uint64)
 // so that a read hands back the links along with the records. It does
 // nothing for genres, which have none.
 func (r *LookupRepository[T]) attachIGDBLinks(ctx context.Context, entities []T) error {
-	spec, ok := igdbLinkTable[T]()
-	if !ok || len(entities) == 0 {
+	if _, ok := igdbLinkTable[T](); !ok || len(entities) == 0 {
 		return nil
 	}
 
@@ -236,7 +226,7 @@ func (r *LookupRepository[T]) attachIGDBLinks(ctx context.Context, entities []T)
 	// reads them all in one go.
 	var only uint64
 	if len(entities) == 1 {
-		only = idOf(&entities[0])
+		only = RecordOf(&entities[0]).ID
 	}
 	byRecord, err := r.igdbLinks(ctx, only)
 	if err != nil {
@@ -244,7 +234,7 @@ func (r *LookupRepository[T]) attachIGDBLinks(ctx context.Context, entities []T)
 	}
 
 	for i := range entities {
-		links := byRecord[idOf(&entities[i])]
+		links := byRecord[RecordOf(&entities[i]).ID]
 		slices.SortFunc(links, func(a, b models.IGDBName) int { return cmp.Compare(a.ID, b.ID) })
 		var ids []uint64
 		var names []models.IGDBName
@@ -254,11 +244,10 @@ func (r *LookupRepository[T]) attachIGDBLinks(ctx context.Context, entities []T)
 				names = append(names, link)
 			}
 		}
-		// The same reflection as nameOf and friends in lookup.go: only the
-		// types igdbLinkTable accepts have the fields.
-		entity := reflect.ValueOf(&entities[i]).Elem()
-		entity.FieldByName(spec.field).Set(reflect.ValueOf(ids))
-		entity.FieldByName("IGDBNames").Set(reflect.ValueOf(names))
+		// Only the types igdbLinkTable accepts have links.
+		any(&entities[i]).(interface {
+			SetIGDBLinks(ids []uint64, names []models.IGDBName)
+		}).SetIGDBLinks(ids, names)
 	}
 	return nil
 }
