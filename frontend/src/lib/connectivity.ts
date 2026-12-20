@@ -9,6 +9,8 @@
  * the device itself has no network.
  */
 
+import { readStored, store } from './storage'
+
 const SIMULATE_KEY = 'gamelog:simulate-offline'
 
 let serverReachable = true
@@ -17,11 +19,7 @@ let simulated = import.meta.env.DEV && readSimulated()
 const listeners = new Set<() => void>()
 
 function readSimulated(): boolean {
-  try {
-    return localStorage.getItem(SIMULATE_KEY) === '1'
-  } catch {
-    return false
-  }
+  return readStored(SIMULATE_KEY, ['1'], '') === '1'
 }
 
 function notify() {
@@ -69,11 +67,6 @@ export function isOfflineSimulated(): boolean {
 export function setOfflineSimulated(value: boolean) {
   if (!import.meta.env.DEV) return
   simulated = value
-  try {
-    if (value) localStorage.setItem(SIMULATE_KEY, '1')
-    else localStorage.removeItem(SIMULATE_KEY)
-  } catch {
-    // Storage blocked: the switch still holds until the next reload.
-  }
+  store(SIMULATE_KEY, value ? '1' : null)
   notify()
 }

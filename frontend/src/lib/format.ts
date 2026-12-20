@@ -1,10 +1,30 @@
 /** Shared formatting for the values that show up across every game view. */
 
 import type { DateFormat } from '../types/auth'
+import { dayKey, pad2 } from './dates'
 
-/** Zero-pads a number to two digits, for the numeric date layouts below. */
-function pad2(n: number): string {
-  return String(n).padStart(2, '0')
+
+/** The day an instant (a timestamp such as when an account was added) falls
+ * on where the screen is, written as the account writes dates. */
+export function formatDayOf(instant: string, format: DateFormat): string {
+  return formatDate(dayKey(new Date(instant)), format)
+}
+
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+
+/** How long ago an instant was, in the largest whole unit: "5 minutes ago",
+ * "yesterday". Within `justNowMinutes` of now it is "just now", for a time
+ * the server only knows to within a few minutes. */
+export function ago(instant: string, justNowMinutes = 1): string {
+  const minutes = Math.round((Date.now() - new Date(instant).getTime()) / 60_000)
+  if (minutes < justNowMinutes) return 'just now'
+  if (minutes < 60) return relative.format(-minutes, 'minute')
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return relative.format(-hours, 'hour')
+  const days = Math.round(hours / 24)
+  if (days < 45) return relative.format(-days, 'day')
+  if (days < 365) return relative.format(-Math.round(days / 30), 'month')
+  return relative.format(-Math.round(days / 365), 'year')
 }
 
 /** The twelve month abbreviations 'long' is written with: index 0 is

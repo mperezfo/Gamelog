@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
-import { errorMessage } from '../api/client'
 import { igdbPage } from '../api/metadata'
 import { Button } from '../components/Button'
 import { ColorField } from '../components/ColorField'
@@ -14,7 +13,7 @@ import { IgdbLink } from '../components/IgdbLink'
 import { ExternalLinkIcon, PencilIcon, PlusIcon, SearchIcon, TrashIcon, XIcon } from '../components/icons'
 import { RowActions } from '../components/RowActions'
 import { LookupIcon } from '../components/LookupIcon'
-import { Notice } from '../components/Notice'
+import { ErrorNotice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { PlatformBadge } from '../components/PlatformBadge'
 import { Popover } from '../components/Popover'
@@ -397,7 +396,7 @@ export function LookupPage({ kind, title }: LookupPageProps) {
         </div>
       </div>
 
-      {list.isError && !offline && <Notice tone="error">{errorMessage(list.error)}</Notice>}
+      {!offline && <ErrorNotice error={list.error} />}
       {list.isPending && <p className="text-[13px] text-ink-faint">Loading…</p>}
 
       {editing === 'new' && (
@@ -537,7 +536,7 @@ function LookupRow({
 
       {remove.isError && (
         <div className="pb-3 sm:max-w-[420px]">
-          <Notice tone="error">{errorMessage(remove.error)}</Notice>
+          <ErrorNotice error={remove.error} />
         </div>
       )}
     </li>
@@ -709,7 +708,7 @@ function LookupForm({
           )}
         </p>
       )}
-      {error && <Notice tone="error">{errorMessage(error)}</Notice>}
+      <ErrorNotice error={error} />
       {/* Clear of the sticky search box when scrolled to. */}
       <div ref={actionsRef} className="scroll-mt-16">
         {prompt || (

@@ -1,10 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 
-import { errorMessage } from '../api/client'
 import { BarList } from '../components/BarList'
 import { Dropdown } from '../components/Dropdown'
+import { Empty } from '../components/Empty'
 import { ChevronLeftIcon, XIcon } from '../components/icons'
-import { Notice } from '../components/Notice'
+import { ErrorNotice } from '../components/Notice'
 import { PlayedChart } from '../components/PlayedChart'
 import { ScoreHistogram } from '../components/ScoreHistogram'
 import { SlidingThumb } from '../components/SlidingThumb'
@@ -156,7 +156,7 @@ export function Stats() {
         )}
       </div>
 
-      {games.isError && !offline && <Notice tone="error">{errorMessage(games.error)}</Notice>}
+      {!offline && <ErrorNotice error={games.error} />}
 
       {!games.isPending && (
         <>
@@ -440,8 +440,4 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
       {children}
     </section>
   )
-}
-
-function Empty({ children }: { children: ReactNode }) {
-  return <p className="px-1.5 py-3 text-xs text-ink-faint">{children}</p>
 }

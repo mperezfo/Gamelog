@@ -1,4 +1,5 @@
-import { dayKey } from './calendar'
+import { today } from './dates'
+import { saveBlob } from './download'
 import { STATUS_LABELS, type Game } from '../types/game'
 
 /** The columns of the Games table, named so that the import recognises each
@@ -30,13 +31,5 @@ export function gamesCsv(games: Game[]): string {
  * tells a spreadsheet the file is UTF-8, so that accents survive. */
 export function downloadGamesCsv(games: Game[]) {
   const blob = new Blob(['﻿', gamesCsv(games)], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `gamelog-games-${dayKey(new Date())}.csv`
-  document.body.append(link)
-  link.click()
-  link.remove()
-  // Not at once: Firefox may not have started reading it yet.
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  saveBlob(blob, `gamelog-games-${today()}.csv`)
 }

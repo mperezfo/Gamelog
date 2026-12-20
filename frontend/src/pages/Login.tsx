@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from 'react'
 
-import { errorMessage } from '../api/client'
 import { AuthLayout } from '../components/AuthLayout'
 import { Button } from '../components/Button'
 import { Field } from '../components/Field'
-import { Notice } from '../components/Notice'
+import { ErrorNotice } from '../components/Notice'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useLogin } from '../hooks/useSession'
 import { MAX_PASSWORD } from '../types/auth'
@@ -51,7 +50,7 @@ export function Login() {
           required
         />
 
-        {signIn.isError && <Notice tone="error">{errorMessage(signIn.error)}</Notice>}
+        <ErrorNotice error={signIn.error} />
 
         <Button type="submit" variant="primary" block disabled={signIn.isPending}>
           {signIn.isPending ? 'Signing in…' : 'Sign in'}

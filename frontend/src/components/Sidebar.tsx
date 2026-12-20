@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react'
 import { matchPath, NavLink, useLocation, useNavigate } from 'react-router-dom'
 
-import { errorMessage } from '../api/client'
 import { useHealth } from '../hooks/useHealth'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -22,7 +21,7 @@ import { HomeLink } from './HomeLink'
 import { KeyHint } from './KeyHint'
 import { Logo } from './Logo'
 import { SearchIcon, SidebarIcon, SignOutIcon } from './icons'
-import { Notice } from './Notice'
+import { ErrorNotice } from './Notice'
 
 interface NavItem {
   to: string
@@ -654,7 +653,7 @@ function SidebarFooter({
           </Button>
         )}
       </div>
-      {signOut.isError && <Notice tone="error">{errorMessage(signOut.error)}</Notice>}
+      <ErrorNotice error={signOut.error} />
     </div>
   )
 }

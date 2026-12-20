@@ -2,7 +2,7 @@ import type { ChangeEvent } from 'react'
 
 import { DayPicker, type ChevronProps, type DropdownProps } from 'react-day-picker'
 
-import { dayKey } from '../lib/calendar'
+import { dayKey } from '../lib/dates'
 import { Dropdown } from './Dropdown'
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon } from './icons'
 

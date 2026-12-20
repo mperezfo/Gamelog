@@ -13,7 +13,7 @@ import { useNavigate } from 'react-router-dom'
 
 import type { ContextMenuState } from '../hooks/useContextMenu'
 import { useBackCloses } from '../hooks/useHistoryLayer'
-import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useClosing } from '../hooks/useClosing'
 import { Popover } from './Popover'
 import { PressShield } from './PressShield'
 import { useNestedPanel } from '../hooks/useNestedPanel'
@@ -277,18 +277,6 @@ function AtPointer({
       </Popover>
     </>
   )
-}
-
-/** Keeps a panel on screen while it plays its closing animation. */
-function useClosing(open: boolean) {
-  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
-  const [closing, setClosing] = useState(false)
-  const [wasOpen, setWasOpen] = useState(open)
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    setClosing(!open && !reduceMotion)
-  }
-  return [closing, () => setClosing(false)] as const
 }
 
 /** Focus into the panel as it opens, Escape to close it, and focus back on

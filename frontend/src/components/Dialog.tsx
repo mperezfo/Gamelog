@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useClosing } from '../hooks/useClosing'
 
 interface DialogProps {
   /** Whether it shows. Turning false fades it out, still showing what it
@@ -25,13 +25,7 @@ interface DialogProps {
  */
 export function Dialog({ open, 'aria-label': ariaLabel, onClose, children }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null)
-  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
-  const [closing, setClosing] = useState(false)
-  const [wasOpen, setWasOpen] = useState(open)
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    setClosing(!open && !reduceMotion)
-  }
+  const [closing, closed] = useClosing(open)
   // What it showed last while open, to keep showing as it fades out.
   const [shown, setShown] = useState(children)
   if (open && shown !== children) setShown(children)
@@ -83,7 +77,7 @@ export function Dialog({ open, 'aria-label': ariaLabel, onClose, children }: Dia
       // Out of reach while it fades out, so that a tap goes to the page.
       inert={closing}
       onAnimationEnd={(event) => {
-        if (event.target === panelRef.current && event.animationName === 'gl-disappear') setClosing(false)
+        if (event.target === panelRef.current && event.animationName === 'gl-disappear') closed()
       }}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return

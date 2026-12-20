@@ -1,6 +1,8 @@
 /** Minimal month-grid math for the release calendar. No date library: a
  * month grid is a handful of integer operations, not worth a dependency. */
 
+import { dayKey, today } from './dates'
+
 interface MonthDay {
   date: Date
   /** yyyy-mm-dd, matched against a game's release_date. */
@@ -10,14 +12,6 @@ interface MonthDay {
 }
 
 export const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-
-/** yyyy-mm-dd in local time. */
-export function dayKey(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
 
 /** Every cell of a 6-week grid covering `month`, Monday-first. */
 export function monthGrid(month: Date): MonthDay[] {
@@ -29,7 +23,7 @@ export function monthGrid(month: Date): MonthDay[] {
   const leadingDays = (firstOfMonth.getDay() + 6) % 7
 
   const start = new Date(year, monthIndex, 1 - leadingDays)
-  const today = dayKey(new Date())
+  const todayKey = today()
 
   return Array.from({ length: 42 }, (_, i) => {
     const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
@@ -37,7 +31,7 @@ export function monthGrid(month: Date): MonthDay[] {
       date,
       key: dayKey(date),
       inMonth: date.getMonth() === monthIndex,
-      isToday: dayKey(date) === today,
+      isToday: dayKey(date) === todayKey,
     }
   })
 }

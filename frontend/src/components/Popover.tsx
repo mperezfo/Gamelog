@@ -14,7 +14,7 @@ import { createPortal } from 'react-dom'
 
 import { autoUpdate, flip, offset, shift, size, useFloating, type Placement } from '@floating-ui/react-dom'
 
-import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useClosing } from '../hooks/useClosing'
 import { NestedPanels, useNestedPanel } from '../hooks/useNestedPanel'
 
 
@@ -113,13 +113,7 @@ export function Popover({
   children,
 }: PopoverProps) {
   const panelRef = useRef<HTMLDivElement | null>(null)
-  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
-  const [closing, setClosing] = useState(false)
-  const [wasOpen, setWasOpen] = useState(open)
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    setClosing(!open && !reduceMotion)
-  }
+  const [closing, closed] = useClosing(open)
   // What it showed last while open, to keep showing as it fades out.
   const [shown, setShown] = useState(children)
   if (open && shown !== children) setShown(children)
@@ -262,7 +256,7 @@ export function Popover({
           triggerRef.current?.focus()
         }}
         onAnimationEnd={(event) => {
-          if (event.animationName === 'gl-disappear') setClosing(false)
+          if (event.animationName === 'gl-disappear') closed()
         }}
         className={hover ? 'z-[70] outline-none' : box}
         style={hover ? { ...floatingStyles, padding: GAP } : floatingStyles}

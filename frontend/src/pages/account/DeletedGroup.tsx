@@ -7,12 +7,12 @@ import { CoverImage } from '../../components/CoverImage'
 import { Emoji } from '../../components/Emoji'
 import { XIcon } from '../../components/icons'
 import { LookupIcon } from '../../components/LookupIcon'
-import { Notice } from '../../components/Notice'
+import { ErrorNotice, Notice } from '../../components/Notice'
 import { Section } from '../../components/Section'
 import { useDeleted, useEmptyDeleted, useForgetDeleted, useRestoreDeleted } from '../../hooks/useDeleted'
 import { usePreference } from '../../hooks/useSession'
-import { dayKey } from '../../lib/calendar'
-import { formatDate } from '../../lib/format'
+import { dayKey, today } from '../../lib/dates'
+import { ago, formatDate, formatDayOf } from '../../lib/format'
 import type { DateFormat } from '../../types/auth'
 import type { DeletedItem, DeletedKind } from '../../types/deleted'
 
@@ -22,19 +22,6 @@ const KIND_NAMES: Record<DeletedKind, string> = {
   genre: 'Genre',
   developer: 'Developer',
   publisher: 'Publisher',
-}
-
-/** How long ago something was, in the largest whole unit. */
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
-function ago(iso: string): string {
-  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
-  if (minutes < 60) return minutes < 1 ? 'just now' : relative.format(-minutes, 'minute')
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return relative.format(-hours, 'hour')
-  const days = Math.round(hours / 24)
-  if (days < 45) return relative.format(-days, 'day')
-  if (days < 365) return relative.format(-Math.round(days / 30), 'month')
-  return relative.format(-Math.round(days / 365), 'year')
 }
 
 /** How long until something is deleted for good, in the largest whole unit,
@@ -57,7 +44,7 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-d
 function when(iso: string, dateFormat: DateFormat): string {
   const at = new Date(iso)
   if (at.getTime() - Date.now() >= 86_400_000) return `on ${formatDate(dayKey(at), dateFormat)}`
-  const day = dayKey(at) === dayKey(new Date()) ? 'today' : 'tomorrow'
+  const day = dayKey(at) === today() ? 'today' : 'tomorrow'
   return `${day} at ${clock.format(at)}`
 }
 
@@ -81,7 +68,7 @@ export function DeletedGroup() {
           : 'Deleted games and records, kept to be restored.'
       }
     >
-      {deleted.isError && <Notice tone="error">{errorMessage(deleted.error)}</Notice>}
+      <ErrorNotice error={deleted.error} />
       {deleted.data && items.length === 0 && <p className="text-[13px] text-ink-faint">Nothing deleted.</p>}
       {items.length > 0 && (
         <>
@@ -116,7 +103,7 @@ function DeletedRow({ item }: { item: DeletedItem }) {
           <p className="text-xs text-ink-faint">
             {KIND_NAMES[item.kind]}
             {' · '}
-            <span data-tooltip={formatDate(dayKey(new Date(item.deleted_at)), dateFormat)}>{ago(item.deleted_at)}</span>
+            <span data-tooltip={formatDayOf(item.deleted_at, dateFormat)}>{ago(item.deleted_at)}</span>
             {/* Only what is about to go says so; the rest fades in while the
                 row is pointed at or has focus. A phone, with nothing to
                 point, leaves it out rather than keep room for it. */}
@@ -164,7 +151,7 @@ function DeletedRow({ item }: { item: DeletedItem }) {
             </span>{' '}
             cannot be restored afterwards.
           </p>
-          {forget.isError && <Notice tone="error">{errorMessage(forget.error)}</Notice>}
+          <ErrorNotice error={forget.error} />
           <div className="flex gap-2">
             <Button
               variant="danger"
@@ -221,7 +208,7 @@ function EmptyDeleted({ count }: { count: number }) {
       <p className="text-[13px] leading-relaxed text-ink-muted">
         {count === 1 ? 'The item' : `All ${count} items`} cannot be restored afterwards.
       </p>
-      {empty.isError && <Notice tone="error">{errorMessage(empty.error)}</Notice>}
+      <ErrorNotice error={empty.error} />
       <div className="flex gap-2">
         <Button
           variant="danger"

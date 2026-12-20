@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, t
 
 import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from '@tanstack/react-table'
 
-import { errorMessage } from '../api/client'
 import { Button } from '../components/Button'
 import { CoverImage } from '../components/CoverImage'
 import { WishlistCoverMark } from '../components/WishlistMark'
@@ -17,7 +16,7 @@ import { GamesStats } from '../components/GamesStats'
 import { GenreTag } from '../components/GenreTag'
 import { IgdbLink } from '../components/IgdbLink'
 import { DownloadIcon, GridIcon, PlusIcon, SearchIcon, TableIcon, XIcon } from '../components/icons'
-import { Notice } from '../components/Notice'
+import { ErrorNotice } from '../components/Notice'
 import { Pill } from '../components/Pill'
 import { PlatformBadge } from '../components/PlatformBadge'
 import { SlidingThumb } from '../components/SlidingThumb'
@@ -643,7 +642,7 @@ export function GamesPage() {
       </div>
 
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-persistent px-4 py-3 sm:px-6">
-        {games.isError && !offline && <Notice tone="error">{errorMessage(games.error)}</Notice>}
+        {!offline && <ErrorNotice error={games.error} />}
         {games.isPending && <p className="text-[13px] text-ink-faint">Loading…</p>}
         {games.data && view === 'table' && (
           <DataTable

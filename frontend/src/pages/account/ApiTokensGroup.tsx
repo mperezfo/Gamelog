@@ -1,18 +1,16 @@
 import { useState, type FormEvent } from 'react'
 
-import { errorMessage } from '../../api/client'
 import { Button } from '../../components/Button'
 import { Field } from '../../components/Field'
 import { CheckIcon, CopyIcon, TrashIcon, XIcon } from '../../components/icons'
-import { Notice } from '../../components/Notice'
+import { ErrorNotice } from '../../components/Notice'
 import { RowActions } from '../../components/RowActions'
 import { Section } from '../../components/Section'
 import { Switch } from '../../components/Switch'
 import { useApiTokens, useCreateApiToken, useRevokeApiToken } from '../../hooks/useApiTokens'
 import { usePreference } from '../../hooks/useSession'
-import { dayKey } from '../../lib/calendar'
 import { copyText } from '../../lib/clipboard'
-import { formatDate } from '../../lib/format'
+import { ago, formatDayOf } from '../../lib/format'
 import { MAX_TOKEN_NAME, type ApiToken, type CreatedApiToken } from '../../types/apiToken'
 
 /** The account's personal API tokens: made, listed and revoked here. */
@@ -29,7 +27,7 @@ export function ApiTokensGroup() {
       >
         {created && <NewToken token={created} onDone={() => setCreated(null)} />}
 
-        {tokens.isError && <Notice tone="error">{errorMessage(tokens.error)}</Notice>}
+        <ErrorNotice error={tokens.error} />
         {tokens.data && tokens.data.length > 0 && (
           <ul className="flex flex-col">
             {tokens.data.map((token) => (
@@ -96,15 +94,9 @@ function CopyField({ value, label }: { value: string; label: string }) {
   )
 }
 
-/** How long ago something was, in the largest whole unit. */
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
-function ago(iso: string): string {
-  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
-  if (minutes < 60) return minutes < 5 ? 'just now' : relative.format(-minutes, 'minute')
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return relative.format(-hours, 'hour')
-  return relative.format(-Math.round(hours / 24), 'day')
-}
+/** How stale the server lets a token's last use get before writing it
+ * again: anything closer than that is "just now". */
+const TOKEN_TOUCH_MINUTES = 5
 
 /** One token: what it is for, what it can do, and whether it is in use. */
 function TokenRow({ token, onRevoked }: { token: ApiToken; onRevoked: () => void }) {
@@ -123,9 +115,9 @@ function TokenRow({ token, onRevoked }: { token: ApiToken; onRevoked: () => void
             </span>
           </p>
           <p className="mt-0.5 text-xs text-ink-faint">
-            Created {formatDate(dayKey(new Date(token.created_at)), dateFormat)}
+            Created {formatDayOf(token.created_at, dateFormat)}
             {' · '}
-            {token.last_used_at ? `Last used ${ago(token.last_used_at)}` : 'Never used'}
+            {token.last_used_at ? `Last used ${ago(token.last_used_at, TOKEN_TOUCH_MINUTES)}` : 'Never used'}
           </p>
         </div>
         <RowActions name={token.name}>
@@ -148,7 +140,7 @@ function TokenRow({ token, onRevoked }: { token: ApiToken; onRevoked: () => void
             Revoking <span className="font-medium text-ink">{token.name}</span> stops anything that uses it
             straight away, and cannot be undone.
           </p>
-          {revoke.isError && <Notice tone="error">{errorMessage(revoke.error)}</Notice>}
+          <ErrorNotice error={revoke.error} />
           <div className="flex gap-2">
             <Button
               variant="danger"
@@ -251,7 +243,7 @@ function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => voi
         </div>
       </div>
 
-      {create.isError && <Notice tone="error">{errorMessage(create.error)}</Notice>}
+      <ErrorNotice error={create.error} />
 
       <div className="flex gap-2">
         <Button type="submit" variant="primary" disabled={create.isPending || !name.trim()}>

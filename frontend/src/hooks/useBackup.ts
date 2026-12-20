@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
 
 import { exportBackup, importBackup, listScheduledBackups } from '../api/backup'
+import { today } from '../lib/dates'
+import { saveBlob } from '../lib/download'
 import { getSimulatedBackups, simulateBackups, subscribeSimulatedBackups } from '../lib/simulatedBackups'
 import type { ScheduledBackups } from '../types/backup'
 import { cachedLibrary } from './useGames'
@@ -69,7 +71,7 @@ export function useExportBackup() {
               : { phase: 'downloading', fraction },
           )
         })
-        saveFile(blob)
+        saveBlob(blob, `gamelog-backup-${today()}.zip`)
       } finally {
         cancelAnimationFrame(frame.current)
         setProgress(null)
@@ -78,19 +80,6 @@ export function useExportBackup() {
   })
 
   return { ...mutation, progress }
-}
-
-/** Hands a downloaded backup to the browser to save. */
-function saveFile(blob: Blob) {
-  const url = URL.createObjectURL(blob)
-  try {
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `gamelog-backup-${new Date().toISOString().slice(0, 10)}.zip`
-    link.click()
-  } finally {
-    URL.revokeObjectURL(url)
-  }
 }
 
 /** Restores a full account backup.
