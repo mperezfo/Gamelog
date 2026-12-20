@@ -45,6 +45,8 @@ type PendingDiscard = 'close' | 'fullPage'
  */
 export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) {
   const [visible, setVisible] = useState(false)
+  // Confirming only when there is something to lose: a blank, untouched
+  // "new game" form is exactly as disposable as no form at all.
   const [dirty, setDirty] = useState(false)
   const [pendingDiscard, setPendingDiscard] = useState<PendingDiscard | null>(null)
   const navigate = useNavigate()
@@ -113,13 +115,9 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
     unsaved.leaveUnasked(onClose)
   }
 
-  // Confirming only when there is something to lose: a blank, untouched
-  // "new game" form is exactly as disposable as no form at all.
-  const needsConfirm = dirty
-
   function requestClose() {
     if (pendingDiscard) return
-    if (needsConfirm) {
+    if (dirty) {
       setPendingDiscard('close')
       return
     }
@@ -132,7 +130,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
   // another tab and leaves this one, edits included, where it is.
   function openFullPage(event: MouseEvent) {
     const newTab = event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
-    if (!needsConfirm || newTab) return
+    if (!dirty || newTab) return
     event.preventDefault()
     setPendingDiscard('fullPage')
   }
@@ -169,7 +167,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
         <GameCommands
           game={game}
           openFullPage={() => {
-            if (needsConfirm) setPendingDiscard('fullPage')
+            if (dirty) setPendingDiscard('fullPage')
             else navigate(`/games/${game.slug}`)
           }}
           onDeleted={closeNow}

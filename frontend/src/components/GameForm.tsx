@@ -8,6 +8,7 @@ import { useLookups } from '../hooks/useLookups'
 import { useMetadataCapabilities } from '../hooks/useMetadata'
 import { useOffline } from '../hooks/useOffline'
 import { foldCase } from '../lib/fuzzy'
+import type { IdentifyCurrent, IdentifyResult } from '../lib/identify'
 import type { CompanyLink, Game, GameInput, GameStatus, NewLookup, NewPlatform, PlatformLink } from '../types/game'
 import { GAME_STATUSES, MAX_TITLE, STATUS_LABELS } from '../types/game'
 import { Button } from './Button'
@@ -17,7 +18,7 @@ import { DateField } from './DateField'
 import { Field } from './Field'
 import { SearchIcon, TrashIcon } from './icons'
 import { IgdbLink } from './IgdbLink'
-import { IdentifyPanel, type IdentifyCurrent, type IdentifyResult } from './IdentifyPanel'
+import { IdentifyPanel } from './IdentifyPanel'
 import { MultiSelectDropdown } from './MultiSelectDropdown'
 import { NewMark } from './NewMark'
 import { Reveal } from './Reveal'
@@ -306,31 +307,6 @@ export function GameForm({
     (shownIgdbId === game?.igdb_id ? game.igdb_name : undefined) ??
     null
 
-  // How many games each platform has, for Identify to put the platforms
-  // the library uses most first.
-  const platformGames = useMemo(() => {
-    const counts = new Map<number, number>()
-    for (const g of games.data ?? []) {
-      if (g.platform_id !== null) counts.set(g.platform_id, (counts.get(g.platform_id) ?? 0) + 1)
-    }
-    return counts
-  }, [games.data])
-
-  // The rest of the library by the IGDB game each is linked to, for
-  // Identify to point out among its results and on the game picked. The
-  // first one found stands for any others linked to the same game.
-  const libraryGames = useMemo(() => {
-    const byIgdbId = new Map<number, Game>()
-    for (const g of games.data ?? []) {
-      if (g.id !== game?.id && g.igdb_id !== null && !byIgdbId.has(g.igdb_id)) byIgdbId.set(g.igdb_id, g)
-    }
-    return byIgdbId
-  }, [games.data, game?.id])
-
-  useEffect(() => {
-    onDirtyChange?.(isDirty)
-  }, [isDirty, onDirtyChange])
-
   // Once, as the form appears. Without scrolling: the panel is still sliding
   // in, and the browser would otherwise move it to bring the field into view.
   useEffect(() => {
@@ -339,7 +315,7 @@ export function GameForm({
 
   // Warns on a tab close or reload, and asks before the sidebar leaves the
   // section. Closing the game panel asks on its own (see GamePanel).
-  useUnsavedChanges(isDirty)
+  useUnsavedChanges(isDirty, onDirtyChange)
 
   const remove = useDeleteGame()
 
@@ -509,12 +485,7 @@ export function GameForm({
                   key={identifyTitle}
                   title={identifyTitle}
                   current={identifyCurrent}
-                  libraryGames={libraryGames}
-                  onOpenGame={modal.openGame}
-                  platforms={platforms.data ?? []}
-                  platformGames={platformGames}
-                  developers={developers.data ?? []}
-                  publishers={publishers.data ?? []}
+                  gameId={game?.id}
                   onApply={applyIdentified}
                   onClose={() => setIdentifyOpen(false)}
                 />
