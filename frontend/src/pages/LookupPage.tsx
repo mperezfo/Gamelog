@@ -541,12 +541,7 @@ function LookupForm({
     country !== (item?.country ?? '') ||
     color !== savedColor ||
     unlinking.length > 0
-  useUnsavedChanges(dirty)
-
-  useEffect(() => {
-    onDirtyChange(dirty)
-  }, [dirty, onDirtyChange])
-  useEffect(() => () => onDirtyChange(false), [onDirtyChange])
+  useUnsavedChanges(dirty, onDirtyChange)
 
   // The question can come from a button far from the form (New, at the top
   // of a long list), so it is brought into view.

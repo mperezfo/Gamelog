@@ -42,10 +42,12 @@ export function useUnsavedChangesContext(): UnsavedChanges {
 
 /**
  * Reports a form's unsaved changes: to the shell, which asks before a link in
- * the sidebar or the browser's Back leaves them behind, and to the browser,
- * which warns before the tab is closed or reloaded.
+ * the sidebar or the browser's Back leaves them behind, to the browser, which
+ * warns before the tab is closed or reloaded, and to `onDirtyChange`, for a
+ * panel or page that asks before closing the form itself. That one hears of
+ * them for as long as the form holds them and is on screen.
  */
-export function useUnsavedChanges(dirty: boolean) {
+export function useUnsavedChanges(dirty: boolean, onDirtyChange?: (dirty: boolean) => void) {
   const context = use(UnsavedChangesContext)
   const hold = context?.hold
 
@@ -53,6 +55,12 @@ export function useUnsavedChanges(dirty: boolean) {
     if (!dirty || !hold) return
     return hold()
   }, [dirty, hold])
+
+  useEffect(() => {
+    if (!dirty || !onDirtyChange) return
+    onDirtyChange(true)
+    return () => onDirtyChange(false)
+  }, [dirty, onDirtyChange])
 
   useEffect(() => {
     if (!dirty) return
