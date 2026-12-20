@@ -3,7 +3,7 @@ import { useId, useMemo, useRef, useState } from 'react'
 import { COUNTRY_CODES, countryName } from '../lib/countries'
 import { foldCase } from '../lib/fuzzy'
 import { CountryFlag } from './CountryFlag'
-import { CheckIcon } from './icons'
+import { NoMatches, OptionRow, OptionSearch } from './OptionList'
 import { Popover } from './Popover'
 
 interface CountryFieldProps {
@@ -77,10 +77,7 @@ export function CountryField({ label, value, onChange }: CountryFieldProps) {
         aria-label={`Pick the ${label.toLowerCase()}`}
         className="flex w-64 flex-col overflow-hidden"
       >
-        <input
-          data-autofocus=""
-          autoComplete="off"
-          spellCheck={false}
+        <OptionSearch
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
@@ -90,26 +87,17 @@ export function CountryField({ label, value, onChange }: CountryFieldProps) {
             }
           }}
           placeholder="Search countries…"
-          aria-label="Search countries"
-          className="w-full border-b border-line bg-transparent px-2.5 py-2 text-sm text-ink outline-none placeholder:text-ink-faint"
         />
         <div className="max-h-[min(18rem,calc(var(--popover-available-height)-5rem))] overflow-y-auto p-1">
-          {matches.length === 0 && <p className="px-2 py-2 text-xs text-ink-faint">No matches.</p>}
+          {matches.length === 0 && <NoMatches />}
           {matches.map(({ code, name }) => (
-            <button
+            <OptionRow
               key={code}
-              type="button"
+              label={name}
+              icon={<CountryFlag code={code} decorative />}
+              active={code === value}
               onClick={() => pick(code)}
-              className={[
-                'flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-sm transition-colors duration-75',
-                'focus-visible:bg-hover focus-visible:outline-none',
-                code === value ? 'text-ink' : 'text-ink-muted hover:bg-hover hover:text-ink',
-              ].join(' ')}
-            >
-              <CountryFlag code={code} decorative />
-              <span className="min-w-0 flex-1 truncate">{name}</span>
-              {code === value && <CheckIcon className="size-3.5 shrink-0 text-accent" />}
-            </button>
+            />
           ))}
         </div>
         {value && (

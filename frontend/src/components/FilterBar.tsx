@@ -5,7 +5,7 @@ import { formatRange, parseRange, type Bound } from '../lib/range'
 import { Dropdown } from './Dropdown'
 import { PlusIcon, XIcon } from './icons'
 import { MenuStepBack, MenuStepRow, MenuSteps } from './MenuSteps'
-import { OptionRow } from './OptionRow'
+import { NoMatches, OptionRow, OptionSearch } from './OptionList'
 import { Popover } from './Popover'
 
 export interface FilterOption {
@@ -93,14 +93,11 @@ function FilterOptionList({
   return (
     <>
       {field.options.length > SEARCHABLE_THRESHOLD && (
-        <input
-          autoComplete="off"
-          spellCheck={false}
+        <OptionSearch
           ref={focusOnMount}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={`Search ${field.label.toLowerCase()}…`}
-          className="w-full border-b border-line bg-transparent px-2.5 py-2 text-sm text-ink outline-none placeholder:text-ink-faint"
         />
       )}
       <div
@@ -108,7 +105,7 @@ function FilterOptionList({
         tabIndex={-1}
         className="max-h-[40vh] overflow-y-auto p-1 outline-none"
       >
-        {filtered.length === 0 && <p className="px-2 py-2 text-xs text-ink-faint">No matches.</p>}
+        {filtered.length === 0 && <NoMatches />}
         {filtered.map((option) => {
           const active = selected.includes(option.value)
           return (

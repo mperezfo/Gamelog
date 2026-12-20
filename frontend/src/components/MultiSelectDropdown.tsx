@@ -3,10 +3,11 @@ import { useRef, useState } from 'react'
 import { foldCase } from '../lib/fuzzy'
 import type { CompanyLink, NewLookup } from '../types/game'
 import { MAX_LOOKUP_NAME, type Lookup } from '../types/lookup'
-import { CheckIcon, PlusIcon, XIcon } from './icons'
+import { XIcon } from './icons'
 import { CountryFlag } from './CountryFlag'
 import { Emoji } from './Emoji'
 import { NewMark } from './NewMark'
+import { CreateRow, NoMatches, OptionRow, OptionSearch } from './OptionList'
 import { Popover } from './Popover'
 
 interface MultiSelectDropdownProps {
@@ -158,49 +159,24 @@ export function MultiSelectDropdown({
         aria-label={`Pick ${label.toLowerCase()}`}
         className="w-(--popover-anchor-width) overflow-hidden"
       >
-        <input
-          autoComplete="off"
-          spellCheck={false}
-          data-autofocus=""
+        <OptionSearch
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           // What is typed here may become a new record's name.
           maxLength={MAX_LOOKUP_NAME}
-          placeholder="Search…"
-          className="w-full bg-transparent px-2.5 py-2 text-sm text-ink outline-none placeholder:text-ink-faint"
         />
-        <div className="max-h-52 overflow-y-auto border-t border-line p-1">
-          {filtered.length === 0 && !canCreate && <p className="px-2 py-2 text-xs text-ink-faint">No matches.</p>}
-          {filtered.map((option) => {
-            const active = selectedIds.includes(option.id)
-            return (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => select(option.id)}
-                className={[
-                  'flex w-full items-center justify-between gap-2 rounded-control px-2 py-1.5 text-left text-sm transition-colors duration-75',
-                  active ? 'text-ink' : 'text-ink-muted hover:bg-hover hover:text-ink',
-                ].join(' ')}
-              >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  {option.country && <CountryFlag code={option.country} />}
-                  <span className="truncate"><Emoji value={option.name} /></span>
-                </span>
-                {active && <CheckIcon className="size-3.5 shrink-0 text-accent" />}
-              </button>
-            )
-          })}
-          {canCreate && (
-            <button
-              type="button"
-              onClick={create}
-              className="flex w-full items-center gap-1.5 rounded-control px-2 py-1.5 text-left text-sm text-accent transition-colors duration-75 hover:bg-hover"
-            >
-              <PlusIcon className="size-3.5 shrink-0" />
-              <span className="truncate">{`Create "${trimmedQuery}"`}</span>
-            </button>
-          )}
+        <div className="max-h-52 overflow-y-auto p-1">
+          {filtered.length === 0 && !canCreate && <NoMatches />}
+          {filtered.map((option) => (
+            <OptionRow
+              key={option.id}
+              label={option.name}
+              icon={option.country && <CountryFlag code={option.country} />}
+              active={selectedIds.includes(option.id)}
+              onClick={() => select(option.id)}
+            />
+          ))}
+          {canCreate && <CreateRow name={trimmedQuery} onClick={create} />}
         </div>
       </Popover>
     </div>

@@ -2,7 +2,7 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import type { Column, Table } from '@tanstack/react-table'
 
 import { ChevronUpIcon, SortIcon, XIcon } from './icons'
-import { OptionRow } from './OptionRow'
+import { OptionRow } from './OptionList'
 import { Popover } from './Popover'
 
 /** A field's name as its table header gives it. */
