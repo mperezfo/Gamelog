@@ -48,7 +48,7 @@ interface Press {
  * time to show.
  *
  * An element asks for one with a `data-tooltip` attribute instead of a
- * `title`. Like useTapFeedback, this is one set of delegated listeners on
+ * `title`. Like installTapFeedback, this is one set of delegated listeners on
  * `document` rather than a wrapper around every element that has something
  * to say, so a tooltip is a single attribute wherever it is needed. It also
  * covers truncated text: anything with `truncate` or `line-clamp-*` that is

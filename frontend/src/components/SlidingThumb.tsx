@@ -20,7 +20,7 @@ interface SlidingThumbProps {
  * re-measure because a label or the window changed width, are instant.
  *
  * The options also carry `data-no-tap`: the slide is their touch feedback,
- * and the ripple useTapFeedback would draw on top of it hides it on a phone.
+ * and the ripple installTapFeedback would draw on top of it hides it on a phone.
  */
 export function SlidingThumb({ selected, thumbRef }: SlidingThumbProps) {
   const ownRef = useRef<HTMLSpanElement>(null)

@@ -10,7 +10,7 @@ import { ErrorNotice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { Section } from '../components/Section'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { usePreference } from '../hooks/useSession'
+import { usePreference } from '../queries/useSession'
 import {
   useCreateUser,
   useDeleteUser,
@@ -18,7 +18,7 @@ import {
   useResetUserPassword,
   useUnlockUser,
   useUsers,
-} from '../hooks/useUsers'
+} from '../queries/useUsers'
 import { formatDayOf } from '../lib/format'
 import { MAX_PASSWORD, MAX_USERNAME, type Account, type User } from '../types/auth'
 

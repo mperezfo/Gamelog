@@ -5,7 +5,7 @@ import { Button } from '../components/Button'
 import { Field } from '../components/Field'
 import { ErrorNotice, Notice } from '../components/Notice'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { useRunSetup } from '../hooks/useSetup'
+import { useRunSetup } from '../queries/useSetup'
 import { MAX_PASSWORD } from '../types/auth'
 
 interface SetupProps {

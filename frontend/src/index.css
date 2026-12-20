@@ -301,7 +301,7 @@
 }
 
 /*
- * The radius of the tap ripple (see useTapFeedback). Registered so that it can
+ * The radius of the tap ripple (see installTapFeedback). Registered so that it can
  * be animated: an unregistered custom property would jump from 0 to its end
  * value instead of growing.
  */
@@ -422,7 +422,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     /* A phone's browser flashes its own grey or blue box over whatever was
-       tapped; the ripple below (useTapFeedback) is the app's own. */
+       tapped; the ripple below (installTapFeedback) is the app's own. */
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -488,7 +488,7 @@
   }
 
   /* Tap feedback. Tailwind only applies `hover:` where a real pointer can
-   * hover, so on a phone a tap would otherwise change nothing. useTapFeedback
+   * hover, so on a phone a tap would otherwise change nothing. installTapFeedback
    * marks the pressed element with data-tap and sets where it was touched
    * (--tap-x/--tap-y), how far the ripple has to reach (--tap-max) and its
    * timings; this draws it. The ripple lives on a pseudo-element laid over
@@ -611,7 +611,7 @@
   }
 
   /* And none of those rings, outline or Tailwind ring alike, unless focus is
-   * really being moved with the keyboard (see useInputModality): Chromium
+   * really being moved with the keyboard (see installInputModality): Chromium
    * lights up a clicked button's ring at any key, Super or Ctrl included.
    * Text inputs keep theirs, which marks where the typing goes however the
    * input was reached. */
@@ -623,7 +623,7 @@
   /* Thin, unobtrusive scrollbars everywhere, hidden entirely until they're
    * actually wanted: a container's thumb only shows up while the pointer is
    * over it or it was scrolled a moment ago (the `.gl-scrolling` class,
-   * see useScrollbarFade, since keyboard/programmatic scrolling has no
+   * see installScrollbarFade, since keyboard/programmatic scrolling has no
    * pointer to hover with), fading in and out rather than snapping.
    *
    * The one exception is `.scrollbar-persistent`: the page's own main

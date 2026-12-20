@@ -1,5 +1,5 @@
 import type { Game } from '../types/game'
-import { useGames } from './useGames'
+import { useGames } from '../queries/useGames'
 import { useHistoryParam } from './useHistoryParam'
 
 /** Query parameter the open game/new-game panel is reflected in, so that

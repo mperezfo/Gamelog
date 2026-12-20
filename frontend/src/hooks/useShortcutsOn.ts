@@ -1,4 +1,4 @@
-import { usePreference } from './useSession'
+import { usePreference } from '../queries/useSession'
 
 /** Whether the account has the single-key shortcuts on (see Preferences).
  * Off, they do nothing, and nothing names them either: not the key in the

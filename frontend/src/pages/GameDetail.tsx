@@ -5,7 +5,7 @@ import { GameForm } from '../components/GameForm'
 import { Notice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { useGame } from '../hooks/useGames'
+import { useGame } from '../queries/useGames'
 import { Emoji } from '../components/Emoji'
 
 /**

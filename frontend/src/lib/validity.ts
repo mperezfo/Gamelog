@@ -4,7 +4,7 @@
  * The browser still does the checking, from the `required`, `minLength`,
  * `min`/`max`/`step` and `type` a control already carries: only the message
  * is ours. Its own would come in the browser's language and in a bubble the
- * application cannot style (see useInlineValidation).
+ * application cannot style (see installInlineValidation).
  */
 export function validityMessage(control: HTMLInputElement | HTMLTextAreaElement): string {
   const { validity } = control

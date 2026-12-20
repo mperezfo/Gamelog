@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 
-import { useUpdateProfile } from '../../hooks/useSession'
+import { useUpdateProfile } from '../../queries/useSession'
 import { MAX_NAME, type User } from '../../types/auth'
 import { AvatarField } from '../../components/AvatarField'
 import { Button } from '../../components/Button'

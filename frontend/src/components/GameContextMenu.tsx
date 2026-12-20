@@ -3,7 +3,7 @@ import { Fragment, useMemo, type HTMLAttributes, type ReactElement } from 'react
 import type { ContextMenuState, ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useGameActions } from '../hooks/useGameActions'
 import { useGameMenu } from '../hooks/useGameMenu'
-import { useGames } from '../hooks/useGames'
+import { useGames } from '../queries/useGames'
 import { NestedPanels } from '../hooks/useNestedPanel'
 import { coverFocalStyle } from '../lib/cover'
 import { closeGameMenu, useGameMenuStore } from '../lib/gameMenu'

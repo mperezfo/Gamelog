@@ -8,8 +8,8 @@ import { downloadFile } from '../lib/download'
 import { gamePath } from '../lib/gameMenu'
 import { showNotice } from '../lib/notice'
 import type { Game } from '../types/game'
-import { useDeleteGame } from './useGames'
-import { useOffline } from './useOffline'
+import { useDeleteGame } from '../queries/useGames'
+import { useOffline } from '../queries/useOffline'
 
 /** One thing that can be done with a game, from its menu or the palette:
  * what it is called and drawn with is its command's (see the catalogue). */

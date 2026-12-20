@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 
-import { useSession, useUpdatePreferences } from '../hooks/useSession'
+import { useSession, useUpdatePreferences } from '../queries/useSession'
 import { ThemeContext } from './themeContext'
 import { useTheme } from './useTheme'
 import type { Theme } from './theme'

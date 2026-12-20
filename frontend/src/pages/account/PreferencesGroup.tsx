@@ -7,7 +7,7 @@ import { Select } from '../../components/Select'
 import { Switch } from '../../components/Switch'
 import { ThemeSwitch } from '../../components/ThemeSwitch'
 import { SortDirectionIcon } from '../../components/icons'
-import { usePreference, useUpdatePreferences } from '../../hooks/useSession'
+import { usePreference, useUpdatePreferences } from '../../queries/useSession'
 import { DATE_FORMAT_OPTIONS } from '../../lib/format'
 import {
   GAMES_SORT_FIELDS,

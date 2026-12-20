@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 
-import { useChangePassword } from '../hooks/useSession'
+import { useChangePassword } from '../queries/useSession'
 import { MAX_PASSWORD } from '../types/auth'
 import { Button } from './Button'
 import { Field } from './Field'

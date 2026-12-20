@@ -9,15 +9,11 @@ import { AppShell } from './components/AppShell'
 import { ErrorBoundary, RouteError } from './components/ErrorBoundary'
 import { ContextMenuGuard } from './components/ContextMenuGuard'
 import { Tooltips } from './components/Tooltips'
-import { useReconnect } from './hooks/useOffline'
-import { useInlineValidation } from './hooks/useInlineValidation'
-import { useInputModality } from './hooks/useInputModality'
-import { useOfflineSync } from './hooks/useOfflineSync'
-import { survivesSignOut, trustedFromDevice } from './hooks/queryKeys'
-import { useScrollbarFade } from './hooks/useScrollbarFade'
-import { useSession } from './hooks/useSession'
-import { useSetupStatus } from './hooks/useSetup'
-import { useTapFeedback } from './hooks/useTapFeedback'
+import { useReconnect } from './queries/useOffline'
+import { useOfflineSync } from './queries/useOfflineSync'
+import { survivesSignOut, trustedFromDevice } from './queries/queryKeys'
+import { useSession } from './queries/useSession'
+import { useSetupStatus } from './queries/useSetup'
 import { clearOfflineCache, persistOptions } from './lib/offlineCache'
 import { clearImageCache } from './lib/serviceWorker'
 import { Account } from './pages/Account'
@@ -54,11 +50,6 @@ const queryClient = new QueryClient({
 const router = createBrowserRouter([{ path: '*', element: <Gate />, errorElement: <RouteError /> }])
 
 export default function App() {
-  useScrollbarFade()
-  useTapFeedback()
-  useInlineValidation()
-  useInputModality()
-
   return (
     <PersistQueryClientProvider
       client={queryClient}

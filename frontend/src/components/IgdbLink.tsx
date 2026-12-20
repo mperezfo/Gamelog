@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { igdbPage } from '../api/metadata'
-import { useMetadataCapabilities } from '../hooks/useMetadata'
+import { useMetadataCapabilities } from '../queries/useMetadata'
 import type { IgdbKind } from '../types/metadata'
 import { ExternalLinkIcon } from './icons'
 
