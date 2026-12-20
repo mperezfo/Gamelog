@@ -8,7 +8,6 @@
 package mcpserver
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -17,7 +16,6 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mperezfo/gamelog/internal/auth"
-	"github.com/mperezfo/gamelog/internal/models"
 )
 
 // Path is where the server answers.
@@ -43,7 +41,7 @@ func Handler(db *gorm.DB, authentication *auth.Service, version string) http.Han
 	schemas := mcp.NewSchemaCache()
 
 	server := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
-		user, ok := r.Context().Value(userKey{}).(*models.User)
+		user, ok := auth.UserFrom(r.Context())
 		if !ok {
 			return nil
 		}
@@ -63,9 +61,6 @@ func Handler(db *gorm.DB, authentication *auth.Service, version string) http.Han
 	return requireToken(authentication, server)
 }
 
-// userKey is where requireToken leaves the token's account.
-type userKey struct{}
-
 // requireToken lets through only a request with a valid API token, and
 // answers any other exactly as the API answers a missing session.
 func requireToken(authentication *auth.Service, next http.Handler) http.Handler {
@@ -84,7 +79,7 @@ func requireToken(authentication *auth.Service, next http.Handler) http.Handler 
 			http.Error(w, "could not check the token", http.StatusInternalServerError)
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey{}, user)))
+		next.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), user)))
 	})
 }
 

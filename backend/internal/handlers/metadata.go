@@ -249,7 +249,7 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 		Errors: []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusFailedDependency, http.StatusNotImplemented},
 	}, func(ctx context.Context, input *searchGameMetadataInput) (*searchGameMetadataOutput, error) {
 		if source == nil {
-			return nil, errIGDBNotConfigured()
+			return nil, errSourceNotConfigured("IGDB")
 		}
 		user, err := currentUser(ctx)
 		if err != nil {
@@ -261,7 +261,7 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 		results, err := source.Search(searchCtx, strings.TrimSpace(input.Title))
 		if err != nil {
 			slog.Warn("searching IGDB failed", "error", err)
-			return nil, errIGDBFailed()
+			return nil, errSourceFailed("IGDB")
 		}
 
 		developers, err := newCompanyMatcher[models.Developer](ctx, db, user.ID)
@@ -309,14 +309,14 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 			http.StatusNotImplemented},
 	}, func(ctx context.Context, input *listIGDBCompaniesInput) (*listIGDBCompaniesOutput, error) {
 		if source == nil {
-			return nil, errIGDBNotConfigured()
+			return nil, errSourceNotConfigured("IGDB")
 		}
 		lookupCtx, cancel := context.WithTimeout(ctx, searchTimeout)
 		defer cancel()
 		companies, err := source.Companies(lookupCtx, input.IDs)
 		if err != nil {
 			slog.Warn("naming IGDB companies failed", "error", err)
-			return nil, errIGDBFailed()
+			return nil, errSourceFailed("IGDB")
 		}
 
 		out := &listIGDBCompaniesOutput{}
@@ -344,14 +344,14 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 			http.StatusNotImplemented},
 	}, func(ctx context.Context, input *listIGDBReleaseDatesInput) (*listIGDBReleaseDatesOutput, error) {
 		if source == nil {
-			return nil, errIGDBNotConfigured()
+			return nil, errSourceNotConfigured("IGDB")
 		}
 		lookupCtx, cancel := context.WithTimeout(ctx, searchTimeout)
 		defer cancel()
 		dates, err := source.ReleaseDates(lookupCtx, input.IDs)
 		if err != nil {
 			slog.Warn("reading IGDB release dates failed", "error", err)
-			return nil, errIGDBFailed()
+			return nil, errSourceFailed("IGDB")
 		}
 
 		out := &listIGDBReleaseDatesOutput{}
@@ -381,14 +381,14 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 			http.StatusNotImplemented},
 	}, func(ctx context.Context, input *listIGDBPlatformsInput) (*listIGDBPlatformsOutput, error) {
 		if source == nil {
-			return nil, errIGDBNotConfigured()
+			return nil, errSourceNotConfigured("IGDB")
 		}
 		lookupCtx, cancel := context.WithTimeout(ctx, searchTimeout)
 		defer cancel()
 		platforms, err := source.Platforms(lookupCtx, input.IDs)
 		if err != nil {
 			slog.Warn("naming IGDB platforms failed", "error", err)
-			return nil, errIGDBFailed()
+			return nil, errSourceFailed("IGDB")
 		}
 
 		out := &listIGDBPlatformsOutput{}
@@ -417,7 +417,7 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 				http.StatusNotImplemented},
 		}, func(ctx context.Context, input *igdbPageInput) (*igdbPageOutput, error) {
 			if source == nil {
-				return nil, errIGDBNotConfigured()
+				return nil, errSourceNotConfigured("IGDB")
 			}
 			lookupCtx, cancel := context.WithTimeout(ctx, searchTimeout)
 			defer cancel()
@@ -427,7 +427,7 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 			}
 			if err != nil {
 				slog.Warn("looking an IGDB "+page.noun+" up failed", "id", input.ID, "error", err)
-				return nil, errIGDBFailed()
+				return nil, errSourceFailed("IGDB")
 			}
 			return &igdbPageOutput{Status: http.StatusFound, Location: url}, nil
 		})
@@ -462,16 +462,6 @@ func rememberIGDBNames(ctx context.Context, db *gorm.DB, kind repository.IGDBKin
 	if err := repository.SaveIGDBNames(ctx, db, kind, names); err != nil {
 		slog.Warn("keeping the names IGDB gave failed", "kind", kind, "error", err)
 	}
-}
-
-// errIGDBNotConfigured and errIGDBFailed are the two ways an operation that
-// needs IGDB fails through no fault of the request.
-func errIGDBNotConfigured() error {
-	return errSourceNotConfigured("IGDB")
-}
-
-func errIGDBFailed() error {
-	return errSourceFailed("IGDB")
 }
 
 // errSourceNotConfigured and errSourceFailed are the two ways an operation

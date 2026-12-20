@@ -12,8 +12,8 @@ import (
 	"github.com/mperezfo/gamelog/internal/slug"
 )
 
-// Lookup constrains the four entities that share the same id/name/slug shape.
-// They get one generic repository instead of four identical
+// Lookup constrains the four entities that share the same id/name/slug
+// shape, so that they get one generic repository instead of four identical
 // ones.
 type Lookup interface {
 	models.Genre | models.Developer | models.Publisher | models.Platform
@@ -146,44 +146,17 @@ func (r *LookupRepository[T]) assignSlug(ctx context.Context, tx *gorm.DB, name 
 	}
 }
 
-// BackfillSlugs assigns a slug to any of this owner's records that predate
-// migration 00011. See GameRepository.BackfillSlugs for why this cannot be a
-// plain SQL migration, and cmd/server/main.go for where it is called.
-func (r *LookupRepository[T]) BackfillSlugs(ctx context.Context) (int, error) {
-	var entities []T
-	if err := r.scoped(ctx).Where("slug IS NULL OR slug = ?", "").Find(&entities).Error; err != nil {
-		return 0, translate(err)
-	}
-
-	count := 0
-	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		for i := range entities {
-			entity := &entities[i]
-			assigned, err := r.assignSlug(ctx, tx, nameOf(entity), idOf(entity))
-			if err != nil {
-				return err
-			}
-			if err := tx.Model(entity).Update("slug", assigned).Error; err != nil {
-				return err
-			}
-			count++
-		}
-		return nil
-	})
-	return count, translate(err)
-}
-
-// nameOf, idOf, setName, setSlug and setUserID reach into the few fields the
-// methods in this file need from a type they only know as a member of the
-// Lookup type set, which (being a union of plain structs rather than a method interface)
-// gives no other way to read or write a field generically. All four share
-// every one of these field names, so this is safe.
 // LookupName is a genre's, developer's, publisher's or platform's name.
 func LookupName[T Lookup](entity *T) string { return nameOf(entity) }
 
 // LookupID is a genre's, developer's, publisher's or platform's id.
 func LookupID[T Lookup](entity *T) uint64 { return idOf(entity) }
 
+// nameOf, idOf, setName, setSlug and setUserID reach into the few fields the
+// methods in this file need from a type they only know as a member of the
+// Lookup type set, which, being a union of plain structs rather than a
+// method interface, gives no other way to read or write a field generically.
+// All four share every one of these field names, so this is safe.
 func nameOf[T any](entity *T) string {
 	return reflect.ValueOf(entity).Elem().FieldByName("Name").String()
 }
@@ -238,12 +211,6 @@ func lookupInUse[T Lookup](db *gorm.DB, id uint64) (bool, error) {
 		return false, err
 	}
 	return count > 0, nil
-}
-
-// InUse reports whether any game still carries this record.
-func (r *LookupRepository[T]) InUse(ctx context.Context, id uint64) (bool, error) {
-	inUse, err := lookupInUse[T](r.db.WithContext(ctx), id)
-	return inUse, translate(err)
 }
 
 // Delete removes the entity, unless a game still points at it, in which case
@@ -318,11 +285,4 @@ func (r *LookupRepository[T]) FindOrCreate(ctx context.Context, name string) (ui
 		return 0, err
 	}
 	return idOf(&entity), nil
-}
-
-// DeleteAll removes every record of the entity this repository's owner has.
-func (r *LookupRepository[T]) DeleteAll(ctx context.Context) (int64, error) {
-	var entity T
-	result := r.scoped(ctx).Delete(&entity)
-	return result.RowsAffected, translate(result.Error)
 }
