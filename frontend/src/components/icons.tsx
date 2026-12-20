@@ -423,6 +423,25 @@ export function EyeOffIcon(props: IconProps) {
 }
 
 /** More about something, in its tooltip. */
+/** A funnel: the filters of a list. */
+export function FilterIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 5h16l-6 7.5V19l-4-2v-4.5z" />
+    </Icon>
+  )
+}
+
+/** "Aa", as the search box's exact match button draws it: matching the
+ * text as written. Lettering rather than a drawing, at an icon's size. */
+export function MatchCaseIcon({ className = '' }: IconProps) {
+  return (
+    <span aria-hidden="true" className={`inline-flex items-center justify-center text-[10px] font-semibold ${className}`}>
+      Aa
+    </span>
+  )
+}
+
 /** Three sliders, each at its own setting: preferences. */
 export function SlidersIcon(props: IconProps) {
   return (
