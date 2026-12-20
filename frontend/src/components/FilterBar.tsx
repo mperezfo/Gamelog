@@ -1,7 +1,8 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand } from '../commands/registry'
+import { useFocusReturn } from '../hooks/useFocusReturn'
 import { foldCase } from '../lib/fuzzy'
 import { formatRange, parseRange, type Bound } from '../lib/range'
 import { Dropdown } from './Dropdown'
@@ -56,6 +57,55 @@ function focusOnMount(element: HTMLElement | null) {
   element?.focus({ preventScroll: true })
 }
 
+/**
+ * The keys of a filter list, its search field and its rows (`data-row`):
+ * the arrows move from the field down through the rows and back up. Enter
+ * picks the row it is on, or in the field the first one, and is done
+ * (`onDone`, which closes the menu), while Space picks and stays, for a
+ * list that takes several. A row that opens a step (`data-opens`) opens it
+ * on Enter or Right instead. Where there is a step to go back to
+ * (`onBack`), Left or Backspace go there, from a row or from an empty field.
+ */
+function handleListKeys(event: KeyboardEvent<HTMLElement>, { onBack, onDone }: { onBack?: () => void; onDone?: () => void } = {}) {
+  const root = event.currentTarget
+  const rows = Array.from(root.querySelectorAll<HTMLElement>('[data-row]'))
+  const search = root.querySelector<HTMLInputElement>('input')
+  const inSearch = event.target === search
+  const index = rows.indexOf(event.target as HTMLElement)
+  const back = onBack && (!inSearch || search?.value === '')
+
+  switch (event.key) {
+    case 'ArrowDown':
+      event.preventDefault()
+      rows[inSearch ? 0 : Math.min(rows.length - 1, index + 1)]?.focus()
+      break
+    case 'ArrowUp':
+      event.preventDefault()
+      if (index <= 0 && search) search.focus()
+      else rows[Math.max(0, index - 1)]?.focus()
+      break
+    case 'Enter': {
+      const row = inSearch ? rows[0] : rows[index]
+      if (!row) return
+      event.preventDefault()
+      row.click()
+      if (!row.hasAttribute('data-opens')) onDone?.()
+      break
+    }
+    case 'ArrowRight':
+      if (inSearch || !rows[index]?.hasAttribute('data-opens')) return
+      event.preventDefault()
+      rows[index].click()
+      break
+    case 'ArrowLeft':
+    case 'Backspace':
+      if (!back) return
+      event.preventDefault()
+      onBack()
+      break
+  }
+}
+
 /** How a field's current value(s) read on its pill: up to two option
  * labels, then a "+N" for the rest, rather than every one spelled out. */
 function valueSummary(field: FilterField, raw: string): string {
@@ -72,10 +122,16 @@ function FilterOptionList({
   field,
   value,
   onChange,
+  onBack,
+  onDone,
 }: {
   field: FilterField
   value: string
   onChange: (value: string) => void
+  /** Back to the list of fields, in the "+ Filter" menu. */
+  onBack?: () => void
+  /** After a pick by Enter: closes the menu. */
+  onDone: () => void
 }) {
   const [query, setQuery] = useState('')
   const selected = field.kind === 'multi' ? (value ? value.split(',') : []) : value ? [value] : []
@@ -93,7 +149,7 @@ function FilterOptionList({
   }
 
   return (
-    <>
+    <div onKeyDown={(event) => handleListKeys(event, { onBack, onDone })}>
       {field.options.length > SEARCHABLE_THRESHOLD && (
         <OptionSearch
           ref={focusOnMount}
@@ -113,6 +169,7 @@ function FilterOptionList({
           return (
             <OptionRow
               key={option.value}
+              data-row=""
               label={option.label}
               marker={option.marker}
               active={active}
@@ -121,7 +178,7 @@ function FilterOptionList({
           )
         })}
       </div>
-    </>
+    </div>
   )
 }
 
@@ -134,11 +191,15 @@ function FilterRangeEditor({
   value,
   onChange,
   onDone,
+  onBack,
 }: {
   field: FilterField
   value: string
   onChange: (value: string) => void
   onDone: () => void
+  /** Back to the list of fields, in the "+ Filter" menu: Backspace in an
+   * empty "From". */
+  onBack?: () => void
 }) {
   const current = parseRange(value)
   const fallbackUnit = field.options[field.options.length - 1]?.value ?? ''
@@ -182,6 +243,10 @@ function FilterRangeEditor({
             onChange={(event) => update(side, { amount: event.target.value.replace(/\D/g, '').slice(0, 4) })}
             onKeyDown={(event) => {
               if (event.key === 'Enter') onDone()
+              else if (event.key === 'Backspace' && side === 'from' && onBack && !draft.from.amount && !draft.to.amount) {
+                event.preventDefault()
+                onBack()
+              }
             }}
             placeholder="Any"
             className="h-8 w-14 min-w-0 rounded-control bg-field px-2 text-sm text-ink tabular-nums shadow-field outline-none placeholder:text-ink-faint"
@@ -200,6 +265,49 @@ function FilterRangeEditor({
   )
 }
 
+/** The first step of "+ Filter": the fields not in use yet, with a search
+ * to narrow them, so that a filter is a few letters and Enter away. */
+function FieldList({
+  fields,
+  focusKey,
+  onPick,
+}: {
+  fields: FilterField[]
+  /** The field just come back from, which takes focus rather than the
+   * search, so that the arrows carry on from where they were. */
+  focusKey: string | null
+  onPick: (key: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const folded = foldCase(query.trim())
+  const shown = folded ? fields.filter((f) => foldCase(f.label).includes(folded)) : fields
+
+  return (
+    <div onKeyDown={(event) => handleListKeys(event)}>
+      <OptionSearch
+        ref={focusKey ? undefined : focusOnMount}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Search filters…"
+      />
+      <div className="max-h-[40vh] overflow-y-auto p-1">
+        {shown.length === 0 && <NoMatches />}
+        {shown.map((f) => (
+          <MenuStepRow
+            key={f.key}
+            ref={f.key === focusKey ? focusOnMount : undefined}
+            data-row=""
+            data-opens=""
+            onClick={() => onPick(f.key)}
+          >
+            {f.label}
+          </MenuStepRow>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** The "+ Filter" trigger: picks a not-yet-active field, then immediately
  * shows that field's value list in the same popover (a small back arrow
  * returns to the field list), Notion's own add-filter flow. The two are
@@ -208,14 +316,32 @@ function FilterRangeEditor({
 function AddFilterButton({ fields, values, onChange }: FilterBarProps) {
   const [open, setOpen] = useState(false)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  // The field last gone back from, to put focus on in the list of fields.
+  const [cameFrom, setCameFrom] = useState<string | null>(null)
   const anchorRef = useRef<HTMLButtonElement>(null)
+  const returnFocus = useFocusReturn(open)
 
-  const inactiveFields = fields.filter((f) => !values[f.key])
+  // The fields not in use as the menu opens, kept while it is open: one
+  // given a value on the way stays in the list, where it was, rather than
+  // leaving a step that has just been gone back from.
+  const inactiveKeys = fields.filter((f) => !values[f.key]).map((f) => f.key)
+  const [listed, setListed] = useState({ open, keys: inactiveKeys })
+  if (open !== listed.open) setListed({ open, keys: inactiveKeys })
+  const inactiveFields = fields.filter((f) => listed.keys.includes(f.key))
+
   useCommand(COMMANDS.addFilter, { run: () => setOpen(true) })
 
   function close() {
     setOpen(false)
     setSelectedKey(null)
+    setCameFrom(null)
+  }
+
+  /** Closes after a pick from the keyboard, focus going back to where it
+   * came from (see useFocusReturn). */
+  function done() {
+    close()
+    returnFocus(anchorRef.current)
   }
 
   function renderStep(key: string) {
@@ -226,26 +352,29 @@ function AddFilterButton({ fields, values, onChange }: FilterBarProps) {
     // strand the popover with no field definition to keep rendering.
     const field = key ? fields.find((f) => f.key === key) : undefined
     if (!field) {
-      return (
-        <div ref={focusOnMount} tabIndex={-1} className="max-h-[40vh] overflow-y-auto p-1 outline-none">
-          {inactiveFields.length === 0 && <p className="px-2 py-2 text-xs text-ink-faint">All filters added.</p>}
-          {inactiveFields.map((f) => (
-            <MenuStepRow key={f.key} onClick={() => setSelectedKey(f.key)}>
-              {f.label}
-            </MenuStepRow>
-          ))}
-        </div>
-      )
+      if (inactiveFields.length === 0) {
+        return (
+          <p ref={focusOnMount} tabIndex={-1} className="px-3 py-3 text-xs text-ink-faint outline-none">
+            All filters added.
+          </p>
+        )
+      }
+      return <FieldList fields={inactiveFields} focusKey={cameFrom} onPick={setSelectedKey} />
+    }
+    const back = () => {
+      setCameFrom(field.key)
+      setSelectedKey(null)
     }
     return (
       <>
-        <MenuStepBack onClick={() => setSelectedKey(null)}>{field.label}</MenuStepBack>
+        <MenuStepBack onClick={back}>{field.label}</MenuStepBack>
         {field.kind === 'range' ? (
           <FilterRangeEditor
             field={field}
             value={values[field.key] ?? ''}
             onChange={(value) => onChange(field.key, value)}
-            onDone={close}
+            onDone={done}
+            onBack={back}
           />
         ) : (
           <FilterOptionList
@@ -255,6 +384,8 @@ function AddFilterButton({ fields, values, onChange }: FilterBarProps) {
               onChange(field.key, value)
               if (field.kind === 'single') close()
             }}
+            onBack={back}
+            onDone={done}
           />
         )}
       </>
@@ -298,8 +429,15 @@ function FilterPill({
 }) {
   const [open, setOpen] = useState(false)
   const anchorRef = useRef<HTMLButtonElement>(null)
+  const returnFocus = useFocusReturn(open)
   // A single value's marker goes along with it onto the pill.
   const marker = field.options.find((o) => o.value === value)?.marker
+
+  /** Closes after a pick from the keyboard (see useFocusReturn). */
+  function done() {
+    setOpen(false)
+    returnFocus(anchorRef.current)
+  }
 
   return (
     <span className="order-4 inline-flex h-9 items-center gap-0.5 rounded-control bg-sunken pr-1 pl-2.5 text-[13px] sm:order-none">
@@ -333,7 +471,7 @@ function FilterPill({
         className={POPOVER_CLASS}
       >
         {field.kind === 'range' ? (
-          <FilterRangeEditor field={field} value={value} onChange={onChange} onDone={() => setOpen(false)} />
+          <FilterRangeEditor field={field} value={value} onChange={onChange} onDone={done} />
         ) : (
           <FilterOptionList
             field={field}
@@ -342,6 +480,7 @@ function FilterPill({
               onChange(next)
               if (field.kind === 'single') setOpen(false)
             }}
+            onDone={done}
           />
         )}
       </Popover>

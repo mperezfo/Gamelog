@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { ChevronLeftIcon, ChevronRightIcon } from './icons'
@@ -93,14 +93,14 @@ export function MenuSteps({ step, renderStep }: MenuStepsProps) {
 
 /** A row of a menu in steps that opens another step: the chevron on its
  * right says so, the counterpart of MenuStepBack's arrow. */
-export function MenuStepRow({ children, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+export function MenuStepRow({ children, className = '', ...props }: ComponentProps<'button'>) {
   return (
     <button
       type="button"
       {...props}
       className={[
         'flex w-full items-center justify-between gap-2 rounded-control px-2 py-1.5 text-left text-sm text-ink-muted',
-        'transition-colors duration-75 hover:bg-hover hover:text-ink',
+        'transition-colors duration-75 hover:bg-hover hover:text-ink focus-visible:bg-hover focus-visible:text-ink focus-visible:outline-none',
         className,
       ].join(' ')}
     >
