@@ -1,7 +1,8 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
-import { COMMANDS } from '../commands/catalogue'
+import { COMMANDS, PLACES, placesOf, type CommandSpec, type Place } from '../commands/catalogue'
+import { ChevronRightIcon } from '../components/icons'
 import { Key, Keys } from '../components/Key'
 import { PageContainer } from '../components/PageContainer'
 import { useScheduledBackups } from '../queries/useBackup'
@@ -243,6 +244,7 @@ export function Guide() {
             <Keys of={COMMANDS.palette} onlyFirst />, <Key>Esc</Key>, the arrow keys and <Key>Enter</Key> keep
             working.
           </P>
+          <EveryCommand />
           <P>
             A right-click on a game anywhere (a card, a row, a search result, a calendar day) opens its menu: open
             its full page or a new tab, copy its title or link, save its cover, or delete it. A right-click on a link
@@ -325,6 +327,47 @@ function ScheduledBackupsText() {
         has the details.
       </P>
     </>
+  )
+}
+
+/** Every command of the catalogue under the place it applies in, in the
+ * catalogue's order, with its keys: folded away, since it is there to look
+ * something up rather than to read through. */
+function EveryCommand() {
+  const commands: CommandSpec[] = Object.values(COMMANDS)
+  const places = Object.keys(PLACES) as Place[]
+
+  return (
+    <details className="group">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-sm font-medium text-ink-muted transition-colors duration-75 hover:text-ink [&::-webkit-details-marker]:hidden">
+        <ChevronRightIcon className="size-4 shrink-0 transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none" />
+        Every command and its keys
+      </summary>
+      <div className="mt-3 flex flex-col gap-4 pl-5">
+        {places.map((place) => (
+          <div key={place} className="flex flex-col gap-1">
+            <h3 className="text-[13px] font-medium text-ink">{PLACES[place].title}</h3>
+            <ul className="flex flex-col">
+              {commands
+                .filter((command) => placesOf(command).includes(place))
+                .map((command) => (
+                  <li
+                    key={command.id}
+                    className="flex items-baseline justify-between gap-3 border-b border-line py-1.5 text-sm text-ink-muted last:border-b-0"
+                  >
+                    <span>{typeof command.label === 'string' ? (command.guideLabel ?? command.label) : command.guideLabel}</span>
+                    {command.keys && (
+                      <span className="shrink-0 text-right">
+                        <Keys of={command} />
+                      </span>
+                    )}
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </details>
   )
 }
 
