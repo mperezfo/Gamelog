@@ -5,7 +5,7 @@ import { exportBackup, importBackup, listScheduledBackups } from '../api/backup'
 import { getSimulatedBackups, simulateBackups, subscribeSimulatedBackups } from '../lib/simulatedBackups'
 import type { ScheduledBackups } from '../types/backup'
 import { cachedLibrary } from './useGames'
-import { sessionKey } from './useSession'
+import { queryKeys } from './queryKeys'
 
 /** How far an export has got, from 0 to 1. */
 export interface ExportProgress {
@@ -107,7 +107,7 @@ export function useImportBackup() {
     mutationFn: importBackup,
     onSuccess: () => {
       queryClient.clear()
-      void queryClient.invalidateQueries({ queryKey: sessionKey })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.session })
     },
   })
 }
@@ -123,7 +123,7 @@ export function useScheduledBackups() {
   const select = useCallback((real: ScheduledBackups) => simulateBackups(real, simulated), [simulated])
 
   return useQuery({
-    queryKey: ['backup', 'scheduled'],
+    queryKey: queryKeys.scheduledBackups,
     queryFn: listScheduledBackups,
     staleTime: 60_000,
     refetchInterval: (query) => {

@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { getSetupStatus, runSetup } from '../api/auth'
-import { sessionKey } from './useSession'
+import { queryKeys } from './queryKeys'
 
 /** Whether the deployment is still waiting for its admin account. */
 export function useSetupStatus() {
   return useQuery({
-    queryKey: ['setup'],
+    queryKey: queryKeys.setup,
     queryFn: getSetupStatus,
     // It can only go from pending to done, once, in this browser's lifetime.
     staleTime: Infinity,
@@ -21,8 +21,8 @@ export function useRunSetup() {
   return useMutation({
     mutationFn: runSetup,
     onSuccess: (user) => {
-      queryClient.setQueryData(sessionKey, user)
-      void queryClient.invalidateQueries({ queryKey: ['setup'] })
+      queryClient.setQueryData(queryKeys.session, user)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.setup })
     },
   })
 }
