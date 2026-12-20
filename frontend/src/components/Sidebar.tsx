@@ -417,6 +417,7 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
           showToggle={isDesktop}
           pinned={pinned}
           onTogglePinned={handleTogglePinned}
+          onNavigate={onClose}
           onNavClick={blurAfterClick}
           onLeave={guardLeave}
           onReselect={scrollIfCurrent}
@@ -568,6 +569,7 @@ function SidebarFooter({
   showToggle,
   pinned,
   onTogglePinned,
+  onNavigate,
   onNavClick,
   onLeave,
   onReselect,
@@ -579,6 +581,8 @@ function SidebarFooter({
   showToggle: boolean
   pinned: boolean
   onTogglePinned: (event: MouseEvent<HTMLElement>) => void
+  /** Closes the drawer on a phone, as the other links do. */
+  onNavigate: () => void
   onNavClick: (event: MouseEvent<HTMLElement>) => void
   onLeave: (event: MouseEvent<HTMLAnchorElement>, to: string) => void
   onReselect: (to: string) => void
@@ -601,6 +605,7 @@ function SidebarFooter({
           onClick={(event) => {
             onLeave(event, '/account')
             onReselect('/account')
+            onNavigate()
             onNavClick(event)
           }}
           onAuxClick={onNavClick}
