@@ -1,7 +1,8 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
-import { COMMANDS } from '../commands/catalogue'
+import { COMMANDS, listingOf, PLACES, placesOf, type CommandSpec, type Place } from '../commands/catalogue'
+import { ChevronRightIcon } from '../components/icons'
 import { Key, Keys } from '../components/Key'
 import { PageContainer } from '../components/PageContainer'
 import { useScheduledBackups } from '../queries/useBackup'
@@ -197,31 +198,21 @@ export function Guide() {
         </GuideSection>
 
         <GuideSection id="shortcuts">
-          <P>On a computer, the keyboard reaches most of the app:</P>
+          <P>
+            On a computer, <Keys of={COMMANDS.palette} /> (<Key>⌘</Key> on a Mac) opens the command palette. It
+            lists what is done most often where one is (the open game's commands, the page's, the other sections),
+            and typing looks through every command, the theme, signing out and each page's sorts, filters and
+            controls included. <Key>Enter</Key> runs the one picked. The page's own wait while the game panel
+            covers it.
+          </P>
+          <EveryCommand />
+          <P>Those with keys run from the keyboard too, and a few other keys help:</P>
           <List>
-            <li>
-              <Keys of={COMMANDS.newGame} /> adds a game on the Dashboard and the Games page, and a new entry on the
-              pages of genres, developers, publishers and platforms.
-            </li>
-            <li>
-              <Keys of={COMMANDS.search} /> goes to the search box in the sidebar, from anywhere.
-            </li>
             <li>
               <Keys of={COMMANDS.goGames} prefix /> shows a key beside each section of the sidebar, opening it if it
               is closed, and that key goes there: <Keys of={COMMANDS.goGames} /> to Games,{' '}
               <Keys of={COMMANDS.goStats} /> to Stats. The keys stay the same, so they can be pressed without
               looking. Any other key puts them away.
-            </li>
-            <li>
-              <Keys of={COMMANDS.palette} /> (<Key>⌘</Key> on a Mac) lists what is done
-              most often where one is, with each command's keys beside it: the open game's, the page's, the other
-              sections. Typing looks through every command, the theme, signing out and the page's every sort,
-              filter and control included, and <Key>Enter</Key> runs the one picked. The page's own wait while the game
-              panel covers it.
-            </li>
-            <li>
-              <Keys of={COMMANDS.searchGames} /> goes to the page's own search field, or to the sidebar's on the
-              Dashboard.
             </li>
             <li>
               <Key>Esc</Key> closes the game panel, a menu or a popover.
@@ -325,6 +316,47 @@ function ScheduledBackupsText() {
         has the details.
       </P>
     </>
+  )
+}
+
+/** Every command of the palette under the place it applies in, in the
+ * catalogue's order, with its keys where it has some: folded away, since it
+ * is there to look something up rather than to read through. */
+function EveryCommand() {
+  const commands = (Object.values(COMMANDS) as CommandSpec[]).filter((command) => listingOf(command) !== 'never')
+  const places = Object.keys(PLACES) as Place[]
+
+  return (
+    <details className="group">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-sm font-medium text-ink-muted transition-colors duration-75 hover:text-ink [&::-webkit-details-marker]:hidden">
+        <ChevronRightIcon className="size-4 shrink-0 transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none" />
+        Every command in the palette
+      </summary>
+      <div className="mt-3 flex flex-col gap-4 pl-5">
+        {places.map((place) => (
+          <div key={place} className="flex flex-col gap-1">
+            <h3 className="text-[13px] font-medium text-ink">{PLACES[place].title}</h3>
+            <ul className="flex flex-col">
+              {commands
+                .filter((command) => placesOf(command).includes(place))
+                .map((command) => (
+                  <li
+                    key={command.id}
+                    className="flex items-baseline justify-between gap-3 border-b border-line py-1.5 text-sm text-ink-muted last:border-b-0"
+                  >
+                    <span>{typeof command.label === 'string' ? (command.guideLabel ?? command.label) : command.guideLabel}</span>
+                    {command.keys && (
+                      <span className="shrink-0 text-right">
+                        <Keys of={command} />
+                      </span>
+                    )}
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </details>
   )
 }
 
