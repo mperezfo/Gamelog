@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/mperezfo/gamelog/internal/slug"
 )
 
 // Reason is how a match was found, from the most to the least certain.
@@ -159,36 +161,15 @@ var genericWords = map[string]bool{
 // accents (see fold).
 func Fold(s string) string { return fold(s) }
 
-// fold lower-cases s and strips the accents of the Latin letters company names
-// are likely to carry, including the macrons of romanised Japanese ("Kōei").
-// The database collation does the same for names it compares, so a name this
-// treats as equal is one the database would have too.
+// fold lower-cases s and strips its accents, including the macrons of
+// romanised Japanese ("Kōei"). The database collation does the same for
+// names it compares, so a name this treats as equal is one the database
+// would have too.
 func fold(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	for _, r := range strings.ToLower(s) {
-		if replacement, ok := accents[r]; ok {
-			b.WriteString(replacement)
-		} else {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
+	return unsplit.Replace(slug.StripAccents(strings.ToLower(s)))
 }
 
-var accents = map[rune]string{
-	'à': "a", 'á': "a", 'â': "a", 'ã': "a", 'ä': "a", 'å': "a", 'ā': "a", 'ą': "a", 'æ': "ae",
-	'ç': "c", 'ć': "c", 'č': "c",
-	'ď': "d", 'đ': "d",
-	'è': "e", 'é': "e", 'ê': "e", 'ë': "e", 'ē': "e", 'ę': "e", 'ě': "e",
-	'ì': "i", 'í': "i", 'î': "i", 'ï': "i", 'ī': "i",
-	'ł': "l",
-	'ñ': "n", 'ń': "n", 'ň': "n",
-	'ò': "o", 'ó': "o", 'ô': "o", 'õ': "o", 'ö': "o", 'ø': "o", 'ō': "o", 'ő': "o", 'œ': "oe",
-	'ř': "r",
-	'ś': "s", 'š': "s", 'ß': "ss",
-	'ť': "t",
-	'ù': "u", 'ú': "u", 'û': "u", 'ü': "u", 'ū': "u", 'ů': "u", 'ű': "u",
-	'ý': "y", 'ÿ': "y",
-	'ź': "z", 'ż': "z", 'ž': "z",
-}
+// unsplit spells out the letters company names are likely to carry that are
+// letters of their own rather than plain ones with an accent, which
+// StripAccents leaves as they are.
+var unsplit = strings.NewReplacer("æ", "ae", "đ", "d", "ł", "l", "ø", "o", "œ", "oe", "ß", "ss")

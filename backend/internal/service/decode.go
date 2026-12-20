@@ -13,6 +13,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mperezfo/gamelog/internal/models"
+	"github.com/mperezfo/gamelog/internal/slug"
 )
 
 // The types below are the reading half of the format. They exist next to the
@@ -355,22 +356,14 @@ func rekey(raw map[string]json.RawMessage, aliases map[string]string) map[string
 	return out
 }
 
-// accents folds the letters a Spanish document is likely to carry, so that
-// "Puntuación" and "puntuacion" are the same key.
-var accents = strings.NewReplacer(
-	"á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u",
-	"à", "a", "è", "e", "ì", "i", "ò", "o", "ù", "u",
-	"ä", "a", "ë", "e", "ï", "i", "ö", "o", "ü", "u",
-	"ñ", "n", "ç", "c",
-)
-
-// normalizeKey reduces a name to its letters and digits in lower case, so that
-// "Cover image URL", "cover_image_url" and "coverImageURL" all match.
+// normalizeKey reduces a name to its letters and digits in lower case and
+// without accents, so that "Cover image URL", "cover_image_url" and
+// "coverImageURL" all match, and "Puntuación" is "puntuacion".
 func normalizeKey(key string) string {
 	var folded strings.Builder
 	folded.Grow(len(key))
 
-	for _, r := range accents.Replace(strings.ToLower(strings.TrimSpace(key))) {
+	for _, r := range slug.StripAccents(strings.ToLower(strings.TrimSpace(key))) {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) {
 			folded.WriteRune(r)
 		}

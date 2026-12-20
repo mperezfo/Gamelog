@@ -16,10 +16,6 @@ import (
 // it can be collapsed to a single hyphen in one pass.
 var nonSlugRun = regexp.MustCompile(`[^a-z0-9]+`)
 
-// diacritics strips combining marks after a title has been decomposed to
-// NFD, which is what turns "é" into "e" instead of dropping it outright.
-var diacritics = transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
-
 // Make turns a title into a slug: lowercase, ASCII, hyphen-separated, with
 // diacritics folded rather than dropped ("Pokémon" -> "pokemon").
 //
@@ -37,12 +33,20 @@ func Make(title string) string {
 // Fold is Make without the fallback: empty when nothing of s survives
 // ("---", or a name written only in a script other than Latin).
 func Fold(s string) string {
-	folded, _, err := transform.String(diacritics, s)
-	if err != nil {
-		folded = s
-	}
+	return strings.Trim(nonSlugRun.ReplaceAllString(strings.ToLower(StripAccents(s)), "-"), "-")
+}
 
-	return strings.Trim(nonSlugRun.ReplaceAllString(strings.ToLower(folded), "-"), "-")
+// StripAccents takes the accents off the letters of s ("é" to "e") rather
+// than dropping them: s decomposed to NFD, its combining marks removed. A
+// letter that is not a plain one with a mark (æ, ø, ß) stays as it is.
+func StripAccents(s string) string {
+	// Built for each call: a chain keeps state, and s may be stripped on
+	// several requests at once.
+	stripped, _, err := transform.String(transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC), s)
+	if err != nil {
+		return s
+	}
+	return stripped
 }
 
 // Reserved reports whether a slug, unique or not, must not be stored as it
