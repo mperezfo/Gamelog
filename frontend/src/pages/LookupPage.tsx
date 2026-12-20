@@ -22,7 +22,7 @@ import { useDeleteLookup, useLookups } from '../queries/useLookups'
 import { useOffline } from '../queries/useOffline'
 import { useReloadScroll } from '../hooks/useReloadScroll'
 import { COMMANDS } from '../commands/catalogue'
-import { useCommand, useKeyHint } from '../commands/registry'
+import { useCommand, useCommands, useKeyHint } from '../commands/registry'
 import { fuzzyMatch } from '../lib/fuzzy'
 import { focusAtEnd } from '../lib/keyboard'
 import type { Game } from '../types/game'
@@ -126,6 +126,10 @@ export function LookupPage({ kind, title }: LookupPageProps) {
   const [filters, setFilter] = useFilterParams({ sort: '', q: '' })
   const sortMode: SortMode = filters.sort === 'name' ? 'name' : 'count'
   const setSortMode = (mode: SortMode) => setFilter('sort', mode)
+  useCommands([
+    { command: COMMANDS.sortByName, run: () => setSortMode('name'), enabled: sortMode !== 'name' },
+    { command: COMMANDS.sortByCount, run: () => setSortMode('count'), enabled: sortMode !== 'count' },
+  ])
 
   const search = useSearchText(filters.q, (q) => setFilter('q', q))
   const debouncedSearch = search.debounced

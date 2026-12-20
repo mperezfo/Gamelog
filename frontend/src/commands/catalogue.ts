@@ -32,7 +32,10 @@ import type { ReactElement } from 'react'
 import {
   BriefcaseIcon,
   BuildingIcon,
+  CalendarIcon,
   ChartIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CopyIcon,
   DeviceIcon,
   DownloadIcon,
@@ -76,6 +79,7 @@ export const PLACES = {
   sections: { title: 'Sections', group: 'goto', palette: 'first' },
   game: { title: 'With a game open', group: 'game', palette: 'first' },
   dashboard: { title: 'Dashboard', group: 'page', palette: 'first' },
+  stats: { title: 'Stats', group: 'page', palette: 'first' },
   games: { title: 'Games', group: 'page', palette: 'first' },
   lists: { title: 'Genres, developers, publishers and platforms', group: 'page', palette: 'first' },
 } as const satisfies Record<string, PlaceDefinition>
@@ -122,6 +126,15 @@ export const COMMANDS = defineCommands({
   // sidebar's, as it goes to the page's elsewhere.
   newGame: { where: ['dashboard', 'games'], label: 'New game', icon: PlusIcon, keys: 'N' },
   searchFromDashboard: { where: 'dashboard', label: 'Search the library', keys: '/', palette: 'never' },
+  // The calendar's controls, found by typing their name.
+  calendarToday: { where: 'dashboard', label: 'Show this month', icon: CalendarIcon, palette: 'typed' },
+  calendarNext: { where: 'dashboard', label: 'Next month', icon: ChevronRightIcon, palette: 'typed' },
+  calendarPrevious: { where: 'dashboard', label: 'Previous month', icon: ChevronLeftIcon, palette: 'typed' },
+  calendarRelease: { where: 'dashboard', label: 'Show release dates', icon: CalendarIcon, palette: 'typed' },
+  calendarLogged: { where: 'dashboard', label: 'Show logged dates', icon: CalendarIcon, palette: 'typed' },
+
+  // Stats.
+  changePeriod: { where: 'stats', label: 'Change the period', icon: CalendarIcon },
 
   // Games.
   searchGames: { where: 'games', label: 'Search the games', icon: SearchIcon, keys: '/' },
@@ -143,6 +156,8 @@ export const COMMANDS = defineCommands({
   // which names its own kind.
   newEntry: { where: 'lists', label: ({ one }) => `New ${one}`, guideLabel: 'New genre, developer, publisher or platform', icon: PlusIcon, keys: 'N' },
   searchList: { where: 'lists', label: ({ many }) => `Search the ${many}`, guideLabel: 'Search the list', icon: SearchIcon, keys: '/' },
+  sortByName: { where: 'lists', label: 'Sort alphabetically', icon: SortIcon, palette: 'typed' },
+  sortByCount: { where: 'lists', label: 'Sort by number of games', icon: SortIcon, palette: 'typed' },
 })
 
 // How the entries above are put together.

@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
 
+import { COMMANDS } from '../commands/catalogue'
+import { useCommands } from '../commands/registry'
 import { useGameMenu } from '../hooks/useGameMenu'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { usePreference } from '../queries/useSession'
@@ -81,6 +83,17 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
     return map
   }, [games, field])
 
+  const showingThisMonth = month.getTime() === startOfThisMonth().getTime()
+  const step = (months: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + months, 1))
+  // Its buttons, found by typing in the palette.
+  useCommands([
+    { command: COMMANDS.calendarToday, run: () => setMonth(startOfThisMonth()), enabled: !showingThisMonth },
+    { command: COMMANDS.calendarNext, run: () => step(1) },
+    { command: COMMANDS.calendarPrevious, run: () => step(-1) },
+    { command: COMMANDS.calendarRelease, run: () => setField('release_date'), enabled: field !== 'release_date' },
+    { command: COMMANDS.calendarLogged, run: () => setField('logged_date'), enabled: field !== 'logged_date' },
+  ])
+
   const cells = useMemo(() => monthGrid(month), [month])
   const openGames = openDay ? (byDay.get(openDay) ?? []) : []
 
@@ -110,7 +123,7 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
             variant="ghost"
             className="px-2"
             aria-label="Previous month"
-            onClick={() => setMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))}
+            onClick={() => step(-1)}
           >
             <ChevronLeftIcon className="size-4" />
           </Button>
@@ -118,7 +131,7 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
             variant="ghost"
             className="px-2"
             aria-label="Next month"
-            onClick={() => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))}
+            onClick={() => step(1)}
           >
             <ChevronRightIcon className="size-4" />
           </Button>
