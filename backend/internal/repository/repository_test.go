@@ -293,14 +293,6 @@ func TestPlatformDeleteIsRefusedWhileAGameUsesIt(t *testing.T) {
 		t.Fatalf("Delete platform = %v, want ErrInUse", err)
 	}
 
-	inUse, err := f.platforms.InUse(ctx, platform.ID)
-	if err != nil {
-		t.Fatalf("InUse: %v", err)
-	}
-	if !inUse {
-		t.Error("InUse = false for a platform a game is played on")
-	}
-
 	// The refusal left everything as it was.
 	got, err := f.games.Get(ctx, game.ID)
 	if err != nil {

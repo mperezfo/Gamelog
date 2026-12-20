@@ -224,9 +224,8 @@ type updateGameInput struct {
 	Body gameBody
 }
 
-// resolveGame turns a gameIDInput's Ref into the numeric id the repository's
-// Get/Update/Delete expect, so every operation below accepts a slug exactly
-// where it used to only accept an id.
+// resolveGame turns a gameIDInput's Ref, an id or a slug, into the numeric id
+// the repository's Get/Update/Delete expect.
 func resolveGame(ctx context.Context, repo *repository.GameRepository, ref string) (uint64, error) {
 	id, err := repo.Resolve(ctx, ref)
 	if err != nil {

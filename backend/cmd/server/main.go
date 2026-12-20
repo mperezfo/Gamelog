@@ -26,7 +26,6 @@ import (
 	"github.com/mperezfo/gamelog/internal/database"
 	"github.com/mperezfo/gamelog/internal/igdb"
 	"github.com/mperezfo/gamelog/internal/imagefile"
-	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/repository"
 	"github.com/mperezfo/gamelog/internal/router"
 	"github.com/mperezfo/gamelog/internal/service"
@@ -289,57 +288,28 @@ func fillIGDBNames(ctx context.Context, db *gorm.DB, client *igdb.Client) {
 	}
 }
 
-// backfillSlugs assigns a slug to any game that predates migration 00005,
-// and to any genre, developer, publisher or platform that predates migration
-// 00011, one account at a time: every one of these five repositories is now
+// backfillSlugs assigns a slug to any game without one, one account at a
+// time: games stored before migration 00005, and any whose slug became
+// reserved since (see GameRepository.BackfillSlugs). Every game repository is
 // scoped to a single library (see migration 00013), and there is no
-// cross-account query worth adding just for a startup pass that only ever
-// has anything to do once.
+// cross-account query worth adding for a startup pass that seldom has
+// anything to do.
 func backfillSlugs(ctx context.Context, authentication *auth.Service, db *gorm.DB) error {
 	users, err := authentication.Users().List(ctx)
 	if err != nil {
 		return fmt.Errorf("listing accounts to backfill slugs: %w", err)
 	}
 
-	var games, genres, developers, publishers, platforms int
+	games := 0
 	for _, user := range users {
 		filled, err := repository.NewGameRepository(db, user.ID).BackfillSlugs(ctx)
 		if err != nil {
 			return fmt.Errorf("backfilling game slugs for %q: %w", user.Username, err)
 		}
 		games += filled
-
-		g, err := repository.NewLookupRepository[models.Genre](db, user.ID).BackfillSlugs(ctx)
-		if err != nil {
-			return fmt.Errorf("backfilling genre slugs for %q: %w", user.Username, err)
-		}
-		genres += g
-
-		d, err := repository.NewLookupRepository[models.Developer](db, user.ID).BackfillSlugs(ctx)
-		if err != nil {
-			return fmt.Errorf("backfilling developer slugs for %q: %w", user.Username, err)
-		}
-		developers += d
-
-		p, err := repository.NewLookupRepository[models.Publisher](db, user.ID).BackfillSlugs(ctx)
-		if err != nil {
-			return fmt.Errorf("backfilling publisher slugs for %q: %w", user.Username, err)
-		}
-		publishers += p
-
-		pl, err := repository.NewLookupRepository[models.Platform](db, user.ID).BackfillSlugs(ctx)
-		if err != nil {
-			return fmt.Errorf("backfilling platform slugs for %q: %w", user.Username, err)
-		}
-		platforms += pl
 	}
-
 	if games > 0 {
 		slog.Info("backfilled game slugs", "games", games)
-	}
-	if total := genres + developers + publishers + platforms; total > 0 {
-		slog.Info("backfilled lookup slugs",
-			"genres", genres, "developers", developers, "publishers", publishers, "platforms", platforms)
 	}
 	return nil
 }

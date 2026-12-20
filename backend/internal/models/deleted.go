@@ -17,11 +17,6 @@ const (
 	DeletedPublisher DeletedKind = "publisher"
 )
 
-// DeletedKinds returns every kind, for validation and documentation.
-func DeletedKinds() []DeletedKind {
-	return []DeletedKind{DeletedGame, DeletedPlatform, DeletedGenre, DeletedDeveloper, DeletedPublisher}
-}
-
 // DeletedItem is a copy of a deleted game or record, kept so that it can be
 // restored. See migration 00030.
 type DeletedItem struct {
