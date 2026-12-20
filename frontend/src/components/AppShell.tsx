@@ -215,7 +215,7 @@ function LibraryShell({ user, children }: AppShellProps) {
       )}
       {/* Every game's menu, from wherever it was asked for (see useGameMenu). */}
       <GameMenuHost />
-      <CommandPalette />
+      <CommandPalette pageCovered={panelOpen} />
       <NoticeBar />
       {import.meta.env.DEV && <CrashProbe />}
     </div>

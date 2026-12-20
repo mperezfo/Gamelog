@@ -215,8 +215,9 @@ export function Guide() {
             <li>
               <Keys of={COMMANDS.palette} /> (<Key>⌘</Key> on a Mac) lists what is done
               most often where one is, with each command's keys beside it: the open game's, the page's, the other
-              sections. Typing looks through every command, the theme and signing out included, and{' '}
-              <Key>Enter</Key> runs the one picked.
+              sections. Typing looks through every command, the theme, signing out and the Games page's sorts
+              and filters included, and <Key>Enter</Key> runs the one picked. The page's own wait while the game
+              panel covers it.
             </li>
             <li>
               <Keys of={COMMANDS.searchGames} /> goes to the page's own search field, or to the sidebar's on the

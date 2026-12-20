@@ -1,5 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 
+import { COMMANDS } from '../commands/catalogue'
+import { useCommand } from '../commands/registry'
 import { foldCase } from '../lib/fuzzy'
 import { formatRange, parseRange, type Bound } from '../lib/range'
 import { Dropdown } from './Dropdown'
@@ -209,6 +211,7 @@ function AddFilterButton({ fields, values, onChange }: FilterBarProps) {
   const anchorRef = useRef<HTMLButtonElement>(null)
 
   const inactiveFields = fields.filter((f) => !values[f.key])
+  useCommand(COMMANDS.addFilter, { run: () => setOpen(true) })
 
   function close() {
     setOpen(false)

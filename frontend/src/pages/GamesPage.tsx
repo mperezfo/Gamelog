@@ -169,18 +169,14 @@ export function GamesPage() {
 
   const modal = useGameModal()
   const offline = useOffline()
-  const panelOpen = Boolean(modal.game || modal.creating)
   // / puts the cursor in the search box, after what is written in it.
   const searchRef = useRef<HTMLDivElement>(null)
-  useCommand(COMMANDS.searchGames, {
-    run: () => focusAtEnd(searchRef.current?.querySelector('input')),
-    enabled: !panelOpen,
-  })
+  useCommand(COMMANDS.searchGames, { run: () => focusAtEnd(searchRef.current?.querySelector('input')) })
   const searchKey = useKeyHint(COMMANDS.searchGames)
   // The other layout, as the switch beside the New game button offers it.
   useCommands([
-    { command: COMMANDS.showAsGrid, run: () => setFilter('view', 'grid'), enabled: !panelOpen && view === 'table' },
-    { command: COMMANDS.showAsTable, run: () => setFilter('view', 'table'), enabled: !panelOpen && view === 'grid' },
+    { command: COMMANDS.showAsGrid, run: () => setFilter('view', 'grid'), enabled: view === 'table' },
+    { command: COMMANDS.showAsTable, run: () => setFilter('view', 'table'), enabled: view === 'grid' },
   ])
 
   const search = useSearchText(filters.q, (q) => setFilter('q', q))
@@ -305,6 +301,22 @@ export function GamesPage() {
   // A library with no games at all is not one the filters emptied.
   const emptyMessage = games.data?.length === 0 ? 'No games yet.' : 'No games match these filters.'
   const [coverSize, setCoverSize] = useGridCoverSize()
+
+  // The toolbar's smaller controls, found by typing in the palette (the
+  // sort's, the cover size's and "+ Filter" bind their own): the search
+  // box's "Aa" while there is a search, every filter at once, and the
+  // download.
+  const filtered = filterFields.some((field) => filters[field.key as keyof typeof filters])
+  useCommands([
+    { command: COMMANDS.exactMatchOn, run: () => setFilter('exact', '1'), enabled: !exactMatch && search.text !== '' },
+    { command: COMMANDS.exactMatchOff, run: () => setFilter('exact', ''), enabled: exactMatch && search.text !== '' },
+    {
+      command: COMMANDS.clearFilters,
+      run: () => setFilters(Object.fromEntries(filterFields.map((field) => [field.key, '']))),
+      enabled: filtered,
+    },
+    { command: COMMANDS.downloadCsv, run: () => downloadGamesCsv(sortedRows), enabled: sortedRows.length > 0 },
+  ])
 
   // The list scrolls in a region of its own, under the filters.
   const listRef = useRef<HTMLDivElement>(null)

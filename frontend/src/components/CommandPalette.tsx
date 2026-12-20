@@ -28,17 +28,19 @@ interface Row {
  *
  * It lists the commands on screen (see commands/registry), so what it
  * offers follows the page and the game panel by itself, in the catalogue's
- * order. With nothing typed, only what is done often here: the open game's
- * commands, the page's, and the other sections, each with an icon and the
- * keys that run it without the palette (while those work), groups set apart
- * by a line rather than a heading. Typing looks through everything, the
- * theme and signing out included, best match first. Commands only: games
- * and the rest are found with the search (`F`).
+ * order; the page's wait while the panel covers it (`pageCovered`). With
+ * nothing typed, only what is done often here: the open game's commands,
+ * the page's, and the other sections, each with an icon and the keys that
+ * run it without the palette (while those work), groups set apart by a line
+ * rather than a heading. Typing looks through everything, the theme,
+ * signing out and the page's every sort and filter included, best match
+ * first. Commands only: games and the rest are found with the search
+ * (`F`).
  *
  * A small box near the top, over everything but the tooltips. Its keys stay
  * its own: `Esc` closes it and nothing under it, not even the game panel.
  */
-export function CommandPalette() {
+export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
   const registered = useRegisteredCommands()
   const shortcutsOn = useShortcutsOn()
   const [open, setOpen] = useState(false)
@@ -54,7 +56,7 @@ export function CommandPalette() {
   // Read as it opens: nothing under it changes while it is open.
   function show() {
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    setCommands(registered())
+    setCommands(registered().filter((command) => !(pageCovered && command.group === 'page')))
     setQuery('')
     setActiveIndex(0)
     setOpen(true)

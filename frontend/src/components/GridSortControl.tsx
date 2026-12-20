@@ -1,7 +1,9 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import type { Column, Table } from '@tanstack/react-table'
 
-import { ChevronUpIcon, SortIcon, XIcon } from './icons'
+import { COMMANDS } from '../commands/catalogue'
+import { useCommands } from '../commands/registry'
+import { ChevronUpIcon, SortDirectionIcon, SortIcon, XIcon } from './icons'
 import { OptionRow } from './OptionList'
 import { Popover } from './Popover'
 
@@ -20,6 +22,10 @@ function fieldName<T>(column: Column<T, unknown>) {
  * At rest, in the default order, it is a quiet icon like the toolbar's
  * others. Sorted by anything else, it says by what, with a chevron that
  * turns the order around and a × that goes back to the default.
+ *
+ * The palette offers the same, found by typing "sort": the menu, turning
+ * the order around, and the default order when another is on. In the table
+ * too, where the control shows only while its menu is open.
  */
 export function GridSortControl<T>({
   table,
@@ -30,7 +36,8 @@ export function GridSortControl<T>({
   /** The order it goes back to: the account's default one. */
   defaultSort: { id: string; desc: boolean }
   /** Shows nothing in the default order, for the table, whose headers sort
-   * it: there it only says that the order is another one. */
+   * it: there it only says that the order is another one, or holds the menu
+   * while the palette has opened it. */
   hideAtRest?: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -60,8 +67,19 @@ export function GridSortControl<T>({
     rows[Math.max(0, Math.min(rows.length - 1, next))]?.focus()
   }
 
+  useCommands([
+    { command: COMMANDS.changeSort, run: () => setOpen(true) },
+    {
+      command: COMMANDS.reverseSort,
+      run: () => active?.toggleSorting(!desc),
+      enabled: Boolean(active),
+      icon: <SortDirectionIcon desc={!desc} className="size-4" />,
+    },
+    { command: COMMANDS.defaultSort, run: () => table.setSorting([defaultSort]), enabled: sorted },
+  ])
+
   const name = active ? fieldName(active) : ''
-  if (hideAtRest && !sorted) return null
+  if (hideAtRest && !sorted && !open) return null
 
   return (
     <>
