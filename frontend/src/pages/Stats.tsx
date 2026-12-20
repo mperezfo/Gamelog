@@ -1,5 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 
+import { COMMANDS } from '../commands/catalogue'
+import { useCommand } from '../commands/registry'
 import { BarList } from '../components/BarList'
 import { Dropdown } from '../components/Dropdown'
 import { Empty } from '../components/Empty'
@@ -123,6 +125,10 @@ export function Stats() {
     ...years.map((y) => ({ value: y, label: y })),
   ]
 
+  // The period picker, opened from the palette.
+  const periodRef = useRef<HTMLButtonElement>(null)
+  useCommand(COMMANDS.changePeriod, { run: () => periodRef.current?.click(), enabled: years.length > 0 })
+
   function pickYear(value: string) {
     if (value) yearParam.set(value)
     else yearParam.clear()
@@ -153,6 +159,7 @@ export function Stats() {
         <h1 className="text-lg font-semibold tracking-tight text-ink">Stats</h1>
         {years.length > 0 && (
           <Dropdown
+            ref={periodRef}
             aria-label="Period"
             value={year}
             onChange={pickYear}
