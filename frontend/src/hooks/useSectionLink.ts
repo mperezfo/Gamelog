@@ -29,5 +29,24 @@ export function useSectionLink() {
     if (to === pathname) requestScrollToTop()
   }
 
-  return { guardLeave, scrollIfCurrent }
+  /** A sidebar link's handlers: the two above, then `onNavigate` (which
+   * closes the phone's drawer), and the link let go of. A click's focus
+   * would otherwise linger on it and keep the rail open (by
+   * `:focus-within`) until something else happened to be clicked, where
+   * let go of, the rail retracts as soon as the pointer leaves it too. A
+   * middle click, which opens the link in a new tab, fires `auxclick`
+   * rather than `click`, and needs the same. */
+  function linkHandlers(to: string, onNavigate: () => void) {
+    return {
+      onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+        guardLeave(event, to)
+        scrollIfCurrent(to)
+        onNavigate()
+        event.currentTarget.blur()
+      },
+      onAuxClick: (event: MouseEvent<HTMLAnchorElement>) => event.currentTarget.blur(),
+    }
+  }
+
+  return { guardLeave, linkHandlers }
 }

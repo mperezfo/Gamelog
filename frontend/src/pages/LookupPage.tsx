@@ -1,31 +1,24 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
-import { igdbPage } from '../api/metadata'
 import { Button } from '../components/Button'
-import { ColorField } from '../components/ColorField'
-import { CountryField } from '../components/CountryField'
 import { CountryFlag } from '../components/CountryFlag'
 import { DiscardPrompt } from '../components/DiscardPrompt'
-import { Field } from '../components/Field'
 import { HighlightMatch } from '../components/HighlightMatch'
-import { IconField } from '../components/IconField'
-import { IgdbLink } from '../components/IgdbLink'
-import { ExternalLinkIcon, PencilIcon, PlusIcon, TrashIcon, XIcon } from '../components/icons'
+import { IgdbLinks, igdbLinksOf } from '../components/IgdbLinks'
+import { LookupForm } from '../components/LookupForm'
+import { PencilIcon, PlusIcon, TrashIcon } from '../components/icons'
 import { SearchBox } from '../components/SearchBox'
 import { RowActions } from '../components/RowActions'
 import { LookupIcon } from '../components/LookupIcon'
 import { ErrorNotice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { PlatformBadge } from '../components/PlatformBadge'
-import { Popover } from '../components/Popover'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
 import { useSearchText } from '../hooks/useSearchText'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useFilterParams } from '../hooks/useFilterParams'
 import { useGames } from '../hooks/useGames'
-import { useIgdbNames, useMetadataCapabilities } from '../hooks/useMetadata'
-import { useCreateLookup, useDeleteLookup, useLookups, useUpdateLookup } from '../hooks/useLookups'
-import { useUnsavedChanges } from '../hooks/unsavedChanges'
+import { useDeleteLookup, useLookups } from '../hooks/useLookups'
 import { useOffline } from '../hooks/useOffline'
 import { useReloadScroll } from '../hooks/useReloadScroll'
 import { COMMANDS } from '../commands/catalogue'
@@ -33,47 +26,8 @@ import { useCommand, useKeyHint } from '../commands/registry'
 import { fuzzyMatch } from '../lib/fuzzy'
 import { focusAtEnd } from '../lib/keyboard'
 import type { Game } from '../types/game'
-import type { IgdbNamed } from '../types/metadata'
-import { LOOKUP_FILTER_PARAM, MAX_LOOKUP_NAME, type Lookup, type LookupKind } from '../types/lookup'
+import { LOOKUP_FILTER_PARAM, type Lookup, type LookupKind } from '../types/lookup'
 import { MenuLink } from '../components/MenuLink'
-
-/** The IGDB records a developer, publisher or platform is linked to, what
- * kind they are, and the names the server has for them. Genres have none. */
-function igdbLinksOf(kind: LookupKind, item: Lookup): IgdbLinkSet {
-  const names = item.igdb_names ?? []
-  if (kind === 'platforms') return { kind: 'platforms', ids: item.igdb_platform_ids ?? [], names }
-  if (kind === 'genres') return NO_IGDB_LINKS
-  return { kind: 'companies', ids: item.igdb_company_ids ?? [], names }
-}
-
-type IgdbLinkKind = 'companies' | 'platforms'
-
-interface IgdbLinkSet {
-  kind: IgdbLinkKind
-  ids: number[]
-  names: IgdbNamed[]
-}
-
-const NO_IGDB_LINKS: IgdbLinkSet = { kind: 'companies', ids: [], names: [] }
-
-/**
- * What IGDB calls each record of links, by id: the server's copy, which
- * comes with the record and so is there at once, brought up to date by
- * asking IGDB itself once `check` is true (which also updates the copy for
- * next time). Only once per session, and only where IGDB is configured: an
- * answer that never comes, or a failure, leaves the copy as it is.
- */
-function useIgdbLinkNames(links: IgdbLinkSet, check: boolean): Map<number, string> {
-  const capabilities = useMetadataCapabilities()
-  const fresh = useIgdbNames(links.kind, links.ids, check && links.ids.length > 0 && Boolean(capabilities.data?.identify))
-  return new Map([...links.names, ...(fresh.data ?? [])].map((record) => [record.id, record.name]))
-}
-
-/** One IGDB record of a kind, for the copy around the links. */
-const IGDB_NOUN: Record<IgdbLinkKind, { one: string; many: string }> = {
-  companies: { one: 'company', many: 'companies' },
-  platforms: { one: 'platform', many: 'platforms' },
-}
 
 /** One record of a kind, for the copy around it. */
 const KIND_NOUN: Record<LookupKind, string> = {
@@ -81,12 +35,6 @@ const KIND_NOUN: Record<LookupKind, string> = {
   developers: 'developer',
   publishers: 'publisher',
   platforms: 'platform',
-}
-
-/** Developers and publishers have a country, where the other two have an
- * icon. */
-function hasCountry(kind: LookupKind): boolean {
-  return kind === 'developers' || kind === 'publishers'
 }
 
 type SortMode = 'count' | 'name'
@@ -100,91 +48,6 @@ const SORT_OPTIONS: SegmentedOption<SortMode>[] = [
  * whenever the list is refetched), the create form's, or none. */
 function formKey(editing: Lookup | 'new' | null): number | 'new' | null {
   return editing === 'new' ? 'new' : (editing?.id ?? null)
-}
-
-/**
- * The IGDB link of a row in the list. It opens a small menu naming the IGDB
- * records the row is linked to as IGDB does, even when there is only one:
- * the name says which record the link goes to before it is followed. One
- * standing for several (Nintendo and its EPD groups, say, or a "VR"
- * platform) says how many next to its glyph, so that it shows in the list at
- * a glance.
- */
-function IgdbLinks({ links }: { links: IgdbLinkSet }) {
-  const { kind, ids } = links
-  const capabilities = useMetadataCapabilities()
-  const [open, setOpen] = useState(false)
-  // Checked against IGDB as soon as the pointer or the focus reaches the
-  // glyph, so that a name IGDB has changed is usually corrected before the
-  // menu opens.
-  const [wanted, setWanted] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const names = useIgdbLinkNames(links, wanted || open)
-  const count = ids.length > 1 && (
-    <span aria-hidden="true" className="-mt-0.5 ml-px text-[9px] leading-none font-medium tabular-nums">
-      {ids.length}
-    </span>
-  )
-
-  if (!capabilities.data?.identify) {
-    return (
-      <span className="inline-flex shrink-0 items-start text-ink-faint">
-        <IgdbLink kind={kind} id={ids[0]} name={ids.length === 1 ? names.get(ids[0]) : undefined} />
-        {count}
-      </span>
-    )
-  }
-
-  // One link is named, as everywhere else an IGDB link shows; several are
-  // counted, and named in the menu.
-  const name = ids.length === 1 ? names.get(ids[0]) : undefined
-  const label = name
-    ? `${name} on IGDB`
-    : ids.length === 1
-      ? 'Linked to IGDB'
-      : `Linked to ${ids.length} IGDB ${IGDB_NOUN[kind].many}`
-
-  return (
-    <span className="inline-flex shrink-0">
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        onPointerEnter={() => setWanted(true)}
-        onFocus={() => setWanted(true)}
-        data-tooltip={label}
-        aria-label={label}
-        aria-expanded={open}
-        className="inline-flex items-start text-ink-faint transition-colors duration-75 hover:text-ink"
-      >
-        <ExternalLinkIcon className="size-3" />
-        {count}
-      </button>
-      <Popover
-        anchorRef={triggerRef}
-        open={open}
-        onClose={() => setOpen(false)}
-        aria-label={`IGDB ${IGDB_NOUN[kind].many}`}
-        className="flex w-max max-w-[min(20rem,70vw)] flex-col p-1"
-      >
-        {ids.map((id) => (
-          <a
-            key={id}
-            href={igdbPage(kind, id)}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setOpen(false)}
-            className="flex items-center justify-between gap-3 rounded-control px-2 py-1.5 text-sm text-ink-muted transition-colors duration-75 hover:bg-hover hover:text-ink"
-          >
-            <span className="truncate">
-              {names.get(id) ?? `${IGDB_NOUN[kind].one} ${id}`}
-            </span>
-            <ExternalLinkIcon className="size-3 shrink-0 text-ink-faint" />
-          </a>
-        ))}
-      </Popover>
-    </span>
-  )
 }
 
 interface LookupPageProps {
@@ -369,16 +232,16 @@ export function LookupPage({ kind, title }: LookupPageProps) {
         </div>
       )}
 
-      {list.data && (
+      {list.data?.length === 0 && !list.isPending && (
+        <p className="py-6 text-[13px] text-ink-faint">Nothing here yet.</p>
+      )}
+      {list.data && list.data.length > 0 && shown.length === 0 && (
+        <p className="py-6 text-[13px] text-ink-faint">
+          No {title.toLowerCase()} match “{debouncedSearch.trim()}”.
+        </p>
+      )}
+      {shown.length > 0 && (
         <ul className="flex flex-col">
-          {list.data.length === 0 && !list.isPending && (
-            <p className="py-6 text-[13px] text-ink-faint">Nothing here yet.</p>
-          )}
-          {list.data.length > 0 && shown.length === 0 && (
-            <p className="py-6 text-[13px] text-ink-faint">
-              No {title.toLowerCase()} match “{debouncedSearch.trim()}”.
-            </p>
-          )}
           {shown.map(({ item, indices }) =>
             formKey(editing) === item.id ? (
               <li key={item.id} className="border-b border-line py-3 last:border-0">
@@ -498,181 +361,5 @@ function LookupRow({
         </div>
       )}
     </li>
-  )
-}
-
-function LookupForm({
-  kind,
-  item,
-  onDone,
-  onCancel,
-  onDirtyChange,
-  prompt,
-}: {
-  kind: LookupKind
-  item?: Lookup
-  /** Saved: the form closes. */
-  onDone: () => void
-  /** Cancel or Escape: the page closes the form, or asks first (see
-   * LookupPage's switchTo). */
-  onCancel: () => void
-  /** Reports whether the form holds changes, and that it holds none once it
-   * is gone. */
-  onDirtyChange: (dirty: boolean) => void
-  /** The page's question before discarding the changes, in place of the
-   * action row. */
-  prompt: ReactNode
-}) {
-  const [name, setName] = useState(item?.name ?? '')
-  const [icon, setIcon] = useState(item?.icon ?? '')
-  const [country, setCountry] = useState(item?.country ?? '')
-  // A platform or a genre's icon with none is drawn in the theme's own grey.
-  const savedColor = item?.color ?? ''
-  const [color, setColor] = useState(savedColor)
-  const links = item ? igdbLinksOf(kind, item) : NO_IGDB_LINKS
-  // IGDB links to forget on Save, struck through until then.
-  const [unlinking, setUnlinking] = useState<number[]>([])
-  const actionsRef = useRef<HTMLDivElement>(null)
-
-  // A form opened and left as it was is as disposable as no form at all.
-  const dirty =
-    name !== (item?.name ?? '') ||
-    icon !== (item?.icon ?? '') ||
-    country !== (item?.country ?? '') ||
-    color !== savedColor ||
-    unlinking.length > 0
-  useUnsavedChanges(dirty, onDirtyChange)
-
-  // The question can come from a button far from the form (New, at the top
-  // of a long list), so it is brought into view.
-  const asking = Boolean(prompt)
-  useEffect(() => {
-    if (asking) actionsRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [asking])
-
-  const create = useCreateLookup(kind)
-  const update = useUpdateLookup(kind)
-  const saving = create.isPending || update.isPending
-  const error = create.error ?? update.error
-  const offline = useOffline()
-
-  // What IGDB calls each linked record, for the tooltip of its id, since
-  // the id alone says nothing about which record it is. Checked against
-  // IGDB as the form opens.
-  const igdbNames = useIgdbLinkNames(links, true)
-
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    if (!name.trim()) return
-    const input = hasCountry(kind)
-      ? { name: name.trim(), country: country || null }
-      : kind === 'platforms'
-        ? { name: name.trim(), color: color || null }
-        : { name: name.trim(), icon: icon.trim() || null, color: color || null }
-
-    if (item) {
-      update.mutate({ id: item.id, input, unlink: unlinking }, { onSuccess: onDone })
-    } else {
-      create.mutate(input, { onSuccess: onDone })
-    }
-  }
-
-  return (
-    <form
-      onSubmit={submit}
-      // An Escape in one of the form's own popovers (country, emoji, colour)
-      // closes that popover alone, and never gets here.
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
-        event.preventDefault()
-        onCancel()
-      }}
-      className="flex flex-col gap-3 sm:max-w-[360px]"
-    >
-      <div className="flex gap-3">
-        <Field
-          label="Name"
-          value={name}
-          spellCheck={false}
-          onChange={(event) => setName(event.target.value)}
-          autoFocus
-          required
-          maxLength={MAX_LOOKUP_NAME}
-          className="flex-1"
-        />
-        {kind === 'platforms' ? (
-          <ColorField label="Color" value={color} onChange={setColor} name={name} />
-        ) : hasCountry(kind) ? (
-          <CountryField label="Country" value={country} onChange={setCountry} />
-        ) : (
-          // Only one of the app's icons takes a colour: an emoji has its own. The
-          // colour picked stays in the form while an emoji is chosen, and
-          // comes back with an icon.
-          <IconField label="Icon" value={icon} color={color} onChange={setIcon} onColorChange={setColor} />
-        )}
-      </div>
-      {item && kind !== 'genres' && (
-        // A link is made, or moved, from a game's Identify: here it can only
-        // be dropped, on Save like the rest of the form.
-        //
-        // Inline rather than a flex row, so that the ids read as part of the
-        // sentence. Each id is a small pill, like the filter pills on Games,
-        // so that its × plainly belongs to it.
-        <p className="text-xs leading-relaxed text-ink-faint">
-          {links.ids.length > 0 ? (
-            <>
-              Linked to IGDB as {links.ids.length === 1 ? IGDB_NOUN[links.kind].one : IGDB_NOUN[links.kind].many}
-              {links.ids.map((id) => {
-                const dropped = unlinking.includes(id)
-                return (
-                  <Fragment key={id}>
-                    {' '}
-                    <span className="inline-flex h-[18px] items-center rounded-control bg-sunken pr-px pl-1 leading-[14px]">
-                      {dropped ? (
-                        <s className="tabular-nums decoration-ink-faint">{id}</s>
-                      ) : (
-                        <IgdbLink
-                          kind={links.kind}
-                          id={id}
-                          name={igdbNames.get(id)}
-                          className="text-ink-muted tabular-nums [&_svg]:-translate-y-px"
-                        >
-                          {id}
-                        </IgdbLink>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setUnlinking((current) => (dropped ? current.filter((x) => x !== id) : [...current, id]))
-                        }
-                        data-tooltip={dropped ? 'Keep this link' : 'Unlink when saved'}
-                        aria-label={dropped ? `Keep the link to ${id}` : `Unlink from ${id}`}
-                        className={`flex h-3.5 items-center justify-center rounded-full transition-colors duration-75 hover:bg-hover hover:text-ink ${dropped ? 'px-1' : 'w-3.5'}`}
-                      >
-                        {dropped ? 'Undo' : <XIcon className="size-2.5" />}
-                      </button>
-                    </span>
-                  </Fragment>
-                )
-              })}
-            </>
-          ) : (
-            'Not linked to IGDB'
-          )}
-        </p>
-      )}
-      <ErrorNotice error={error} />
-      {/* Clear of the sticky search box when scrolled to. */}
-      <div ref={actionsRef} className="scroll-mt-16">
-        {prompt || (
-          <div className="flex gap-2">
-            <Button type="submit" variant="primary" disabled={saving || offline || !name.trim()}>
-              {saving ? 'Saving…' : item ? 'Save' : 'Create'}
-            </Button>
-            <Button onClick={onCancel}>Cancel</Button>
-          </div>
-        )}
-      </div>
-    </form>
   )
 }

@@ -1,54 +1,43 @@
-import { useCallback, useMemo, useRef, type ReactElement, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, type ReactElement } from 'react'
 
-import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from '@tanstack/react-table'
+import { getCoreRowModel, getSortedRowModel, useReactTable, type SortingState } from '@tanstack/react-table'
 
-import { CoverImage } from '../components/CoverImage'
-import { WishlistCoverMark } from '../components/WishlistMark'
-import { DataTable } from '../components/DataTable'
-import { FilterBar, type FilterField, type FilterOption } from '../components/FilterBar'
-import { GameMenuTrigger } from '../components/GameContextMenu'
-import { GameCoverCard } from '../components/GameCoverCard'
-import { CoverSizeButton } from '../components/CoverSizeButton'
-import { GridSortControl } from '../components/GridSortControl'
-import { GamesStats } from '../components/GamesStats'
-import { GenreTag } from '../components/GenreTag'
-import { IgdbLink } from '../components/IgdbLink'
-import { DownloadIcon, GridIcon, TableIcon } from '../components/icons'
-import { NewGameButton } from '../components/NewGameButton'
-import { SearchBox } from '../components/SearchBox'
-import { ErrorNotice } from '../components/Notice'
-import { Pill } from '../components/Pill'
-import { PlatformBadge } from '../components/PlatformBadge'
-import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
-import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
-import { useSearchText } from '../hooks/useSearchText'
-import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { useGameModal } from '../hooks/useGameModal'
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand, useCommands, useKeyHint } from '../commands/registry'
-import { usePreference } from '../hooks/useSession'
+import { CoverSizeButton } from '../components/CoverSizeButton'
+import { DataTable } from '../components/DataTable'
+import { FilterBar, type FilterField } from '../components/FilterBar'
+import { GameMenuTrigger } from '../components/GameContextMenu'
+import { GameCoverCard } from '../components/GameCoverCard'
+import { GamesStats } from '../components/GamesStats'
+import { GridSortControl } from '../components/GridSortControl'
+import { DownloadIcon, GridIcon, TableIcon } from '../components/icons'
+import { NewGameButton } from '../components/NewGameButton'
+import { ErrorNotice } from '../components/Notice'
+import { SearchBox } from '../components/SearchBox'
+import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
+import { useBackScroll } from '../hooks/useBackScroll'
+import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useFilterParams } from '../hooks/useFilterParams'
+import { useGameModal } from '../hooks/useGameModal'
 import { useGames } from '../hooks/useGames'
 import { COVER_MIN_WIDTH, useGridCoverSize } from '../hooks/useGridCoverSize'
-import { useOffline } from '../hooks/useOffline'
 import { useLookups } from '../hooks/useLookups'
-import { useBackScroll } from '../hooks/useBackScroll'
+import { useOffline } from '../hooks/useOffline'
 import { useReloadScroll } from '../hooks/useReloadScroll'
 import { useScrollToTop } from '../hooks/useScrollToTop'
-import { STATUS_LABELS, type Game } from '../types/game'
-import type { DateFormat, GamesView } from '../types/auth'
-import type { Lookup } from '../types/lookup'
-import { dateRange, dateRangeSpan, formatDate, formatScore, yearOf } from '../lib/format'
+import { useSearchText } from '../hooks/useSearchText'
+import { usePreference } from '../hooks/useSession'
 import { preloadImage } from '../lib/cover'
-import { parseRange } from '../lib/range'
-import { AGE_UNITS, boundDays, describeAgeRange, inAgeRange } from '../lib/releaseAge'
-import { UNKNOWN_COUNTRY, countryName, countryOrUnknown } from '../lib/countries'
-import { foldCase, fuzzyMatch } from '../lib/fuzzy'
+import { dateRange, dateRangeSpan, formatDate } from '../lib/format'
+import { MISSING_FIELDS, countryOptions, filterGames, uniqueYears } from '../lib/gameFilters'
 import { downloadGamesCsv } from '../lib/gamesCsv'
 import { focusAtEnd } from '../lib/keyboard'
-import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
-import { useFilterParams } from '../hooks/useFilterParams'
-import { Emoji } from '../components/Emoji'
-
+import { AGE_UNITS, boundDays, describeAgeRange } from '../lib/releaseAge'
+import type { DateFormat, GamesView } from '../types/auth'
+import { STATUS_LABELS, type Game } from '../types/game'
+import { gameColumns } from './gameColumns'
 
 /** The line under a cover in the grid: what the grid is sorted by, so that
  * the order explains itself, or else the platform. The score is on the card
@@ -97,55 +86,6 @@ const VIEW_OPTIONS: SegmentedOption<GamesView>[] = [
   { value: 'grid', label: 'Grid view', tooltip: 'Grid', icon: GridIcon },
 ]
 
-/** Every field a game can be missing, and how to tell it's missing: the
- * options behind the "Missing" filter below. Checked against `games.data`
- * client-side, same as every other GamesPage filter. */
-const MISSING_FIELDS: Record<string, { label: string; test: (game: Game) => boolean; marker?: ReactNode }> = {
-  cover: { label: 'No cover image', test: (g) => !g.cover_image_url },
-  // Only games that have a cover count: without one there is nothing to crop,
-  // and "No cover image" already covers them.
-  portrait_crop: {
-    label: 'No portrait crop',
-    test: (g) =>
-      !!g.cover_image_url && g.cover_focal_x == null && g.cover_focal_y == null && g.cover_zoom == null,
-  },
-  // A game whose date is TBD is not missing one: it has none to enter yet.
-  release_date: { label: 'No release date', test: (g) => !g.release_date && !g.release_date_tbd },
-  // Played games only: those are the ones Stats leaves out without one (see
-  // playedGames in lib/stats), and the date is not missing from a game not
-  // played yet. Marked as such wherever it is offered or applied.
-  logged_date: {
-    label: 'No logged date',
-    test: (g) => g.status === 'played' && !g.logged_date,
-    marker: <PlayedOnly />,
-  },
-  score: { label: 'No score', test: (g) => g.score == null },
-  notes: { label: 'No notes', test: (g) => !g.notes },
-  platform: { label: 'No platform', test: (g) => !g.platform },
-  genres: { label: 'No genres', test: (g) => !g.genres || g.genres.length === 0 },
-  developers: { label: 'No developers', test: (g) => !g.developers || g.developers.length === 0 },
-  publishers: { label: 'No publishers', test: (g) => !g.publishers || g.publishers.length === 0 },
-  // Games never identified through the game form's Identify button.
-  igdb: { label: 'No IGDB link', test: (g) => g.igdb_id == null },
-}
-
-/** Every country the companies of a kind are from, by name, for a country
- * filter's options; and "Unknown" last, when some of them have none set. */
-function countryOptions(companies: Lookup[]): FilterOption[] {
-  const countries = new Set(companies.map(countryOrUnknown))
-  const unknown = countries.delete(UNKNOWN_COUNTRY)
-  const options = Array.from(countries, (code) => ({ value: code, label: countryName(code) })).sort((a, b) =>
-    a.label.localeCompare(b.label),
-  )
-  return unknown ? [...options, { value: UNKNOWN_COUNTRY, label: 'Unknown' }] : options
-}
-
-/** Every year present in `dates`, newest first, for a year filter's options. */
-function uniqueYears(dates: (string | null)[]): string[] {
-  const years = new Set(dates.map(yearOf).filter(Boolean))
-  return Array.from(years).sort((a, b) => Number(b) - Number(a))
-}
-
 /**
  * The raw, Notion-like view of the library: every game, one row each, sorted
  * and filtered on columns rather than browsed by status or date.
@@ -187,12 +127,12 @@ export function GamesPage() {
   })
   const {
     status,
-    genre: genreSlug,
-    developer: developerSlug,
-    publisher: publisherSlug,
+    genre,
+    developer,
+    publisher,
     developerCountry,
     publisherCountry,
-    platform: platformSlug,
+    platform,
     missing,
     releaseYear,
     playedYear,
@@ -258,7 +198,7 @@ export function GamesPage() {
   // Every field the "+ Filter" button can add, in the order it lists them
   // (and the order active pills render in). Genre, developer, publisher and
   // platform are `multi`: a game can carry several of each, and matching
-  // "any of" the picked values is what the rows filter below does for them.
+  // "any of" the picked values is what filterGames does for them.
   const filterFields = useMemo<FilterField[]>(
     () => [
       { key: 'status', label: 'Status', kind: 'single', options: Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })) },
@@ -282,60 +222,50 @@ export function GamesPage() {
         key: 'missing',
         label: 'Missing',
         kind: 'single',
-        options: Object.entries(MISSING_FIELDS).map(([value, { label, marker }]) => ({ value, label, marker })),
+        options: Object.entries(MISSING_FIELDS).map(([value, { label, playedOnly }]) => ({
+          value,
+          label,
+          marker: playedOnly && <PlayedOnly />,
+        })),
       },
     ],
     [genres.data, developers.data, publishers.data, platforms.data, releaseYears, playedYears],
   )
 
-  // Genre, developer, publisher and platform filters hold a comma-joined
-  // list of slugs rather than one: a game can carry several genres or
-  // developers, and matching "any of" the selected values (not "all of") is
-  // what makes multi-selecting them useful.
-  const genreSlugs = useMemo(() => (genreSlug ? genreSlug.split(',') : []), [genreSlug])
-  const developerSlugs = useMemo(() => (developerSlug ? developerSlug.split(',') : []), [developerSlug])
-  const publisherSlugs = useMemo(() => (publisherSlug ? publisherSlug.split(',') : []), [publisherSlug])
-  const platformSlugs = useMemo(() => (platformSlug ? platformSlug.split(',') : []), [platformSlug])
-  const developerCountries = useMemo(() => (developerCountry ? developerCountry.split(',') : []), [developerCountry])
-  const publisherCountries = useMemo(() => (publisherCountry ? publisherCountry.split(',') : []), [publisherCountry])
-  const playedAfterRange = useMemo(() => parseRange(playedAfter), [playedAfter])
-
-  const rows = useMemo(() => {
-    const needle = foldCase(debouncedSearch.trim())
-    return (games.data ?? []).filter((game) => {
-      if (needle) {
-        const matches = exactMatch ? foldCase(game.title).includes(needle) : fuzzyMatch(debouncedSearch, game.title) != null
-        if (!matches) return false
-      }
-      if (status && game.status !== status) return false
-      if (genreSlugs.length && !game.genres?.some((g) => genreSlugs.includes(g.slug))) return false
-      if (developerSlugs.length && !game.developers?.some((d) => developerSlugs.includes(d.slug))) return false
-      if (publisherSlugs.length && !game.publishers?.some((p) => publisherSlugs.includes(p.slug))) return false
-      if (developerCountries.length && !game.developers?.some((d) => developerCountries.includes(countryOrUnknown(d)))) return false
-      if (publisherCountries.length && !game.publishers?.some((p) => publisherCountries.includes(countryOrUnknown(p)))) return false
-      if (platformSlugs.length && !(game.platform && platformSlugs.includes(game.platform.slug))) return false
-      if (missing && !MISSING_FIELDS[missing]?.test(game)) return false
-      if (releaseYear && yearOf(game.release_date) !== releaseYear) return false
-      if (playedYear && yearOf(game.logged_date) !== playedYear) return false
-      if (playedAfterRange && !inAgeRange(game, playedAfterRange)) return false
-      return true
-    })
-  }, [
-    games.data,
-    debouncedSearch,
-    exactMatch,
-    status,
-    genreSlugs,
-    developerSlugs,
-    publisherSlugs,
-    developerCountries,
-    publisherCountries,
-    platformSlugs,
-    missing,
-    releaseYear,
-    playedYear,
-    playedAfterRange,
-  ])
+  const rows = useMemo(
+    () =>
+      filterGames(games.data ?? [], {
+        search: debouncedSearch,
+        exactMatch,
+        status,
+        genre,
+        developer,
+        publisher,
+        developerCountry,
+        publisherCountry,
+        platform,
+        missing,
+        releaseYear,
+        playedYear,
+        playedAfter,
+      }),
+    [
+      games.data,
+      debouncedSearch,
+      exactMatch,
+      status,
+      genre,
+      developer,
+      publisher,
+      developerCountry,
+      publisherCountry,
+      platform,
+      missing,
+      releaseYear,
+      playedYear,
+      playedAfter,
+    ],
+  )
 
   const stats = useMemo(() => {
     const scored = rows.filter((game) => game.score != null)
@@ -352,145 +282,7 @@ export function GamesPage() {
     }
   }, [rows, dateFormat])
 
-  const columns = useMemo<ColumnDef<Game, unknown>[]>(
-    () => [
-      {
-        accessorKey: 'title',
-        header: 'Title',
-        size: 260,
-        cell: (info) => {
-          const game = info.row.original
-          const unreleased = isUnreleased(game)
-          return (
-            <span className="flex min-w-0 items-center gap-2.5">
-              <CoverImage
-                url={game.cover_image_url}
-                size="sm"
-                className={`h-9 w-7 rounded-[3px] bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
-                imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
-                iconClassName="size-3.5"
-              >
-                <WishlistCoverMark game={game} slot="thumb" />
-              </CoverImage>
-              {/* The IGDB mark right after the name, the way an external
-                  link is usually marked, and only on a game linked to it,
-                  so that the unlinked ones stand out by its absence. */}
-              <span className="flex min-w-0 items-center gap-1">
-                <span className="truncate font-medium"><Emoji value={game.title} /></span>
-                {game.igdb_id != null && (
-                  <IgdbLink
-                    kind="games"
-                    id={game.igdb_id}
-                    name={game.igdb_name}
-                    aria-label={`View ${game.title} on IGDB`}
-                    className="-m-1.5 shrink-0 p-1.5 text-ink-faint"
-                  />
-                )}
-              </span>
-            </span>
-          )
-        },
-      },
-      {
-        accessorKey: 'status',
-        header: 'Status',
-        size: 110,
-        cell: (info) => STATUS_LABELS[info.getValue() as Game['status']],
-      },
-      {
-        id: 'score',
-        header: 'Score',
-        size: 80,
-        accessorFn: (game) => game.score ?? undefined,
-        sortDescFirst: true,
-        cell: (info) => formatScore(info.row.original.score),
-      },
-      {
-        id: 'platform',
-        header: 'Platform',
-        size: 130,
-        accessorFn: (game) => game.platform?.name || undefined,
-        cell: (info) => <PlatformBadge platform={info.row.original.platform} />,
-      },
-      {
-        id: 'genres',
-        header: 'Genres',
-        size: 220,
-        accessorFn: (game) => (game.genres ?? []).map((g) => g.name).join(', ') || undefined,
-        cell: (info) => {
-          const genres = info.row.original.genres ?? []
-          if (genres.length === 0) return null
-          return (
-            <span className="flex flex-wrap gap-x-2 gap-y-0.5">
-              {genres.map((genre) => (
-                <GenreTag key={genre.id} genre={genre} />
-              ))}
-            </span>
-          )
-        },
-      },
-      {
-        id: 'developers',
-        header: 'Developers',
-        size: 200,
-        accessorFn: (game) => (game.developers ?? []).map((d) => d.name).join(', ') || undefined,
-        cell: (info) => {
-          const developers = info.row.original.developers ?? []
-          if (developers.length === 0) return null
-          return (
-            <span className="flex flex-wrap gap-1">
-              {developers.map((d) => (
-                <Pill key={d.id} country={d.country}>
-                  {d.name}
-                </Pill>
-              ))}
-            </span>
-          )
-        },
-      },
-      {
-        id: 'publishers',
-        header: 'Publisher',
-        size: 200,
-        accessorFn: (game) => (game.publishers ?? []).map((p) => p.name).join(', ') || undefined,
-        cell: (info) => {
-          const publishers = info.row.original.publishers ?? []
-          if (publishers.length === 0) return null
-          return (
-            <span className="flex flex-wrap gap-1">
-              {publishers.map((p) => (
-                <Pill key={p.id} country={p.country}>
-                  {p.name}
-                </Pill>
-              ))}
-            </span>
-          )
-        },
-      },
-      {
-        id: 'release_date',
-        header: 'Release date',
-        size: 130,
-        // TBD sorts after every date, as the furthest away, and
-        // before the games with none entered.
-        accessorFn: (game) => game.release_date || (game.release_date_tbd ? '9999' : undefined),
-        cell: (info) =>
-          info.row.original.release_date_tbd ? (
-            <span className="text-ink-faint">TBD</span>
-          ) : (
-            formatDate(info.row.original.release_date, dateFormat)
-          ),
-      },
-      {
-        id: 'logged_date',
-        header: 'Logged date',
-        size: 130,
-        accessorFn: (game) => game.logged_date || undefined,
-        cell: (info) => formatDate(info.row.original.logged_date, dateFormat),
-      },
-    ],
-    [dateFormat],
-  )
+  const columns = useMemo(() => gameColumns(dateFormat), [dateFormat])
 
   // One sorted order shared by both views: the table renders it through
   // `table` directly, and the grid reads `sortedRows` off the same instance

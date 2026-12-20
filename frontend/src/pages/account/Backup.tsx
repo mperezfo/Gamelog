@@ -1,17 +1,17 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 
-import { scheduledBackupUrl } from '../api/backup'
-import { useExportBackup, useImportBackup, useScheduledBackups, type ExportProgress } from '../hooks/useBackup'
-import { useOffline } from '../hooks/useOffline'
-import { usePreference } from '../hooks/useSession'
-import { dayKey } from '../lib/dates'
-import { formatDate, formatSize } from '../lib/format'
-import type { ScheduledBackups } from '../types/backup'
-import { Button } from './Button'
-import { DownloadIcon, InfoIcon } from './icons'
-import { ErrorNotice, Notice } from './Notice'
-import { Section } from './Section'
+import { scheduledBackupUrl } from '../../api/backup'
+import { useExportBackup, useImportBackup, useScheduledBackups, type ExportProgress } from '../../hooks/useBackup'
+import { useOffline } from '../../hooks/useOffline'
+import { usePreference } from '../../hooks/useSession'
+import { dayKey } from '../../lib/dates'
+import { formatDate, formatSize } from '../../lib/format'
+import type { ScheduledBackups } from '../../types/backup'
+import { Button } from '../../components/Button'
+import { DownloadIcon, InfoIcon } from '../../components/icons'
+import { ErrorNotice, Notice } from '../../components/Notice'
+import { Section } from '../../components/Section'
 
 /** How many backups the list shows before "Show all". */
 const SHOWN_AT_FIRST = 5

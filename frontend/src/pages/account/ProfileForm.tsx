@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
 
-import { useUpdateProfile } from '../hooks/useSession'
-import { MAX_NAME, type User } from '../types/auth'
-import { AvatarField } from './AvatarField'
-import { Button } from './Button'
-import { Field } from './Field'
-import { ErrorNotice, Notice } from './Notice'
+import { useUpdateProfile } from '../../hooks/useSession'
+import { MAX_NAME, type User } from '../../types/auth'
+import { AvatarField } from '../../components/AvatarField'
+import { Button } from '../../components/Button'
+import { Field } from '../../components/Field'
+import { ErrorNotice, Notice } from '../../components/Notice'
 
 /** Name and profile picture: what the application shows, as opposed to the
  * username the login screen asks for. */

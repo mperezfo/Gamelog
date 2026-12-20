@@ -1,15 +1,8 @@
 import type { ComponentType, MouseEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
-import { ApiStatus } from '../components/ApiStatus'
-import { ExportBackup, RestoreBackup, ScheduledBackupsSection } from '../components/Backup'
-import { ChangePassword } from '../components/ChangePassword'
 import { PageContainer } from '../components/PageContainer'
-import { ProfileForm } from '../components/ProfileForm'
 import { Section } from '../components/Section'
-import { SimulateCrash } from '../components/SimulateCrash'
-import { SimulateOffline } from '../components/SimulateOffline'
-import { SimulateScheduledBackups } from '../components/SimulateScheduledBackups'
 import {
   ArchiveIcon,
   BulbIcon,
@@ -37,9 +30,13 @@ import type { ApiToken } from '../types/apiToken'
 import type { User } from '../types/auth'
 import type { ScheduledBackups } from '../types/backup'
 import type { DeletedItem } from '../types/deleted'
+import { AboutGroup } from './account/AboutGroup'
 import { ApiTokensGroup } from './account/ApiTokensGroup'
+import { BackupsGroup } from './account/BackupsGroup'
 import { DeletedGroup } from './account/DeletedGroup'
 import { PreferencesGroup } from './account/PreferencesGroup'
+import { ProfileForm } from './account/ProfileForm'
+import { SecurityGroup } from './account/SecurityGroup'
 import { TipsGroup } from './account/TipsGroup'
 
 type GroupId = 'profile' | 'preferences' | 'security' | 'api-tokens' | 'backups' | 'deleted' | 'tips' | 'about'
@@ -206,39 +203,11 @@ function GroupContent({ id, user }: { id: GroupId; user: User }) {
     case 'preferences':
       return <PreferencesGroup />
     case 'security':
-      return (
-        <>
-          <Section
-            title="Username"
-            description="Used to sign in. Shown nowhere else in the application; only the admin can change it."
-          >
-            <p className="text-sm font-medium text-ink">{user.username}</p>
-          </Section>
-          <Section title="Password" description="Changing it signs out every other browser signed in to this account.">
-            <ChangePassword />
-          </Section>
-        </>
-      )
+      return <SecurityGroup user={user} />
     case 'api-tokens':
       return <ApiTokensGroup />
     case 'backups':
-      return (
-        <>
-          <ScheduledBackupsSection />
-          <Section
-            title="Export"
-            description="The whole account as one file: games, lists, profile and password, with every cover and avatar."
-          >
-            <ExportBackup />
-          </Section>
-          <Section
-            title="Restore"
-            description="Replaces everything in this account with what a backup made here holds."
-          >
-            <RestoreBackup />
-          </Section>
-        </>
-      )
+      return <BackupsGroup />
     case 'deleted':
       return <DeletedGroup />
     case 'tips':
@@ -246,40 +215,4 @@ function GroupContent({ id, user }: { id: GroupId; user: User }) {
     case 'about':
       return <AboutGroup />
   }
-}
-
-/** What the application runs on (its version and its API), and the guide
- * to it. */
-function AboutGroup() {
-  const { data: health } = useHealth()
-  const version = health?.version === 'dev' ? 'Development' : health?.version
-
-  return (
-    <Section title="About">
-      <dl className="grid w-fit grid-cols-[auto_auto] items-center gap-x-6 gap-y-3 text-sm">
-        <dt className="text-ink-muted">Version</dt>
-        <dd className="text-ink">{version ?? '…'}</dd>
-        <dt className="text-ink-muted">API</dt>
-        <dd className="flex items-center gap-4">
-          <ApiStatus />
-          <a href="/api/docs" target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline">
-            API docs
-          </a>
-        </dd>
-        <dt className="text-ink-muted">Help</dt>
-        <dd>
-          <Link to="/guide" className="text-accent hover:underline">
-            User guide
-          </Link>
-        </dd>
-      </dl>
-      {import.meta.env.DEV && (
-        <div className="flex flex-col items-start gap-3 border-t border-line pt-4">
-          <SimulateOffline />
-          <SimulateCrash />
-          <SimulateScheduledBackups />
-        </div>
-      )}
-    </Section>
-  )
 }
