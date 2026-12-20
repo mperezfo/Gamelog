@@ -52,7 +52,7 @@ type Result =
 
 /**
  * Fuzzy search over the whole library, sitting at the top of the sidebar so
- * it is reachable from any page. Shares the `['games', {}]` query with every
+ * it is reachable from any page. Shares the library query (useGames) with every
  * other view that lists the full library, so it costs nothing extra once
  * anything else has loaded it.
  */

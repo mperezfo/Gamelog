@@ -73,7 +73,7 @@ function SectionKey({ children }: { children: string }) {
   return <KeyHint className="ml-auto animate-[gl-appear_100ms_ease-out] motion-reduce:animate-none">{children}</KeyHint>
 }
 
-/** Every nav-style row (the main/library links, the account link) shares
+/** Every nav row of the main and library groups shares
  * this exact, unconditional padding: see the component doc comment for
  * why it never changes between collapsed and expanded.
  *
@@ -110,10 +110,10 @@ interface SidebarProps {
  * static and always visible from `sm` up: a sidebar with nothing to hide
  * behind a hamburger on a screen wide enough for it.
  *
- * From `sm` up it also has two modes: pinned (today's behaviour, always the
- * full 16rem) or collapsed to a narrow icon rail that expands back to the
- * full width on hover or keyboard focus, the same pattern most apps with a
- * persistent left nav use.
+ * From `sm` up it also has two modes: pinned (always the full 16rem) or
+ * collapsed to a narrow icon rail that expands back to the full width on
+ * hover or keyboard focus, the same pattern most apps with a persistent left
+ * nav use.
  *
  * Every row's padding is a *constant* (see NAV_ROW_CLASS), deliberately
  * never conditioned on whether the rail is collapsed. The collapsed rail's
@@ -124,10 +124,9 @@ interface SidebarProps {
  * moves at all. The only thing that changes on hover/focus is whether a
  * label is *rendered* next to it, which the row's own `overflow-hidden`
  * (from the `<aside>` down) simply reveals or hides as the width
- * transitions, rather than something jumping or flickering into place.
- * An earlier version toggled `justify-center` on and off instead, which
- * is a discrete, unanimatable change, exactly what produced the flicker
- * this was rewritten to avoid.
+ * transitions, rather than something jumping or flickering into place
+ * (toggling `justify-center` instead would be a discrete change, which
+ * cannot be animated and flickers).
  */
 export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onTogglePinned, searchFocusRequest }: SidebarProps) {
   const isDesktop = useMediaQuery('(min-width: 640px)')

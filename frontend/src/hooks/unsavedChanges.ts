@@ -1,6 +1,6 @@
 import { createContext, use, useEffect } from 'react'
 
-export interface UnsavedChanges {
+interface UnsavedChanges {
   /** Whether any form on screen holds changes that have not been saved. */
   dirty: boolean
   /** Marks one more form as holding changes, until the returned function is

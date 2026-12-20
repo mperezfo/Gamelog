@@ -66,8 +66,7 @@ export function Dashboard() {
   // is over the column's own empty space, not over one of its cards) so the
   // whole column reads as the target regardless of where in it the pointer
   // is. This never touches a SortableContext's items, just a status value,
-  // so (unlike an earlier attempt at a live reordering preview) it cannot
-  // fight dnd-kit's own internal transform bookkeeping.
+  // so it cannot fight dnd-kit's own transform bookkeeping.
   const [hoveredColumn, setHoveredColumn] = useState<GameStatus | null>(null)
 
   /** Where a same-column reorder would land, for the blue line drawn between
@@ -603,6 +602,11 @@ function revealCard(card: HTMLElement) {
   card.scrollIntoView({ block: 'nearest' })
 }
 
+/** The line that marks where a dragged card will land. */
+function DropIndicator() {
+  return <div aria-hidden="true" className="h-0.5 shrink-0 rounded-full bg-accent" />
+}
+
 /** A status column's drop target: its own droppable, so a column with no
  * cards (or space below the last one) still accepts a drag.
  *
@@ -610,10 +614,6 @@ function revealCard(card: HTMLElement) {
  * rather than this hook's own `isOver`: that one only lights up over the
  * column's empty space, not over any of its cards, which left most of a full
  * column dead for the purpose of showing it as the drop target. */
-function DropIndicator() {
-  return <div aria-hidden="true" className="h-0.5 shrink-0 rounded-full bg-accent" />
-}
-
 function BoardColumn({
   status,
   isHovered,

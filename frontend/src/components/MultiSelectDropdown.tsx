@@ -14,19 +14,19 @@ interface MultiSelectDropdownProps {
   options: Lookup[]
   selectedIds: number[]
   onChange: (ids: number[]) => void
-  placeholder?: string
+  placeholder: string
   /** Records to create when the form is saved, shown as chips marked "new"
    * next to the selected ones. */
-  pending?: NewLookup[]
+  pending: NewLookup[]
   /** Lets the query itself become a new option when nothing matches it (a
    * developer or publisher that doesn't exist yet), added to `pending`.
    * Nothing is created until the form is saved, so a form abandoned midway
    * leaves no unused record behind. */
-  onPendingChange?: (pending: NewLookup[]) => void
+  onPendingChange: (pending: NewLookup[]) => void
   /** Links to IGDB companies to write when the form is saved, from
    * Identify. A selected record with no country yet shows the one its link
    * brings, as it will once saved. */
-  links?: CompanyLink[]
+  links: CompanyLink[]
 }
 
 /**
@@ -41,10 +41,10 @@ export function MultiSelectDropdown({
   options,
   selectedIds,
   onChange,
-  placeholder = 'Select…',
-  pending = [],
+  placeholder,
+  pending,
   onPendingChange,
-  links = [],
+  links,
 }: MultiSelectDropdownProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -57,7 +57,7 @@ export function MultiSelectDropdown({
   // Compared the way the database compares names, ignoring case and accents:
   // a name it would take for an existing record is never offered as new.
   const exactMatch = [...options, ...pending].some((o) => foldCase(o.name) === foldedQuery)
-  const canCreate = Boolean(onPendingChange) && trimmedQuery !== '' && !exactMatch
+  const canCreate = trimmedQuery !== '' && !exactMatch
 
   function select(id: number) {
     onChange(selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id])
@@ -73,14 +73,14 @@ export function MultiSelectDropdown({
   }
 
   function create() {
-    if (!onPendingChange || !trimmedQuery) return
+    if (!trimmedQuery) return
     onPendingChange([...pending, { name: trimmedQuery }])
     setQuery('')
     setOpen(false)
   }
 
   function removePending(name: string) {
-    onPendingChange?.(pending.filter((p) => p.name !== name))
+    onPendingChange(pending.filter((p) => p.name !== name))
   }
 
   return (

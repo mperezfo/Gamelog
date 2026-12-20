@@ -503,7 +503,7 @@ export function ExpandIcon(props: IconProps) {
   )
 }
 
-/** More things to do: opens a menu of them (see useMenuButton). */
+/** More things to do: brings out a row's actions (see RowActions). */
 export function MoreIcon(props: IconProps) {
   return (
     <Icon {...props}>

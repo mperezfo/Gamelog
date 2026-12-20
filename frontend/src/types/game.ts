@@ -147,21 +147,3 @@ export interface CompanyLink {
   country?: string
 }
 
-/** Filters GET /api/games and /api/games/stats both accept. */
-export interface GameFilter {
-  status?: GameStatus
-  platform_id?: number
-  genre_id?: number
-  developer_id?: number
-  publisher_id?: number
-  sort?: string
-  order?: 'asc' | 'desc'
-}
-
-/** The table footer: aggregates over whatever filter produced the rows. */
-export interface GameStats {
-  count: number
-  average_score: number | null
-  first_logged_date: string | null
-  last_logged_date: string | null
-}

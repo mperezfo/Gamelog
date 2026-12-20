@@ -16,7 +16,6 @@ import { LinkMenu } from './LinkMenu'
 
 interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   label: string
-  hint?: string
   /** Shows the web addresses written in it as links while it is not being
    * edited (see LinksView). */
   links?: boolean
@@ -48,7 +47,6 @@ interface FoundLink {
  */
 export function Textarea({
   label,
-  hint,
   links = false,
   className = '',
   spellCheck,
@@ -210,7 +208,6 @@ export function Textarea({
         />
         {reading && <LinksView ref={viewRef} parts={parts} hovered={hovered} />}
       </div>
-      {hint && <p className="text-xs text-ink-faint">{hint}</p>}
       {menuLink && (
         <LinkMenu
           to={menuLink.href}

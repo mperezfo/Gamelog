@@ -1,7 +1,7 @@
 /** Minimal month-grid math for the release calendar. No date library: a
  * month grid is a handful of integer operations, not worth a dependency. */
 
-export interface MonthDay {
+interface MonthDay {
   date: Date
   /** yyyy-mm-dd, matched against a game's release_date. */
   key: string
@@ -9,13 +9,9 @@ export interface MonthDay {
   isToday: boolean
 }
 
-const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+export const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-export function weekdayLabels(): string[] {
-  return WEEKDAY_LABELS
-}
-
-/** yyyy-mm-dd in local time, for a Date or the first 10 chars of an ISO string. */
+/** yyyy-mm-dd in local time. */
 export function dayKey(date: Date): string {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')

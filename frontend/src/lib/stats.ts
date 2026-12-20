@@ -54,7 +54,7 @@ export interface Share extends Highlight {
 export type BreakdownKind = 'platforms' | 'genres' | 'developers' | 'publishers'
 
 /** The kinds that are companies, with a country each. */
-export type CompanyKind = 'developers' | 'publishers'
+type CompanyKind = 'developers' | 'publishers'
 
 export function isCompanyKind(kind: BreakdownKind): kind is CompanyKind {
   return kind === 'developers' || kind === 'publishers'
@@ -166,7 +166,7 @@ export function breakdown(played: Game[], kind: BreakdownKind, year: string): Sh
       label: lookup.name,
       count,
       lookup,
-      color: kind === 'platforms' ? lookup.color : kind === 'genres' ? genreColor(lookup) : null,
+      color: kind === 'platforms' ? (lookup.color ?? null) : kind === 'genres' ? genreColor(lookup) : null,
       exact: kind === 'genres',
       test: (game) => lookupsOf(game).some((l) => l.id === lookup.id),
       href: gamesHref(year, { [FILTER_KEY[kind]]: lookup.slug }),

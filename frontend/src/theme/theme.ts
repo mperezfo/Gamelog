@@ -12,13 +12,8 @@
 import type { Theme } from '../types/auth'
 export type { Theme }
 
-/** Where the choice is kept. Mirrored by the inline script in index.html.
- *
- * This is now a cache of the account's own theme (see models.User.Theme on
- * the backend) rather than the source of truth: it exists so the very first
- * paint (before the session has even loaded) does not flash the wrong
- * theme, and so the choice still applies on the login screen, before there
- * is an account to read it from at all. */
+/** Where the paint cache is kept (see above). Mirrored by the inline script
+ * in index.html. */
 const STORAGE_KEY = 'gamelog.theme'
 
 /** The themes a switch offers, in the order it shows them. */
@@ -47,7 +42,7 @@ export function storeTheme(theme: Theme): void {
 }
 
 /** Whether a choice means a dark page right now. */
-export function isDark(theme: Theme): boolean {
+function isDark(theme: Theme): boolean {
   if (theme === 'system') {
     return window.matchMedia('(prefers-color-scheme: dark)').matches
   }

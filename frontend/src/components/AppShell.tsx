@@ -52,15 +52,15 @@ export function AppShell({ user, children }: AppShellProps) {
   )
 }
 
+/** The query parameter an address can carry to start somewhere: see
+ * LibraryShell's `?focus=search`. */
+const FOCUS_PARAM = 'focus'
+
 /**
  * The sidebar is static from `sm` up. Below that it overlays, opened from a
  * slim top bar that exists on mobile only: there is nothing to make room for
  * on desktop, so the bar does not render there at all.
  */
-/** The query parameter an address can carry to start somewhere: see
- * LibraryShell's `?focus=search`. */
-const FOCUS_PARAM = 'focus'
-
 function LibraryShell({ user, children }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarPinned, setSidebarPinned] = useSidebarPinned()

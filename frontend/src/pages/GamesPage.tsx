@@ -198,12 +198,10 @@ export function GamesPage() {
   const view = filters.view === 'grid' || filters.view === 'table' ? filters.view : defaultView
 
   // Sorting lives in the URL rather than component state, same as every
-  // other filter here, the point being that it survives a switch between
-  // table and grid view (both read the same sorted `rows` below) instead of
-  // resetting every time, which is what a `useState` scoped to <DataTable>
-  // used to do. A URL with no `sort` opens in the account's default order,
-  // as one with no `view` opens in its default view; one with a `sort` runs
-  // ascending unless it says otherwise.
+  // other filter here, so that it survives a switch between table and grid
+  // view (both read the same sorted `rows` below). A URL with no `sort`
+  // opens in the account's default order, as one with no `view` opens in its
+  // default view; one with a `sort` runs ascending unless it says otherwise.
   const defaultSortField = usePreference('games_sort')
   const defaultSortDesc = usePreference('games_sort_dir') === 'desc'
   const defaultSort = useMemo(
@@ -274,7 +272,7 @@ export function GamesPage() {
   // Every field the "+ Filter" button can add, in the order it lists them
   // (and the order active pills render in). Genre, developer, publisher and
   // platform are `multi`: a game can carry several of each, and matching
-  // "any of" the picked values is what the rows filter above does for them.
+  // "any of" the picked values is what the rows filter below does for them.
   const filterFields = useMemo<FilterField[]>(
     () => [
       { key: 'status', label: 'Status', kind: 'single', options: Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })) },

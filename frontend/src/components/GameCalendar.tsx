@@ -3,7 +3,7 @@ import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useGameMenu } from '../hooks/useGameMenu'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { usePreference } from '../hooks/useSession'
-import { monthGrid, monthLabel, monthNames, weekdayLabels } from '../lib/calendar'
+import { monthGrid, monthLabel, monthNames, WEEKDAY_LABELS } from '../lib/calendar'
 import { preloadImage } from '../lib/cover'
 import { formatDate } from '../lib/format'
 import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
@@ -260,7 +260,7 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
       </div>
 
       <div className="grid grid-cols-7 gap-px overflow-hidden rounded-control border border-line bg-line text-xs">
-        {weekdayLabels().map((label) => (
+        {WEEKDAY_LABELS.map((label) => (
           <div key={label} className="bg-sunken px-1.5 py-1 text-center font-medium text-ink-faint">
             {label}
           </div>
@@ -269,7 +269,7 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
         {/* Every day is the same height, so a month keeps the calendar's
             height whatever it holds: tall enough for three titles and a
             "+N more", and a single game's cover fills whatever is left. On a
-            phone, a day is its first game's cover (see coverDay). */}
+            phone, a day is its first game's cover (see CoverDay). */}
         {cells.map((cell) => {
           const dayGames = byDay.get(cell.key) ?? []
           if (isPhone) {

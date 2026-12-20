@@ -12,14 +12,6 @@ const TAB_PRIORITY: readonly GameStatus[] = ['playing', 'pending', 'wishlist', '
  * memory, not in storage, so that a reload or a fresh start forgets them. */
 const picked = new Map<string, GameStatus>()
 
-// Where the tab used to be kept, across reloads. Cleared once, so that it
-// does not linger in the browser.
-try {
-  localStorage.removeItem('gamelog.libraryTab')
-} catch {
-  // Storage can be blocked entirely; then there is nothing there either.
-}
-
 /**
  * The status the Dashboard's Library shows below `lg`, where its four
  * columns become tabs (see LibraryTabs).

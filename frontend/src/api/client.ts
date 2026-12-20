@@ -19,13 +19,11 @@ import { isOfflineSimulated, setServerReachable } from '../lib/connectivity'
 /** Error for a response with an HTTP status outside the 2xx range. */
 export class ApiError extends Error {
   readonly status: number
-  readonly path: string
 
-  constructor(status: number, path: string, detail: string) {
+  constructor(status: number, detail: string) {
     super(detail)
     this.name = 'ApiError'
     this.status = status
-    this.path = path
   }
 
   /** Whether the request failed for want of a session. */
@@ -37,12 +35,9 @@ export class ApiError extends Error {
 /** Error for a request the API never answered: no network, the server
  * down, or the backend behind it down (the proxy then answers 502). */
 export class UnreachableError extends Error {
-  readonly path: string
-
-  constructor(path: string) {
+  constructor() {
     super('The server cannot be reached.')
     this.name = 'UnreachableError'
-    this.path = path
   }
 }
 
@@ -67,7 +62,7 @@ export const TRANSFER_TIMEOUT_MS = 10 * 60_000
  * it gave. */
 async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOUT_MS): Promise<Response> {
   if (import.meta.env.DEV && isOfflineSimulated()) {
-    throw new UnreachableError(path)
+    throw new UnreachableError()
   }
 
   // A timer cleared once the server answers, rather than
@@ -85,14 +80,14 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
     })
   } catch {
     setServerReachable(false)
-    throw new UnreachableError(path)
+    throw new UnreachableError()
   } finally {
     clearTimeout(timer)
   }
 
   if (UNAVAILABLE_STATUSES.has(response.status)) {
     setServerReachable(false)
-    throw new UnreachableError(path)
+    throw new UnreachableError()
   }
   setServerReachable(true)
   return response
@@ -113,7 +108,7 @@ async function readError(response: Response, path: string): Promise<ApiError> {
   } catch {
     // Not JSON. The status is all there is to say.
   }
-  return new ApiError(response.status, path, detail)
+  return new ApiError(response.status, detail)
 }
 
 /** Performs a request and returns the typed JSON body. `timeoutMs` is how
@@ -147,13 +142,8 @@ export type DownloadProgress = (received: number, total: number | null) => void
 /** Performs a request and returns the raw response body, for a binary
  * download such as a backup .zip. `onProgress`, when given, hears once the
  * server starts answering and again as each piece of the body arrives. */
-export async function apiBlob(
-  path: string,
-  init?: RequestInit,
-  timeoutMs?: number,
-  onProgress?: DownloadProgress,
-): Promise<Blob> {
-  const response = await send(path, { ...init }, timeoutMs)
+export async function apiBlob(path: string, timeoutMs?: number, onProgress?: DownloadProgress): Promise<Blob> {
+  const response = await send(path, {}, timeoutMs)
 
   if (!response.ok) {
     throw await readError(response, path)
@@ -196,7 +186,6 @@ export function apiSend<T>(path: string, method: string, body: unknown, timeoutM
 
 /** The sentence to show a person for a failed request. */
 export function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.message
   if (error instanceof Error && error.message) return error.message
   return 'Something went wrong.'
 }

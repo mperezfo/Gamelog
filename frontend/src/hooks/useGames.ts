@@ -1,28 +1,22 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
-import { createGame, deleteGame, gameStats, getGame, listGames, updateGame } from '../api/games'
+import { createGame, deleteGame, getGame, listGames, updateGame } from '../api/games'
 import { showNotice } from '../lib/notice'
 import { deletedKey, restoreAndRefresh } from './useDeleted'
-import type { Game, GameFilter, GameInput } from '../types/game'
+import type { Game, GameInput } from '../types/game'
 
-const gamesKey = (filter: GameFilter = {}) => ['games', filter] as const
+const libraryKey = ['games', 'list'] as const
 const gameKey = (ref: number | string) => ['games', 'detail', ref] as const
-const statsKey = (filter: GameFilter = {}) => ['games', 'stats', filter] as const
 
-/** Games matching a filter. An empty filter is the whole library. */
-export function useGames(filter: GameFilter = {}) {
-  return useQuery({ queryKey: gamesKey(filter), queryFn: () => listGames(filter) })
+/** The whole library, which every page filters and sorts for itself. */
+export function useGames() {
+  return useQuery({ queryKey: libraryKey, queryFn: listGames })
 }
 
 /** The whole library as it was last fetched, if it has been, without
  * fetching it. */
 export function cachedLibrary(queryClient: QueryClient): Game[] | undefined {
-  return queryClient.getQueryData<Game[]>(gamesKey())
-}
-
-/** The table footer: count, average score, logged-date range. */
-export function useGameStats(filter: GameFilter = {}) {
-  return useQuery({ queryKey: statsKey(filter), queryFn: () => gameStats(filter) })
+  return queryClient.getQueryData<Game[]>(libraryKey)
 }
 
 /** ref is a game's numeric id or its slug.
@@ -39,11 +33,11 @@ export function useGame(ref: number | string | undefined) {
     enabled: ref !== undefined,
     initialData: () =>
       queryClient
-        .getQueryData<Game[]>(gamesKey())
+        .getQueryData<Game[]>(libraryKey)
         ?.find((game) => game.slug === ref || String(game.id) === String(ref)),
     // As old as the list it came from, so it is refetched as soon as that
     // would have been.
-    initialDataUpdatedAt: () => queryClient.getQueryState(gamesKey())?.dataUpdatedAt,
+    initialDataUpdatedAt: () => queryClient.getQueryState(libraryKey)?.dataUpdatedAt,
   })
 }
 
@@ -75,7 +69,7 @@ function invalidateSavedGame(queryClient: ReturnType<typeof useQueryClient>, inp
 }
 
 /** The fields `Game` and `GameInput` share by name and type. A PUT always
- * replaces every one of them (see `position` above), so patching all of
+ * replaces every one of them (see GameInput's `position`), so patching all of
  * them here from `input` exactly mirrors what the server is about to save:
  * everything except the four relation arrays, which don't share `Game`'s
  * own shape (full lookup objects, not ids) and are left for the following
@@ -100,13 +94,6 @@ function patchGame(game: Game, input: GameInput): Game {
     // Only the server names an IGDB game: another one waits for its answer.
     igdb_name: (input.igdb_id ?? null) === game.igdb_id ? game.igdb_name : null,
   }
-}
-
-/** Every cached list-of-games query, regardless of filter, as opposed to a
- * single-game or stats query, which also start with `['games', ...]` but
- * hold a different shape. */
-function isGamesListQuery(queryKey: readonly unknown[]) {
-  return queryKey[0] === 'games' && typeof queryKey[1] === 'object'
 }
 
 export function useCreateGame() {
@@ -137,15 +124,15 @@ export function useUpdateGame() {
       // card's DOM position on the next animation frame) or the ghost
       // card animates to where the card *used* to be, one frame of
       // flicker before the real card jumps under it.
-      const previous = queryClient.getQueriesData<Game[]>({ predicate: (query) => isGamesListQuery(query.queryKey) })
-      queryClient.setQueriesData<Game[]>({ predicate: (query) => isGamesListQuery(query.queryKey) }, (games) =>
+      const previous = queryClient.getQueryData<Game[]>(libraryKey)
+      queryClient.setQueryData<Game[]>(libraryKey, (games) =>
         games?.map((game) => (game.id === id ? patchGame(game, input) : game)),
       )
       await queryClient.cancelQueries({ queryKey: ['games'] })
       return { previous }
     },
     onError: (_err, _vars, context) => {
-      context?.previous.forEach(([queryKey, games]) => queryClient.setQueryData(queryKey, games))
+      queryClient.setQueryData(libraryKey, context?.previous)
     },
     onSuccess: (_game, { input }) => invalidateSavedGame(queryClient, input),
   })

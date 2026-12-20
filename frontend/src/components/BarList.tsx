@@ -11,7 +11,6 @@ import { GamesPreviewLink } from './GamesPreviewLink'
 import { HeldGamesPreview } from './HeldGamesPreview'
 import { ChevronRightIcon } from './icons'
 import { LookupIcon } from './LookupIcon'
-import { MenuLink } from './MenuLink'
 
 interface BarListProps {
   rows: Share[]
@@ -26,10 +25,9 @@ interface BarListProps {
    * row. */
   visibleRows?: number
   /** The games the rows count, to preview a row's games while its link to
-   * the Games page is pointed at, and what opens one of them. Leave them out
-   * for no preview. */
-  games?: Game[]
-  onOpenGame?: (game: Game) => void
+   * the Games page is pointed at, and what opens one of them. */
+  games: Game[]
+  onOpenGame: (game: Game) => void
   /** What the preview says of each game beside its score (see
    * GamesPreview). */
   previewDetail?: (game: Game) => ReactNode
@@ -68,7 +66,6 @@ export function BarList({
     const row = rows.find((candidate) => candidate.key === element.dataset.hold)
     if (row) setHeld({ row, anchor: element })
   })
-  const holdable = Boolean(games && onOpenGame)
 
   return (
     // No gap between rows: the space that separates them is each row's own
@@ -84,7 +81,7 @@ export function BarList({
       className={visibleRows != null ? 'overflow-y-auto' : ''}
       style={visibleRows != null ? { maxHeight: visibleRows * ROW_HEIGHT } : undefined}
     >
-      <ul className="flex flex-col" {...(holdable ? hold : undefined)}>
+      <ul className="flex flex-col" {...hold}>
         {rows.map((row) => {
           const active = row.key === activeKey
           const pinned = row.key === pinnedKey
@@ -94,7 +91,7 @@ export function BarList({
             // The row as a whole previews, link included, for the same reason.
             <li
               key={row.key}
-              data-hold={holdable && row.href ? row.key : undefined}
+              data-hold={row.href ? row.key : undefined}
               className="group flex items-center py-px"
               style={tint}
               {...previewHandlers(row, onPreview)}
@@ -122,58 +119,45 @@ export function BarList({
                 <RowLabel row={row} />
                 <span className="relative shrink-0 text-xs tabular-nums text-ink-muted">{row.count}</span>
               </button>
-              {row.href &&
-                (games && onOpenGame ? (
-                  <GamesPreviewLink
-                    to={row.href}
-                    label={row.label}
-                    games={games}
-                    test={row.test}
-                    detail={previewDetail}
-                    order={previewOrder}
-                    onOpenGame={onOpenGame}
-                    tooltip="See these games"
-                    aria-label={`See the games: ${row.label}`}
-                    className={linkClass(pinned)}
-                  >
-                    <ChevronRightIcon className="size-4" />
-                  </GamesPreviewLink>
-                ) : (
-                  <MenuLink
-                    to={row.href}
-                    label={row.label}
-                    data-tooltip="See these games"
-                    aria-label={`See the games: ${row.label}`}
-                    className={linkClass(pinned)}
-                  >
-                    <ChevronRightIcon className="size-4" />
-                  </MenuLink>
-                ))}
+              {row.href && (
+                <GamesPreviewLink
+                  to={row.href}
+                  label={row.label}
+                  games={games}
+                  test={row.test}
+                  detail={previewDetail}
+                  order={previewOrder}
+                  onOpenGame={onOpenGame}
+                  tooltip="See these games"
+                  aria-label={`See the games: ${row.label}`}
+                  className={linkClass(pinned)}
+                >
+                  <ChevronRightIcon className="size-4" />
+                </GamesPreviewLink>
+              )}
             </li>
           )
         })}
       </ul>
 
-      {games && onOpenGame && (
-        <HeldGamesPreview
-          anchor={held?.anchor ?? null}
-          onClose={() => setHeld(null)}
-          aria-label={held ? `Games: ${held.row.label}` : undefined}
-        >
-          {held && (
-            <GamesPreview
-              heading={held.row.label}
-              games={games.filter(held.row.test)}
-              detail={previewDetail}
-              order={previewOrder}
-              onOpenGame={(game) => {
-                setHeld(null)
-                onOpenGame(game)
-              }}
-            />
-          )}
-        </HeldGamesPreview>
-      )}
+      <HeldGamesPreview
+        anchor={held?.anchor ?? null}
+        onClose={() => setHeld(null)}
+        aria-label={held ? `Games: ${held.row.label}` : undefined}
+      >
+        {held && (
+          <GamesPreview
+            heading={held.row.label}
+            games={games.filter(held.row.test)}
+            detail={previewDetail}
+            order={previewOrder}
+            onOpenGame={(game) => {
+              setHeld(null)
+              onOpenGame(game)
+            }}
+          />
+        )}
+      </HeldGamesPreview>
     </div>
   )
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { ChevronDownIcon, ChevronUpIcon } from './icons'
 
-export interface GamesStatsData {
+interface GamesStatsData {
   count: number
   average: number | null
   releaseSpan: string | null

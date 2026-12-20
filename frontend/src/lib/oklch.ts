@@ -5,7 +5,7 @@
  * their hue, which is what lets a genre's colour be picked by hue alone.
  */
 
-export interface Oklch {
+interface Oklch {
   /** Lightness, 0 to 1. */
   l: number
   /** Chroma, 0 for a grey. */

@@ -20,7 +20,7 @@ interface PlayedChartProps {
   year: string
   /** Pointing at a bar previews its games (the highlighted ones, when
    * something is), with the day each was played; this opens one of them. */
-  onOpenGame?: (game: Game) => void
+  onOpenGame: (game: Game) => void
 }
 
 /** Past this many bars, a phone shows "'19" and "J" instead of "2019" and
@@ -86,7 +86,7 @@ export function PlayedChart({ buckets, highlight, onSelect, year, onOpenGame }: 
           const count = bucket.games.length
           const label = `${bucket.label}: ${tooltipCount(count, marked.length, highlight)}`
           const Bar = onSelect ? 'button' : 'div'
-          const previewable = Boolean(onOpenGame) && marked.length > 0
+          const previewable = marked.length > 0
 
           return (
             <div key={bucket.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
@@ -148,14 +148,14 @@ export function PlayedChart({ buckets, highlight, onSelect, year, onOpenGame }: 
         key={preview.open ?? ''}
         hover
         anchorRef={anchorRef}
-        open={Boolean(previewed && onOpenGame)}
+        open={Boolean(previewed)}
         onClose={preview.close}
         placement="bottom"
         aria-label={previewed ? `Games: ${heading(previewed.bucket)}` : undefined}
         onPointerEnter={preview.keep}
         onPointerLeave={preview.leave}
       >
-        {previewed && onOpenGame && (
+        {previewed && (
           <GamesPreview
             heading={heading(previewed.bucket)}
             games={previewed.marked}
@@ -168,25 +168,23 @@ export function PlayedChart({ buckets, highlight, onSelect, year, onOpenGame }: 
         )}
       </Popover>
 
-      {onOpenGame && (
-        <HeldGamesPreview
-          anchor={held?.anchor ?? null}
-          onClose={() => setHeld(null)}
-          aria-label={heldColumn ? `Games: ${heading(heldColumn.bucket)}` : undefined}
-        >
-          {heldColumn && (
-            <GamesPreview
-              heading={heading(heldColumn.bucket)}
-              games={heldColumn.marked}
-              detail={(game) => (game.logged_date ? dayLabel(game.logged_date) : null)}
-              onOpenGame={(game) => {
-                setHeld(null)
-                onOpenGame(game)
-              }}
-            />
-          )}
-        </HeldGamesPreview>
-      )}
+      <HeldGamesPreview
+        anchor={held?.anchor ?? null}
+        onClose={() => setHeld(null)}
+        aria-label={heldColumn ? `Games: ${heading(heldColumn.bucket)}` : undefined}
+      >
+        {heldColumn && (
+          <GamesPreview
+            heading={heading(heldColumn.bucket)}
+            games={heldColumn.marked}
+            detail={(game) => (game.logged_date ? dayLabel(game.logged_date) : null)}
+            onOpenGame={(game) => {
+              setHeld(null)
+              onOpenGame(game)
+            }}
+          />
+        )}
+      </HeldGamesPreview>
 
       <div className="flex gap-1 sm:gap-2" aria-hidden="true">
         {buckets.map((bucket) => (
