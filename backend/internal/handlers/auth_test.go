@@ -12,6 +12,7 @@ import (
 
 	"github.com/mperezfo/gamelog/internal/auth"
 	"github.com/mperezfo/gamelog/internal/config"
+	"github.com/mperezfo/gamelog/internal/handlers"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/router"
 	"github.com/mperezfo/gamelog/internal/testsupport"
@@ -609,7 +610,7 @@ func TestFailedLoginsAreHeldBack(t *testing.T) {
 		Limiter:  auth.NewLoginLimiter(func() time.Time { return now }),
 	})
 	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir()}
-	handler := router.New(cfg, db, service, "test")
+	handler := router.New(cfg, db, service, handlers.Sources{}, "test")
 	signedIn(t, handler, db, "player", false)
 
 	wrong := map[string]string{"username": "player", "password": "not the password"}
@@ -656,7 +657,7 @@ func TestTheAdminUnlocksAnAccount(t *testing.T) {
 		Limiter:  auth.NewLoginLimiter(func() time.Time { return now }),
 	})
 	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir()}
-	handler := router.New(cfg, db, service, "test")
+	handler := router.New(cfg, db, service, handlers.Sources{}, "test")
 	admin := signedIn(t, handler, db, auth.AdminUsername, true)
 	signedIn(t, handler, db, "player", false)
 

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mperezfo/gamelog/internal/config"
+	"github.com/mperezfo/gamelog/internal/handlers"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/router"
 	"github.com/mperezfo/gamelog/internal/testsupport"
@@ -35,8 +36,8 @@ type scheduledBackupsBody struct {
 func TestScheduledBackupsListAndDownload(t *testing.T) {
 	db := testsupport.NewDatabase(t)
 	dir := t.TempDir()
-	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir(), BackupDir: dir, BackupDaily: 7, BackupMonthly: 12}
-	handler := signedIn(t, router.New(cfg, db, newAuthService(db), "test"), db, "Plåyer", false)
+	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir(), BackupDir: dir, BackupRetention: config.Retention{Daily: 7, Monthly: 12}}
+	handler := signedIn(t, router.New(cfg, db, newAuthService(db), handlers.Sources{}, "test"), db, "Plåyer", false)
 
 	var me models.User
 	decode(t, request(t, handler, http.MethodGet, "/api/auth/me", nil), &me)
@@ -118,7 +119,7 @@ func TestScheduledBackupsListAndDownload(t *testing.T) {
 		http.StatusUnprocessableEntity, "downloading the backup of a day that does not exist")
 
 	// Another account sees none of them.
-	other := signedIn(t, router.New(cfg, db, newAuthService(db), "test"), db, "other", false)
+	other := signedIn(t, router.New(cfg, db, newAuthService(db), handlers.Sources{}, "test"), db, "other", false)
 	var theirs scheduledBackupsBody
 	decode(t, request(t, other, http.MethodGet, "/api/backup/scheduled", nil), &theirs)
 	if len(theirs.Backups) != 0 {
@@ -133,7 +134,7 @@ func TestScheduledBackupsListAndDownload(t *testing.T) {
 func TestScheduledBackupsOff(t *testing.T) {
 	db := testsupport.NewDatabase(t)
 	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir(), BackupDir: t.TempDir()}
-	handler := signedIn(t, router.New(cfg, db, newAuthService(db), "test"), db, "player", false)
+	handler := signedIn(t, router.New(cfg, db, newAuthService(db), handlers.Sources{}, "test"), db, "player", false)
 
 	listed := request(t, handler, http.MethodGet, "/api/backup/scheduled", nil)
 	expectStatus(t, listed, http.StatusOK, "listing the scheduled backups with them off")
@@ -149,8 +150,8 @@ func TestScheduledBackupsOff(t *testing.T) {
 // The admin owns no library and has no backups to see.
 func TestScheduledBackupsRefuseTheAdmin(t *testing.T) {
 	db := testsupport.NewDatabase(t)
-	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir(), BackupDir: t.TempDir(), BackupDaily: 7}
-	handler := signedIn(t, router.New(cfg, db, newAuthService(db), "test"), db, "admin", true)
+	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir(), BackupDir: t.TempDir(), BackupRetention: config.Retention{Daily: 7}}
+	handler := signedIn(t, router.New(cfg, db, newAuthService(db), handlers.Sources{}, "test"), db, "admin", true)
 
 	expectStatus(t, request(t, handler, http.MethodGet, "/api/backup/scheduled", nil),
 		http.StatusForbidden, "listing scheduled backups as the admin")

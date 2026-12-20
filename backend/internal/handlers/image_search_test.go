@@ -49,7 +49,7 @@ func (f *fakeSteamGridDB) Images(_ context.Context, id uint64) ([]steamgriddb.Im
 func newSourcesRouter(db *gorm.DB, sources handlers.Sources) http.Handler {
 	r := chi.NewRouter()
 	api := humachi.New(r, huma.DefaultConfig("Gamelog API", "test"))
-	handlers.Register(api, db, newAuthService(db), handlers.Images{Dir: os.TempDir()}, "test", sources, handlers.ScheduledBackups{Now: time.Now}, handlers.Deleted{Now: time.Now})
+	handlers.Register(api, handlers.Deps{DB: db, Auth: newAuthService(db), Version: "test", Images: handlers.Images{Dir: os.TempDir()}, Sources: sources, Now: time.Now})
 	return r
 }
 

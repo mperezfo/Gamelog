@@ -26,13 +26,6 @@ type ScheduledBackups struct {
 	// Started is when the server started, which the first backup is taken
 	// soon after.
 	Started time.Time
-	// Now is the clock.
-	Now func() time.Time
-}
-
-// Enabled reports whether backups are taken at all.
-func (s ScheduledBackups) Enabled() bool {
-	return s.Retention.Daily > 0 || s.Retention.Weekly > 0 || s.Retention.Monthly > 0
 }
 
 type retentionBody struct {
@@ -73,7 +66,7 @@ func IsBackupDownload(r *http.Request) bool {
 	return r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, backupDownloadPrefix)
 }
 
-func registerScheduledBackups(api huma.API, scheduled ScheduledBackups) {
+func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, now func() time.Time) {
 	huma.Register(api, huma.Operation{
 		OperationID: "list-scheduled-backups",
 		Method:      http.MethodGet,
@@ -92,7 +85,7 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups) {
 
 		out := &scheduledBackupsOutput{}
 		out.Body.Backups = []storedBackupBody{}
-		if !scheduled.Enabled() {
+		if !scheduled.Retention.Enabled() {
 			return out, nil
 		}
 		out.Body.Enabled = true
@@ -106,7 +99,7 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups) {
 		if err != nil {
 			return nil, fmt.Errorf("listing the scheduled backups: %w", err)
 		}
-		kept := backups.KeptFor(stored, scheduled.Retention, scheduled.Now())
+		kept := backups.KeptFor(stored, scheduled.Retention, now())
 		for _, backup := range stored {
 			out.Body.Backups = append(out.Body.Backups, storedBackupBody{
 				Date:      backup.Day.Format(time.DateOnly),
@@ -117,7 +110,7 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups) {
 				KeptUntil: kept[backup.Path].Until.Format(time.DateOnly),
 			})
 		}
-		out.Body.Overdue = backups.Overdue(stored, scheduled.Started, scheduled.Now())
+		out.Body.Overdue = backups.Overdue(stored, scheduled.Started, now())
 		return out, nil
 	})
 
@@ -143,7 +136,7 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups) {
 		}
 		// Already checked against the date format.
 		day, err := time.Parse(time.DateOnly, input.Date)
-		if err != nil || !scheduled.Enabled() {
+		if err != nil || !scheduled.Retention.Enabled() {
 			return nil, huma.Error404NotFound("no backup of that day")
 		}
 		backup, err := backups.Find(scheduled.Dir, user, day)

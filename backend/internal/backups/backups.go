@@ -17,17 +17,15 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/mperezfo/gamelog/internal/config"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/repository"
 	"github.com/mperezfo/gamelog/internal/service"
 	"github.com/mperezfo/gamelog/internal/slug"
 )
 
-// Retention is how many backups to keep of each kind: the newest of each of
-// the last that many days, ISO weeks and months that have one.
-type Retention struct {
-	Daily, Weekly, Monthly int
-}
+// Retention is how many backups to keep of each kind, as configured.
+type Retention = config.Retention
 
 // Every is how often the scheduler looks for a backup to take: often enough
 // that a day is never missed, and a failed one is tried again soon.

@@ -94,22 +94,24 @@ type Config struct {
 	// with alongside IGDB. Left out, SteamGridDB is simply not offered.
 	SteamGridDBAPIKey string
 
-	// BackupDaily, BackupWeekly and BackupMonthly are how many scheduled
-	// backups to keep of each kind: the newest of each of the last that many
-	// days, ISO weeks and months that have one. All zero, the default, takes
-	// none at all.
-	BackupDaily   int
-	BackupWeekly  int
-	BackupMonthly int
+	// BackupRetention is how many scheduled backups to keep of each kind.
+	// All zero, the default, takes none at all.
+	BackupRetention Retention
 	// BackupDir is where scheduled backups are stored, in a directory per
 	// account.
 	BackupDir string
 }
 
-// BackupsEnabled reports whether backups are taken on a schedule: whenever
-// any of them is to be kept.
-func (c Config) BackupsEnabled() bool {
-	return c.BackupDaily > 0 || c.BackupWeekly > 0 || c.BackupMonthly > 0
+// Retention is how many backups to keep of each kind: the newest of each of
+// the last that many days, ISO weeks and months that have one.
+type Retention struct {
+	Daily, Weekly, Monthly int
+}
+
+// Enabled reports whether backups are taken on a schedule: whenever any of
+// them is to be kept.
+func (r Retention) Enabled() bool {
+	return r.Daily > 0 || r.Weekly > 0 || r.Monthly > 0
 }
 
 // maxIGDBSearchLimit is the most games IGDB returns for one query.
@@ -262,10 +264,8 @@ func Load(dotEnvPath string) (Config, error) {
 
 		SteamGridDBAPIKey: src.text("GAMELOG_STEAMGRIDDB_API_KEY", ""),
 
-		BackupDaily:   retention[0],
-		BackupWeekly:  retention[1],
-		BackupMonthly: retention[2],
-		BackupDir:     src.text("GAMELOG_BACKUP_DIR", "./data/backups"),
+		BackupRetention: Retention{Daily: retention[0], Weekly: retention[1], Monthly: retention[2]},
+		BackupDir:       src.text("GAMELOG_BACKUP_DIR", "./data/backups"),
 	}, nil
 }
 

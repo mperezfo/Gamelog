@@ -73,13 +73,13 @@ func TestSteamGridDBKeyIsOptional(t *testing.T) {
 
 func TestBackupRetention(t *testing.T) {
 	cfg, err := Load("")
-	if err != nil || cfg.BackupsEnabled() {
-		t.Fatalf("by default: enabled = %v, err = %v, want off", cfg.BackupsEnabled(), err)
+	if err != nil || cfg.BackupRetention.Enabled() {
+		t.Fatalf("by default: enabled = %v, err = %v, want off", cfg.BackupRetention.Enabled(), err)
 	}
 
 	t.Setenv("GAMELOG_BACKUP_WEEKLY", "4")
 	cfg, err = Load("")
-	if err != nil || !cfg.BackupsEnabled() || cfg.BackupWeekly != 4 || cfg.BackupDaily != 0 {
+	if err != nil || !cfg.BackupRetention.Enabled() || cfg.BackupRetention.Weekly != 4 || cfg.BackupRetention.Daily != 0 {
 		t.Errorf("weekly 4: %+v, err = %v, want only weekly backups, on", cfg, err)
 	}
 

@@ -12,12 +12,9 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mperezfo/gamelog/internal/auth"
-	"github.com/mperezfo/gamelog/internal/backups"
 	"github.com/mperezfo/gamelog/internal/config"
 	"github.com/mperezfo/gamelog/internal/handlers"
-	"github.com/mperezfo/gamelog/internal/igdb"
 	"github.com/mperezfo/gamelog/internal/mcpserver"
-	"github.com/mperezfo/gamelog/internal/steamgriddb"
 )
 
 // Version is the version of the API reported in the OpenAPI document. It is
@@ -44,11 +41,12 @@ const (
 	SchemasPath = "/api/schemas"
 )
 
-// New builds the API router.
+// New builds the API router, around the outside services the deployment is
+// configured for (see handlers.Sources).
 //
 // The backend serves /api/* only: the frontend is an independent static build,
 // so nothing here serves files or templates.
-func New(cfg config.Config, db *gorm.DB, authentication *auth.Service, version string) http.Handler {
+func New(cfg config.Config, db *gorm.DB, authentication *auth.Service, sources handlers.Sources, version string) http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
@@ -67,15 +65,20 @@ func New(cfg config.Config, db *gorm.DB, authentication *auth.Service, version s
 	// against the OpenAPI description of the API, which is generated from the
 	// same Go types that validate the requests (see the handlers package).
 	api := humachi.New(r, openAPIConfig())
-	handlers.Register(api, db, authentication, handlers.Images{Dir: cfg.ImagesDir, MaxSide: cfg.ImageMaxSide}, version, handlers.Sources{
-		IGDB:        igdbSource(cfg),
-		SteamGridDB: steamGridDBSource(cfg),
-	}, handlers.ScheduledBackups{
-		Dir:       cfg.BackupDir,
-		Retention: backups.Retention{Daily: cfg.BackupDaily, Weekly: cfg.BackupWeekly, Monthly: cfg.BackupMonthly},
-		Started:   time.Now(),
-		Now:       time.Now,
-	}, handlers.Deleted{Days: cfg.DeletedDays, Now: time.Now})
+	handlers.Register(api, handlers.Deps{
+		DB:      db,
+		Auth:    authentication,
+		Version: version,
+		Images:  handlers.Images{Dir: cfg.ImagesDir, MaxSide: cfg.ImageMaxSide},
+		Sources: sources,
+		ScheduledBackups: handlers.ScheduledBackups{
+			Dir:       cfg.BackupDir,
+			Retention: cfg.BackupRetention,
+			Started:   time.Now(),
+		},
+		DeletedDays: cfg.DeletedDays,
+		Now:         time.Now,
+	})
 
 	// Outside Huma, since the page is ours. Left out, the route simply does
 	// not exist: the documentation is what grants a stranger a console onto
@@ -121,27 +124,6 @@ func requestTimeout(timeout time.Duration) func(http.Handler) http.Handler {
 			limited.ServeHTTP(w, r)
 		})
 	}
-}
-
-// igdbSource builds the IGDB client when the deployment has credentials for
-// it, and returns nil otherwise. The nil is an untyped one on purpose: a nil
-// *igdb.Client inside the interface would not compare equal to nil, and the
-// handlers would take IGDB for configured.
-func igdbSource(cfg config.Config) handlers.IGDB {
-	if !cfg.IGDBEnabled() {
-		return nil
-	}
-	return igdb.New(cfg.IGDBClientID, cfg.IGDBClientSecret, cfg.IGDBSearchLimit)
-}
-
-// steamGridDBSource builds the SteamGridDB client when the deployment has a
-// key for it, and returns an untyped nil otherwise, for the same reason as
-// igdbSource.
-func steamGridDBSource(cfg config.Config) handlers.SteamGridDB {
-	if !cfg.SteamGridDBEnabled() {
-		return nil
-	}
-	return steamgriddb.New(cfg.SteamGridDBAPIKey)
 }
 
 // openAPIConfig describes the API document itself.

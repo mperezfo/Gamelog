@@ -24,11 +24,13 @@ import (
 	"github.com/mperezfo/gamelog/internal/backups"
 	"github.com/mperezfo/gamelog/internal/config"
 	"github.com/mperezfo/gamelog/internal/database"
+	"github.com/mperezfo/gamelog/internal/handlers"
 	"github.com/mperezfo/gamelog/internal/igdb"
 	"github.com/mperezfo/gamelog/internal/imagefile"
 	"github.com/mperezfo/gamelog/internal/repository"
 	"github.com/mperezfo/gamelog/internal/router"
 	"github.com/mperezfo/gamelog/internal/service"
+	"github.com/mperezfo/gamelog/internal/steamgriddb"
 )
 
 // version identifies the running build: a git tag, or a short commit hash
@@ -156,17 +158,23 @@ func run(tasks maintenance) error {
 	if err := backfillSlugs(ctx, authentication, db); err != nil {
 		return err
 	}
+	// The outside services, each built once and only when the deployment
+	// has credentials for it: a source left nil is one the API says it lacks.
+	var sources handlers.Sources
 	if cfg.IGDBEnabled() {
 		client := igdb.New(cfg.IGDBClientID, cfg.IGDBClientSecret, cfg.IGDBSearchLimit)
+		sources.IGDB = client
 		go func() {
 			backfillCompanyCountries(ctx, db, client)
 			fillIGDBNames(ctx, db, client)
 		}()
 	}
-	if cfg.BackupsEnabled() {
+	if cfg.SteamGridDBEnabled() {
+		sources.SteamGridDB = steamgriddb.New(cfg.SteamGridDBAPIKey)
+	}
+	if retention := cfg.BackupRetention; retention.Enabled() {
 		// Stops with the server, through ctx. A backup it cuts short is left
 		// under a temporary name, which the next run clears.
-		retention := backups.Retention{Daily: cfg.BackupDaily, Weekly: cfg.BackupWeekly, Monthly: cfg.BackupMonthly}
 		slog.Info("scheduled backups on", "dir", cfg.BackupDir,
 			"daily", retention.Daily, "weekly", retention.Weekly, "monthly", retention.Monthly)
 		go backups.New(db, cfg.ImagesDir, cfg.BackupDir, retention, time.Now).Run(ctx)
@@ -174,7 +182,7 @@ func run(tasks maintenance) error {
 
 	srv := &http.Server{
 		Addr:              net.JoinHostPort("", strconv.Itoa(cfg.Port)),
-		Handler:           router.New(cfg, db, authentication, version),
+		Handler:           router.New(cfg, db, authentication, sources, version),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
