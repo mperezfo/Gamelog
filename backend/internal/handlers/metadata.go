@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -15,8 +14,8 @@ import (
 
 	"github.com/mperezfo/gamelog/internal/igdb"
 	"github.com/mperezfo/gamelog/internal/models"
-	"github.com/mperezfo/gamelog/internal/namematch"
 	"github.com/mperezfo/gamelog/internal/repository"
+	"github.com/mperezfo/gamelog/internal/service"
 )
 
 // IGDB is what the metadata operations need from IGDB. *igdb.Client is the
@@ -44,41 +43,6 @@ type searchGameMetadataInput struct {
 	Title string `query:"title" required:"true" minLength:"1" maxLength:"255" doc:"Title to look up." example:"Resident Evil 4"`
 }
 
-// matchReason documents how a company or platform was matched to a record of
-// the library.
-type matchReason string
-
-const (
-	// matchLinked is a record already linked to the IGDB record: no guess.
-	matchLinked matchReason = "linked"
-)
-
-// matchTarget is the record of the library a company or platform is likely
-// to be.
-type matchTarget struct {
-	ID     uint64      `json:"id" doc:"Id of the developer, publisher or platform." example:"3"`
-	Name   string      `json:"name" doc:"Its name." example:"Sony"`
-	Reason matchReason `json:"reason" enum:"linked,name,normalized,prefix" doc:"How it was found: linked to this IGDB record already, the same name ignoring case and accents, the same name without company suffixes and generic words, or one name starting with the other (companies only). Only linked is certain; the rest are suggestions."`
-}
-
-// companyMatch is a developer or publisher of a candidate, with the record of
-// the library it most likely is.
-type companyMatch struct {
-	IGDBCompanyID uint64       `json:"igdb_company_id" doc:"IGDB's id for the company." example:"10100"`
-	Name          string       `json:"name" doc:"The company's name on IGDB." example:"Sony Interactive Entertainment"`
-	Country       *string      `json:"country" doc:"Where the company is from on IGDB, as an ISO 3166-1 two-letter code, to send along with its link (see the game writes' developer_links). Null when IGDB does not say." example:"JP"`
-	Match         *matchTarget `json:"match" doc:"The developer or publisher of the library this company most likely is. Null when none is close enough to suggest."`
-}
-
-// platformMatch is a platform of a candidate, with the platform of the
-// library it most likely is.
-type platformMatch struct {
-	IGDBPlatformID uint64       `json:"igdb_platform_id" doc:"IGDB's id for the platform." example:"167"`
-	Name           string       `json:"name" doc:"The platform's name on IGDB." example:"PlayStation 5"`
-	Abbreviation   string       `json:"abbreviation" doc:"IGDB's short name for it. Empty when IGDB has none." example:"PS5"`
-	Match          *matchTarget `json:"match" doc:"The platform of the library this platform most likely is: of those linked to it, the one with the most games. Null when none is close enough to suggest."`
-}
-
 // gameCandidate is one IGDB game a title may refer to.
 type gameCandidate struct {
 	IGDBID uint64 `json:"igdb_id" doc:"IGDB's id for the game." example:"26192"`
@@ -88,11 +52,11 @@ type gameCandidate struct {
 	ReleaseDate *time.Time `json:"release_date" doc:"First release date across every platform, RFC 3339. Null when IGDB does not know it." example:"2023-03-24T00:00:00Z"`
 	// IGDB writes a release known only by its month, quarter or year as a
 	// day at the end of it: this tells such a date apart.
-	ReleaseDateExact bool            `json:"release_date_exact" doc:"Whether IGDB knows the release date to the day, rather than only its month, quarter or year, which it gives as a day at the end of it."`
-	Platforms        []platformMatch `json:"platforms" doc:"Platforms it was released on, each with the platform of the library it most likely is."`
-	CoverURL         *string         `json:"cover_url" doc:"Small cover hosted by IGDB, to tell candidates apart. Not meant to be stored: see the Images tag." example:"https://images.igdb.com/igdb/image/upload/t_cover_small/co6bo0.jpg"`
-	Developers       []companyMatch  `json:"developers" doc:"Developers, each with the developer of the library it most likely is."`
-	Publishers       []companyMatch  `json:"publishers" doc:"Publishers, each with the publisher of the library it most likely is."`
+	ReleaseDateExact bool                    `json:"release_date_exact" doc:"Whether IGDB knows the release date to the day, rather than only its month, quarter or year, which it gives as a day at the end of it."`
+	Platforms        []service.PlatformMatch `json:"platforms" doc:"Platforms it was released on, each with the platform of the library it most likely is."`
+	CoverURL         *string                 `json:"cover_url" doc:"Small cover hosted by IGDB, to tell candidates apart. Not meant to be stored: see the Images tag." example:"https://images.igdb.com/igdb/image/upload/t_cover_small/co6bo0.jpg"`
+	Developers       []service.CompanyMatch  `json:"developers" doc:"Developers, each with the developer of the library it most likely is."`
+	Publishers       []service.CompanyMatch  `json:"publishers" doc:"Publishers, each with the publisher of the library it most likely is."`
 }
 
 type listIGDBCompaniesInput struct {
@@ -257,15 +221,15 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 			return nil, err
 		}
 
-		developers, err := newCompanyMatcher[models.Developer](ctx, db, user.ID)
+		developers, err := service.NewCompanyMatcher[models.Developer](ctx, db, user.ID)
 		if err != nil {
 			return nil, apiError(err, "")
 		}
-		publishers, err := newCompanyMatcher[models.Publisher](ctx, db, user.ID)
+		publishers, err := service.NewCompanyMatcher[models.Publisher](ctx, db, user.ID)
 		if err != nil {
 			return nil, apiError(err, "")
 		}
-		platforms, err := newPlatformMatcher(ctx, db, user.ID)
+		platforms, err := service.NewPlatformMatcher(ctx, db, user.ID)
 		if err != nil {
 			return nil, apiError(err, "")
 		}
@@ -280,10 +244,10 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 				Name:             result.Name,
 				ReleaseDate:      result.ReleaseDate,
 				ReleaseDateExact: result.ReleaseDateExact,
-				Platforms:        platforms.matchAll(result.Platforms),
+				Platforms:        platforms.MatchAll(result.Platforms),
 				CoverURL:         result.CoverURL,
-				Developers:       developers.matchAll(result.Developers),
-				Publishers:       publishers.matchAll(result.Publishers),
+				Developers:       developers.MatchAll(result.Developers),
+				Publishers:       publishers.MatchAll(result.Publishers),
 			})
 		}
 		return out, nil
@@ -472,158 +436,4 @@ func errSourceNotConfigured(name string) error {
 
 func errSourceFailed(name string) error {
 	return huma.NewError(http.StatusFailedDependency, name+" could not be reached, or did not answer")
-}
-
-// companyMatcher pairs IGDB companies with the records of one library, read
-// once per search rather than once per company.
-type companyMatcher struct {
-	candidates []namematch.Candidate
-	names      map[uint64]string
-	// links maps an IGDB company id onto the record it is linked to.
-	links map[uint64]uint64
-}
-
-func newCompanyMatcher[T models.Developer | models.Publisher](ctx context.Context, db *gorm.DB, userID uint64) (*companyMatcher, error) {
-	repo := repository.NewLookupRepository[T](db, userID)
-
-	// The listing comes with each record's links, so the map of links is
-	// built from it rather than read a second time.
-	records, err := repo.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	matcher := &companyMatcher{
-		candidates: make([]namematch.Candidate, 0, len(records)),
-		names:      make(map[uint64]string, len(records)),
-		links:      map[uint64]uint64{},
-	}
-	for _, record := range records {
-		id, name, companies := lookupIdentity(record)
-		matcher.candidates = append(matcher.candidates, namematch.Candidate{ID: id, Name: name})
-		matcher.names[id] = name
-		for _, company := range companies {
-			matcher.links[company] = id
-		}
-	}
-	return matcher, nil
-}
-
-// lookupIdentity reads the id, name and IGDB links of a developer or publisher.
-func lookupIdentity[T models.Developer | models.Publisher](record T) (uint64, string, []uint64) {
-	switch r := any(record).(type) {
-	case models.Developer:
-		return r.ID, r.Name, r.IGDBCompanyIDs
-	case models.Publisher:
-		return r.ID, r.Name, r.IGDBCompanyIDs
-	default:
-		// Unreachable: the constraint lists exactly those two.
-		panic("not a developer or publisher")
-	}
-}
-
-func (m *companyMatcher) matchAll(companies []igdb.Company) []companyMatch {
-	out := make([]companyMatch, 0, len(companies))
-	for _, company := range companies {
-		out = append(out, companyMatch{
-			IGDBCompanyID: company.ID,
-			Name:          company.Name,
-			Country:       optional(company.Country),
-			Match:         m.match(company),
-		})
-	}
-	return out
-}
-
-// optional is text that may be empty, as JSON: null when it is.
-func optional(text string) *string {
-	if text == "" {
-		return nil
-	}
-	return &text
-}
-
-// match prefers a link, which is the user's own earlier choice, over any
-// guess from the name.
-func (m *companyMatcher) match(company igdb.Company) *matchTarget {
-	if id, ok := m.links[company.ID]; ok {
-		return &matchTarget{ID: id, Name: m.names[id], Reason: matchLinked}
-	}
-	if candidate, reason, ok := namematch.Best(company.Name, m.candidates); ok {
-		return &matchTarget{ID: candidate.ID, Name: candidate.Name, Reason: matchReason(reason)}
-	}
-	return nil
-}
-
-// platformMatcher pairs IGDB platforms with the platforms of one library,
-// read once per search.
-type platformMatcher struct {
-	candidates []namematch.Candidate
-	names      map[uint64]string
-	// links maps an IGDB platform id onto the platforms linked to it, the
-	// one with the most games first.
-	links map[uint64][]uint64
-}
-
-func newPlatformMatcher(ctx context.Context, db *gorm.DB, userID uint64) (*platformMatcher, error) {
-	records, err := repository.NewLookupRepository[models.Platform](db, userID).List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	// How many games each platform has, to choose among the platforms one
-	// IGDB platform is linked to: the library's own habit is the best guess.
-	games, err := repository.NewGameRepository(db, userID).CountByPlatform(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	matcher := &platformMatcher{
-		candidates: make([]namematch.Candidate, 0, len(records)),
-		names:      make(map[uint64]string, len(records)),
-		links:      map[uint64][]uint64{},
-	}
-	// The listing is ordered by name, so a stable sort by games keeps ties
-	// in alphabetical order.
-	slices.SortStableFunc(records, func(a, b models.Platform) int { return cmp.Compare(games[b.ID], games[a.ID]) })
-	for _, record := range records {
-		matcher.candidates = append(matcher.candidates, namematch.Candidate{ID: record.ID, Name: record.Name})
-		matcher.names[record.ID] = record.Name
-		for _, platform := range record.IGDBPlatformIDs {
-			matcher.links[platform] = append(matcher.links[platform], record.ID)
-		}
-	}
-	return matcher, nil
-}
-
-func (m *platformMatcher) matchAll(platforms []igdb.Platform) []platformMatch {
-	out := make([]platformMatch, 0, len(platforms))
-	for _, platform := range platforms {
-		out = append(out, platformMatch{
-			IGDBPlatformID: platform.ID,
-			Name:           platform.Name,
-			Abbreviation:   platform.Abbreviation,
-			Match:          m.match(platform),
-		})
-	}
-	return out
-}
-
-// match prefers a link over any guess, and guesses from the abbreviation
-// before the name: a library tends to call a platform what IGDB abbreviates
-// it to ("PS5"), more than its full name. A shared prefix is not a guess
-// worth making here, unlike for companies: "Xbox" is not "Xbox Series X",
-// nor "Switch" the "Switch 2".
-func (m *platformMatcher) match(platform igdb.Platform) *matchTarget {
-	if linked := m.links[platform.ID]; len(linked) > 0 {
-		return &matchTarget{ID: linked[0], Name: m.names[linked[0]], Reason: matchLinked}
-	}
-	for _, name := range []string{platform.Abbreviation, platform.Name} {
-		if name == "" {
-			continue
-		}
-		if candidate, reason, ok := namematch.Best(name, m.candidates); ok && reason != namematch.ReasonPrefix {
-			return &matchTarget{ID: candidate.ID, Name: candidate.Name, Reason: matchReason(reason)}
-		}
-	}
-	return nil
 }
