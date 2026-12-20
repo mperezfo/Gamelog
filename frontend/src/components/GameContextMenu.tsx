@@ -118,20 +118,20 @@ function GameContextMenu({
         </div>
       }
     >
-      {actions.map((action, index) => (
-        <Fragment key={action.id}>
+      {actions.map(({ command, section, disabled, to, run }, index) => (
+        <Fragment key={command.id}>
           {/* The delete last and apart, in the colour of the app's other
               delete buttons. */}
-          {index > 0 && actions[index - 1].section !== action.section && <MenuSeparator />}
+          {index > 0 && actions[index - 1].section !== section && <MenuSeparator />}
           <MenuItem
-            icon={action.icon}
-            tone={action.danger ? 'danger' : undefined}
-            disabled={action.disabled}
+            icon={<command.icon />}
+            tone={command.danger ? 'danger' : undefined}
+            disabled={disabled}
             // A link, for the menu to open it as one (see MenuItem).
-            to={action.to}
-            onSelect={action.to ? onLeave : action.run}
+            to={to}
+            onSelect={to ? onLeave : run}
           >
-            {action.label}
+            {command.label}
           </MenuItem>
         </Fragment>
       ))}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactElement } from 'react'
+import { useCallback, useEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react'
 import { matchPath, NavLink, useLocation, useNavigate } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
@@ -6,8 +6,9 @@ import { useHealth } from '../hooks/useHealth'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../hooks/useOffline'
-import { useCommands } from '../hooks/useCommand'
-import { clickSection, SECTION_KEY_ATTRIBUTE, useSectionKeys } from '../hooks/useSectionKeys'
+import { COMMANDS, type StaticCommand } from '../commands/catalogue'
+import { alternatives, steps } from '../commands/keys'
+import { useCommands, usePendingKeys } from '../commands/registry'
 import { useSectionLink } from '../hooks/useSectionLink'
 import { useLinkMenu } from '../hooks/useLinkMenu'
 import { useLogout } from '../hooks/useSession'
@@ -20,48 +21,52 @@ import { GlobalSearch } from './GlobalSearch'
 import { HomeLink } from './HomeLink'
 import { KeyHint } from './KeyHint'
 import { Logo } from './Logo'
-import {
-  BriefcaseIcon,
-  BuildingIcon,
-  ChartIcon,
-  DeviceIcon,
-  HomeIcon,
-  InfoIcon,
-  SearchIcon,
-  SidebarIcon,
-  SignOutIcon,
-  TableIcon,
-  TagIcon,
-} from './icons'
+import { SearchIcon, SidebarIcon, SignOutIcon } from './icons'
 import { Notice } from './Notice'
 
 interface NavItem {
   to: string
-  label: string
-  icon: (props: { className?: string }) => ReactElement
   end?: boolean
-  /** The key that goes there after `G` (see useSectionKeys): fixed, so that
-   * it can be pressed without looking once learnt. */
-  shortcut: string
+  /** Its name, its icon, and the key that goes there once `G` waits for
+   * one: the catalogue's. */
+  command: StaticCommand
 }
 
 const MAIN_ITEMS: NavItem[] = [
-  // H for home, its icon: D is Developers'.
-  { to: '/', label: 'Dashboard', icon: HomeIcon, end: true, shortcut: 'h' },
-  { to: '/stats', label: 'Stats', icon: ChartIcon, shortcut: 's' },
+  { to: '/', end: true, command: COMMANDS.goDashboard },
+  { to: '/stats', command: COMMANDS.goStats },
 ]
 
-// Where two start alike, the one more often reached keeps the first letter.
 const LIBRARY_ITEMS: NavItem[] = [
-  { to: '/games', label: 'Games', icon: TableIcon, shortcut: 'g' },
-  { to: '/genres', label: 'Genres', icon: TagIcon, shortcut: 'e' },
-  { to: '/developers', label: 'Developers', icon: BuildingIcon, shortcut: 'd' },
-  { to: '/publishers', label: 'Publishers', icon: BriefcaseIcon, shortcut: 'u' },
-  { to: '/platforms', label: 'Platforms', icon: DeviceIcon, shortcut: 'p' },
+  { to: '/games', command: COMMANDS.goGames },
+  { to: '/genres', command: COMMANDS.goGenres },
+  { to: '/developers', command: COMMANDS.goDevelopers },
+  { to: '/publishers', command: COMMANDS.goPublishers },
+  { to: '/platforms', command: COMMANDS.goPlatforms },
 ]
 
-/** The account link's key after `G`. */
-const ACCOUNT_SHORTCUT = 'a'
+/** The account's link, at the foot, drawn with its avatar and name. */
+const ACCOUNT_ITEM: NavItem = { to: '/account', command: COMMANDS.goAccount }
+
+/** The key the sections' sequences start with, `G`, which shows the rest
+ * beside the links while it waits. */
+const SECTIONS_PREFIX = steps(alternatives(COMMANDS.goDashboard.keys)[0])[0]
+
+/** The key that goes to a section once `G` waits: its sequence's last. */
+function sectionKey(item: NavItem) {
+  return steps(alternatives(item.command.keys)[0]).at(-1)!
+}
+
+/** The attribute a link names its section's command with, for the command
+ * to find it. */
+const SECTION_ATTRIBUTE = 'data-section'
+
+/** Clicks the sidebar's link to a section, as its keys do: going there is
+ * the click in every way (asking first when changes would be left behind,
+ * back to the top of the page already open). */
+function clickSection(item: NavItem) {
+  document.querySelector<HTMLElement>(`[${SECTION_ATTRIBUTE}="${CSS.escape(item.command.id)}"]`)?.click()
+}
 
 /** A link's key while `G` shows them, at the end of the row. */
 function SectionKey({ children }: { children: string }) {
@@ -129,7 +134,7 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
   // `G`'s keys beside the links, in a sidebar that opens for them: the
   // rail widens as on hover, and a closed drawer comes out, to go back in
   // if nothing is picked (picking a link closes it anyway).
-  const showingKeys = useSectionKeys()
+  const showingKeys = usePendingKeys() === SECTIONS_PREFIX
   const drawerForKeys = useRef(false)
   useEffect(() => {
     if (showingKeys) {
@@ -225,56 +230,25 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
   const navigate = useNavigate()
   const { guardLeave, scrollIfCurrent } = useSectionLink()
 
-  // The palette's way to every other section, by the same click as `G`'s
-  // keys, which it shows beside each, as NavLink tells the one open now;
-  // and to the guide, which has no link here.
+  // Every section, by the same click as the link, its keys beside it in
+  // the palette; the one open now keeps them, back to its top, and no row
+  // there, as NavLink tells it. And the guide, which has no link here.
   const { pathname } = useLocation()
   const elsewhere = (to: string, end?: boolean) => !matchPath({ path: to, end: end ?? false }, pathname)
   useCommands([
-    ...[...MAIN_ITEMS, ...LIBRARY_ITEMS]
-      .filter((item) => elsewhere(item.to, item.end))
-      .map((item) => ({
-        id: `goto-${item.to}`,
-        group: 'goto' as const,
-        label: item.label,
-        icon: <item.icon className="size-4" />,
-        keys: ['G', item.shortcut.toUpperCase()],
-        run: () => clickSection(item.shortcut),
-      })),
-    ...(elsewhere('/account')
-      ? [
-          {
-            id: 'goto-account',
-            group: 'goto' as const,
-            label: 'Account',
-            icon: <Avatar avatarUrl={user.avatar_url} className="size-4" />,
-            keys: ['G', ACCOUNT_SHORTCUT.toUpperCase()],
-            run: () => clickSection(ACCOUNT_SHORTCUT),
-          },
-        ]
-      : []),
-    ...(elsewhere('/guide')
-      ? [
-          {
-            id: 'guide',
-            group: 'app' as const,
-            label: 'User guide',
-            icon: <InfoIcon className="size-4" />,
-            run: () => unsaved.requestLeave(() => navigate('/guide')),
-          },
-        ]
-      : []),
-    ...(isDesktop
-      ? [
-          {
-            id: 'sidebar',
-            group: 'app' as const,
-            label: pinned ? 'Collapse the sidebar' : 'Expand the sidebar',
-            icon: <SidebarIcon className="size-4" />,
-            run: onTogglePinned,
-          },
-        ]
-      : []),
+    ...[...MAIN_ITEMS, ...LIBRARY_ITEMS, ACCOUNT_ITEM].map((item) => ({
+      command: item.command,
+      run: () => clickSection(item),
+      listed: elsewhere(item.to, item.end),
+      icon: item === ACCOUNT_ITEM ? <Avatar avatarUrl={user.avatar_url} className="size-4" /> : undefined,
+    })),
+    {
+      command: COMMANDS.guide,
+      run: () => unsaved.requestLeave(() => navigate('/guide')),
+      enabled: elsewhere('/guide'),
+    },
+    { command: COMMANDS.collapseSidebar, run: onTogglePinned, enabled: isDesktop && pinned },
+    { command: COMMANDS.expandSidebar, run: onTogglePinned, enabled: isDesktop && !pinned },
   ])
 
   /** Collapsing has to clear the hover and focus the click itself just
@@ -557,18 +531,19 @@ function NavRow({
   onAuxClick: (event: MouseEvent<HTMLElement>) => void
   onMenuOpenChange: (open: boolean) => void
 }) {
-  const linkMenu = useLinkMenu(item.to, item.label, { onOpenChange: onMenuOpenChange })
+  const { label, icon: Icon } = item.command
+  const linkMenu = useLinkMenu(item.to, label, { onOpenChange: onMenuOpenChange })
   return (
     <>
       <NavLink
         {...linkMenu.triggerProps}
         to={item.to}
         end={item.end}
-        {...{ [SECTION_KEY_ATTRIBUTE]: item.shortcut }}
+        {...{ [SECTION_ATTRIBUTE]: item.command.id }}
         onClick={onClick}
         onAuxClick={onAuxClick}
-        data-tooltip={showFull ? undefined : item.label}
-        aria-label={showFull ? undefined : item.label}
+        data-tooltip={showFull ? undefined : label}
+        aria-label={showFull ? undefined : label}
         className={({ isActive }) =>
           [
             'flex text-sm transition-colors duration-75',
@@ -577,9 +552,9 @@ function NavRow({
           ].join(' ')
         }
       >
-        <item.icon className="size-4 shrink-0" />
-        {showFull && <span className="truncate">{item.label}</span>}
-        {showKey && <SectionKey>{item.shortcut}</SectionKey>}
+        <Icon className="size-4 shrink-0" />
+        {showFull && <span className="truncate">{label}</span>}
+        {showKey && <SectionKey>{sectionKey(item)}</SectionKey>}
       </NavLink>
       {linkMenu.menu}
     </>
@@ -614,24 +589,15 @@ function SidebarFooter({
   // Signing out needs the server to end the session, so it waits for it
   // like any other change.
   const offline = useOffline()
-  useCommands(offline ? [] : [
-          {
-            id: 'sign-out',
-            group: 'app',
-            label: 'Sign out',
-            icon: <SignOutIcon className="size-4" />,
-            run: () => signOut.mutate(),
-            last: true,
-          },
-        ])
+  useCommands([{ command: COMMANDS.signOut, run: () => signOut.mutate(), enabled: !offline }])
 
   return (
     <div className="flex shrink-0 flex-col gap-1 border-t border-line px-3 py-3">
       <div className="flex items-center gap-1">
         <NavLink
           {...linkMenu.triggerProps}
-          to="/account"
-          {...{ [SECTION_KEY_ATTRIBUTE]: ACCOUNT_SHORTCUT }}
+          to={ACCOUNT_ITEM.to}
+          {...{ [SECTION_ATTRIBUTE]: ACCOUNT_ITEM.command.id }}
           onClick={(event) => {
             onLeave(event, '/account')
             onReselect('/account')
@@ -654,7 +620,7 @@ function SidebarFooter({
               {showFull && (
                 <span className={`min-w-0 flex-1 truncate ${isActive ? 'font-medium text-ink' : ''}`}>{user.name}</span>
               )}
-              {showKey && <SectionKey>{ACCOUNT_SHORTCUT}</SectionKey>}
+              {showKey && <SectionKey>{sectionKey(ACCOUNT_ITEM)}</SectionKey>}
             </>
           )}
         </NavLink>

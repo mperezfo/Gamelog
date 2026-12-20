@@ -5,8 +5,9 @@ import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useGames } from '../hooks/useGames'
 import { useLookups } from '../hooks/useLookups'
 import { usePreference } from '../hooks/useSession'
-import { useCommand } from '../hooks/useCommand'
-import { useShortcut, useShortcutsOn } from '../hooks/useShortcut'
+import { COMMANDS } from '../commands/catalogue'
+import { useCommand, useKeyHint } from '../commands/registry'
+import { useShortcutsOn } from '../hooks/useShortcutsOn'
 import { coverFocalStyle, preloadImage } from '../lib/cover'
 import { isGameMenuOpen } from '../lib/gameMenu'
 import { fuzzySearch, type FuzzyMatch } from '../lib/fuzzy'
@@ -109,19 +110,15 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
   const firstLookup = results.findIndex((result) => result.type === 'lookup')
   const safeIndex = Math.min(activeIndex, Math.max(results.length - 1, 0))
 
-  // Pressing "f" anywhere on the page focuses the search box, and so does
-  // "/" on the Dashboard, which has no search of its own for it (see
-  // GamesPage).
-  useCommand({
-    id: 'search',
-    group: 'app',
-    label: 'Search the library',
-    icon: <SearchIcon className="size-4" />,
-    shortcut: 'f',
+  // F anywhere on the page focuses the search box, and so does / on the
+  // Dashboard, which has no search of its own for it (see GamesPage).
+  useCommand(COMMANDS.search, { run: () => inputRef.current?.focus() })
+  useCommand(COMMANDS.searchFromDashboard, {
     run: () => inputRef.current?.focus(),
+    enabled: useLocation().pathname === '/',
   })
   const shortcutsOn = useShortcutsOn()
-  useShortcut('/', () => inputRef.current?.focus(), useLocation().pathname === '/')
+  const keyHint = useKeyHint(COMMANDS.search)
 
   useEffect(() => {
     if (focusRequest) inputRef.current?.focus({ preventScroll: true })
@@ -208,7 +205,7 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
         value={query}
         placeholder="Search…"
         aria-label="Search the library"
-        aria-keyshortcuts={shortcutsOn ? 'f' : undefined}
+        aria-keyshortcuts={keyHint['aria-keyshortcuts']}
         onChange={(event) => {
           setQuery(event.target.value)
           setActiveIndex(0)
@@ -231,16 +228,16 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
         ].join(' ')}
       />
 
-      {/* Advertises the "f" shortcut on desktop, where there is a keyboard
-          to press it with, and steps aside once the box has focus or the
-          clear button needs the spot. It sits 7px from the top so that,
-          counting its 1px bottom edge, it is centred on whole pixels. */}
+      {/* Advertises its key on desktop, where there is a keyboard to press
+          it with, and steps aside once the box has focus or the clear button
+          needs the spot. It sits 7px from the top so that, counting its 1px
+          bottom edge, it is centred on whole pixels. */}
       {!query && shortcutsOn && (
         <kbd
           aria-hidden="true"
           className="pointer-events-none absolute top-[7px] right-2 hidden h-[17px] min-w-[17px] items-center justify-center rounded-control border border-line px-1 font-sans text-[10.5px] leading-none font-normal text-ink-faint shadow-[0_1px_0_var(--color-line)] transition-opacity duration-100 peer-focus:opacity-0 sm:flex"
         >
-          F
+          {keyHint['data-tooltip-kbd']}
         </kbd>
       )}
 

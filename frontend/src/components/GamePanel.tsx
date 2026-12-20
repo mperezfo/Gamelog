@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { useCommands } from '../hooks/useCommand'
+import { useCommands } from '../commands/registry'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameActions } from '../hooks/useGameActions'
 import { useOffline } from '../hooks/useOffline'
@@ -162,8 +162,8 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
         aria-hidden="true"
       />
 
-      {/* A dialog, so that the page's own shortcuts (F, N) leave it alone
-          while it covers the page (see useShortcut); one the palette still
+      {/* A dialog, so that the page's own keys (F, N) leave it alone while
+          it covers the page (see commands/catalogue); one the palette still
           opens over, for the game's own commands (see CommandPalette). */}
       {game && !closing && (
         <GameCommands
@@ -259,17 +259,6 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
  * be lost. */
 function GameCommands({ game, openFullPage, onDeleted }: { game: Game; openFullPage: () => void; onDeleted: () => void }) {
   const actions = useGameActions(game, { openFullPage, onDeleted })
-  useCommands(
-    actions
-      .filter((action) => !action.disabled)
-      .map((action) => ({
-        id: `game-${action.id}`,
-        group: 'game',
-        label: action.label,
-        icon: action.icon,
-        run: action.run,
-        danger: action.danger,
-      })),
-  )
+  useCommands(actions.map(({ command, run, disabled }) => ({ command, run, enabled: !disabled })))
   return null
 }

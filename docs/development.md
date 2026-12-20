@@ -141,7 +141,7 @@ It needs nothing but Node: the script runs a pinned Prettier version through `np
 
 The user guide is not under `docs/` but in the app itself, at `/guide` (`frontend/src/pages/Guide.tsx`), written for whoever uses Gamelog rather than whoever runs it, in plain words and without "you". A pull request that changes something a section describes changes that section too. The app links to sections by their ids (`/guide#backups`), so an id stays once something links to it.
 
-The **Tips** group of the Account page (`frontend/src/pages/account/TipsGroup.tsx`) lists, one line each, what is tucked away on purpose: shortcuts, gestures, menus and previews. A new shortcut, gesture or hidden behaviour comes with its tip in the same pull request, and a tip goes when what it describes goes.
+The **Tips** group of the Account page (`frontend/src/pages/account/TipsGroup.tsx`) lists, one line each, what is tucked away on purpose: shortcuts, gestures, menus and previews. A new shortcut, gesture or hidden behaviour comes with its tip in the same pull request, and a tip goes when what it describes goes. The keys a tip or the guide names come from the command catalogue (see Conventions).
 
 Screenshots live in `docs/screenshots/`, a light and a dark version of each, compressed with `pngquant --quality 75-92`. The README's hero image is built from a desktop screenshot and a phone mockup:
 
@@ -217,6 +217,7 @@ backend/
   migrations/        goose SQL migrations, embedded
 frontend/src/
   api/               typed HTTP client
+  commands/          every command and key (catalogue.ts), and what binds them
   components/        reusable components
   pages/             one per view
   hooks/             data hooks (TanStack Query)
@@ -232,3 +233,4 @@ docs/                this documentation
 - **Mobile-first**: every view is designed for a small screen first and scaled up with Tailwind breakpoints.
 - **Go**: standard library plus chi, no global state: configuration is passed explicitly. `gofmt`, `go vet` and `go test ./...` stay clean.
 - **Frontend**: server state goes through TanStack Query, styling through Tailwind utilities.
+- **Commands and keys**: every command of the palette and every key are declared in `frontend/src/commands/catalogue.ts`, and only there: its label, icon, keys and where it applies. A component binds one with `useCommand(COMMANDS.x, { run })` where it is done. The palette, the keys, the keys named in tooltips, the guide and the Tips all take them from the catalogue, so a new command or a changed key starts there, and text that names a key draws it with `<Keys of={COMMANDS.x} />` rather than writing it out.

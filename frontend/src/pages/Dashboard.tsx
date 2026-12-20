@@ -31,8 +31,8 @@ import { Welcome } from '../components/Welcome'
 import { useEdgeFade } from '../hooks/useEdgeFade'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameModal } from '../hooks/useGameModal'
-import { useCommand } from '../hooks/useCommand'
-import { useShortcutsOn } from '../hooks/useShortcut'
+import { COMMANDS } from '../commands/catalogue'
+import { useCommand, useKeyHint } from '../commands/registry'
 import { useGames, useUpdateGame } from '../hooks/useGames'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../hooks/useOffline'
@@ -58,16 +58,8 @@ export function Dashboard() {
   // page, header included.
   const empty = games.data?.length === 0
   // N opens the "New game" panel, unless one is open already.
-  useCommand({
-    id: 'new-game',
-    group: 'page',
-    label: 'New game',
-    icon: <PlusIcon className="size-4" />,
-    shortcut: 'n',
-    run: modal.openNew,
-    enabled: !offline && !modal.game && !modal.creating,
-  })
-  const shortcutsOn = useShortcutsOn()
+  useCommand(COMMANDS.newGame, { run: modal.openNew, enabled: !offline && !modal.game && !modal.creating })
+  const newGameKey = useKeyHint(COMMANDS.newGame)
   const [activeGame, setActiveGame] = useState<Game | undefined>(undefined)
   // Which column to highlight as the drop target. Tracked separately from
   // dnd-kit's own per-column isOver (which only lights up when the pointer
@@ -407,8 +399,7 @@ export function Dashboard() {
             onClick={modal.openNew}
             disabled={offline}
             data-tooltip="Create a game"
-            data-tooltip-kbd="N"
-            aria-keyshortcuts={shortcutsOn ? 'n' : undefined}
+            {...newGameKey}
           >
             <PlusIcon className="size-4" />
             New game

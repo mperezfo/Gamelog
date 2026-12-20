@@ -28,8 +28,8 @@ import { useCreateLookup, useDeleteLookup, useLookups, useUpdateLookup } from '.
 import { useUnsavedChanges } from '../hooks/unsavedChanges'
 import { useOffline } from '../hooks/useOffline'
 import { useReloadScroll } from '../hooks/useReloadScroll'
-import { useCommand } from '../hooks/useCommand'
-import { useShortcutsOn } from '../hooks/useShortcut'
+import { COMMANDS } from '../commands/catalogue'
+import { useCommand, useKeyHint } from '../commands/registry'
 import { fuzzyMatch } from '../lib/fuzzy'
 import { focusAtEnd } from '../lib/keyboard'
 import type { Game } from '../types/game'
@@ -236,27 +236,15 @@ export function LookupPage({ kind, title }: LookupPageProps) {
 
   const prompt = pending && <DiscardPrompt onDiscard={discard} onKeep={() => setPending(null)} />
 
+  // The commands written for any of the four name this one's kind.
+  const noun = { one: KIND_NOUN[kind], many: title.toLowerCase() }
   // N opens the create form, unless a form is open already.
-  useCommand({
-    id: 'new-entry',
-    group: 'page',
-    label: `New ${KIND_NOUN[kind]}`,
-    icon: <PlusIcon className="size-4" />,
-    shortcut: 'n',
-    run: () => setEditing('new'),
-    enabled: !offline && editing === null,
-  })
-  const shortcutsOn = useShortcutsOn()
+  useCommand(COMMANDS.newEntry, { run: () => setEditing('new'), enabled: !offline && editing === null, noun })
+  const newEntryKey = useKeyHint(COMMANDS.newEntry)
   // / puts the cursor in the search box, as on the Games page.
   const searchRef = useRef<HTMLDivElement>(null)
-  useCommand({
-    id: 'search-list',
-    group: 'page',
-    label: `Search the ${title.toLowerCase()}`,
-    icon: <SearchIcon className="size-4" />,
-    shortcut: '/',
-    run: () => focusAtEnd(searchRef.current?.querySelector('input')),
-  })
+  useCommand(COMMANDS.searchList, { run: () => focusAtEnd(searchRef.current?.querySelector('input')), noun })
+  const searchKey = useKeyHint(COMMANDS.searchList)
   // Kept in the URL, same as GamesPage's own sort: a link built or bookmarked
   // with one of these open reproduces the same order, and each of the four
   // routes this page serves (genres, developers, publishers, platforms) gets
@@ -372,8 +360,7 @@ export function LookupPage({ kind, title }: LookupPageProps) {
             onClick={() => switchTo('new')}
             disabled={offline}
             data-tooltip={`Create a ${KIND_NOUN[kind]}`}
-            data-tooltip-kbd="N"
-            aria-keyshortcuts={shortcutsOn ? 'n' : undefined}
+            {...newEntryKey}
           >
             <PlusIcon className="size-4" />
             New
@@ -388,7 +375,7 @@ export function LookupPage({ kind, title }: LookupPageProps) {
           <Field
             label=""
             aria-label={`Search ${title.toLowerCase()}`}
-            aria-keyshortcuts={shortcutsOn ? '/' : undefined}
+            aria-keyshortcuts={searchKey['aria-keyshortcuts']}
             autoComplete="off"
             spellCheck={false}
             placeholder={`Search ${title.toLowerCase()}…`}

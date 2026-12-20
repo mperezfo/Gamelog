@@ -25,8 +25,8 @@ import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameModal } from '../hooks/useGameModal'
-import { useCommand, useCommands } from '../hooks/useCommand'
-import { useShortcutsOn } from '../hooks/useShortcut'
+import { COMMANDS } from '../commands/catalogue'
+import { useCommand, useCommands, useKeyHint } from '../commands/registry'
 import { usePreference } from '../hooks/useSession'
 import { useGames } from '../hooks/useGames'
 import { COVER_MIN_WIDTH, useGridCoverSize } from '../hooks/useGridCoverSize'
@@ -227,42 +227,22 @@ export function GamesPage() {
 
   const modal = useGameModal()
   const offline = useOffline()
+  const panelOpen = Boolean(modal.game || modal.creating)
   // N opens the "New game" panel, unless one is open already.
-  useCommand({
-    id: 'new-game',
-    group: 'page',
-    label: 'New game',
-    icon: <PlusIcon className="size-4" />,
-    shortcut: 'n',
-    run: modal.openNew,
-    enabled: !offline && !modal.game && !modal.creating,
-  })
-  const shortcutsOn = useShortcutsOn()
+  useCommand(COMMANDS.newGame, { run: modal.openNew, enabled: !offline && !panelOpen })
+  const newGameKey = useKeyHint(COMMANDS.newGame)
   // / puts the cursor in the search box, after what is written in it.
   const searchRef = useRef<HTMLDivElement>(null)
-  useCommand({
-    id: 'search-list',
-    group: 'page',
-    label: 'Search the games',
-    icon: <SearchIcon className="size-4" />,
-    shortcut: '/',
+  useCommand(COMMANDS.searchGames, {
     run: () => focusAtEnd(searchRef.current?.querySelector('input')),
-    enabled: !modal.game && !modal.creating,
+    enabled: !panelOpen,
   })
+  const searchKey = useKeyHint(COMMANDS.searchGames)
   // The other layout, as the switch beside the New game button offers it.
-  useCommands(
-    modal.game || modal.creating
-      ? []
-      : [
-          {
-            id: 'view',
-            group: 'page',
-            label: view === 'table' ? 'Show as grid' : 'Show as table',
-            icon: view === 'table' ? <GridIcon className="size-4" /> : <TableIcon className="size-4" />,
-            run: () => setFilter('view', view === 'table' ? 'grid' : 'table'),
-          },
-        ],
-  )
+  useCommands([
+    { command: COMMANDS.showAsGrid, run: () => setFilter('view', 'grid'), enabled: !panelOpen && view === 'table' },
+    { command: COMMANDS.showAsTable, run: () => setFilter('view', 'table'), enabled: !panelOpen && view === 'grid' },
+  ])
 
   // The search box is local state, not `filters.q` directly: a value bound
   // straight to the URL snaps back to it on every re-render, and a fast
@@ -564,7 +544,7 @@ export function GamesPage() {
           <Field
             label=""
             aria-label="Search games"
-            aria-keyshortcuts={shortcutsOn ? '/' : undefined}
+            aria-keyshortcuts={searchKey['aria-keyshortcuts']}
             autoComplete="off"
             spellCheck={false}
             placeholder="Search games…"
@@ -657,8 +637,7 @@ export function GamesPage() {
           onClick={modal.openNew}
           disabled={offline}
           data-tooltip="Create a game"
-          data-tooltip-kbd="N"
-          aria-keyshortcuts={shortcutsOn ? 'n' : undefined}
+          {...newGameKey}
         >
           <PlusIcon className="size-4" />
           New game

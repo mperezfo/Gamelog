@@ -1,7 +1,8 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
-import { Key } from '../components/Key'
+import { COMMANDS } from '../commands/catalogue'
+import { Key, Keys } from '../components/Key'
 import { PageContainer } from '../components/PageContainer'
 import { useScheduledBackups } from '../hooks/useBackup'
 import { useDeleted } from '../hooks/useDeleted'
@@ -199,25 +200,27 @@ export function Guide() {
           <P>On a computer, the keyboard reaches most of the app:</P>
           <List>
             <li>
-              <Key>N</Key> adds a game on the Dashboard and the Games page, and a new entry on the pages of genres,
-              developers, publishers and platforms.
+              <Keys of={COMMANDS.newGame} /> adds a game on the Dashboard and the Games page, and a new entry on the
+              pages of genres, developers, publishers and platforms.
             </li>
             <li>
-              <Key>F</Key> goes to the search box in the sidebar, from anywhere.
+              <Keys of={COMMANDS.search} /> goes to the search box in the sidebar, from anywhere.
             </li>
             <li>
-              <Key>G</Key> shows a key beside each section of the sidebar, opening it if it is closed, and that key
-              goes there: <Key>G</Key> <Key>G</Key> to Games, <Key>G</Key> <Key>S</Key> to Stats. The keys stay the
-              same, so they can be pressed without looking. Any other key puts them away.
+              <Keys of={COMMANDS.goGames} prefix /> shows a key beside each section of the sidebar, opening it if it
+              is closed, and that key goes there: <Keys of={COMMANDS.goGames} /> to Games,{' '}
+              <Keys of={COMMANDS.goStats} /> to Stats. The keys stay the same, so they can be pressed without
+              looking. Any other key puts them away.
             </li>
             <li>
-              <Key>Ctrl</Key> <Key>K</Key> or <Key>Ctrl</Key> <Key>P</Key> (<Key>⌘</Key> on a Mac) lists what is done
+              <Keys of={COMMANDS.palette} /> (<Key>⌘</Key> on a Mac) lists what is done
               most often where one is, with each command's keys beside it: the open game's, the page's, the other
               sections. Typing looks through every command, the theme and signing out included, and{' '}
               <Key>Enter</Key> runs the one picked.
             </li>
             <li>
-              <Key>/</Key> goes to the page's own search field, or to the sidebar's on the Dashboard.
+              <Keys of={COMMANDS.searchGames} /> goes to the page's own search field, or to the sidebar's on the
+              Dashboard.
             </li>
             <li>
               <Key>Esc</Key> closes the game panel, a menu or a popover.
@@ -233,10 +236,11 @@ export function Guide() {
             </li>
           </List>
           <P>
-            A button with a shortcut names it in its tooltip. The single keys (<Key>N</Key>, <Key>F</Key>,{' '}
-            <Key>/</Key>, <Key>G</Key>) can be turned off in{' '}
-            <AppLink to="/account/preferences">Account → Preferences</AppLink>; <Key>Ctrl</Key> <Key>K</Key>,{' '}
-            <Key>Esc</Key>, the arrow keys and <Key>Enter</Key> keep working.
+            A button with a shortcut names it in its tooltip. The single keys (<Keys of={COMMANDS.newGame} />,{' '}
+            <Keys of={COMMANDS.search} />, <Keys of={COMMANDS.searchGames} />, <Keys of={COMMANDS.goGames} prefix />)
+            can be turned off in <AppLink to="/account/preferences">Account → Preferences</AppLink>;{' '}
+            <Keys of={COMMANDS.palette} onlyFirst />, <Key>Esc</Key>, the arrow keys and <Key>Enter</Key> keep
+            working.
           </P>
           <P>
             A right-click on a game anywhere (a card, a row, a search result, a calendar day) opens its menu: open

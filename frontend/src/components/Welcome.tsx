@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
-import { useShortcutsOn } from '../hooks/useShortcut'
+import { COMMANDS } from '../commands/catalogue'
+import { useKeyHint } from '../commands/registry'
 import { usePreference, useSession, useUpdatePreferences, useUpdateProfile } from '../hooks/useSession'
 import { DATE_FORMAT_OPTIONS } from '../lib/format'
 import { useThemeChoice } from '../theme/themeContext'
@@ -30,7 +31,7 @@ interface WelcomeProps {
  */
 export function Welcome({ onNewGame, offline }: WelcomeProps) {
   const session = useSession()
-  const shortcutsOn = useShortcutsOn()
+  const newGameKey = useKeyHint(COMMANDS.newGame)
 
   return (
     <div className="mx-auto flex w-full max-w-sm flex-col gap-8 py-6 sm:py-16">
@@ -42,8 +43,7 @@ export function Welcome({ onNewGame, offline }: WelcomeProps) {
           onClick={onNewGame}
           disabled={offline}
           data-tooltip="Create a game"
-          data-tooltip-kbd="N"
-          aria-keyshortcuts={shortcutsOn ? 'n' : undefined}
+          {...newGameKey}
           className="mt-1"
         >
           <PlusIcon className="size-4" />
