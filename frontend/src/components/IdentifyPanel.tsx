@@ -13,8 +13,9 @@ import { CountryFlag } from './CountryFlag'
 import { Dots } from './Dots'
 import { Dropdown } from './Dropdown'
 import { Emoji } from './Emoji'
-import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, PlusIcon, XIcon } from './icons'
+import { ChevronDownIcon, ChevronLeftIcon, PlusIcon, XIcon } from './icons'
 import { ErrorNotice, InfoMark } from './Notice'
+import { OptionRow, OptionSearch } from './OptionList'
 import { Popover } from './Popover'
 import { Reveal } from './Reveal'
 import { Switch } from './Switch'
@@ -935,34 +936,25 @@ function RecordChoice({
         aria-label="Where it goes in the library"
         className="w-56 overflow-hidden"
       >
-        <input
-          autoComplete="off"
-          spellCheck={false}
-          data-autofocus=""
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search…"
-          className="w-full bg-transparent px-2.5 py-2 text-sm text-ink outline-none placeholder:text-ink-faint"
-        />
-        <div className="max-h-52 overflow-y-auto border-t border-line p-1">
-          <ChoiceRow selected={isSelected({ kind: 'create' })} onClick={() => pick({ kind: 'create' })}>
-            <PlusIcon className="size-3.5 shrink-0 text-accent" />
-            <span className="truncate">Create “{createName}”</span>
-          </ChoiceRow>
+        <OptionSearch value={query} onChange={(event) => setQuery(event.target.value)} />
+        <div className="max-h-52 overflow-y-auto p-1">
+          <OptionRow
+            label={`Create “${createName}”`}
+            icon={<PlusIcon className="size-3.5 shrink-0 text-accent" />}
+            active={isSelected({ kind: 'create' })}
+            onClick={() => pick({ kind: 'create' })}
+          />
           {skippable && (
-            <ChoiceRow selected={isSelected({ kind: 'skip' })} onClick={() => pick({ kind: 'skip' })}>
-              <span className="truncate">Skip</span>
-            </ChoiceRow>
+            <OptionRow label="Skip" active={isSelected({ kind: 'skip' })} onClick={() => pick({ kind: 'skip' })} />
           )}
           {filtered.length > 0 && <div className="mx-1 my-1 border-t border-line" />}
           {filtered.map((record) => (
-            <ChoiceRow
+            <OptionRow
               key={record.id}
-              selected={isSelected({ kind: 'existing', id: record.id })}
+              label={record.name}
+              active={isSelected({ kind: 'existing', id: record.id })}
               onClick={() => pick({ kind: 'existing', id: record.id })}
-            >
-              <span className="truncate"><Emoji value={record.name} /></span>
-            </ChoiceRow>
+            />
           ))}
         </div>
       </Popover>
@@ -993,21 +985,5 @@ function LinkMark({ title, children }: { title: string; children: ReactNode }) {
     >
       {children}
     </span>
-  )
-}
-
-function ChoiceRow({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={[
-        'flex w-full items-center justify-between gap-2 rounded-control px-2 py-1.5 text-left text-sm transition-colors duration-75',
-        selected ? 'text-ink' : 'text-ink-muted hover:bg-hover hover:text-ink',
-      ].join(' ')}
-    >
-      <span className="flex min-w-0 items-center gap-1.5">{children}</span>
-      {selected && <CheckIcon className="size-3.5 shrink-0 text-accent" />}
-    </button>
   )
 }

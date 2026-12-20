@@ -2,8 +2,8 @@ import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type Reac
 
 import { foldCase } from '../lib/fuzzy'
 import { MAX_LOOKUP_NAME } from '../types/lookup'
-import { ChevronDownIcon, PlusIcon } from './icons'
-import { OptionRow } from './OptionRow'
+import { ChevronDownIcon } from './icons'
+import { CreateRow, NoMatches, OptionRow, OptionSearch } from './OptionList'
 import { Popover } from './Popover'
 
 export interface DropdownOption<T extends string> {
@@ -216,18 +216,12 @@ export function Dropdown<T extends string>({
         ].join(' ')}
       >
         {onCreate && (
-          <input
-            autoComplete="off"
-            spellCheck={false}
-            data-autofocus=""
+          <OptionSearch
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleSearchKeyDown}
             // What is typed here may become a new record's name.
             maxLength={MAX_LOOKUP_NAME}
-            placeholder="Search…"
-            aria-label="Search"
-            className="w-full shrink-0 border-b border-line bg-transparent px-2.5 py-2 text-sm text-ink outline-none placeholder:text-ink-faint"
           />
         )}
         <div
@@ -253,20 +247,14 @@ export function Dropdown<T extends string>({
               onClick={(event) => pick(option.value, event.detail === 0)}
             />
           ))}
-          {onCreate && shown.length === 0 && !canCreate && (
-            <p className="px-2 py-2 text-xs text-ink-faint">No matches.</p>
-          )}
+          {onCreate && shown.length === 0 && !canCreate && <NoMatches />}
           {canCreate && (
-            <button
-              type="button"
+            <CreateRow
+              name={trimmedQuery}
               tabIndex={-1}
               data-create=""
               onClick={(event) => create(event.detail === 0)}
-              className="flex w-full items-center gap-1.5 rounded-control px-2 py-1.5 text-left text-sm text-accent transition-colors duration-75 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
-            >
-              <PlusIcon className="size-3.5 shrink-0" />
-              <span className="truncate">{`Create "${trimmedQuery}"`}</span>
-            </button>
+            />
           )}
         </div>
       </Popover>
