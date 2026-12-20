@@ -9,6 +9,7 @@ import (
 
 	"github.com/mperezfo/gamelog/internal/auth"
 	"github.com/mperezfo/gamelog/internal/config"
+	"github.com/mperezfo/gamelog/internal/handlers"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/router"
 	"github.com/mperezfo/gamelog/internal/testsupport"
@@ -24,8 +25,8 @@ func TestTheAdminRenamesAnAccount(t *testing.T) {
 		Limiter:  auth.NewLoginLimiter(func() time.Time { return now }),
 	})
 	dir := t.TempDir()
-	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir(), BackupDir: dir, BackupDaily: 7}
-	handler := router.New(cfg, db, service, "test")
+	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir(), BackupDir: dir, BackupRetention: config.Retention{Daily: 7}}
+	handler := router.New(cfg, db, service, handlers.Sources{}, "test")
 	admin := signedIn(t, handler, db, auth.AdminUsername, true)
 	player := signedIn(t, handler, db, "player", false)
 	signedIn(t, handler, db, "Other", false)

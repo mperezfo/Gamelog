@@ -16,6 +16,7 @@ import (
 
 	"github.com/mperezfo/gamelog/internal/auth"
 	"github.com/mperezfo/gamelog/internal/config"
+	"github.com/mperezfo/gamelog/internal/handlers"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/router"
 )
@@ -74,7 +75,7 @@ func newBareRouter(db *gorm.DB, docsEnabled bool) http.Handler {
 	// The system temp dir is good enough here: filenames are content-addressed,
 	// so tests sharing it cannot collide on anything that matters.
 	cfg := config.Config{DocsEnabled: docsEnabled, SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir()}
-	return router.New(cfg, db, newAuthService(db), "test")
+	return router.New(cfg, db, newAuthService(db), handlers.Sources{}, "test")
 }
 
 // newAuthService builds an authentication service on the same database the

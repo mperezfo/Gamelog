@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"reflect"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
@@ -30,13 +31,11 @@ import (
 // mounted sub-router, and the OpenAPI document then describes the same paths
 // the frontend and the reverse proxy use.
 //
-// images is where uploaded images are kept, sources are the outside services
-// games and their images are looked up on, and scheduled is how the server
-// takes backups on its own.
-func Register(
-	api huma.API, db *gorm.DB, authentication *auth.Service, images Images, version string, sources Sources,
-	scheduled ScheduledBackups, deleted Deleted,
-) {
+// Deps says what the operations work with.
+func Register(api huma.API, deps Deps) {
+	db, authentication := deps.DB, deps.Auth
+	deleted := Deleted{Days: deps.DeletedDays, Now: deps.Now}
+
 	// Schema aliases have to be registered before the first operation, since
 	// Huma builds each schema as the operation using it is registered.
 	api.OpenAPI().Components.Schemas.RegisterTypeAlias(
@@ -53,19 +52,37 @@ func Register(
 	// rather than open.
 	api.UseMiddleware(auth.Middleware(api, authentication))
 
-	registerHealth(api, db, version)
+	registerHealth(api, db, deps.Version)
 	registerAuth(api, authentication)
-	registerUsers(api, authentication, scheduled.Dir)
+	registerUsers(api, authentication, deps.ScheduledBackups.Dir)
 	registerAPITokens(api, authentication)
 	registerGames(api, db, deleted)
 	registerLookups(api, db, deleted)
 	registerDeleted(api, db, deleted)
 	// One for every image the server decodes, whatever for.
 	budget := imagefile.NewBudget()
-	registerPortability(api, db, authentication, images, budget)
-	registerScheduledBackups(api, scheduled)
-	registerImages(api, images, budget, sources.ImageClient)
-	registerMetadata(api, db, sources)
+	registerPortability(api, db, authentication, deps.Images, budget)
+	registerScheduledBackups(api, deps.ScheduledBackups, deps.Now)
+	registerImages(api, deps.Images, budget, deps.Sources.ImageClient)
+	registerMetadata(api, db, deps.Sources)
+	registerImageSearch(api, imageSearchSources(deps.Sources))
+}
+
+// Deps is what the API is built from.
+type Deps struct {
+	DB   *gorm.DB
+	Auth *auth.Service
+	// Version is the build's, which the health check reports.
+	Version string
+	Images  Images
+	Sources Sources
+	// ScheduledBackups is how the server takes backups on its own.
+	ScheduledBackups ScheduledBackups
+	// DeletedDays is how many days a deleted game or record is kept to be
+	// restored, 0 for until it is deleted by hand.
+	DeletedDays int
+	// Now is the clock.
+	Now func() time.Time
 }
 
 // Images is where the API keeps the images it stores, and how large.

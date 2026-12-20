@@ -203,8 +203,8 @@ type searchGameMetadataOutput struct {
 const searchTimeout = 8 * time.Second
 
 // registerMetadata registers the lookups of game metadata on IGDB, behind the
-// game form's Identify button, and the search for cover images (see
-// registerImageSearch). A source is nil when the deployment has no credentials
+// game form's Identify button, and what this deployment can look up and
+// where (see registerImageSearch for the images). A source is nil when the deployment has no credentials
 // for it, in which case the capabilities say so and its operations answer 501.
 //
 // Neither failure answers 502 or 503, the statuses a gateway would use: the
@@ -232,8 +232,6 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 		}
 		return out, nil
 	})
-
-	registerImageSearch(api, images)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "search-game-metadata",

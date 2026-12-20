@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mperezfo/gamelog/internal/config"
+	"github.com/mperezfo/gamelog/internal/handlers"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/router"
 	"github.com/mperezfo/gamelog/internal/service"
@@ -206,7 +207,7 @@ func TestDeletedItemsCanBeDeletedForGood(t *testing.T) {
 func TestDeletedItemsExpire(t *testing.T) {
 	db := testsupport.NewDatabase(t)
 	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir(), DeletedDays: 30}
-	handler := signedIn(t, router.New(cfg, db, newAuthService(db), "test"), db, "player", false)
+	handler := signedIn(t, router.New(cfg, db, newAuthService(db), handlers.Sources{}, "test"), db, "player", false)
 
 	for _, title := range []string{"Old", "Recent"} {
 		id := createGame(t, handler, title)
