@@ -1,8 +1,7 @@
-import type { ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
-import { CopyIcon, DownloadIcon, ExpandIcon, ExternalLinkIcon, LinkIcon, TrashIcon } from '../components/icons'
+import { COMMANDS, type StaticCommand } from '../commands/catalogue'
 import { copyText } from '../lib/clipboard'
 import { isInstalled } from '../lib/display'
 import { downloadFile } from '../lib/download'
@@ -12,17 +11,15 @@ import type { Game } from '../types/game'
 import { useDeleteGame } from './useGames'
 import { useOffline } from './useOffline'
 
-/** One thing that can be done with a game, from its menu or the palette. */
+/** One thing that can be done with a game, from its menu or the palette:
+ * what it is called and drawn with is its command's (see the catalogue). */
 export interface GameAction {
-  id: string
-  label: string
-  icon: ReactElement
+  command: StaticCommand
   /** Actions of one section sit together, apart from the next. */
   section: 'open' | 'copy' | 'delete'
   /** Where it goes, for a menu to draw it as a link. */
   to?: string
   run: () => void
-  danger?: boolean
   disabled?: boolean
 }
 
@@ -48,9 +45,7 @@ export function useGameActions(
 
   const actions: (GameAction | false)[] = [
     {
-      id: 'open',
-      label: 'Open full page',
-      icon: <ExpandIcon />,
+      command: COMMANDS.openFullPage,
       section: 'open',
       to: path,
       run:
@@ -62,38 +57,29 @@ export function useGameActions(
     },
     // The installed app has no tabs.
     !installed && {
-      id: 'open-tab',
-      label: 'Open in new tab',
-      icon: <ExternalLinkIcon />,
+      command: COMMANDS.openInNewTab,
       section: 'open',
       run: () => {
         onLeave?.()
         window.open(path, '_blank', 'noopener')
       },
     },
-    { id: 'copy-title', label: 'Copy title', icon: <CopyIcon />, section: 'copy', run: () => void copyText(game.title) },
+    { command: COMMANDS.copyTitle, section: 'copy', run: () => void copyText(game.title) },
     !installed && {
-      id: 'copy-link',
-      label: 'Copy link',
-      icon: <LinkIcon />,
+      command: COMMANDS.copyLink,
       section: 'copy',
       run: () => void copyText(new URL(path, window.location.origin).href),
     },
     Boolean(game.cover_image_url) && {
-      id: 'save-cover',
-      label: 'Save cover',
-      icon: <DownloadIcon />,
+      command: COMMANDS.saveCover,
       section: 'copy',
       run: () => downloadFile(game.cover_image_url!, game.title),
     },
     // At once, with no confirmation: the notice it leaves undoes it (see
     // useDeleteGame). A failure says so the same way, the menu being gone.
     {
-      id: 'delete',
-      label: 'Delete',
-      icon: <TrashIcon />,
+      command: COMMANDS.deleteGame,
       section: 'delete',
-      danger: true,
       disabled: offline,
       run: () => {
         remove

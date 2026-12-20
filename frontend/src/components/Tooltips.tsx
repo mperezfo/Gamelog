@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-import { useShortcutsOn } from '../hooks/useShortcut'
+import { useShortcutsOn } from '../hooks/useShortcutsOn'
 import { LONG_PRESS_MS, PRESS_SLOP, swallowNextClick } from '../lib/longPress'
 import { Emoji } from './Emoji'
 

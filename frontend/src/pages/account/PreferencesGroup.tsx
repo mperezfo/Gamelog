@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 
+import { COMMANDS } from '../../commands/catalogue'
+import { keyText } from '../../commands/keys'
 import { Section } from '../../components/Section'
 import { Select } from '../../components/Select'
 import { Switch } from '../../components/Switch'
@@ -172,8 +174,9 @@ export function PreferencesGroup() {
         title="Keyboard shortcuts"
         description={
           <>
-            Single keys pressed outside a text field, such as N to add a game or F to search. Ctrl+K, Esc, the arrow
-            keys and Enter work either way.{' '}
+            Single keys pressed outside a text field, such as {keyText(COMMANDS.newGame.keys)} to add a game or{' '}
+            {keyText(COMMANDS.search.keys)} to search. {keyText(COMMANDS.palette.keys)}, Esc, the arrow keys and Enter
+            work either way.{' '}
             {/* Every shortcut, in the guide: the list is kept there only. */}
             <Link to="/guide#shortcuts" className="whitespace-nowrap text-accent hover:underline">
               More

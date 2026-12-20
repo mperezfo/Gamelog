@@ -90,7 +90,7 @@ const TABBABLE = 'a[href], button, input, select, textarea, [tabindex]'
  *
  * It fades in as it opens and out as it closes. While it fades out it is
  * only a picture of itself: inert, out of the way of the pointer, no longer
- * counted as open (see useShortcut), and showing what it showed when it
+ * counted as open (see CommandsProvider), and showing what it showed when it
  * closed, rather than whatever its owner resets as it closes it (the
  * "+ Filter" menu going back to its first step, say).
  */

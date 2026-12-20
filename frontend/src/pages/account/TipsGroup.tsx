@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
-import { Key } from '../../components/Key'
+import { COMMANDS } from '../../commands/catalogue'
+import { Key, Keys } from '../../components/Key'
 import { Section } from '../../components/Section'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
-import { useShortcutsOn } from '../../hooks/useShortcut'
+import { useShortcutsOn } from '../../hooks/useShortcutsOn'
 import type { GuideSectionId } from '../Guide'
 
 interface Tip {
@@ -32,7 +33,8 @@ const TIPS: Tip[] = [
     on: 'pointer',
     text: (
       <>
-        <Key>N</Key> adds a game, or a new entry on the pages of genres, developers, publishers and platforms.
+        <Keys of={COMMANDS.newGame} /> adds a game, or a new entry on the pages of genres, developers, publishers
+        and platforms.
       </>
     ),
     shortcut: true,
@@ -41,7 +43,8 @@ const TIPS: Tip[] = [
     on: 'pointer',
     text: (
       <>
-        <Key>F</Key> goes to the global search box from anywhere, <Key>/</Key> to the page's own search.
+        <Keys of={COMMANDS.search} /> goes to the global search box from anywhere,{' '}
+        <Keys of={COMMANDS.searchGames} /> to the page's own search.
       </>
     ),
     shortcut: true,
@@ -50,7 +53,7 @@ const TIPS: Tip[] = [
     on: 'pointer',
     text: (
       <>
-        <Key>G</Key> marks each section of the sidebar with a key that goes to it.
+        <Keys of={COMMANDS.goGames} prefix /> marks each section of the sidebar with a key that goes to it.
       </>
     ),
     more: 'shortcuts',
@@ -60,8 +63,7 @@ const TIPS: Tip[] = [
     on: 'pointer',
     text: (
       <>
-        <Key>Ctrl</Key> <Key>K</Key> or <Key>Ctrl</Key> <Key>P</Key> lists what can be done on the page, with the
-        keys for each.
+        <Keys of={COMMANDS.palette} /> lists what can be done on the page, with the keys for each.
       </>
     ),
     more: 'shortcuts',

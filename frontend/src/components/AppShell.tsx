@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 
-import { CommandsContext, type Command } from '../hooks/useCommand'
+import { CommandsProvider } from '../commands/CommandsProvider'
 import { useGameModal } from '../hooks/useGameModal'
 import { useScrollToTop } from '../hooks/useScrollToTop'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
@@ -60,12 +60,6 @@ export function AppShell({ user, children }: AppShellProps) {
 /** The query parameter an address can carry to start somewhere: see
  * LibraryShell's `?focus=search`. */
 const FOCUS_PARAM = 'focus'
-
-/** Where the commands on screen are kept for the palette (see useCommand). */
-function CommandsProvider({ children }: { children: ReactNode }) {
-  const [registry] = useState(() => new Map<symbol, Command[]>())
-  return <CommandsContext value={registry}>{children}</CommandsContext>
-}
 
 function LibraryShell({ user, children }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
