@@ -2,23 +2,18 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
-
-	"gorm.io/gorm"
 
 	"github.com/mperezfo/gamelog/internal/auth"
 	"github.com/mperezfo/gamelog/internal/backups"
@@ -26,8 +21,6 @@ import (
 	"github.com/mperezfo/gamelog/internal/database"
 	"github.com/mperezfo/gamelog/internal/handlers"
 	"github.com/mperezfo/gamelog/internal/igdb"
-	"github.com/mperezfo/gamelog/internal/imagefile"
-	"github.com/mperezfo/gamelog/internal/repository"
 	"github.com/mperezfo/gamelog/internal/router"
 	"github.com/mperezfo/gamelog/internal/service"
 	"github.com/mperezfo/gamelog/internal/steamgriddb"
@@ -209,216 +202,5 @@ func run(tasks maintenance) error {
 	}
 
 	slog.Info("server stopped cleanly")
-	return nil
-}
-
-// bootstrapAdmin creates the admin account from GAMELOG_ADMIN_PASSWORD, for a
-// deployment that is installed without anybody watching.
-//
-// It only ever fires on a deployment with no accounts at all, so leaving the
-// variable set does not reset anything on the next restart.
-func bootstrapAdmin(ctx context.Context, authentication *auth.Service, password string) error {
-	if password == "" {
-		return nil
-	}
-
-	pending, err := authentication.Pending(ctx)
-	if err != nil {
-		return fmt.Errorf("checking whether the deployment has accounts: %w", err)
-	}
-	if !pending {
-		slog.Info("GAMELOG_ADMIN_PASSWORD ignored", "reason", "this deployment already has accounts")
-		return nil
-	}
-
-	if _, err := authentication.Bootstrap(ctx, password); err != nil {
-		return fmt.Errorf("creating the admin account from GAMELOG_ADMIN_PASSWORD: %w", err)
-	}
-	return nil
-}
-
-// announceSetup says so when the deployment is still waiting for its first
-// run, which is otherwise only visible by opening the application.
-func announceSetup(ctx context.Context, authentication *auth.Service) {
-	pending, err := authentication.Pending(ctx)
-	if err != nil {
-		slog.Warn("could not tell whether the deployment has accounts", "error", err)
-		return
-	}
-	if pending {
-		slog.Info("no accounts yet: open the application to choose the admin password")
-	}
-}
-
-// sweepSessions deletes the sessions that have already expired.
-//
-// Only at startup: nothing depends on those rows being gone, since resolving a
-// session ignores expired ones, so a periodic job would be more machinery than
-// the problem is worth.
-func sweepSessions(ctx context.Context, authentication *auth.Service) {
-	swept, err := authentication.Sessions().DeleteExpired(ctx, time.Now().UTC())
-	if err != nil {
-		slog.Warn("could not sweep expired sessions", "error", err)
-		return
-	}
-	if swept > 0 {
-		slog.Info("swept expired sessions", "sessions", swept)
-	}
-}
-
-// backfillCompanyCountries gives the developers and publishers linked to
-// IGDB before countries existed the country IGDB has for them, once (see
-// service.BackfillCompanyCountries). In the background, since it waits on
-// IGDB, and nothing depends on it: a failure only means trying again on the
-// next start.
-func backfillCompanyCountries(ctx context.Context, db *gorm.DB, client *igdb.Client) {
-	filled, err := service.BackfillCompanyCountries(ctx, db, client.Companies, time.Now())
-	if err != nil {
-		slog.Warn("could not fill in the countries of developers and publishers from IGDB", "error", err)
-		return
-	}
-	if filled > 0 {
-		slog.Info("filled in countries of developers and publishers from IGDB", "records", filled)
-	}
-}
-
-// fillIGDBNames names the IGDB companies, platforms and games linked to that the
-// server has no name for yet (see service.FillIGDBNames). In the background
-// and after the countries, on the same client, for the same reasons.
-func fillIGDBNames(ctx context.Context, db *gorm.DB, client *igdb.Client) {
-	named, err := service.FillIGDBNames(ctx, db, client.Companies, client.Platforms, client.GameNames)
-	if err != nil {
-		slog.Warn("could not name the IGDB records the libraries link to", "error", err)
-		return
-	}
-	if named > 0 {
-		slog.Info("named IGDB records the libraries link to", "records", named)
-	}
-}
-
-// backfillSlugs assigns a slug to any game without one, one account at a
-// time: games stored before migration 00005, and any whose slug became
-// reserved since (see GameRepository.BackfillSlugs). Every game repository is
-// scoped to a single library (see migration 00013), and there is no
-// cross-account query worth adding for a startup pass that seldom has
-// anything to do.
-func backfillSlugs(ctx context.Context, authentication *auth.Service, db *gorm.DB) error {
-	users, err := authentication.Users().List(ctx)
-	if err != nil {
-		return fmt.Errorf("listing accounts to backfill slugs: %w", err)
-	}
-
-	games := 0
-	for _, user := range users {
-		filled, err := repository.NewGameRepository(db, user.ID).BackfillSlugs(ctx)
-		if err != nil {
-			return fmt.Errorf("backfilling game slugs for %q: %w", user.Username, err)
-		}
-		games += filled
-	}
-	if games > 0 {
-		slog.Info("backfilled game slugs", "games", games)
-	}
-	return nil
-}
-
-// resetAdminPassword is the way back into a deployment whose admin password
-// was lost. It needs shell access to the deployment, which is exactly the
-// authorisation that ought to be required to take one over.
-//
-// The password is read from stdin rather than taken as an argument, so that it
-// does not end up in the shell history or in the process list. It is echoed
-// while being typed: hiding it would mean pulling in a terminal library for a
-// command that is run about once.
-func resetAdminPassword(ctx context.Context, authentication *auth.Service) error {
-	fmt.Fprintf(os.Stderr, "New password for %q (it will be visible as you type): ", auth.AdminUsername)
-
-	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	if err != nil && !errors.Is(err, io.EOF) {
-		return fmt.Errorf("reading the new password: %w", err)
-	}
-	password := strings.TrimRight(line, "\r\n")
-
-	user, err := authentication.Users().FindByUsername(ctx, auth.AdminUsername)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return fmt.Errorf(
-				"there is no %q account yet: start the server and choose the admin password in the application",
-				auth.AdminUsername)
-		}
-		return fmt.Errorf("looking up the admin account: %w", err)
-	}
-
-	if err := authentication.SetPassword(ctx, user.ID, password); err != nil {
-		return fmt.Errorf("setting the admin password: %w", err)
-	}
-
-	slog.Info("admin password reset", "sessions", "every session the account had has ended")
-	return nil
-}
-
-// normalizeImages brings every stored image to what an upload is stored as
-// today (see imagefile.Normalize). Images stored before (or restored from a
-// backup made before) can be AVIF files under a .png name, which get no
-// thumbnails, or far larger than any view shows, which weighs on every
-// backup and, past what thumbnails were made of, on every phone that shows
-// them.
-func normalizeImages(ctx context.Context, db *gorm.DB, dir string, maxSide int, dryRun bool) error {
-	names, err := imagefile.StoredNames(dir)
-	if err != nil {
-		return err
-	}
-
-	report, err := imagefile.NormalizeStored(ctx, db, nil, dir, names, maxSide, dryRun)
-	if err != nil {
-		return err
-	}
-
-	verb := "converted"
-	if dryRun {
-		verb = "would convert"
-	}
-	var saved int64
-	for _, conversion := range report.Converted {
-		found := string(conversion.Found)
-		if found == "" {
-			found = "unknown"
-		}
-		saved += conversion.FromSize - conversion.ToSize
-		slog.Info(verb, "from", conversion.From, "to", conversion.To, "found", found,
-			"from_kib", conversion.FromSize/1024, "to_kib", conversion.ToSize/1024,
-			"games", conversion.Games, "accounts", conversion.Users)
-	}
-	for _, failure := range report.Failed {
-		slog.Warn("could not read", "image", failure.Name, "error", failure.Err)
-	}
-	slog.Info("images checked", "checked", report.Checked, "converted", len(report.Converted),
-		"unreadable", len(report.Failed), "saved_mib", fmt.Sprintf("%.1f", float64(saved)/(1<<20)),
-		"dry_run", dryRun)
-	return nil
-}
-
-// pruneImages deletes the stored images nothing uses (see
-// imagefile.PruneStored), or with dryRun lists them, and logs what it did.
-func pruneImages(ctx context.Context, db *gorm.DB, dir string, dryRun bool) error {
-	report, err := imagefile.PruneStored(ctx, db, dir, time.Now(), dryRun)
-	if err != nil {
-		return err
-	}
-
-	verb := "deleted"
-	if dryRun {
-		verb = "would delete"
-	}
-	for _, image := range report.Pruned {
-		slog.Info(verb, "image", image.Name, "thumbnails", image.Thumbnails, "bytes", image.Size)
-	}
-	if report.StrayThumbnails > 0 {
-		slog.Info(verb+" thumbnails of images already gone", "thumbnails", report.StrayThumbnails,
-			"bytes", report.StraySize)
-	}
-	slog.Info("images checked", "checked", report.Checked, "unused", len(report.Pruned),
-		"kept_recent", report.Recent, "freed_mib", fmt.Sprintf("%.1f", float64(report.Freed())/(1<<20)),
-		"dry_run", dryRun)
 	return nil
 }
