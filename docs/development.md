@@ -220,8 +220,9 @@ frontend/src/
   commands/          every command and key (catalogue.ts), and what binds them
   components/        reusable components
   pages/             one per view
-  hooks/             data hooks (TanStack Query)
-  lib/               formatting and other helpers
+  queries/           data hooks (TanStack Query) and their query keys
+  hooks/             interface hooks
+  lib/               formatting and other helpers, and the app-wide listeners
   theme/             light/dark choice
   types/             types shared with the API
 docs/                this documentation

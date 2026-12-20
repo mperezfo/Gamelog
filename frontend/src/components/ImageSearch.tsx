@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { SOURCE_NAMES } from '../lib/imageSources'
-import { useGameImages } from '../hooks/useMetadata'
+import { useGameImages } from '../queries/useMetadata'
 import type { GameImage, ImageKind, ImageSearchGame, ImageSource } from '../types/metadata'
 import { Button } from './Button'
 import { Dialog } from './Dialog'

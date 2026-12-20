@@ -13,7 +13,7 @@ interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
  * A labelled text input.
  *
  * What is wrong with it, once a submit has been refused, shows under it in
- * place of the hint (see useInlineValidation for why the browser's own
+ * place of the hint (see installInlineValidation for why the browser's own
  * bubble never does), and follows the typing from then on until it is put
  * right.
  */

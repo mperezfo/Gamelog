@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { useUnsavedChanges } from '../hooks/unsavedChanges'
-import { useCreateLookup, useUpdateLookup } from '../hooks/useLookups'
-import { useOffline } from '../hooks/useOffline'
+import { useCreateLookup, useUpdateLookup } from '../queries/useLookups'
+import { useOffline } from '../queries/useOffline'
 import { MAX_LOOKUP_NAME, type Lookup, type LookupKind } from '../types/lookup'
 import { Button } from './Button'
 import { ColorField } from './ColorField'

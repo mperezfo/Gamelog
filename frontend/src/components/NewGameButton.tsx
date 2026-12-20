@@ -1,7 +1,7 @@
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand, useKeyHint } from '../commands/registry'
 import { useGameModal } from '../hooks/useGameModal'
-import { useOffline } from '../hooks/useOffline'
+import { useOffline } from '../queries/useOffline'
 import { Button } from './Button'
 import { PlusIcon } from './icons'
 

@@ -1,5 +1,3 @@
-import { useEffect } from 'react'
-
 /**
  * Keeps the browser's own validation bubbles from ever showing.
  *
@@ -13,25 +11,22 @@ import { useEffect } from 'react'
  * Cancelling it also drops the browser's focus on the first broken control,
  * so that is done here. `invalid` does not bubble, but a capturing listener
  * on `document` sees it from every control, which is what lets this be one
- * listener for the whole app, like useScrollbarFade.
+ * listener for the whole app, like installScrollbarFade.
  */
-export function useInlineValidation(): void {
-  useEffect(() => {
-    // The controls of one failed submit fire one after the other in the
-    // same task, in document order: only the first takes focus.
-    let focused = false
+export function installInlineValidation(): void {
+  // The controls of one failed submit fire one after the other in the
+  // same task, in document order: only the first takes focus.
+  let focused = false
 
-    function handleInvalid(event: Event) {
-      event.preventDefault()
-      if (focused || !(event.target instanceof HTMLElement)) return
-      focused = true
-      event.target.focus()
-      setTimeout(() => {
-        focused = false
-      })
-    }
+  function handleInvalid(event: Event) {
+    event.preventDefault()
+    if (focused || !(event.target instanceof HTMLElement)) return
+    focused = true
+    event.target.focus()
+    setTimeout(() => {
+      focused = false
+    })
+  }
 
-    document.addEventListener('invalid', handleInvalid, true)
-    return () => document.removeEventListener('invalid', handleInvalid, true)
-  }, [])
+  document.addEventListener('invalid', handleInvalid, true)
 }

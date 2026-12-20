@@ -1,8 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 
+import { getHealth } from '../api/health'
 import { isOffline, isOfflineSimulated, subscribeConnectivity } from '../lib/connectivity'
-import { useHealth } from './useHealth'
+import { queryKeys } from './queryKeys'
 
 /**
  * Whether the server cannot be reached right now. While it cannot, the app
@@ -17,6 +18,18 @@ export function useOffline(): boolean {
  * shows it can say so. Always false in a production build. */
 export function useOfflineSimulated(): boolean {
   return useSyncExternalStore(subscribeConnectivity, isOfflineSimulated)
+}
+
+/** API status, refreshed every 30s, or every 10s while the server cannot be
+ * reached, which is how the app notices it is back. */
+export function useHealth() {
+  const offline = useOffline()
+
+  return useQuery({
+    queryKey: queryKeys.health,
+    queryFn: getHealth,
+    refetchInterval: offline ? 10_000 : 30_000,
+  })
 }
 
 /** Mounted once, at the top of the app: keeps asking the server while it

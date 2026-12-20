@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 
 import { useGameModal } from '../hooks/useGameModal'
-import { useGames } from '../hooks/useGames'
-import { useLookups } from '../hooks/useLookups'
-import { useGameCandidates } from '../hooks/useMetadata'
+import { useGames } from '../queries/useGames'
+import { useLookups } from '../queries/useLookups'
+import { useGameCandidates } from '../queries/useMetadata'
 import { releaseYear, type IdentifyCurrent, type IdentifyResult } from '../lib/identify'
 import type { Game } from '../types/game'
 import type { GameCandidate } from '../types/metadata'

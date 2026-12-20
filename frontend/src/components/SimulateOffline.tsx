@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 
-import { useOfflineSimulated } from '../hooks/useOffline'
+import { useOfflineSimulated } from '../queries/useOffline'
 import { setOfflineSimulated } from '../lib/connectivity'
 import { Switch } from './Switch'
 

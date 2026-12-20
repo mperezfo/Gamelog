@@ -4,8 +4,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { COMMANDS } from '../commands/catalogue'
 import { Key, Keys } from '../components/Key'
 import { PageContainer } from '../components/PageContainer'
-import { useScheduledBackups } from '../hooks/useBackup'
-import { useDeleted } from '../hooks/useDeleted'
+import { useScheduledBackups } from '../queries/useBackup'
+import { useDeleted } from '../queries/useDeleted'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 /** The guide's sections, in order, each at its own address (/guide#id),

@@ -3,7 +3,7 @@ import { useId, useRef, useState, type FocusEvent, type KeyboardEvent, type RefO
 import { pad2, today } from '../lib/dates'
 import { MONTH_ABBREVIATIONS } from '../lib/format'
 import type { DateFormat } from '../types/auth'
-import { usePreference } from '../hooks/useSession'
+import { usePreference } from '../queries/useSession'
 import { DatePicker } from './DatePicker'
 import { Dropdown } from './Dropdown'
 import { CalendarIcon, InfoIcon, XIcon } from './icons'

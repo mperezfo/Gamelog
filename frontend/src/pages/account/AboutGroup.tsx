@@ -4,7 +4,7 @@ import { Section } from '../../components/Section'
 import { SimulateCrash } from '../../components/SimulateCrash'
 import { SimulateOffline } from '../../components/SimulateOffline'
 import { SimulateScheduledBackups } from '../../components/SimulateScheduledBackups'
-import { useHealth } from '../../hooks/useHealth'
+import { useHealth } from '../../queries/useOffline'
 import { ApiStatus } from './ApiStatus'
 
 /** What the application runs on (its version and its API), and the guide

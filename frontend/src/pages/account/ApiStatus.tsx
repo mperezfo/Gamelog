@@ -1,5 +1,4 @@
-import { useHealth } from '../../hooks/useHealth'
-import { useOfflineSimulated } from '../../hooks/useOffline'
+import { useHealth, useOfflineSimulated } from '../../queries/useOffline'
 import { StatusBadge } from '../../components/StatusBadge'
 
 /** The API's own health, kept where it does not interrupt anything. */

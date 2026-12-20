@@ -11,9 +11,9 @@ import { SegmentedControl, type SegmentedOption } from '../components/SegmentedC
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useHistoryParam } from '../hooks/useHistoryParam'
 import { useGameModal } from '../hooks/useGameModal'
-import { useGames } from '../hooks/useGames'
+import { useGames } from '../queries/useGames'
 import { useMediaQuery } from '../hooks/useMediaQuery'
-import { useOffline } from '../hooks/useOffline'
+import { useOffline } from '../queries/useOffline'
 import { formatScore } from '../lib/format'
 import { daysAfterRelease } from '../lib/releaseAge'
 import {

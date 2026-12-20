@@ -26,7 +26,7 @@ export function useRailExpansion() {
   // the rail open until something else is clicked. So the pointer's last
   // place is kept, and the rail stays open only if it is over it. The focus
   // is only kept if it is being moved with the keyboard (see
-  // useInputModality), as it would be after opening the menu with the
+  // installInputModality), as it would be after opening the menu with the
   // menu key.
   const asideRef = useRef<HTMLElement>(null)
   const pointerRef = useRef<{ x: number; y: number } | null>(null)

@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 
 import { IMAGE_ACCEPT } from '../api/images'
-import { useUploadImage } from '../hooks/useImages'
+import { useUploadImage } from '../queries/useImages'
 import { Avatar } from './Avatar'
 import { CameraIcon } from './icons'
 import { ErrorNotice } from './Notice'

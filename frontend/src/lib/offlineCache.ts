@@ -3,7 +3,7 @@ import type { Query } from '@tanstack/react-query'
 import type { PersistedClient, PersistQueryClientOptions } from '@tanstack/react-query-persist-client'
 import { del, get, set } from 'idb-keyval'
 
-import { leftOffDevice } from '../hooks/queryKeys'
+import { leftOffDevice } from '../queries/queryKeys'
 
 /**
  * The copy of the query cache kept on the device, which is what the app shows

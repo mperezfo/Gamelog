@@ -17,9 +17,9 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities'
 
 import { useEdgeFade } from '../hooks/useEdgeFade'
-import { useUpdateGame } from '../hooks/useGames'
+import { useUpdateGame } from '../queries/useGames'
 import { useMediaQuery } from '../hooks/useMediaQuery'
-import { useOffline } from '../hooks/useOffline'
+import { useOffline } from '../queries/useOffline'
 import { gameInput } from '../lib/gameInput'
 import { sameDateGroup } from '../lib/gameSort'
 import { GAME_STATUSES, STATUS_DOT, STATUS_LABELS, STATUS_PURPOSES, type Game, type GameStatus } from '../types/game'

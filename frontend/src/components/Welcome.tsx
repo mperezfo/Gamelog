@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { usePreference, useSession, useUpdatePreferences, useUpdateProfile } from '../hooks/useSession'
+import { usePreference, useSession, useUpdatePreferences, useUpdateProfile } from '../queries/useSession'
 import { DATE_FORMAT_OPTIONS } from '../lib/format'
 import { useThemeChoice } from '../theme/themeContext'
 import { MAX_NAME, type User } from '../types/auth'

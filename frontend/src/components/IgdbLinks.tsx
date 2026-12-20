@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 
 import { igdbPage } from '../api/metadata'
-import { useIgdbNames, useMetadataCapabilities } from '../hooks/useMetadata'
+import { useIgdbNames, useMetadataCapabilities } from '../queries/useMetadata'
 import type { Lookup, LookupKind } from '../types/lookup'
 import type { IgdbNamed } from '../types/metadata'
 import { ExternalLinkIcon } from './icons'

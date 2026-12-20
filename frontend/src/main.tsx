@@ -5,7 +5,11 @@ import App from './App.tsx'
 import { leaveLeftoverLayer } from './hooks/useHistoryLayer'
 import { cjkStyle } from './lib/cjk'
 import { lockZoomWhenInstalled } from './lib/display'
+import { installInlineValidation } from './lib/inlineValidation'
+import { installInputModality } from './lib/inputModality'
+import { installScrollbarFade } from './lib/scrollbarFade'
 import { registerServiceWorker } from './lib/serviceWorker'
+import { installTapFeedback } from './lib/tapFeedback'
 // The interface font, Latin and Latin Extended, and the one for Cyrillic,
 // Greek and Vietnamese (see --font-sans in index.css).
 import '@fontsource-variable/figtree'
@@ -23,6 +27,11 @@ void import('@fontsource-variable/noto-sans-tc/wght.css')
 
 leaveLeftoverLayer()
 lockZoomWhenInstalled()
+// One listener (or pair) each on `document`, for the app's whole life.
+installScrollbarFade()
+installTapFeedback()
+installInlineValidation()
+installInputModality()
 
 const cjk = cjkStyle(navigator.languages)
 if (cjk) document.documentElement.dataset.cjk = cjk

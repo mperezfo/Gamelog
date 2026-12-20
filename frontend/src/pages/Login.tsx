@@ -5,7 +5,7 @@ import { Button } from '../components/Button'
 import { Field } from '../components/Field'
 import { ErrorNotice } from '../components/Notice'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { useLogin } from '../hooks/useSession'
+import { useLogin } from '../queries/useSession'
 import { MAX_PASSWORD } from '../types/auth'
 
 /**

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-import { useGames } from '../hooks/useGames'
-import { useOffline, useOfflineSimulated } from '../hooks/useOffline'
+import { useGames } from '../queries/useGames'
+import { useOffline, useOfflineSimulated } from '../queries/useOffline'
 import { CloudOffIcon } from './icons'
 
 const RELATIVE = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })

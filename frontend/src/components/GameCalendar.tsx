@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type CSSProperties } from 'react'
 
 import { useGameMenu } from '../hooks/useGameMenu'
 import { useMediaQuery } from '../hooks/useMediaQuery'
-import { usePreference } from '../hooks/useSession'
+import { usePreference } from '../queries/useSession'
 import { monthGrid, WEEKDAY_LABELS } from '../lib/calendar'
 import { preloadImage } from '../lib/cover'
 import { formatDate } from '../lib/format'

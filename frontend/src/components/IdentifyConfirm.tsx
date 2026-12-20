@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 
-import { usePreference } from '../hooks/useSession'
+import { usePreference } from '../queries/useSession'
 import { today as todayKey } from '../lib/dates'
 import { formatDate } from '../lib/format'
 import { foldCase } from '../lib/fuzzy'
