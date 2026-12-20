@@ -2,21 +2,20 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 
 import { createGame, deleteGame, getGame, listGames, updateGame } from '../api/games'
 import { showNotice } from '../lib/notice'
-import { deletedKey, restoreAndRefresh } from './useDeleted'
+import { queryKeys } from './queryKeys'
+import { restoreAndRefresh } from './useDeleted'
 import type { Game, GameInput } from '../types/game'
 
-const libraryKey = ['games', 'list'] as const
-const gameKey = (ref: number | string) => ['games', 'detail', ref] as const
 
 /** The whole library, which every page filters and sorts for itself. */
 export function useGames() {
-  return useQuery({ queryKey: libraryKey, queryFn: listGames })
+  return useQuery({ queryKey: queryKeys.library, queryFn: listGames })
 }
 
 /** The whole library as it was last fetched, if it has been, without
  * fetching it. */
 export function cachedLibrary(queryClient: QueryClient): Game[] | undefined {
-  return queryClient.getQueryData<Game[]>(libraryKey)
+  return queryClient.getQueryData<Game[]>(queryKeys.library)
 }
 
 /** ref is a game's numeric id or its slug.
@@ -28,22 +27,22 @@ export function useGame(ref: number | string | undefined) {
   const queryClient = useQueryClient()
 
   return useQuery({
-    queryKey: gameKey(ref ?? ''),
+    queryKey: queryKeys.game(ref ?? ''),
     queryFn: () => getGame(ref as number | string),
     enabled: ref !== undefined,
     initialData: () =>
       queryClient
-        .getQueryData<Game[]>(libraryKey)
+        .getQueryData<Game[]>(queryKeys.library)
         ?.find((game) => game.slug === ref || String(game.id) === String(ref)),
     // As old as the list it came from, so it is refetched as soon as that
     // would have been.
-    initialDataUpdatedAt: () => queryClient.getQueryState(libraryKey)?.dataUpdatedAt,
+    initialDataUpdatedAt: () => queryClient.getQueryState(queryKeys.library)?.dataUpdatedAt,
   })
 }
 
 /** Invalidates every games query: any filter, any stats, any single game. */
 function invalidateGames(queryClient: ReturnType<typeof useQueryClient>) {
-  void queryClient.invalidateQueries({ queryKey: ['games'] })
+  void queryClient.invalidateQueries({ queryKey: queryKeys.games })
 }
 
 /** After a save. One that created genres, developers, publishers or a
@@ -55,16 +54,16 @@ function invalidateSavedGame(queryClient: ReturnType<typeof useQueryClient>, inp
   // The form shows a game's genres from this list, so a genre created with
   // it would be missing from the game until the list caught up.
   if (input.new_genres?.length) {
-    void queryClient.invalidateQueries({ queryKey: ['genres'] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.lookups('genres') })
   }
   if (input.new_developers?.length || input.developer_links?.length) {
-    void queryClient.invalidateQueries({ queryKey: ['developers'] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.lookups('developers') })
   }
   if (input.new_publishers?.length || input.publisher_links?.length) {
-    void queryClient.invalidateQueries({ queryKey: ['publishers'] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.lookups('publishers') })
   }
   if (input.new_platform || input.platform_link) {
-    void queryClient.invalidateQueries({ queryKey: ['platforms'] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.lookups('platforms') })
   }
 }
 
@@ -124,15 +123,15 @@ export function useUpdateGame() {
       // card's DOM position on the next animation frame) or the ghost
       // card animates to where the card *used* to be, one frame of
       // flicker before the real card jumps under it.
-      const previous = queryClient.getQueryData<Game[]>(libraryKey)
-      queryClient.setQueryData<Game[]>(libraryKey, (games) =>
+      const previous = queryClient.getQueryData<Game[]>(queryKeys.library)
+      queryClient.setQueryData<Game[]>(queryKeys.library, (games) =>
         games?.map((game) => (game.id === id ? patchGame(game, input) : game)),
       )
-      await queryClient.cancelQueries({ queryKey: ['games'] })
+      await queryClient.cancelQueries({ queryKey: queryKeys.games })
       return { previous }
     },
     onError: (_err, _vars, context) => {
-      queryClient.setQueryData(libraryKey, context?.previous)
+      queryClient.setQueryData(queryKeys.library, context?.previous)
     },
     onSuccess: (_game, { input }) => invalidateSavedGame(queryClient, input),
   })
@@ -147,7 +146,7 @@ export function useDeleteGame() {
     mutationFn: (game: Pick<Game, 'id' | 'title'>) => deleteGame(game.id),
     onSuccess: ({ deleted_id }, game) => {
       invalidateGames(queryClient)
-      void queryClient.invalidateQueries({ queryKey: deletedKey })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.deleted })
       showNotice(`Deleted ${game.title}`, { label: 'Undo', run: () => restoreAndRefresh(queryClient, deleted_id) })
     },
   })

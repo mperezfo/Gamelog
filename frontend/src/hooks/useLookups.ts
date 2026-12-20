@@ -1,15 +1,21 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { createLookup, deleteLookup, listLookups, unlinkLookupFromIgdb, updateLookup } from '../api/lookups'
 import type { LookupInput, LookupKind } from '../types/lookup'
 import { showNotice } from '../lib/notice'
-import { deletedKey, restoreAndRefresh } from './useDeleted'
-
-const lookupKey = (kind: LookupKind) => [kind] as const
+import { queryKeys } from './queryKeys'
+import { restoreAndRefresh } from './useDeleted'
 
 /** Every genre, developer, publisher or platform in the signed-in account's own library. */
 export function useLookups(kind: LookupKind) {
-  return useQuery({ queryKey: lookupKey(kind), queryFn: () => listLookups(kind) })
+  return useQuery({ queryKey: queryKeys.lookups(kind), queryFn: () => listLookups(kind) })
+}
+
+/** Games elsewhere reference these by id and cache their names inline, so a
+ * rename or a new entry has to refresh the library too. */
+function refresh(queryClient: QueryClient, kind: LookupKind) {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.lookups(kind) })
+  void queryClient.invalidateQueries({ queryKey: queryKeys.games })
 }
 
 export function useCreateLookup(kind: LookupKind) {
@@ -17,12 +23,7 @@ export function useCreateLookup(kind: LookupKind) {
 
   return useMutation({
     mutationFn: (input: LookupInput) => createLookup(kind, input),
-    // Games elsewhere reference these by id and cache their names inline, so a
-    // rename or a new entry has to invalidate the library too.
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: lookupKey(kind) })
-      void queryClient.invalidateQueries({ queryKey: ['games'] })
-    },
+    onSuccess: () => refresh(queryClient, kind),
   })
 }
 
@@ -37,10 +38,7 @@ export function useUpdateLookup(kind: LookupKind) {
       for (const igdbId of unlink) await unlinkLookupFromIgdb(kind, id, igdbId)
       return updated
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: lookupKey(kind) })
-      void queryClient.invalidateQueries({ queryKey: ['games'] })
-    },
+    onSuccess: () => refresh(queryClient, kind),
   })
 }
 
@@ -52,9 +50,8 @@ export function useDeleteLookup(kind: LookupKind) {
   return useMutation({
     mutationFn: (record: { id: number; name: string }) => deleteLookup(kind, record.id),
     onSuccess: ({ deleted_id }, record) => {
-      void queryClient.invalidateQueries({ queryKey: lookupKey(kind) })
-      void queryClient.invalidateQueries({ queryKey: ['games'] })
-      void queryClient.invalidateQueries({ queryKey: deletedKey })
+      refresh(queryClient, kind)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.deleted })
       showNotice(`Deleted ${record.name}`, { label: 'Undo', run: () => restoreAndRefresh(queryClient, deleted_id) })
     },
   })

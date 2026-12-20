@@ -40,7 +40,8 @@ export interface LookupInput {
 export const MAX_LOOKUP_NAME = 100
 
 /** The four simple entities, plural as their endpoint segment. */
-export type LookupKind = 'genres' | 'developers' | 'publishers' | 'platforms'
+export const LOOKUP_KINDS = ['genres', 'developers', 'publishers', 'platforms'] as const
+export type LookupKind = (typeof LOOKUP_KINDS)[number]
 
 /** The Games page's filter param for each kind, singular unlike the kind
  * itself: `/games?developer=<slug>` lists that developer's games. */

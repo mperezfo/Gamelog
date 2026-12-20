@@ -12,8 +12,8 @@ import { Tooltips } from './components/Tooltips'
 import { useReconnect } from './hooks/useOffline'
 import { useInlineValidation } from './hooks/useInlineValidation'
 import { useInputModality } from './hooks/useInputModality'
-import { RELEASE_DATES_KEY } from './hooks/useMetadata'
 import { useOfflineSync } from './hooks/useOfflineSync'
+import { survivesSignOut, trustedFromDevice } from './hooks/queryKeys'
 import { useScrollbarFade } from './hooks/useScrollbarFade'
 import { useSession } from './hooks/useSession'
 import { useSetupStatus } from './hooks/useSetup'
@@ -67,7 +67,7 @@ export default function App() {
       // answers. Even the session and setup queries, which never go stale on
       // their own, are asked again. All but IGDB's release dates, which are
       // kept for a day on purpose (see useIgdbReleaseDates).
-      onSuccess={() => queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== RELEASE_DATES_KEY })}
+      onSuccess={() => queryClient.invalidateQueries({ predicate: (query) => !trustedFromDevice(query) })}
     >
       <ThemeProvider>
         <RouterProvider router={router} />
@@ -77,9 +77,6 @@ export default function App() {
     </PersistQueryClientProvider>
   )
 }
-
-/** The queries Gate itself keeps observing whoever is signed in. */
-const GATE_QUERIES = new Set(['session', 'setup', 'health'])
 
 /**
  * Decides which of the four screens the application is showing.
@@ -94,13 +91,15 @@ function Gate() {
   const queryClient = useQueryClient()
   useReconnect()
 
-  // A session the server ended on its own (it expired, or the password was
-  // changed elsewhere) would otherwise leave the account's library behind,
-  // in memory and in the copy on the device, for whoever signs in next.
-  // Signing out deliberately clears it already (see useLogout).
+  // Nobody signed in, after signing out or because the server ended the
+  // session (it expired, or the password was changed elsewhere): what the
+  // account read goes, from memory and from the copy on the device, so that
+  // whoever signs in next finds none of it. In an effect, once the screens
+  // that read it are gone: removed while they were still there, a query
+  // would be asked again at once and fail.
   useEffect(() => {
     if (session.data !== null) return
-    queryClient.removeQueries({ predicate: (query) => !GATE_QUERIES.has(String(query.queryKey[0])) })
+    queryClient.removeQueries({ predicate: (query) => !survivesSignOut(query) })
     void clearOfflineCache()
     void clearImageCache()
   }, [session.data, queryClient])

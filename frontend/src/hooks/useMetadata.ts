@@ -8,12 +8,13 @@ import {
   searchGameMetadata,
 } from '../api/metadata'
 import type { ImageSource } from '../types/metadata'
+import { queryKeys } from './queryKeys'
 
 /** What the deployment is configured for. It only changes with a restart of
  * the server, so it is read once per session. */
 export function useMetadataCapabilities() {
   return useQuery({
-    queryKey: ['metadata', 'capabilities'],
+    queryKey: [...queryKeys.metadata, 'capabilities'],
     queryFn: getMetadataCapabilities,
     staleTime: Infinity,
   })
@@ -23,7 +24,7 @@ export function useMetadataCapabilities() {
  * they are shown on demand, and a name hardly ever changes. */
 export function useIgdbNames(kind: 'companies' | 'platforms', ids: number[], enabled: boolean) {
   return useQuery({
-    queryKey: ['metadata', kind, ids],
+    queryKey: [...queryKeys.metadata, kind, ids],
     queryFn: () => listIgdbNames(kind, ids),
     enabled,
     staleTime: Infinity,
@@ -35,7 +36,7 @@ export function useIgdbNames(kind: 'companies' | 'platforms', ids: number[], ena
  * Identify button is pressed, not on every keystroke in the title. */
 export function useGameCandidates(title: string | null) {
   return useQuery({
-    queryKey: ['metadata', 'games', title],
+    queryKey: [...queryKeys.metadata, 'games', title],
     queryFn: () => searchGameMetadata(title ?? ''),
     enabled: title !== null,
     // A search reflects the library's links at the time, which a save may
@@ -50,18 +51,13 @@ export function useGameCandidates(title: string | null) {
  * answer depends on the library, so it is kept for the session. */
 export function useGameImages(source: ImageSource, title: string | null, gameId: number | null, enabled = true) {
   return useQuery({
-    queryKey: ['metadata', 'images', source, title, gameId],
+    queryKey: [...queryKeys.metadata, 'images', source, title, gameId],
     queryFn: () => searchGameImages(source, title, gameId),
     enabled,
     staleTime: Infinity,
     retry: false,
   })
 }
-
-/** The first part of the key of IGDB's release dates: kept on the device
- * like the library, unlike the rest of the metadata, and spared the refresh
- * everything else gets when the app opens (see App). */
-export const RELEASE_DATES_KEY = 'igdbReleaseDates'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -72,7 +68,7 @@ export function useIgdbReleaseDates(ids: number[], enabled: boolean) {
   // The first 50, sorted so that the same games make the same key.
   const asked = [...new Set(ids)].slice(0, 50).sort((a, b) => a - b)
   return useQuery({
-    queryKey: [RELEASE_DATES_KEY, asked],
+    queryKey: [...queryKeys.releaseDates, asked],
     queryFn: () => listIgdbReleaseDates(asked),
     enabled: enabled && asked.length > 0,
     staleTime: DAY_MS,

@@ -3,6 +3,8 @@ import type { Query } from '@tanstack/react-query'
 import type { PersistedClient, PersistQueryClientOptions } from '@tanstack/react-query-persist-client'
 import { del, get, set } from 'idb-keyval'
 
+import { leftOffDevice } from '../hooks/queryKeys'
+
 /**
  * The copy of the query cache kept on the device, which is what the app shows
  * when the server cannot be reached (#38).
@@ -39,15 +41,10 @@ function withoutFailures(client: PersistedClient): PersistedClient {
   return { ...client, clientState: { ...client.clientState, queries } }
 }
 
-/** Queries that make no sense to show from an old copy: the API's live
- * health, the admin's account list and the API tokens, which stay behind a
- * connection, and IGDB lookups, which offline could not be acted on anyway. */
-const NOT_KEPT = new Set(['health', 'users', 'metadata', 'api-tokens'])
-
 /** Anything with data to show, including a query whose last refresh failed:
  * while offline every refresh does, and the copy must outlive that. */
 function shouldKeep(query: Query) {
-  return query.state.data !== undefined && !NOT_KEPT.has(String(query.queryKey[0]))
+  return query.state.data !== undefined && !leftOffDevice(query)
 }
 
 export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {

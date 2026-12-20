@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { getHealth } from '../api/health'
+import { queryKeys } from './queryKeys'
 import { useOffline } from './useOffline'
 
 /** API status, refreshed every 30s, or every 10s while the server cannot be
@@ -9,7 +10,7 @@ export function useHealth() {
   const offline = useOffline()
 
   return useQuery({
-    queryKey: ['health'],
+    queryKey: queryKeys.health,
     queryFn: getHealth,
     refetchInterval: offline ? 10_000 : 30_000,
   })
