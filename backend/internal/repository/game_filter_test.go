@@ -14,11 +14,11 @@ func seedCatalogue(t *testing.T, f *fixture) (genreID, platformID uint64) {
 	t.Helper()
 	ctx := context.Background()
 
-	rpg := models.Genre{Name: "RPG"}
+	rpg := models.Genre{Record: models.Record{Name: "RPG"}}
 	if err := f.genres.Create(ctx, &rpg); err != nil {
 		t.Fatalf("creating genre: %v", err)
 	}
-	pc := models.Platform{Name: "PC"}
+	pc := models.Platform{Record: models.Record{Name: "PC"}}
 	if err := f.platforms.Create(ctx, &pc); err != nil {
 		t.Fatalf("creating platform: %v", err)
 	}

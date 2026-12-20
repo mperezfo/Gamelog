@@ -72,7 +72,7 @@ func TestLookupCRUD(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
-	genre := models.Genre{Name: "Metroidvania", Icon: ptr("🗺️")}
+	genre := models.Genre{Record: models.Record{Name: "Metroidvania"}, Icon: ptr("🗺️")}
 	if err := f.genres.Create(ctx, &genre); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -117,13 +117,13 @@ func TestLookupRejectsDuplicateName(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
-	if err := f.genres.Create(ctx, &models.Genre{Name: "Roguelike"}); err != nil {
+	if err := f.genres.Create(ctx, &models.Genre{Record: models.Record{Name: "Roguelike"}}); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 
 	// The database collation is case- and accent-insensitive, so this counts
 	// as the same name.
-	err := f.genres.Create(ctx, &models.Genre{Name: "roguelike"})
+	err := f.genres.Create(ctx, &models.Genre{Record: models.Record{Name: "roguelike"}})
 	if !errors.Is(err, repository.ErrDuplicate) {
 		t.Fatalf("err = %v, want ErrDuplicate", err)
 	}
@@ -133,22 +133,22 @@ func TestGameCreateWithRelations(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
-	platform := models.Platform{Name: "Switch"}
+	platform := models.Platform{Record: models.Record{Name: "Switch"}}
 	if err := f.platforms.Create(ctx, &platform); err != nil {
 		t.Fatalf("creating platform: %v", err)
 	}
-	action := models.Genre{Name: "Action"}
-	adventure := models.Genre{Name: "Adventure"}
+	action := models.Genre{Record: models.Record{Name: "Action"}}
+	adventure := models.Genre{Record: models.Record{Name: "Adventure"}}
 	for _, g := range []*models.Genre{&action, &adventure} {
 		if err := f.genres.Create(ctx, g); err != nil {
 			t.Fatalf("creating genre: %v", err)
 		}
 	}
-	dev := models.Developer{Name: "Nintendo EPD"}
+	dev := models.Developer{Record: models.Record{Name: "Nintendo EPD"}}
 	if err := f.developers.Create(ctx, &dev); err != nil {
 		t.Fatalf("creating developer: %v", err)
 	}
-	pub := models.Publisher{Name: "Nintendo"}
+	pub := models.Publisher{Record: models.Record{Name: "Nintendo"}}
 	if err := f.publishers.Create(ctx, &pub); err != nil {
 		t.Fatalf("creating publisher: %v", err)
 	}
@@ -196,8 +196,8 @@ func TestGameUpdateReplacesRelationsWithoutTouchingThem(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
-	action := models.Genre{Name: "Action", Icon: ptr("⚔️")}
-	puzzle := models.Genre{Name: "Puzzle"}
+	action := models.Genre{Record: models.Record{Name: "Action"}, Icon: ptr("⚔️")}
+	puzzle := models.Genre{Record: models.Record{Name: "Puzzle"}}
 	for _, g := range []*models.Genre{&action, &puzzle} {
 		if err := f.genres.Create(ctx, g); err != nil {
 			t.Fatalf("creating genre: %v", err)
@@ -244,7 +244,7 @@ func TestGameDeleteCascadesJoinRows(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
-	genre := models.Genre{Name: "Platformer"}
+	genre := models.Genre{Record: models.Record{Name: "Platformer"}}
 	if err := f.genres.Create(ctx, &genre); err != nil {
 		t.Fatalf("creating genre: %v", err)
 	}
@@ -280,7 +280,7 @@ func TestPlatformDeleteIsRefusedWhileAGameUsesIt(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
-	platform := models.Platform{Name: "PS5"}
+	platform := models.Platform{Record: models.Record{Name: "PS5"}}
 	if err := f.platforms.Create(ctx, &platform); err != nil {
 		t.Fatalf("creating platform: %v", err)
 	}
@@ -383,7 +383,7 @@ func TestLookupsAreScopedToTheirOwner(t *testing.T) {
 	stranger := newUser(t, f.users, "stranger")
 	theirs := repository.NewLookupRepository[models.Genre](f.db, stranger.ID)
 
-	mine := models.Genre{Name: "Metroidvania"}
+	mine := models.Genre{Record: models.Record{Name: "Metroidvania"}}
 	if err := f.genres.Create(ctx, &mine); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -392,7 +392,7 @@ func TestLookupsAreScopedToTheirOwner(t *testing.T) {
 	}
 
 	// The same name is free to reuse: uniqueness is per owner now, not global.
-	theirsGenre := models.Genre{Name: "Metroidvania"}
+	theirsGenre := models.Genre{Record: models.Record{Name: "Metroidvania"}}
 	if err := theirs.Create(ctx, &theirsGenre); err != nil {
 		t.Fatalf("a stranger could not create a genre with a name I already use: %v", err)
 	}
@@ -412,7 +412,7 @@ func TestLookupsAreScopedToTheirOwner(t *testing.T) {
 		t.Errorf("Delete = %v, want ErrNotFound", err)
 	}
 
-	theft := models.Genre{ID: mine.ID, Name: "Stolen"}
+	theft := models.Genre{Record: models.Record{ID: mine.ID, Name: "Stolen"}}
 	if err := theirs.Update(ctx, &theft); !errors.Is(err, repository.ErrNotFound) {
 		t.Errorf("Update = %v, want ErrNotFound", err)
 	}
@@ -436,11 +436,11 @@ func TestGameRejectsAnotherAccountsLookup(t *testing.T) {
 	theirGenres := repository.NewLookupRepository[models.Genre](f.db, stranger.ID)
 	theirPlatforms := repository.NewLookupRepository[models.Platform](f.db, stranger.ID)
 
-	theirGenre := models.Genre{Name: "Roguelike"}
+	theirGenre := models.Genre{Record: models.Record{Name: "Roguelike"}}
 	if err := theirGenres.Create(ctx, &theirGenre); err != nil {
 		t.Fatalf("creating the stranger's genre: %v", err)
 	}
-	theirPlatform := models.Platform{Name: "PS5"}
+	theirPlatform := models.Platform{Record: models.Record{Name: "PS5"}}
 	if err := theirPlatforms.Create(ctx, &theirPlatform); err != nil {
 		t.Fatalf("creating the stranger's platform: %v", err)
 	}

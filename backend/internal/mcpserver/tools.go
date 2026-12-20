@@ -82,7 +82,7 @@ func namesOf[T repository.Lookup](records []T) []string {
 	}
 	names := make([]string, len(records))
 	for i := range records {
-		names[i] = repository.LookupName(&records[i])
+		names[i] = repository.RecordOf(&records[i]).Name
 	}
 	return names
 }
@@ -206,7 +206,7 @@ func lookupNames[T repository.Lookup](l library) func(context.Context) ([]string
 		}
 		names := make([]string, len(records))
 		for i := range records {
-			names[i] = repository.LookupName(&records[i])
+			names[i] = repository.RecordOf(&records[i]).Name
 		}
 		return names, nil
 	}
@@ -321,7 +321,7 @@ func findID[T repository.Lookup](ctx context.Context, l library, kind, name stri
 	if err != nil {
 		return nil, unreadable(err)
 	}
-	id := repository.LookupID(record)
+	id := repository.RecordOf(record).ID
 	return &id, nil
 }
 

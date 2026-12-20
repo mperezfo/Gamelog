@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 
 	"gorm.io/gorm"
 
@@ -46,13 +45,13 @@ func (r *LookupRepository[T]) scoped(ctx context.Context) *gorm.DB {
 // Create inserts entity, stamped with the repository's owner, and fills in
 // its generated ID and slug.
 func (r *LookupRepository[T]) Create(ctx context.Context, entity *T) error {
-	setUserID(entity, r.userID)
+	RecordOf(entity).UserID = r.userID
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		assigned, err := r.assignSlug(ctx, tx, nameOf(entity), 0)
+		assigned, err := r.assignSlug(ctx, tx, RecordOf(entity).Name, 0)
 		if err != nil {
 			return err
 		}
-		setSlug(entity, assigned)
+		RecordOf(entity).Slug = assigned
 		return tx.Create(entity).Error
 	})
 	return translate(err)
@@ -89,13 +88,13 @@ func (r *LookupRepository[T]) List(ctx context.Context) ([]T, error) {
 // Select("*") makes GORM write every column, including the zero values it
 // would otherwise skip, so clearing an icon actually clears it.
 func (r *LookupRepository[T]) Update(ctx context.Context, entity *T) error {
-	setUserID(entity, r.userID)
+	RecordOf(entity).UserID = r.userID
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		assigned, err := r.assignSlug(ctx, tx, nameOf(entity), idOf(entity))
+		assigned, err := r.assignSlug(ctx, tx, RecordOf(entity).Name, RecordOf(entity).ID)
 		if err != nil {
 			return err
 		}
-		setSlug(entity, assigned)
+		RecordOf(entity).Slug = assigned
 
 		result := tx.Model(entity).Where("user_id = ?", r.userID).Select("*").Updates(entity)
 		if result.Error != nil {
@@ -146,56 +145,39 @@ func (r *LookupRepository[T]) assignSlug(ctx context.Context, tx *gorm.DB, name 
 	}
 }
 
-// LookupName is a genre's, developer's, publisher's or platform's name.
-func LookupName[T Lookup](entity *T) string { return nameOf(entity) }
-
-// LookupID is a genre's, developer's, publisher's or platform's id.
-func LookupID[T Lookup](entity *T) uint64 { return idOf(entity) }
-
-// nameOf, idOf, setName, setSlug and setUserID reach into the few fields the
-// methods in this file need from a type they only know as a member of the
-// Lookup type set, which, being a union of plain structs rather than a
-// method interface, gives no other way to read or write a field generically.
-// All four share every one of these field names, so this is safe.
-func nameOf[T any](entity *T) string {
-	return reflect.ValueOf(entity).Elem().FieldByName("Name").String()
+// RecordOf is the fields a genre, developer, publisher or platform shares
+// with the other three, to read or write.
+func RecordOf[T Lookup](entity *T) *models.Record {
+	return any(entity).(interface{ Base() *models.Record }).Base()
 }
 
-func idOf[T any](entity *T) uint64 {
-	return reflect.ValueOf(entity).Elem().FieldByName("ID").Uint()
+// lookupTables are the tables that tell the four entities apart: where a
+// game points at one (the join table of the N:M ones, the games table itself
+// for a platform), and where one is linked to IGDB, if it can be.
+type lookupTables struct {
+	usageTable, usageColumn string
+	igdb                    *igdbLinkSpec
 }
 
-func setName[T any](entity *T, value string) {
-	reflect.ValueOf(entity).Elem().FieldByName("Name").SetString(value)
-}
-
-func setSlug[T any](entity *T, value string) {
-	reflect.ValueOf(entity).Elem().FieldByName("Slug").SetString(value)
-}
-
-func setUserID[T any](entity *T, userID uint64) {
-	reflect.ValueOf(entity).Elem().FieldByName("UserID").SetUint(userID)
-}
-
-// lookupUsage names where a game points at one of the four simple entities:
-// the join table for the N:M ones, the games table itself for a platform.
-//
-// It is a type switch rather than an argument to NewLookupRepository so that
-// the call sites stay as short as they were.
-func lookupUsage[T Lookup]() (table, column string) {
+// tablesOf describes T's tables. A type switch rather than an argument to
+// NewLookupRepository, so that the call sites stay as short as they are.
+func tablesOf[T Lookup]() lookupTables {
 	var zero T
 	switch any(zero).(type) {
 	case models.Genre:
-		return "game_genres", "genre_id"
+		return lookupTables{"game_genres", "genre_id", nil}
 	case models.Developer:
-		return "game_developers", "developer_id"
+		return lookupTables{"game_developers", "developer_id",
+			&igdbLinkSpec{"developer_igdb_companies", "igdb_company_id", "developer_id", true, "developers", IGDBCompany}}
 	case models.Publisher:
-		return "game_publishers", "publisher_id"
+		return lookupTables{"game_publishers", "publisher_id",
+			&igdbLinkSpec{"publisher_igdb_companies", "igdb_company_id", "publisher_id", true, "publishers", IGDBCompany}}
 	case models.Platform:
-		return "games", "platform_id"
+		return lookupTables{"games", "platform_id",
+			&igdbLinkSpec{"platform_igdb_platforms", "igdb_platform_id", "platform_id", false, "", IGDBPlatform}}
 	default:
 		// Unreachable: the Lookup constraint lists exactly those four.
-		panic("no usage mapping for this lookup type")
+		panic("not a genre, developer, publisher or platform")
 	}
 }
 
@@ -204,10 +186,10 @@ func lookupUsage[T Lookup]() (table, column string) {
 // account (see GameRepository's ownership validation), so an id already
 // identifies at most one owner's usage.
 func lookupInUse[T Lookup](db *gorm.DB, id uint64) (bool, error) {
-	table, column := lookupUsage[T]()
+	tables := tablesOf[T]()
 
 	var count int64
-	if err := db.Table(table).Where(column+" = ?", id).Count(&count).Error; err != nil {
+	if err := db.Table(tables.usageTable).Where(tables.usageColumn+" = ?", id).Count(&count).Error; err != nil {
 		return false, err
 	}
 	return count > 0, nil
@@ -273,16 +255,16 @@ func (r *LookupRepository[T]) FindByName(ctx context.Context, name string) (*T, 
 func (r *LookupRepository[T]) FindOrCreate(ctx context.Context, name string) (uint64, error) {
 	existing, err := r.FindByName(ctx, name)
 	if err == nil {
-		return idOf(existing), nil
+		return RecordOf(existing).ID, nil
 	}
 	if !errors.Is(err, ErrNotFound) {
 		return 0, err
 	}
 
 	var entity T
-	setName(&entity, name)
+	RecordOf(&entity).Name = name
 	if err := r.Create(ctx, &entity); err != nil {
 		return 0, err
 	}
-	return idOf(&entity), nil
+	return RecordOf(&entity).ID, nil
 }
