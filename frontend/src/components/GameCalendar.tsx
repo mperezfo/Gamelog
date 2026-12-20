@@ -3,20 +3,20 @@ import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useGameMenu } from '../hooks/useGameMenu'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { usePreference } from '../hooks/useSession'
-import { monthGrid, monthLabel, monthNames, WEEKDAY_LABELS } from '../lib/calendar'
+import { monthGrid, WEEKDAY_LABELS } from '../lib/calendar'
 import { preloadImage } from '../lib/cover'
 import { formatDate } from '../lib/format'
 import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
 import type { CalendarView } from '../types/auth'
 import type { Game } from '../types/game'
 import { Button } from './Button'
-import { Dropdown } from './Dropdown'
-import { ChevronDownIcon, ChevronUpIcon } from './icons'
+import { ChevronLeftIcon, ChevronRightIcon } from './icons'
 import { CoverImage } from './CoverImage'
 import { WishlistCoverMark, WishlistTitleDot } from './WishlistMark'
 import { Emoji } from './Emoji'
 import { GamesPreview } from './GamesPreview'
 import { LookupIcon } from './LookupIcon'
+import { MonthPicker } from './MonthPicker'
 import { PlatformBadge } from './PlatformBadge'
 import { Popover } from './Popover'
 import { PressShield } from './PressShield'
@@ -41,10 +41,6 @@ interface GameCalendarProps {
 }
 
 const MAX_PER_DAY = 3
-const MIN_YEAR = 1970
-const MAX_YEAR = new Date().getFullYear() + 5
-
-const MONTH_OPTIONS = monthNames().map((name, index) => ({ value: String(index), label: name }))
 
 /** A game's genres that have an icon to show. */
 function genreIcons(game: Game) {
@@ -56,12 +52,6 @@ function startOfThisMonth(): Date {
   return new Date(now.getFullYear(), now.getMonth(), 1)
 }
 
-function isValidYear(value: string): boolean {
-  if (!/^\d{4}$/.test(value)) return false
-  const year = Number(value)
-  return year >= MIN_YEAR && year <= MAX_YEAR
-}
-
 /** A month grid, toggling between when a game came out and when you logged
  * it. Built by hand: a calendar is arithmetic on a handful of integers, not
  * worth a library for one view. */
@@ -71,33 +61,12 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
   // moment, and leaves the account's preference as it was.
   const [field, setField] = useState<DateField>(VIEW_FIELDS[defaultView])
   const [month, setMonth] = useState(startOfThisMonth)
-  const [pickerOpen, setPickerOpen] = useState(false)
-  const [yearDraft, setYearDraft] = useState(String(month.getFullYear()))
-  const [yearInvalid, setYearInvalid] = useState(false)
-  const pickerButtonRef = useRef<HTMLButtonElement>(null)
   // A phone's day is too narrow for a title: there it is the first game's
   // cover alone, and a day of several opens a list of them in full.
   const isPhone = !useMediaQuery('(min-width: 640px)')
   const [openDay, setOpenDay] = useState<string | null>(null)
   const [dayAnchor, setDayAnchor] = useState<HTMLElement | null>(null)
   const dayAnchorRef = useMemo(() => ({ current: dayAnchor }), [dayAnchor])
-
-  function commitYearDraft() {
-    if (!isValidYear(yearDraft)) {
-      setYearInvalid(true)
-      return
-    }
-    setYearInvalid(false)
-    setMonth((m) => new Date(Number(yearDraft), m.getMonth(), 1))
-  }
-
-  function stepYear(delta: number) {
-    const base = isValidYear(yearDraft) ? Number(yearDraft) : month.getFullYear()
-    const year = Math.min(MAX_YEAR, Math.max(MIN_YEAR, base + delta))
-    setYearDraft(String(year))
-    setYearInvalid(false)
-    setMonth((m) => new Date(year, m.getMonth(), 1))
-  }
 
   const byDay = useMemo(() => {
     const map = new Map<string, Game[]>()
@@ -131,99 +100,7 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
       />
 
       <div className="flex items-center justify-between gap-2">
-        <div>
-          <button
-            ref={pickerButtonRef}
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={pickerOpen}
-            onClick={() => {
-              // Opens on the year shown, whatever was left typed last time.
-              if (!pickerOpen) {
-                setYearDraft(String(month.getFullYear()))
-                setYearInvalid(false)
-              }
-              setPickerOpen(!pickerOpen)
-            }}
-            className="text-sm font-medium text-ink hover:text-accent"
-          >
-            {monthLabel(month)}
-          </button>
-
-          <Popover
-            anchorRef={pickerButtonRef}
-            open={pickerOpen}
-            onClose={() => setPickerOpen(false)}
-            aria-label="Pick the month"
-            className="flex items-center gap-1.5 p-2"
-          >
-            <Dropdown
-              aria-label="Month"
-              value={String(month.getMonth())}
-              onChange={(value) => {
-                setMonth((m) => new Date(m.getFullYear(), Number(value), 1))
-                // A year left half typed gives way to the one shown.
-                setYearDraft(String(month.getFullYear()))
-                setYearInvalid(false)
-              }}
-              options={MONTH_OPTIONS}
-              className="h-8 rounded-control bg-field shadow-field px-2 text-sm text-ink"
-            />
-            <div className="relative flex">
-              <input
-                aria-label="Year"
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={4}
-                value={yearDraft}
-                onChange={(event) => {
-                  setYearDraft(event.target.value.replace(/\D/g, ''))
-                  setYearInvalid(false)
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') commitYearDraft()
-                  else if (event.key === 'ArrowUp') {
-                    event.preventDefault()
-                    if (isValidYear(yearDraft)) stepYear(1)
-                  } else if (event.key === 'ArrowDown') {
-                    event.preventDefault()
-                    if (isValidYear(yearDraft)) stepYear(-1)
-                  }
-                }}
-                onBlur={commitYearDraft}
-                className={[
-                  'h-8 w-20 rounded-control bg-field shadow-field py-0 pl-2 pr-6 text-sm text-ink outline-none',
-                  yearInvalid ? 'ring-1 ring-danger' : '',
-                ].join(' ')}
-              />
-              <div className="absolute inset-y-0 right-1 flex flex-col justify-center">
-                <button
-                  type="button"
-                  aria-label="Next year"
-                  tabIndex={-1}
-                  disabled={!isValidYear(yearDraft)}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => stepYear(1)}
-                  className="flex h-3.5 w-4 items-center justify-center text-ink-faint hover:text-ink disabled:pointer-events-none disabled:opacity-30"
-                >
-                  <ChevronUpIcon className="size-3" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Previous year"
-                  tabIndex={-1}
-                  disabled={!isValidYear(yearDraft)}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => stepYear(-1)}
-                  className="flex h-3.5 w-4 items-center justify-center text-ink-faint hover:text-ink disabled:pointer-events-none disabled:opacity-30"
-                >
-                  <ChevronDownIcon className="size-3" />
-                </button>
-              </div>
-            </div>
-          </Popover>
-        </div>
+        <MonthPicker month={month} onChange={setMonth} />
 
         <div className="flex items-center gap-1">
           <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => setMonth(startOfThisMonth())}>
@@ -235,7 +112,7 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
             aria-label="Previous month"
             onClick={() => setMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))}
           >
-            <ChevronUpIcon className="size-4 -rotate-90" />
+            <ChevronLeftIcon className="size-4" />
           </Button>
           <Button
             variant="ghost"
@@ -243,7 +120,7 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
             aria-label="Next month"
             onClick={() => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))}
           >
-            <ChevronDownIcon className="size-4 -rotate-90" />
+            <ChevronRightIcon className="size-4" />
           </Button>
         </div>
       </div>
