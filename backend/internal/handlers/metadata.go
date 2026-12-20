@@ -246,20 +246,15 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 		Tags:   []string{"Metadata"},
 		Errors: []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusFailedDependency, http.StatusNotImplemented},
 	}, func(ctx context.Context, input *searchGameMetadataInput) (*searchGameMetadataOutput, error) {
-		if source == nil {
-			return nil, errSourceNotConfigured("IGDB")
-		}
 		user, err := currentUser(ctx)
 		if err != nil {
 			return nil, err
 		}
-
-		searchCtx, cancel := context.WithTimeout(ctx, searchTimeout)
-		defer cancel()
-		results, err := source.Search(searchCtx, strings.TrimSpace(input.Title))
+		results, err := callIGDB(ctx, source, "searching IGDB", func(ctx context.Context) ([]igdb.Game, error) {
+			return source.Search(ctx, strings.TrimSpace(input.Title))
+		})
 		if err != nil {
-			slog.Warn("searching IGDB failed", "error", err)
-			return nil, errSourceFailed("IGDB")
+			return nil, err
 		}
 
 		developers, err := newCompanyMatcher[models.Developer](ctx, db, user.ID)
@@ -306,15 +301,11 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 		Errors: []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusFailedDependency,
 			http.StatusNotImplemented},
 	}, func(ctx context.Context, input *listIGDBCompaniesInput) (*listIGDBCompaniesOutput, error) {
-		if source == nil {
-			return nil, errSourceNotConfigured("IGDB")
-		}
-		lookupCtx, cancel := context.WithTimeout(ctx, searchTimeout)
-		defer cancel()
-		companies, err := source.Companies(lookupCtx, input.IDs)
+		companies, err := callIGDB(ctx, source, "naming IGDB companies", func(ctx context.Context) ([]igdb.Company, error) {
+			return source.Companies(ctx, input.IDs)
+		})
 		if err != nil {
-			slog.Warn("naming IGDB companies failed", "error", err)
-			return nil, errSourceFailed("IGDB")
+			return nil, err
 		}
 
 		out := &listIGDBCompaniesOutput{}
@@ -341,15 +332,11 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 		Errors: []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusFailedDependency,
 			http.StatusNotImplemented},
 	}, func(ctx context.Context, input *listIGDBReleaseDatesInput) (*listIGDBReleaseDatesOutput, error) {
-		if source == nil {
-			return nil, errSourceNotConfigured("IGDB")
-		}
-		lookupCtx, cancel := context.WithTimeout(ctx, searchTimeout)
-		defer cancel()
-		dates, err := source.ReleaseDates(lookupCtx, input.IDs)
+		dates, err := callIGDB(ctx, source, "reading IGDB release dates", func(ctx context.Context) ([]igdb.ReleaseDate, error) {
+			return source.ReleaseDates(ctx, input.IDs)
+		})
 		if err != nil {
-			slog.Warn("reading IGDB release dates failed", "error", err)
-			return nil, errSourceFailed("IGDB")
+			return nil, err
 		}
 
 		out := &listIGDBReleaseDatesOutput{}
@@ -378,15 +365,11 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 		Errors: []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusFailedDependency,
 			http.StatusNotImplemented},
 	}, func(ctx context.Context, input *listIGDBPlatformsInput) (*listIGDBPlatformsOutput, error) {
-		if source == nil {
-			return nil, errSourceNotConfigured("IGDB")
-		}
-		lookupCtx, cancel := context.WithTimeout(ctx, searchTimeout)
-		defer cancel()
-		platforms, err := source.Platforms(lookupCtx, input.IDs)
+		platforms, err := callIGDB(ctx, source, "naming IGDB platforms", func(ctx context.Context) ([]igdb.Platform, error) {
+			return source.Platforms(ctx, input.IDs)
+		})
 		if err != nil {
-			slog.Warn("naming IGDB platforms failed", "error", err)
-			return nil, errSourceFailed("IGDB")
+			return nil, err
 		}
 
 		out := &listIGDBPlatformsOutput{}
@@ -414,22 +397,40 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 			Errors: []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusFailedDependency,
 				http.StatusNotImplemented},
 		}, func(ctx context.Context, input *igdbPageInput) (*igdbPageOutput, error) {
-			if source == nil {
-				return nil, errSourceNotConfigured("IGDB")
-			}
-			lookupCtx, cancel := context.WithTimeout(ctx, searchTimeout)
-			defer cancel()
-			url, err := page.url(source, lookupCtx, input.ID)
+			url, err := callIGDB(ctx, source, "looking an IGDB "+page.noun+" up", func(ctx context.Context) (string, error) {
+				return page.url(source, ctx, input.ID)
+			})
 			if errors.Is(err, igdb.ErrNotFound) {
 				return nil, huma.Error404NotFound("IGDB has no " + page.noun + " with that id")
 			}
 			if err != nil {
-				slog.Warn("looking an IGDB "+page.noun+" up failed", "id", input.ID, "error", err)
-				return nil, errSourceFailed("IGDB")
+				return nil, err
 			}
 			return &igdbPageOutput{Status: http.StatusFound, Location: url}, nil
 		})
 	}
+}
+
+// callIGDB makes one call to IGDB for an operation: 501 when the deployment
+// has no IGDB, the call bounded by searchTimeout, and a failure logged and
+// answered 424. igdb.ErrNotFound is returned as it is, for the operation to
+// answer.
+func callIGDB[T any](ctx context.Context, source IGDB, what string, call func(context.Context) (T, error)) (T, error) {
+	var zero T
+	if source == nil {
+		return zero, errSourceNotConfigured("IGDB")
+	}
+	ctx, cancel := context.WithTimeout(ctx, searchTimeout)
+	defer cancel()
+	result, err := call(ctx)
+	if errors.Is(err, igdb.ErrNotFound) {
+		return zero, err
+	}
+	if err != nil {
+		slog.Warn(what+" failed", "error", err)
+		return zero, errSourceFailed("IGDB")
+	}
+	return result, nil
 }
 
 // rememberSearchNames keeps the names of the games, companies and

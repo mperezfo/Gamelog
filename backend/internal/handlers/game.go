@@ -206,12 +206,13 @@ func (b gameBody) model(id uint64) (*models.Game, repository.GameRelations) {
 		}
 }
 
-// gameIDInput is the path of the single-game operations.
+// GameRef is the path of the single-game operations.
 //
 // Ref is a string rather than a uint64 because it accepts either the game's
 // numeric id or its slug (see internal/slug): resolveGame turns it into an
-// id before anything touches the repository's id-keyed methods.
-type gameIDInput struct {
+// id before anything touches the repository's id-keyed methods. Exported
+// because Huma only reads the parameters of an embedded struct whose type is.
+type GameRef struct {
 	Ref string `path:"id" doc:"Id or slug of the game." example:"hollow-knight"`
 }
 
@@ -220,11 +221,11 @@ type createGameInput struct {
 }
 
 type updateGameInput struct {
-	Ref  string `path:"id" doc:"Id or slug of the game." example:"hollow-knight"`
+	GameRef
 	Body gameBody
 }
 
-// resolveGame turns a gameIDInput's Ref, an id or a slug, into the numeric id
+// resolveGame turns a GameRef's Ref, an id or a slug, into the numeric id
 // the repository's Get/Update/Delete expect.
 func resolveGame(ctx context.Context, repo *repository.GameRepository, ref string) (uint64, error) {
 	id, err := repo.Resolve(ctx, ref)
@@ -253,11 +254,7 @@ type gameStatsOutput struct {
 // for parameters: an omitted filter arrives as the zero value, and zero is not
 // a valid id or status, so it unambiguously means "no filter".
 type listGamesInput struct {
-	Status      models.Status `query:"status" doc:"Keep only games in this status."`
-	PlatformID  uint64        `query:"platform_id" doc:"Keep only games played on this platform." example:"1"`
-	GenreID     uint64        `query:"genre_id" doc:"Keep only games with this genre." example:"1"`
-	DeveloperID uint64        `query:"developer_id" doc:"Keep only games by this developer." example:"1"`
-	PublisherID uint64        `query:"publisher_id" doc:"Keep only games from this publisher." example:"1"`
+	GameFilters
 
 	// The sort values must stay in sync with repository.SortFields(), which a
 	// test in this package checks.
@@ -268,6 +265,12 @@ type listGamesInput struct {
 // statsGamesInput takes the same filters as the listing, so the aggregates
 // always describe exactly the rows on screen.
 type statsGamesInput struct {
+	GameFilters
+}
+
+// GameFilters is the filters shared by the listing and the aggregates.
+// Exported, as GameRef is, so that Huma reads it where it is embedded.
+type GameFilters struct {
 	Status      models.Status `query:"status" doc:"Keep only games in this status."`
 	PlatformID  uint64        `query:"platform_id" doc:"Keep only games played on this platform." example:"1"`
 	GenreID     uint64        `query:"genre_id" doc:"Keep only games with this genre." example:"1"`
@@ -275,25 +278,25 @@ type statsGamesInput struct {
 	PublisherID uint64        `query:"publisher_id" doc:"Keep only games from this publisher." example:"1"`
 }
 
-// gameFilter builds the repository filter shared by the listing and the
-// aggregates. A zero id or an empty status means the filter is not applied.
-func gameFilter(status models.Status, platformID, genreID, developerID, publisherID uint64) repository.GameFilter {
+// filter builds the repository filter. A zero id or an empty status means
+// the filter is not applied.
+func (in GameFilters) filter() repository.GameFilter {
 	filter := repository.GameFilter{}
 
-	if status != "" {
-		filter.Status = &status
+	if in.Status != "" {
+		filter.Status = &in.Status
 	}
-	if platformID != 0 {
-		filter.PlatformID = &platformID
+	if in.PlatformID != 0 {
+		filter.PlatformID = &in.PlatformID
 	}
-	if genreID != 0 {
-		filter.GenreID = &genreID
+	if in.GenreID != 0 {
+		filter.GenreID = &in.GenreID
 	}
-	if developerID != 0 {
-		filter.DeveloperID = &developerID
+	if in.DeveloperID != 0 {
+		filter.DeveloperID = &in.DeveloperID
 	}
-	if publisherID != 0 {
-		filter.PublisherID = &publisherID
+	if in.PublisherID != 0 {
+		filter.PublisherID = &in.PublisherID
 	}
 
 	return filter
@@ -332,7 +335,7 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted) {
 			return nil, err
 		}
 
-		filter := gameFilter(input.Status, input.PlatformID, input.GenreID, input.DeveloperID, input.PublisherID)
+		filter := input.filter()
 		filter.Sort = input.Sort
 		filter.Descending = input.Order == "desc"
 
@@ -357,7 +360,7 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted) {
 			return nil, err
 		}
 
-		filter := gameFilter(input.Status, input.PlatformID, input.GenreID, input.DeveloperID, input.PublisherID)
+		filter := input.filter()
 
 		stats, err := repo.Stats(ctx, filter)
 		if err != nil {
@@ -373,7 +376,7 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted) {
 		Summary:     "Get a game",
 		Tags:        []string{"Games"},
 		Errors:      []int{http.StatusUnauthorized, http.StatusNotFound},
-	}, func(ctx context.Context, input *gameIDInput) (*gameOutput, error) {
+	}, func(ctx context.Context, input *GameRef) (*gameOutput, error) {
 		repo, err := library(ctx, db)
 		if err != nil {
 			return nil, err
@@ -446,21 +449,17 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted) {
 		Description: "The game is kept in Deleted (see GET /api/deleted): the answer names its copy there, which POST /api/deleted/{id}/restore brings back, to undo the delete.",
 		Tags:        []string{"Games"},
 		Errors:      []int{http.StatusUnauthorized, http.StatusNotFound},
-	}, func(ctx context.Context, input *gameIDInput) (*deleteOutput, error) {
-		repo, err := library(ctx, db)
-		if err != nil {
-			return nil, err
-		}
-
-		id, err := resolveGame(ctx, repo, input.Ref)
-		if err != nil {
-			return nil, err
-		}
-
+	}, func(ctx context.Context, input *GameRef) (*deleteOutput, error) {
 		user, err := currentUser(ctx)
 		if err != nil {
 			return nil, err
 		}
+
+		id, err := resolveGame(ctx, repository.NewGameRepository(db, user.ID), input.Ref)
+		if err != nil {
+			return nil, err
+		}
+
 		kept, err := service.DeleteGame(ctx, db, user.ID, id)
 		if err != nil {
 			return nil, apiError(err, "no game with that id")

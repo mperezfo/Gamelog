@@ -39,7 +39,10 @@ type lookupBody struct {
 	Color *string `json:"color,omitempty" pattern:"^#[0-9a-fA-F]{6}$" doc:"Hex color. A platform's, or the colour of a genre's icon when it is one of the app's own icons rather than an emoji. Platforms and genres only." example:"#3b82f6"`
 }
 
-type lookupIDInput struct {
+// RecordID is the path of the operations on one genre, developer, publisher
+// or platform. Exported, as GameRef is, so that Huma reads it where it is
+// embedded.
+type RecordID struct {
 	ID uint64 `path:"id" doc:"Id of the record." example:"1"`
 }
 
@@ -48,7 +51,7 @@ type createLookupInput struct {
 }
 
 type updateLookupInput struct {
-	ID   uint64 `path:"id" doc:"Id of the record." example:"1"`
+	RecordID
 	Body lookupBody
 }
 
@@ -75,7 +78,7 @@ type lookupMeta struct {
 }
 
 type unlinkIGDBInput struct {
-	ID     uint64 `path:"id" doc:"Id of the record." example:"1"`
+	RecordID
 	IGDBID uint64 `path:"igdb_id" doc:"IGDB's id for the company or platform to unlink it from." example:"9346"`
 }
 
@@ -193,7 +196,7 @@ func registerLookup[T repository.Lookup](
 		Summary:     "Get a " + meta.singular,
 		Tags:        tags,
 		Errors:      []int{http.StatusUnauthorized, http.StatusNotFound},
-	}, func(ctx context.Context, input *lookupIDInput) (*lookupOutput[T], error) {
+	}, func(ctx context.Context, input *RecordID) (*lookupOutput[T], error) {
 		repo, err := lookupRepo[T](ctx, db)
 		if err != nil {
 			return nil, err
@@ -256,7 +259,7 @@ func registerLookup[T repository.Lookup](
 			"which POST /api/deleted/{id}/restore brings back, to undo the delete.",
 		Tags:   tags,
 		Errors: []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusConflict},
-	}, func(ctx context.Context, input *lookupIDInput) (*deleteOutput, error) {
+	}, func(ctx context.Context, input *RecordID) (*deleteOutput, error) {
 		user, err := currentUser(ctx)
 		if err != nil {
 			return nil, err
