@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 
+import { foldCase } from '../lib/fuzzy'
 import { formatRange, parseRange, type Bound } from '../lib/range'
 import { Dropdown } from './Dropdown'
 import { PlusIcon, XIcon } from './icons'
@@ -76,8 +77,8 @@ function FilterOptionList({
 }) {
   const [query, setQuery] = useState('')
   const selected = field.kind === 'multi' ? (value ? value.split(',') : []) : value ? [value] : []
-  const trimmed = query.trim().toLowerCase()
-  const filtered = trimmed ? field.options.filter((o) => o.label.toLowerCase().includes(trimmed)) : field.options
+  const folded = foldCase(query.trim())
+  const filtered = folded ? field.options.filter((o) => foldCase(o.label).includes(folded)) : field.options
 
   function pick(optionValue: string) {
     if (field.kind === 'single') {
