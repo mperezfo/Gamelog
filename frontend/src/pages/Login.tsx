@@ -57,7 +57,7 @@ export function Login() {
         </Button>
 
         <p className="text-xs leading-relaxed text-ink-faint">
-          Forgotten password? The admin of this deployment can set a new one.
+          Forgot the password? The admin of this server can set a new one.
         </p>
       </form>
     </AuthLayout>

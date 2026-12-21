@@ -41,7 +41,7 @@ export function Setup({ adminUsername }: SetupProps) {
   return (
     <AuthLayout
       title="Set up Gamelog"
-      description={`Nobody has an account on this deployment yet. Choose a password for ${adminUsername}, the account that creates and removes the others. It has no library of its own.`}
+      description={`This server has no accounts yet. Choose a password for ${adminUsername}. This account creates and removes the other accounts. It has no library of its own.`}
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
         {/* Hidden, but there so that a password manager files the entry under
@@ -77,7 +77,7 @@ export function Setup({ adminUsername }: SetupProps) {
           required
         />
 
-        {mismatch && <Notice tone="error">The two passwords are not the same.</Notice>}
+        {mismatch && <Notice tone="error">The passwords do not match.</Notice>}
         <ErrorNotice error={setup.error} />
 
         <Button type="submit" variant="primary" block disabled={setup.isPending}>

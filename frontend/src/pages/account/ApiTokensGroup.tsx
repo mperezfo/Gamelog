@@ -56,7 +56,7 @@ export function ApiTokensGroup() {
       {/* The MCP server, at the same origin as the page. */}
       <Section
         title="AI assistants"
-        description="Any assistant that speaks MCP can answer questions about the library at this address, with any token of this account. It only ever reads."
+        description="AI assistants that support MCP can answer questions about the library. They connect to this address with any token of this account. They can only read."
       >
         <div className="sm:max-w-[420px]">
           <CopyField value={`${window.location.origin}/api/mcp`} label="The MCP server's address" />
@@ -138,7 +138,7 @@ function TokenRow({ token, onRevoked }: { token: ApiToken; onRevoked: () => void
         <div className="flex flex-col gap-3 pb-4 sm:max-w-[420px]">
           <p className="text-[13px] leading-relaxed text-ink-muted">
             Revoking <span className="font-medium text-ink">{token.name}</span> stops anything that uses it
-            straight away, and cannot be undone.
+            straight away. This cannot be undone.
           </p>
           <ErrorNotice error={revoke.error} />
           <div className="flex gap-2">
@@ -219,7 +219,7 @@ function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => voi
     <form onSubmit={submit} className="flex flex-col gap-4 sm:max-w-[320px]">
       <Field
         label="Name"
-        hint="What it is for, to tell it apart."
+        hint="What the token is for, to tell it apart from others."
         autoComplete="off"
         value={name}
         onChange={(event) => setName(event.target.value)}

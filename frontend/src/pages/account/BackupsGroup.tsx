@@ -9,13 +9,13 @@ export function BackupsGroup() {
       <ScheduledBackupsSection />
       <Section
         title="Export"
-        description="The whole account as one file: games, lists, profile and password, with every cover and avatar."
+        description="The whole account in one .zip file, with every cover and avatar."
       >
         <ExportBackup />
       </Section>
       <Section
         title="Restore"
-        description="Replaces everything in this account with what a backup made here holds."
+        description="Replaces everything in this account with a Gamelog backup."
       >
         <RestoreBackup />
       </Section>

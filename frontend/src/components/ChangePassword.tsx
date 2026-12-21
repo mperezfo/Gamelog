@@ -77,7 +77,7 @@ export function ChangePassword() {
         required
       />
 
-      {mismatch && <Notice tone="error">The two new passwords are not the same.</Notice>}
+      {mismatch && <Notice tone="error">The new passwords do not match.</Notice>}
       <ErrorNotice error={change.error} />
       {done && (
         <Notice tone="ok">

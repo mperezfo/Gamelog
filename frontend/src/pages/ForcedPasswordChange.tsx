@@ -12,7 +12,7 @@ export function ForcedPasswordChange() {
   return (
     <AuthLayout
       title="Change password"
-      description="A backup was just restored onto this account, which replaced the password with the one it carried. A new one is needed to continue."
+      description="A backup was just restored onto this account. Choose a new password to continue."
     >
       <ChangePassword />
     </AuthLayout>

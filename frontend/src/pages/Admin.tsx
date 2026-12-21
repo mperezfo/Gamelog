@@ -37,7 +37,7 @@ export function Admin({ admin }: { admin: User }) {
       <div className="flex flex-col gap-10">
         <Section
           title="Accounts"
-          description="Everybody who can sign in to this deployment. Each one has a library of its own that nobody else can see."
+          description="Everyone who can sign in to this server. Each account has its own library, which nobody else can see."
         >
           {users.isPending && <p className="text-[13px] text-ink-faint">Loading…</p>}
           <ErrorNotice error={users.error} />
@@ -55,7 +55,7 @@ export function Admin({ admin }: { admin: User }) {
 
         <Section
           title="Admin password"
-          description="Changing it signs out every other browser signed in to this account."
+          description="Changing it signs this account out of every other browser."
         >
           <ChangePassword />
         </Section>
@@ -173,7 +173,7 @@ function RenameUser({ user, onDone }: { user: User; onDone: () => void }) {
         autoCapitalize="none"
         spellCheck={false}
         maxLength={MAX_USERNAME}
-        hint="What they sign in with from now on. They stay signed in, and their scheduled backups move with it."
+        hint="The name they sign in with from now on. They stay signed in. Their scheduled backups move to the new name."
         value={username}
         onChange={(event) => setUsername(event.target.value)}
         onFocus={(event) => event.target.select()}
@@ -209,7 +209,7 @@ function ResetPassword({ user, onDone }: { user: User; onDone: () => void }) {
         maxLength={MAX_PASSWORD}
         autoComplete="new-password"
         minLength={8}
-        hint="At least 8 characters. Every session this account had ends."
+        hint="At least 8 characters. The account is signed out everywhere."
         value={password}
         onChange={(event) => setPassword(event.target.value)}
         autoFocus
@@ -233,9 +233,8 @@ function DeleteUser({ user, onCancel }: { user: User; onCancel: () => void }) {
   return (
     <div className="flex flex-col gap-3 pb-4 sm:max-w-[420px]">
       <p className="text-[13px] leading-relaxed text-ink-muted">
-        Deleting <span className="font-medium text-ink">{user.username}</span> removes everything
-        that was only ever theirs (games, genres, developers, publishers and platforms) and
-        cannot be undone.
+        Deleting <span className="font-medium text-ink">{user.username}</span> removes all their games,
+        genres, developers, publishers and platforms. This cannot be undone.
       </p>
       <ErrorNotice error={remove.error} />
       <div className="flex gap-2">
@@ -291,7 +290,7 @@ function CreateUser() {
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
-        hint="Compared ignoring case and accents, so it has to be distinct from the others."
+        hint="It must be different from the other account names, ignoring case and accents."
         value={username}
         onChange={(event) => setUsername(event.target.value)}
         autoFocus
@@ -304,7 +303,7 @@ function CreateUser() {
         maxLength={MAX_PASSWORD}
         autoComplete="new-password"
         minLength={8}
-        hint="At least 8 characters. Its owner can change it once they are in."
+        hint="At least 8 characters. The owner can change it after signing in."
         value={password}
         onChange={(event) => setPassword(event.target.value)}
         required

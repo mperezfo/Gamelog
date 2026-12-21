@@ -64,8 +64,8 @@ export function DeletedGroup() {
       title="Deleted"
       description={
         days > 0
-          ? `Deleted games and records, kept for ${days} ${days === 1 ? 'day' : 'days'} to be restored.`
-          : 'Deleted games and records, kept to be restored.'
+          ? `Deleted games and records. They are kept for ${days} ${days === 1 ? 'day' : 'days'}, and can be restored.`
+          : 'Deleted games and records. They can be restored.'
       }
     >
       <ErrorNotice error={deleted.error} />
@@ -206,7 +206,7 @@ function EmptyDeleted({ count }: { count: number }) {
   return (
     <div className="flex flex-col gap-2 sm:max-w-[420px]">
       <p className="text-[13px] leading-relaxed text-ink-muted">
-        {count === 1 ? 'The item' : `All ${count} items`} cannot be restored afterwards.
+        {count === 1 ? 'The item cannot' : `None of the ${count} items can`} be restored afterwards.
       </p>
       <ErrorNotice error={empty.error} />
       <div className="flex gap-2">
