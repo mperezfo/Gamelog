@@ -171,9 +171,7 @@ func TestTheAdminManagesAccountsAndOwnsNoLibrary(t *testing.T) {
 		t.Fatal("an account created through /api/users came out as an admin")
 	}
 
-	// A hash must never reach a response, whatever the account. Checking for
-	// the field name rather than the bare word "password" is what keeps this
-	// from tripping over must_change_password, which is not the hash itself.
+	// A hash must never reach a response, whatever the account.
 	if body := rec.Body.String(); containsAny(body, "password_hash", "\"hash\"") {
 		t.Fatalf("the created account leaks password material: %s", body)
 	}

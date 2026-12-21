@@ -13,7 +13,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mperezfo/gamelog/internal/auth"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/testsupport"
 )
@@ -85,9 +84,8 @@ func zipEntryNames(t *testing.T, archive []byte) []string {
 }
 
 // A full backup round trip: exporting bundles the account and its images
-// alongside the library, and restoring it recreates all three, while
-// forcing a password change, since the restored hash is not one the account
-// chose just now.
+// alongside the library, and restoring it recreates all three. The password
+// is not part of it: restoring keeps the account's own, and its sessions.
 func TestBackupExportAndImportRoundTrip(t *testing.T) {
 	db := testsupport.NewDatabase(t)
 	bare := newBareRouter(db, false)
@@ -167,7 +165,6 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 		Account struct {
 			Name         string   `json:"name"`
 			AvatarURL    string   `json:"avatar_url"`
-			PasswordHash string   `json:"password_hash"`
 			Theme        string   `json:"theme"`
 			DateFormat   string   `json:"date_format"`
 			GamesView    string   `json:"games_view"`
@@ -178,7 +175,11 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 			Shortcuts    string   `json:"keyboard_shortcuts"`
 		} `json:"account"`
 	}
-	if err := json.Unmarshal(readZipEntry(t, archive, "gamelog.json"), &document); err != nil {
+	documentJSON := readZipEntry(t, archive, "gamelog.json")
+	if containsAny(string(documentJSON), "password_hash", "$2a$", "$2b$") {
+		t.Error("the backup carries password material")
+	}
+	if err := json.Unmarshal(documentJSON, &document); err != nil {
 		t.Fatalf("gamelog.json is not valid JSON: %v", err)
 	}
 	if len(document.Games) != 1 || document.Games[0].Title != "Hollow Knight" {
@@ -186,9 +187,6 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 	}
 	if document.Account.Name != "Player One" {
 		t.Errorf("account.name = %q, want %q", document.Account.Name, "Player One")
-	}
-	if !strings.HasPrefix(document.Account.PasswordHash, "$2") {
-		t.Errorf("account.password_hash = %q, want a bcrypt hash", document.Account.PasswordHash)
 	}
 	if document.Account.Theme != "dark" || document.Account.DateFormat != "ymd" || document.Account.GamesView != "grid" ||
 		document.Account.GamesSort != "release_date" || document.Account.GamesSortDir != "desc" ||
@@ -215,41 +213,28 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 		t.Logf("created.games = %d (informational)", report.Created.Games)
 	}
 
-	var freshCookie *http.Cookie
-	for _, cookie := range imported.Result().Cookies() {
-		if cookie.Name == auth.CookieName && cookie.Value != "" {
-			freshCookie = cookie
-		}
+	// No session ends, and none is held back: the password is the same.
+	if cookies := imported.Result().Cookies(); len(cookies) != 0 {
+		t.Errorf("restoring a backup set cookies %v, want none", cookies)
 	}
-	if freshCookie == nil {
-		t.Fatal("restoring a backup did not hand back a fresh session")
-	}
+	expectStatus(t, requestAs(t, bare, otherSession, http.MethodGet, "/api/games", nil),
+		http.StatusOK, "reading games on another session after restoring a backup")
 
-	// The backup carries a password hash, so every session the account had
-	// (including the one that just restored it) is ended in favour of the
-	// fresh cookie above.
-	expectStatus(t, requestAs(t, bare, otherSession, http.MethodGet, "/api/auth/me", nil),
-		http.StatusUnauthorized, "an older session after restoring a backup")
-
-	me := requestAs(t, bare, freshCookie, http.MethodGet, "/api/auth/me", nil)
-	expectStatus(t, me, http.StatusOK, "reading the account on the fresh session")
+	me := requestAs(t, bare, otherSession, http.MethodGet, "/api/auth/me", nil)
+	expectStatus(t, me, http.StatusOK, "reading the account after restoring a backup")
 	var account struct {
-		Name               string   `json:"name"`
-		AvatarURL          string   `json:"avatar_url"`
-		MustChangePassword bool     `json:"must_change_password"`
-		Theme              string   `json:"theme"`
-		DateFormat         string   `json:"date_format"`
-		GamesView          string   `json:"games_view"`
-		GamesSort          string   `json:"games_sort"`
-		GamesSortDir       string   `json:"games_sort_dir"`
-		CalendarView       string   `json:"calendar_view"`
-		SearchHidden       []string `json:"search_hidden"`
-		Shortcuts          string   `json:"keyboard_shortcuts"`
+		Name         string   `json:"name"`
+		AvatarURL    string   `json:"avatar_url"`
+		Theme        string   `json:"theme"`
+		DateFormat   string   `json:"date_format"`
+		GamesView    string   `json:"games_view"`
+		GamesSort    string   `json:"games_sort"`
+		GamesSortDir string   `json:"games_sort_dir"`
+		CalendarView string   `json:"calendar_view"`
+		SearchHidden []string `json:"search_hidden"`
+		Shortcuts    string   `json:"keyboard_shortcuts"`
 	}
 	decode(t, me, &account)
-	if !account.MustChangePassword {
-		t.Error("restoring a backup did not force a password change")
-	}
 	if account.Name != "Player One" || account.AvatarURL != avatarBody.URL {
 		t.Errorf("account = %+v, want the profile the backup carried", account)
 	}
@@ -260,37 +245,36 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 			"games_sort=release_date games_sort_dir=desc calendar_view=logged keyboard_shortcuts=off", account)
 	}
 
-	// Nothing but the session operations work until the password changes.
-	expectStatus(t, requestAs(t, bare, freshCookie, http.MethodGet, "/api/games", nil),
-		http.StatusForbidden, "reading games while a password change is pending")
-	expectStatus(t, requestAs(t, bare, freshCookie, http.MethodGet, "/api/export", nil),
-		http.StatusForbidden, "exporting while a password change is pending")
+	login(t, bare, "player", testPassword)
+}
 
-	changed := requestAs(t, bare, freshCookie, http.MethodPut, "/api/auth/password", map[string]string{
-		"current_password": testPassword,
-		"new_password":     "a brand new password",
-	})
-	expectStatus(t, changed, http.StatusOK, "changing the restored password")
-	var changedAccount struct {
-		MustChangePassword bool `json:"must_change_password"`
-	}
-	decode(t, changed, &changedAccount)
-	if changedAccount.MustChangePassword {
-		t.Error("changing the password did not clear the pending flag in the response")
-	}
+// A backup made before the password was left out still carries a
+// password_hash. It restores, and the hash is ignored: the account keeps its
+// own password.
+func TestImportBackupIgnoresAnOldPasswordHash(t *testing.T) {
+	db := testsupport.NewDatabase(t)
+	bare := newBareRouter(db, false)
+	handler := signedIn(t, bare, db, "player", false)
 
-	var newCookie *http.Cookie
-	for _, cookie := range changed.Result().Cookies() {
-		if cookie.Name == auth.CookieName && cookie.Value != "" {
-			newCookie = cookie
-		}
+	var archive bytes.Buffer
+	writer := zip.NewWriter(&archive)
+	entry, err := writer.Create("gamelog.json")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if newCookie == nil {
-		t.Fatal("changing the password did not hand back a session")
+	// The hash of "an old password", as an older Gamelog wrote it.
+	entry.Write([]byte(`{"version": 1, "games": [], "account": {"name": "Old Name",
+		"password_hash": "$2a$10$Ql8ZQ6m1mUbYc0g7bDqk1eKj6l2fYV9w2c0pM2Q5eQ3d5n5W8yq2e"}}`))
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
 	}
 
-	expectStatus(t, requestAs(t, bare, newCookie, http.MethodGet, "/api/games", nil),
-		http.StatusOK, "reading games once the password has been changed")
+	restored := uploadBackup(t, handler, archive.Bytes())
+	expectStatus(t, restored, http.StatusOK, "restoring a backup that carries a password hash")
+
+	login(t, bare, "player", testPassword)
+	expectStatus(t, request(t, handler, http.MethodGet, "/api/games", nil),
+		http.StatusOK, "reading games after restoring an older backup")
 }
 
 // A crafted or truncated upload must not panic the importer or write
@@ -393,17 +377,7 @@ func TestImportBackupFillsInPreferencesItPredates(t *testing.T) {
 
 	imported := uploadBackup(t, handler, archive.Bytes())
 	expectStatus(t, imported, http.StatusOK, "restoring a backup without preferences")
-	var freshCookie *http.Cookie
-	for _, cookie := range imported.Result().Cookies() {
-		if cookie.Name == auth.CookieName && cookie.Value != "" {
-			freshCookie = cookie
-		}
-	}
-	if freshCookie == nil {
-		t.Fatal("restoring a backup did not hand back a fresh session")
-	}
-
-	me := requestAs(t, bare, freshCookie, http.MethodGet, "/api/auth/me", nil)
+	me := request(t, handler, http.MethodGet, "/api/auth/me", nil)
 	expectStatus(t, me, http.StatusOK, "reading the restored account")
 	var restored models.User
 	decode(t, me, &restored)

@@ -33,10 +33,9 @@ func BackupFilename(at time.Time) string {
 // AccountEntryOf is the account section of a backup of user.
 func AccountEntryOf(user *models.User) AccountEntry {
 	return AccountEntry{
-		Name:         user.Name,
-		AvatarURL:    user.AvatarURL,
-		PasswordHash: user.PasswordHash,
-		Preferences:  user.Preferences,
+		Name:        user.Name,
+		AvatarURL:   user.AvatarURL,
+		Preferences: user.Preferences,
 	}
 }
 

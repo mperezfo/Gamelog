@@ -260,10 +260,6 @@ func registerAuth(api huma.API, service *auth.Service) {
 		if err := service.SetPassword(ctx, user.ID, input.Body.NewPassword); err != nil {
 			return nil, apiError(err, "no such account")
 		}
-		// SetPassword clears the flag in the database; user was read before
-		// that write, so the copy has to be told by hand.
-		user.MustChangePassword = false
-
 		session, err := service.Open(ctx, user.ID)
 		if err != nil {
 			return nil, apiError(err, "no such account")

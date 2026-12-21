@@ -260,7 +260,7 @@ It reads the new password from stdin. Every session the account had is ended.
 
 ## Backups
 
-The **Account** page downloads a full backup of your account as a `.zip`. It holds every game, genre, developer, publisher and platform, your profile, and the covers and avatar they use. The same page restores a backup, replacing what is there. A backup covers one account. See [Import and export](import-export.md) for the details.
+The **Account** page downloads a full backup of your account as a `.zip`. It holds every game, genre, developer, publisher and platform, your profile and preferences, and the covers and avatar they use. It does not hold the password. The same page restores a backup, replacing what is there. The account keeps its current password. A backup covers one account. See [Import and export](import-export.md) for the details.
 
 To back up a whole deployment, back up both volumes. One is the database (`db-data`, or a `mariadb-dump`). The other is `gamelog-data`, which holds the images.
 

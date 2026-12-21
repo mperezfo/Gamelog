@@ -183,7 +183,8 @@ export function ScheduledBackupsSection() {
 }
 
 /** Downloads the whole account as one .zip: games, catalogues, profile and
- * password, plus every cover and avatar image they use. */
+ * preferences, plus every cover and avatar image they use. The password is
+ * not part of it. */
 export function ExportBackup() {
   const exportBackup = useExportBackup()
 
@@ -253,10 +254,9 @@ export function RestoreBackup() {
         <div className="rounded-control bg-danger-soft px-3 py-3 text-[13px]">
           <p className="font-medium text-ink">Replace everything with {pendingFile.name}?</p>
           <p className="mt-1 text-ink-muted">
-            The games, profile and password are replaced with the ones in the backup. Its genres,
-            developers, publishers and platforms are added to the existing ones. Afterwards, the
-            password must be changed, and every other browser signed in to this account is signed
-            out.
+            The games, profile and preferences are replaced with the ones in the backup. Its
+            genres, developers, publishers and platforms are added to the existing ones. The
+            password does not change.
           </p>
           <div className="mt-3 flex gap-2">
             <Button variant="danger" onClick={confirmImport} disabled={importBackup.isPending}>
@@ -276,7 +276,7 @@ export function RestoreBackup() {
       <ErrorNotice error={importBackup.error} />
 
       {imported && (
-        <Notice tone="ok">Backup restored. Change the password to continue.</Notice>
+        <Notice tone="ok">Backup restored.</Notice>
       )}
     </div>
   )

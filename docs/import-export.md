@@ -153,4 +153,4 @@ curl -s -b cookies.txt -X POST "https://gamelog.example.com/api/import?mode=repl
 
 ## Full backups
 
-The JSON document holds only the library. `GET /api/backup` (the download on the **Account** page) puts that same document in a `.zip`. The `.zip` also holds your profile and every cover and avatar the document names. `POST /api/backup` restores such a file, replacing your library as `mode=replace` does. A backup is meant for moving to a new deployment or recovering from a lost one. It is not meant for combining two libraries.
+The JSON document holds only the library. `GET /api/backup` (the download on the **Account** page) puts that same document in a `.zip`. The `.zip` also holds your profile, your preferences and every cover and avatar the document names. It does not hold your password. `POST /api/backup` restores such a file, replacing your library as `mode=replace` does. The account keeps its current password. A backup is meant for moving to a new deployment or recovering from a lost one. It is not meant for combining two libraries.

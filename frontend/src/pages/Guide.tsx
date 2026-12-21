@@ -196,10 +196,10 @@ export function Guide() {
             Games and records waiting in Deleted are not included.
           </P>
           <P>
-            Restoring a backup replaces the games, the profile and the password with the ones in the backup. Its
-            genres, developers, publishers and platforms are added to the existing ones. Afterwards, the password
-            must be changed, and every other browser signed in to the account is signed out. Restoring is meant for
-            moving to another server or recovering from a lost one. It should not be used to merge two libraries.
+            Restoring a backup replaces the games, the profile and the preferences with the ones in the backup. Its
+            genres, developers, publishers and platforms are added to the existing ones. The password does not
+            change. Restoring is meant for moving to another server or recovering from a lost one. It should not be
+            used to merge two libraries.
           </P>
           <ScheduledBackupsText />
         </GuideSection>

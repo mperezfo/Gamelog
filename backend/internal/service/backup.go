@@ -19,11 +19,6 @@ import (
 type AccountEntry struct {
 	Name      string  `json:"name" doc:"Name shown in the application."`
 	AvatarURL *string `json:"avatar_url" doc:"URL of the profile picture."`
-	// PasswordHash is bcrypt output, carried as-is: a backup restores the
-	// account exactly as it was, not a new password nobody chose. Restoring
-	// it is what sets MustChangePassword on the account, so holding an old
-	// backup is never enough to keep using it.
-	PasswordHash string `json:"password_hash" doc:"Bcrypt hash of the account password, as it was when the backup was made."`
 	// Preferences are restored normalised (see models.Preferences.Normalise),
 	// so that a backup made before one of them existed, or after one lost a
 	// value, restores with its default rather than failing over a display
@@ -39,14 +34,11 @@ type BackupDocument struct {
 }
 
 // Validate reports whether an account section is well-formed enough to
-// restore: a name to show, and something shaped like a bcrypt hash rather
-// than an empty string or a plaintext password typed into the wrong field.
+// restore: it needs a name to show. Backups made before the password was
+// left out carry a password_hash, which is read past and ignored.
 func (a AccountEntry) Validate() error {
 	if strings.TrimSpace(a.Name) == "" {
 		return errors.New("the backup's account section has no name")
-	}
-	if !strings.HasPrefix(a.PasswordHash, "$2") {
-		return errors.New("the backup's account section has no valid password hash")
 	}
 	return nil
 }

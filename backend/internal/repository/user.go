@@ -160,13 +160,11 @@ func (r *UserRepository) Delete(ctx context.Context, id uint64) error {
 	return nil
 }
 
-// SetPassword replaces the stored hash, and clears MustChangePassword: a
-// password chosen through the application, including one typed in response
-// to that flag, is never one that needs changing again right away.
+// SetPassword replaces the stored hash.
 func (r *UserRepository) SetPassword(ctx context.Context, id uint64, hash string) error {
 	result := r.db.WithContext(ctx).
 		Model(&models.User{ID: id}).
-		Updates(map[string]any{"password_hash": hash, "must_change_password": false})
+		Update("password_hash", hash)
 	if result.Error != nil {
 		return translate(result.Error)
 	}
@@ -176,20 +174,16 @@ func (r *UserRepository) SetPassword(ctx context.Context, id uint64, hash string
 	return nil
 }
 
-// RestoreAccount overwrites the name, avatar, password hash and preferences
-// of an account from a backup, and sets MustChangePassword: the hash is the
-// one that was current when the backup was made, not one anybody just typed,
-// so the account is made to choose a fresh password before anything else
-// about it is trusted. The preferences are written whole: normalise them
-// first (see models.Preferences.Normalise).
-func (r *UserRepository) RestoreAccount(ctx context.Context, id uint64, name string, avatarURL *string, passwordHash string, preferences models.Preferences) error {
+// RestoreAccount overwrites the name, avatar and preferences of an account
+// from a backup. The password stays the account's own: a backup carries
+// none. The preferences are written whole: normalise them first (see
+// models.Preferences.Normalise).
+func (r *UserRepository) RestoreAccount(ctx context.Context, id uint64, name string, avatarURL *string, preferences models.Preferences) error {
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		result := tx.Model(&models.User{ID: id}).
 			Updates(map[string]any{
-				"name":                 name,
-				"avatar_url":           avatarURL,
-				"password_hash":        passwordHash,
-				"must_change_password": true,
+				"name":       name,
+				"avatar_url": avatarURL,
 			})
 		if result.Error != nil {
 			return result.Error

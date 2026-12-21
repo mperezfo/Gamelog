@@ -263,18 +263,10 @@ func (s *Service) SetPassword(ctx context.Context, userID uint64, password strin
 	return nil
 }
 
-// RestoreAccount writes the profile and password hash a backup carries, and
-// ends every session the account had, the same as SetPassword, and for the
-// same reason: the hash just written is not one the account chose just now,
-// so nothing that was signed in before this moment should stay that way.
-//
-// The caller reopens its own session afterwards, same as SetPassword's.
-func (s *Service) RestoreAccount(ctx context.Context, userID uint64, name string, avatarURL *string, passwordHash string, preferences models.Preferences) error {
-	if err := s.users.RestoreAccount(ctx, userID, name, avatarURL, passwordHash, preferences); err != nil {
-		return err
-	}
-	_, err := s.sessions.DeleteForUser(ctx, userID)
-	return err
+// RestoreAccount writes the profile a backup carries. The password and the
+// sessions stay as they are: a backup carries no password.
+func (s *Service) RestoreAccount(ctx context.Context, userID uint64, name string, avatarURL *string, preferences models.Preferences) error {
+	return s.users.RestoreAccount(ctx, userID, name, avatarURL, preferences)
 }
 
 // Cookie is the Set-Cookie carrying a session.
