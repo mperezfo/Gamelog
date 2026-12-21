@@ -185,7 +185,7 @@ function CandidateRow({ candidate, linked, libraryGame, onPick }: CandidateRowPr
       <span className="flex min-w-0 flex-col">
         <span className="flex min-w-0 items-baseline gap-1.5">
           <span className="truncate text-sm font-medium text-ink"><Emoji value={candidate.name} /></span>
-          {linked && <LinkMark title="The IGDB game this game is linked to">linked</LinkMark>}
+          {linked && <LinkMark title="The game is already linked to this one">linked</LinkMark>}
           {!linked && libraryGame && (
             <span data-tooltip={`In the library as “${libraryGame.title}”`} className="shrink-0 text-xs text-ink-faint">
               In library

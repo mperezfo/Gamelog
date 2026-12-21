@@ -112,13 +112,15 @@ function Gate() {
   if (setup.isError && !setup.data) {
     return (
       <Centred>
-        <span className="text-ink">Gamelog cannot reach its API.</span>
+        <span className="text-ink">Gamelog cannot reach the server.</span>
         <span className="mt-1 block">{errorMessage(setup.error)}</span>
-        <span className="mt-3 block">
-          In development, check that the backend is running with{' '}
-          <code className="rounded-[3px] bg-sunken px-1 py-0.5 text-ink-muted">air</code> in{' '}
-          <code className="rounded-[3px] bg-sunken px-1 py-0.5 text-ink-muted">backend/</code>.
-        </span>
+        {import.meta.env.DEV && (
+          <span className="mt-3 block">
+            Check that the backend is running with{' '}
+            <code className="rounded-[3px] bg-sunken px-1 py-0.5 text-ink-muted">air</code> in{' '}
+            <code className="rounded-[3px] bg-sunken px-1 py-0.5 text-ink-muted">backend/</code>.
+          </span>
+        )}
       </Centred>
     )
   }

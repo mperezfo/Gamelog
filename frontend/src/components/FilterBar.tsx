@@ -260,7 +260,7 @@ function FilterRangeEditor({
           />
         </div>
       ))}
-      {backwards && <p className="text-xs text-danger">"Under" has to be more than "From".</p>}
+      {backwards && <p className="text-xs text-danger">"Under" must be more than "From".</p>}
     </div>
   )
 }

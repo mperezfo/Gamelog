@@ -56,7 +56,7 @@ export function CrashScreen({ error, fill = false }: { error: unknown; fill?: bo
         <Logo className="size-6 text-ink-faint" />
         <h1 className="mt-5 text-[15px] font-semibold tracking-tight text-ink">Something went wrong</h1>
         <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
-          Gamelog ran into an error while showing this page. Reloading usually sorts it out.
+          Gamelog ran into an error while showing this page. Reloading the page usually fixes it.
         </p>
 
         <div className="mt-6 flex flex-wrap gap-2">

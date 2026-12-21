@@ -223,7 +223,7 @@ export function CoverImageField({
   function searchLabel(): string {
     if (!imageSearch) return 'Search an image'
     if (imageSearch.sources.length === 0) {
-      return 'Search an image (IGDB or SteamGridDB credentials not set up on this server)'
+      return 'Search an image (this server has no IGDB or SteamGridDB credentials)'
     }
     if (!imageSearch.title) return "Search an image (type the game's title first)"
     return `Search an image on ${imageSearch.sources.map((source) => SOURCE_NAMES[source]).join(' or ')}`

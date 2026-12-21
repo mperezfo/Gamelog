@@ -291,8 +291,8 @@ export function DateField({
               requestAnimationFrame(() => focusSegment(order[0]))
             }}
             className="group/tbd -ml-1 inline-flex items-center gap-1 rounded-[4px] bg-hover px-1.5 py-0.5 text-xs font-medium text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
-            aria-label={`${label}: to be determined. Give it a date`}
-            data-tooltip="To be determined: give it a date"
+            aria-label={`${label}: to be determined. Set a date`}
+            data-tooltip="To be determined. Click to set a date"
           >
             TBD
             <XIcon className="size-3 text-ink-faint transition-colors duration-75 group-hover/tbd:text-ink" />

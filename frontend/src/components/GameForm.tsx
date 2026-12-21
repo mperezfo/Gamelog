@@ -447,7 +447,7 @@ export function GameForm({
                 data-tooltip={
                   capabilities.data.identify
                     ? 'Fill in the title, release date, platform, developers and publishers from IGDB'
-                    : 'Fill in the details from IGDB (IGDB credentials not set up on this server)'
+                    : 'Fill in the details from IGDB (this server has no IGDB credentials)'
                 }
                 disabled={!capabilities.data.identify || !title.trim()}
                 onClick={openIdentify}
