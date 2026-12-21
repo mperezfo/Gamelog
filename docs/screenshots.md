@@ -1,12 +1,12 @@
 # Screenshots
 
-A tour of the main screens, on desktop and on a phone, in the theme your browser prefers, light or dark. Every one of them is also shown in both themes side by side on [All screenshots](screenshots-all.md).
+A tour of the main screens, on desktop and on a phone. They are shown in the theme your browser prefers, light or dark. [All screenshots](screenshots-all.md) shows each one in both themes, side by side.
 
 ## Desktop
 
 ### Dashboard
 
-The home page. "Coming up" counts down to the next game due out and lists the ones after it. Below, the library is laid out as a board with one column per status (Wishlist, Pending, Playing and Played), next to a calendar of release dates.
+The home page. "Coming up" counts down to the next release, and lists the ones after it. Below, the library is a board with one column per status: Wishlist, Pending, Playing and Played. A calendar of release dates sits next to it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/dashboard-dark.png">
@@ -15,7 +15,7 @@ The home page. "Coming up" counts down to the next game due out and lists the on
 
 ### Stats
 
-What has been played, year by year, with the average score underneath, a breakdown by platform, genre, developer or publisher, the spread of scores and how long after release games were played. Here the Action RPG genre is picked out in every chart.
+The games played each year, with the average score underneath. A breakdown by platform, genre, developer or publisher. The spread of scores, and how long after release games were played. Here, the Action RPG genre is highlighted in every chart.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/stats-dark.png">
@@ -24,7 +24,7 @@ What has been played, year by year, with the average score underneath, a breakdo
 
 ### Games as a cover grid
 
-The games list shown as covers, here filtered by genre, with the score and platform under each one. The footer sums up the filtered games: how many there are, their average score and the span of their release and logged dates.
+The games list as covers, here filtered by genre. Each cover has its score and platform underneath. The footer sums up the filtered games: how many there are, their average score, and the range of their release and logged dates.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/games-grid-dark.png">
@@ -33,7 +33,7 @@ The games list shown as covers, here filtered by genre, with the score and platf
 
 ### Games as a table
 
-The same list as a table, here filtered by platform and sorted by score, with the status, genres, developers, publisher and both dates of each game.
+The same list as a table, here filtered by platform and sorted by score. Each row has the game's status, genres, developers, publisher and both dates.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/games-table-dark.png">
@@ -42,7 +42,7 @@ The same list as a table, here filtered by platform and sorted by score, with th
 
 ### Editing a game
 
-Opening a game slides in a panel over the current page, with its cover, status, score, platform, dates, genres, developers and publishers, and an Identify button that fills them in from IGDB. It can also be opened as a full page.
+Opening a game slides in a panel over the current page. It shows the cover, status, score, platform, dates, genres, developers and publishers. Its Identify button fills them in from IGDB. A game can also be opened as a full page.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/edit-game-dark.png">
@@ -51,7 +51,7 @@ Opening a game slides in a panel over the current page, with its cover, status, 
 
 ### Genres
 
-Genres, developers, publishers and platforms each have their own page, sorted by name or by how many games use them, where they can be added, renamed and deleted.
+There is a page for genres, one for developers, one for publishers and one for platforms. Each lists its records by name, or by how many games use them. Records can be added, renamed and deleted there.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/genres-dark.png">
@@ -67,7 +67,7 @@ Genres, developers, publishers and platforms each have their own page, sorted by
         <source media="(prefers-color-scheme: dark)" srcset="screenshots/mobile/games-grid-dark.png">
         <img src="screenshots/mobile/games-grid-light.png" alt="The games list as a cover grid on a phone">
       </picture>
-      <p><b>Games.</b> The sidebar folds into a menu and the cover grid fits three games per row.</p>
+      <p><b>Games.</b> The sidebar folds into a menu. The cover grid fits three games per row.</p>
     </td>
     <td width="33%" valign="top">
       <picture>

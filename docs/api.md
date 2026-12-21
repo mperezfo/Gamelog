@@ -1,26 +1,26 @@
 # API
 
-The frontend is a client of a REST API under `/api`, and nothing it does is out of reach of any other client.
+The frontend is a client of a REST API under `/api`. Any other client can do everything the frontend does.
 
-The API describes itself. Every operation is registered with [Huma](https://huma.rocks), which derives an OpenAPI 3.1 document from the same Go types that validate the requests and serialise the responses, so there are no annotations to keep in sync, no generated file in the repository and no codegen step in the build.
+The API describes itself. Every operation is registered with [Huma](https://huma.rocks). Huma builds an OpenAPI 3.1 document from the Go types that validate the requests and serialise the responses. There are no annotations to keep in sync, no generated file in the repository and no codegen step in the build.
 
 | Path | What it is |
 | --- | --- |
-| `/api/docs` | Interactive documentation: reads the operations and issues real requests against the API |
+| `/api/docs` | Interactive documentation. It lists the operations and sends real requests to the API |
 | `/api/openapi.json`, `/api/openapi.yaml` | The OpenAPI document, for client generators, linters and editors |
 | `/api/schemas/{schema}.json` | One JSON Schema per type, which responses link to through their `$schema` field |
 
-The document carries no `servers` list on purpose: a client resolves the paths against the origin it read the document from, which is what makes one document correct in development, in a test deployment and in production without a per-environment base URL.
+The document has no `servers` list on purpose. A client resolves the paths against the origin it read the document from. So one document is correct in development, in a test deployment and in production, without a base URL per environment.
 
 ## The documentation page
 
-The page is served by the backend rather than by Huma, but it is the page Huma would have rendered: the same [Stoplight Elements](https://stoplight.io/open-source/elements) component, at the same pinned version, behind the same integrity hashes and the same content security policy. The only difference is a one-rule stylesheet that hides the mark the renderer leaves in its footer, since the page belongs to this deployment.
+The backend serves the page itself, but it is the same page Huma would serve. It uses the same [Stoplight Elements](https://stoplight.io/open-source/elements) component, at the same pinned version, with the same integrity hashes and content security policy. The only difference is a one-rule stylesheet. It hides the renderer's mark in the footer, since the page belongs to this deployment.
 
-It is a desktop page. Elements is awkward on a phone, and ships no dark theme. From a phone, read `/api/openapi.yaml`, which is legible anywhere.
+It is a desktop page. Elements is awkward on a phone, and has no dark theme. On a phone, read `/api/openapi.yaml` instead, which is readable anywhere.
 
-Its assets are loaded from unpkg by the browser showing the page, not by the server, so a deployment with no outbound internet access serves it fine, but a browser that cannot reach unpkg (an air-gapped client, a blocked CDN) will render it blank. The document at `/api/openapi.yaml` stays readable either way.
+The browser showing the page loads its assets from unpkg, not the server. A deployment with no outbound internet access serves it fine. A browser that cannot reach unpkg shows a blank page, though (an air-gapped client or a blocked CDN, for example). The document at `/api/openapi.yaml` stays readable either way.
 
-The console writes to the real database of whatever it is served from, with whatever session the browser showing it holds: log in through the application first and its requests go out as you, exactly like the frontend's. Set `GAMELOG_DOCS=false` to take the page away anyway; the OpenAPI document stays served either way, since it describes the API without granting access to it.
+The console writes to the real database of the deployment that serves it. It uses the session of the browser showing it. After logging in through the app, its requests are sent as you, exactly like the frontend's. Set `GAMELOG_DOCS=false` to remove the page. The OpenAPI document is still served, since it describes the API without giving access to it.
 
 ## Endpoints
 
@@ -88,45 +88,70 @@ GET    /api/metadata/images?source=&title=&game_id=   a game's images on IGDB or
 
 `/api/docs` is the authoritative list, with every parameter and schema.
 
-Listing the games of a genre, a developer, a publisher or a platform is a filter on `GET /api/games` rather than a nested route, since the listing already has to support the same joins.
+To list the games of a genre, developer, publisher or platform, filter `GET /api/games`. There is no nested route, since the listing already supports the same joins.
 
-Genres carry an `icon`: an emoji, or `tabler:<name>`, `lucide:<name>` or `uix:<name>` for one of the [Tabler](https://tabler.io/icons), [Lucide](https://lucide.dev/icons) or [UIX](https://github.com/mdrakibshekh/uix-icons) icons the app draws (`tabler:swords`, `lucide:anvil`), and a `color` for one of those icons. Platforms carry a `color` and no icon, and developers and publishers a `country`: an ISO 3166-1 two-letter code (`"JP"`), shown as its flag.
+Genres have an `icon`. It is an emoji, or one of the [Tabler](https://tabler.io/icons), [Lucide](https://lucide.dev/icons) or [UIX](https://github.com/mdrakibshekh/uix-icons) icons the app draws, written as `tabler:<name>`, `lucide:<name>` or `uix:<name>` (`tabler:swords`, `lucide:anvil`). Genres also have a `color` for those icons. Platforms have a `color` and no icon. Developers and publishers have a `country`: an ISO 3166-1 two-letter code (`"JP"`), shown as its flag.
 
-A game is written with its relations as ids (`platform_id`, `genre_ids`, `developer_ids`, `publisher_ids`) and read back with them loaded, so saving a game can never create or rename a genre by accident. `PUT` replaces the whole record: anything left out of the body is cleared.
+A game is written with its relations as ids (`platform_id`, `genre_ids`, `developer_ids`, `publisher_ids`). It is read back with the full relations. So saving a game can never create or rename a genre by accident. `PUT` replaces the whole record: anything left out of the body is cleared.
 
-The one way a game write creates records is on request: `new_genres`, `new_developers` and `new_publishers` name genres, developers and publishers to attach, created if the library does not have them yet, and `developer_links` and `publisher_links` tie existing ones to the IGDB company each stands for. `new_platform` and `platform_link` do the same for the game's platform. Developers and publishers are read back with the `igdb_company_ids` they are linked to, and platforms with their `igdb_platform_ids`. Both come with `igdb_names`, the names IGDB gives the linked records that the server has a copy of: it keeps the ones a search or `GET /api/metadata/companies` (and `/platforms`) hands over, the latter bringing them up to date, and names the rest at startup when IGDB is configured. A link with no copy yet is left out of `igdb_names`. A company link, or a new developer or publisher, can carry the `country` IGDB gives the company (as `GET /api/metadata/games` hands it over), which the record takes when it has none: a country set by hand is never overwritten. An IGDB company stands for one developer (or publisher) at most, so linking it again moves it; an IGDB platform can stand for several platforms (a library's "PC" and "Steam Deck" are both IGDB's PC), so a new link adds to the ones it has. `DELETE /api/developers/{id}/igdb/{igdb_id}` (and its publisher and platform equivalents) forgets one link. A game carries the `igdb_id` of the IGDB game it was identified as; like every other field of a write, leaving it out unlinks the game. It is read back with `igdb_name`, the name IGDB gives that game, from the same copy: kept from a search, brought up to date by `GET /api/metadata/release-dates` (the name of a game not out yet may still change), and named at startup otherwise. It is `null` while there is no copy yet, and never written by a request. All of it is written in the same transaction as the game, so a write that fails, or a form that is abandoned, leaves nothing behind.
+A game write only creates records when asked to. `new_genres`, `new_developers` and `new_publishers` name genres, developers and publishers to attach. Those the library does not have yet are created. `developer_links` and `publisher_links` tie existing ones to the IGDB company each stands for. `new_platform` and `platform_link` do the same for the game's platform. All of it is written in the same transaction as the game. A write that fails, or a form that is abandoned, leaves nothing behind.
 
-Deleting a game, genre, developer, publisher or platform keeps a copy of it in Deleted, in the format of the export (see [Import and export](import-export.md)), with relations named rather than numbered. `POST /api/deleted/{id}/restore` brings it back as it was (every delete answers with the `deleted_id` to undo it with): a game with its cover and crop, platform, genres, developers and publishers, where a record deleted after it comes back too and one in the library again is linked to. A restore never writes over anything: while a game with the same title, or a record with the same name, is in the library, it answers `409` saying which, and the item stays. Each item is deleted for good once it has been kept as many days as `GAMELOG_DELETED_DAYS` says (30 unless set; `0` keeps them until deleted by hand): the list answers with `keep_days` and each item's `expires_at`. Deleted is not part of an export or a backup, and restoring a backup leaves it alone; a library replaced by a restore or a `replace` import is not copied into it either. The cover of a deleted game counts as in use, so pruning stored images keeps it.
+Developers and publishers are read back with the `igdb_company_ids` they are linked to. Platforms are read back with their `igdb_platform_ids`. Both also have `igdb_names`: the IGDB names of the linked records, from the server's own copy. The server keeps the names that a search or `GET /api/metadata/companies` (or `/platforms`) returns. The latter also brings them up to date. When IGDB is configured, the server looks up the remaining names at startup. A link with no copy yet is left out of `igdb_names`.
 
-`GET /api/metadata/games` searches IGDB by title and answers with the candidate games, their release date, platforms, developers and publishers. Each platform, developer and publisher comes with the record of your library it most likely is: the one already linked to it on IGDB (for a platform linked to several, the one with the most games), or a guess from the name, which the game form shows as a suggestion to confirm. A platform is guessed from IGDB's abbreviation ("PS5") before its full name. It needs IGDB credentials (see [Self-hosting](self-hosting.md#game-metadata-igdb)): without them it answers `501`, and `GET /api/metadata/capabilities` reports `identify: false`. When IGDB itself fails, the answer is `424`.
+A company link, or a new developer or publisher, can carry the `country` IGDB gives the company (as `GET /api/metadata/games` returns it). The record takes it when it has no country yet. A country set by hand is never overwritten.
 
-`GET /api/metadata/images` looks a game up on IGDB or SteamGridDB (`source`) and answers with its images, grouped by kind (heroes before grids on SteamGridDB, the cover before the artworks on IGDB), along with the other games the title may refer to. `game_id` asks for one game's images by the source's own id, such as a game's `igdb_id`; without it, the first match for the title is used. `GET /api/metadata/capabilities` lists the sources configured as `image_sources`, and a source that is not answers `501`. The images stay on the source: `POST /api/images/import` takes the `url` of one, downloads it (only from IGDB's and SteamGridDB's image hosts) and stores it as an upload would (at most 3840 pixels on its longer side, and over the 8 MiB an upload is capped at only once reduced), answering with the URL to use as a game's `cover_image_url`.
+An IGDB company stands for one developer (or publisher) at most, so linking it again moves the link. An IGDB platform can stand for several platforms: a library's "PC" and "Steam Deck" are both IGDB's PC. So a new platform link is added to the existing ones. `DELETE /api/developers/{id}/igdb/{igdb_id}` removes one link. Publishers and platforms have the same route.
 
-An uploaded image is stored as what its bytes say it is, whatever the file was called. `POST /api/images` accepts PNG, JPEG, WebP, GIF and AVIF, and converts AVIF to JPEG (or PNG, when it has transparency), so the URL it answers with can end in a different extension from the file sent.
+A game has the `igdb_id` of the IGDB game it was identified as. Like every other field of a write, leaving it out removes the link. The game is read back with `igdb_name`, the name IGDB gives that game, from the same copy. The name is kept from a search, and brought up to date by `GET /api/metadata/release-dates` (the name of an unreleased game may still change). Otherwise, it is looked up at startup. It is `null` while there is no copy yet. A request never writes it.
+
+Deleting a game, genre, developer, publisher or platform keeps a copy of it in Deleted. The copy uses the export format (see [Import and export](import-export.md)), with relations named rather than numbered. Every delete answers with a `deleted_id`. `POST /api/deleted/{id}/restore` with that id brings the item back as it was. A game comes back with its cover and crop, platform, genres, developers and publishers. A related record deleted after the game comes back too. A related record that is in the library again is linked to.
+
+A restore never writes over anything. While a game with the same title, or a record with the same name, is in the library, the restore answers `409` saying which one. The item then stays in Deleted. Each item is deleted for good after `GAMELOG_DELETED_DAYS` days (30 by default). `0` keeps items until they are deleted by hand. The list answers with `keep_days` and each item's `expires_at`.
+
+Deleted is not part of an export or a backup. Restoring a backup leaves it alone. A library replaced by a restore or a `replace` import is not copied into it either. The cover of a deleted game counts as in use, so pruning stored images keeps it.
+
+`GET /api/metadata/games` searches IGDB by title. It answers with the matching games and their release date, platforms, developers and publishers. Each platform, developer and publisher comes with the record of your library it most likely is. That is the record already linked to it, or a guess from the name. For an IGDB platform linked to several records, it is the one with the most games. The game form shows a guess as a suggestion to confirm. A platform is guessed from IGDB's abbreviation ("PS5") before its full name. The search needs IGDB credentials (see [Self-hosting](self-hosting.md#game-metadata-igdb)). Without them, it answers `501`, and `GET /api/metadata/capabilities` reports `identify: false`. When IGDB itself fails, the answer is `424`.
+
+`GET /api/metadata/images` looks a game up on IGDB or SteamGridDB (`source`). It answers with the game's images, grouped by kind: heroes before grids on SteamGridDB, and the cover before the artworks on IGDB. It also lists the other games the title may refer to. `game_id` asks for one game's images by the source's own id, such as a game's `igdb_id`. Without it, the first match for the title is used. `GET /api/metadata/capabilities` lists the configured sources as `image_sources`. A source that is not configured answers `501`.
+
+The images stay on the source. `POST /api/images/import` takes the `url` of one and downloads it, only from IGDB's and SteamGridDB's image hosts. It stores the image as an upload would, at most 3840 pixels on its longer side. The 8 MiB upload cap only applies after the image is reduced. The answer is the URL to use as a game's `cover_image_url`.
+
+An uploaded image is stored in the format its bytes show, whatever the file was called. `POST /api/images` accepts PNG, JPEG, WebP, GIF and AVIF. It converts AVIF to JPEG (or to PNG, when the image has transparency). So the URL in the answer can end in a different extension from the file sent.
 
 See [Import and export](import-export.md) for the export document and what the import accepts.
 
 ## Access
 
-Everything but `/api/health`, `/api/setup` and logging in needs a session, and everything but the account management needs a regular one: the admin is refused from the games, the lookups and the import and export. Every record belongs to one account, and another account's records behave as if they did not exist.
+Everything except `/api/health`, `/api/setup` and logging in needs a session. Everything except account management needs a regular account's session. The admin is refused from the games, the genres, developers, publishers and platforms, and the import and export. Every record belongs to one account. Another account's records behave as if they did not exist.
 
-A script, a shortcut on a phone or another service uses a personal API token instead, created on the Account page (or with `POST /api/tokens`) and sent as `Authorization: Bearer <token>`. A token starts with `glt_`, is shown once and stored hashed, never expires and works until it is revoked. It acts as its account, with two limits: a read-only token is refused anything but `GET`, and no token can change the password, restore a backup or manage tokens, which need a signed-in browser. The admin account has no tokens. A wrong or revoked token is answered like a missing session, and the failed-login limits do not apply to tokens: one is far too random to guess.
+A script, a shortcut on a phone or another service uses a personal API token instead. Tokens are created on the Account page (or with `POST /api/tokens`). A token is sent as `Authorization: Bearer <token>`. It starts with `glt_`, is shown once and is stored hashed. It never expires, and works until it is revoked. A token acts as its account, with two limits:
+
+- A read-only token is refused anything but `GET`.
+- No token can change the password, restore a backup or manage tokens. Those need a signed-in browser.
+
+The admin account has no tokens. A wrong or revoked token is answered like a missing session. The failed-login limits do not apply to tokens, since a token is far too random to guess.
 
 ```sh
 curl -H "Authorization: Bearer glt_..." https://gamelog.example/api/games?status=playing
 ```
 
-Failures come back as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details: `401` without a session, `403` when the account is the wrong kind or a token cannot do what was asked, `404` for a missing record (including one belonging to somebody else), `409` for a name already taken and for deleting a record some game still uses, and `422` for a body or a parameter the schema rejects and for ids pointing at rows that do not exist.
+Failures come back as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details:
+
+- `401`: no session.
+- `403`: the account is the wrong kind, or a token cannot do what was asked.
+- `404`: a missing record, including one that belongs to somebody else.
+- `409`: a name already taken, or deleting a record that a game still uses.
+- `422`: a body or parameter the schema rejects, or ids of rows that do not exist.
 
 ## MCP
 
-`/api/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so that an AI assistant can answer questions about a library ("which platformers did I score highest?"). It only ever reads, so it takes any of the account's API tokens, read-only or not, and nothing else: no session cookie. It speaks MCP's Streamable HTTP transport, statelessly and in plain JSON. Its three tools:
+`/api/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. Through it, an AI assistant can answer questions about a library ("which platformers did I score highest?"). It only reads. It takes any of the account's API tokens, read-only or not. It does not take a session cookie. It uses MCP's Streamable HTTP transport, without state and in plain JSON. It has three tools:
 
 - `library_overview`: how many games there are in each status, the average score, the first and last logged dates, and every platform, genre, developer and publisher with how many games it has.
-- `list_games`: the games, filtered by status, platform, genre, developer, publisher or part of the title, and sorted, as a tab-separated table: a whole library fits in what an assistant takes from one call.
+- `list_games`: the games as a tab-separated table, filtered by status, platform, genre, developer, publisher or part of the title, and sorted. A whole library fits in the answer to one call.
 - `get_game`: one game in full, notes included, by its slug or its title.
 
-The Account page shows its address. A client that connects to a remote server with a header of its own takes the address and a token, usually in a configuration like this one:
+The Account page shows its address. Clients that connect to a remote server with their own header take the address and a token. The configuration usually looks like this:
 
 ```json
 {
@@ -140,13 +165,13 @@ The Account page shows its address. A client that connects to a remote server wi
 }
 ```
 
-The connectors of assistants' own apps sign in with OAuth instead of a token, which Gamelog does not offer.
+The connectors in assistants' own apps sign in with OAuth instead of a token. Gamelog does not offer OAuth.
 
-The tools live in `backend/internal/mcpserver`, outside Huma, so they are not part of the OpenAPI document.
+The tools are in `backend/internal/mcpserver`, outside Huma. They are not part of the OpenAPI document.
 
 ## Adding an operation
 
-Write the input and output types, then register the operation, and the documentation follows from that, with nothing else to update:
+Write the input and output types, then register the operation. The documentation follows from them, with nothing else to update:
 
 ```go
 type listGamesInput struct {
@@ -164,6 +189,6 @@ huma.Register(api, huma.Operation{
 })
 ```
 
-Validation tags (`minimum`, `maxLength`, `enum`, `format`, ...) are enforced before the handler runs and are what the documentation shows. Where a rule already exists in Go, it is reused instead of repeated: the `status` enum is built from `models.Statuses()`, and a test checks that the `sort` values match `repository.SortFields()`.
+Validation tags (`minimum`, `maxLength`, `enum`, `format` and so on) are checked before the handler runs. The documentation shows them too. A rule that already exists in Go is reused, not repeated. For example, the `status` enum is built from `models.Statuses()`. A test checks that the `sort` values match `repository.SortFields()`.
 
-An operation that says nothing about authentication gets a regular account's session. The default is fail-closed on purpose: a route added without a thought about who may call it ends up protected rather than open. Say otherwise with `Metadata: auth.Require(auth.AccessPublic)` (or `AccessAdmin`, or `AccessAny` for something about the session itself), or `auth.RequireSession(...)` for what an API token must not do, and read the account the request was authenticated as with `currentUser(ctx)`.
+An operation that says nothing about authentication needs a regular account's session. This default is on purpose: a route added without thinking about access ends up protected, not open. To change it, use `Metadata: auth.Require(auth.AccessPublic)`. `AccessAdmin` and `AccessAny` also exist (the latter for something about the session itself). Use `auth.RequireSession(...)` for what an API token must not do. `currentUser(ctx)` gives the account the request was authenticated as.
