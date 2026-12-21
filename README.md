@@ -1,8 +1,8 @@
 # <img src="docs/images/logo.svg" alt="" width="36" height="36" align="top"> Gamelog
 
-A self-hosted tracker for the video games I play: what I want to play, what I'm playing and what I've finished, with a score, a few notes, the platform, genres, developers, publishers and a cover for each one.
+A self-hosted tracker for the video games I play. It keeps what I want to play, what I'm playing and what I've finished. Each game has a score, a few notes, a platform, genres, developers, publishers and a cover.
 
-Gamelog is a personal project. I built it to track my own games, and it is tailored to exactly how I like to do that. Before Gamelog I used a Notion database, and before that, a plain Google Sheets spreadsheet.
+Gamelog is a personal project. I built it to track my own games, exactly the way I like to. Before Gamelog I used a Notion database, and before that, a plain Google Sheets spreadsheet.
 
 I open sourced it in case it is useful to someone else too.
 
@@ -13,39 +13,39 @@ I open sourced it in case it is useful to someone else too.
   </picture>
 </p>
 
-Here are [more screenshots](docs/screenshots.md), in desktop and phone formats, light and dark.
+There are [more screenshots](docs/screenshots.md) of the desktop and phone layouts, in light and dark.
 
 ## Features
 
-- **Board**: Games grouped by status (Wishlist, Pending, Playing and Played), moved between columns by dragging.
+- **Board**: Games in a column per status: Wishlist, Pending, Playing and Played. Drag a game to another column to change its status.
 
-- **Upcoming releases and calendar**: The next games due out, and a monthly calendar of release or play dates.
+- **Upcoming releases and calendar**: The next games to be released. A monthly calendar shows release dates or the days games were played.
 
-- **Stats**: What you have played over the years, with average scores and a breakdown by platform, genre, developer and publisher, and by where those companies are from.
+- **Stats**: The games played each year, with their average scores. A breakdown by platform, genre, developer, publisher and the companies' country.
 
-- **Covers**: Upload a cover, or pick one from IGDB or SteamGridDB, and frame it for portrait views. See [Cover image search](docs/self-hosting.md#cover-image-search).
+- **Covers**: Upload a cover or pick one from IGDB or SteamGridDB. Then crop it for the portrait views. See [Cover image search](docs/self-hosting.md#cover-image-search).
 
-- **Identify from IGDB**: Fill in a game's release date, platform, developers and publishers from [IGDB](https://www.igdb.com), and link it to its page there. See [Game metadata](docs/self-hosting.md#game-metadata-igdb).
+- **Identify from IGDB**: Fill in a game's release date, platform, developers and publishers from [IGDB](https://www.igdb.com). The game is also linked to its IGDB page. See [Game metadata](docs/self-hosting.md#game-metadata-igdb).
 
-- **Search and filters**: Search from any page, filter the games list by status, platform, genre, developer, publisher, their country, year or a field still left empty, and download it as CSV.
+- **Search and filters**: Search from any page. Filter the games list by status, platform, genre, developer, publisher, country, year or a missing field. Download the list as a CSV file.
 
-- **Installable and offline**: Add it to a phone's home screen as a PWA. Without a connection it still opens, read-only.
+- **Installable and offline**: Add it to a phone's home screen as a PWA. Without a connection it still opens, in read-only mode.
 
-- **Export and backups**: Download your whole library, images included, as a `.zip` with the games in plain JSON, and restore it later. The server can also take one every day.
+- **Export and backups**: Download the whole library as a `.zip` file, images included. The games inside are plain JSON. Restore the file later to get everything back. The server can also create a backup every day.
 
-- **Deleted, not gone**: A deleted game or record can be undone right away, or restored within 30 days.
+- **Deleted, not gone**: Undo a deletion right away, or restore the deleted item within 30 days (by default).
 
-- **Built-in guide**: How the app works, its shortcuts and gestures, explained inside it.
+- **Built-in guide**: A page inside the app explains how it works, including its shortcuts and gestures.
 
 - **Multiple accounts**: Each account has its own private library and settings.
 
 - **AI assistants**: An AI assistant can answer questions about your library. See [MCP](docs/api.md#mcp).
 
-- **Self-hosted**: A single Docker image next to MariaDB, with a documented REST API and personal API tokens.
+- **Self-hosted**: Runs as one Docker image next to a MariaDB database. It has a documented REST API and personal API tokens.
 
 ## Running it
 
-Gamelog ships as a single Docker image and needs a MariaDB database next to it:
+Gamelog runs as a single Docker image, next to a MariaDB database:
 
 ```yaml
 services:
@@ -92,7 +92,7 @@ volumes:
   db-data:
 ```
 
-Open <http://localhost:9999>. The first time it will ask you to choose a password for `admin`, the account that creates everybody else's. Make a regular account for yourself from there and sign in as that.
+Open <http://localhost:9999>. The first time, it asks for a password for `admin`. That account creates all the other accounts. Create a regular account for yourself there. Then sign in with that account.
 
 ## Stack
 
@@ -103,11 +103,11 @@ Open <http://localhost:9999>. The first time it will ask you to choose a passwor
 
 ## More
 
-Configuration, reverse proxy setups, import and export, the API and how to work on the code are all in [`docs/`](docs/).
+The [`docs/`](docs/) folder covers configuration, reverse proxies, import and export, the API and how to work on the code.
 
 ## Contributing
 
-Since Gamelog is built around my own way of tracking games, I don't promise to accept pull requests for features I'm not personally interested in. Bug reports and fixes are welcome, though, and the project's conventions are in [`AGENTS.md`](AGENTS.md).
+Gamelog is built around my own way of tracking games. I may not accept pull requests for features I don't need myself. Bug reports and fixes are welcome, though. The project's conventions are in [`AGENTS.md`](AGENTS.md).
 
 If you want it to work differently, please fork it! You are free to modify your fork and share it however you like.
 
@@ -115,4 +115,4 @@ If you want it to work differently, please fork it! You are free to modify your 
 
 [MIT](LICENSE)
 
-The interface bundles the [Figtree](https://github.com/erikdkennedy/figtree) typeface and, for other scripts, Google's [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) and [Noto Sans CJK](https://github.com/notofonts/noto-cjk), all under the SIL Open Font License, and Google's [Noto Emoji](https://github.com/googlefonts/noto-emoji) images, under the Apache License 2.0.
+The interface bundles the [Figtree](https://github.com/erikdkennedy/figtree) typeface. For other scripts, it bundles Google's [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) and [Noto Sans CJK](https://github.com/notofonts/noto-cjk). These fonts are under the SIL Open Font License. It also bundles Google's [Noto Emoji](https://github.com/googlefonts/noto-emoji) images, under the Apache License 2.0.
