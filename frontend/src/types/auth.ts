@@ -103,10 +103,6 @@ export interface User extends Preferences {
   /** Shown throughout the application instead of the username. */
   name: string
   avatar_url: string | null
-  /** Set right after a backup is restored: the password was overwritten with
-   * whatever the backup carried, so nothing works until a fresh one replaces
-   * it. */
-  must_change_password: boolean
   /** The whole permission system: an admin manages accounts and owns no games. */
   is_admin: boolean
   created_at: string

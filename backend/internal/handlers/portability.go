@@ -71,13 +71,8 @@ type importBackupInput struct {
 	}]
 }
 
-// importBackupOutput carries the import report and the fresh session cookie:
-// restoring a backup ends every session the account had, this browser's
-// included, so a new one has to replace it for the request that asked to
-// stay logged in.
 type importBackupOutput struct {
-	SetCookie http.Cookie `header:"Set-Cookie"`
-	Body      *service.ImportReport
+	Body *service.ImportReport
 }
 
 // registerPortability registers the JSON import and export, and the full
@@ -208,12 +203,9 @@ func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service
 		Summary:     "Restore a full backup",
 		Description: "Loads a .zip produced by GET /api/backup: replaces your games the same " +
 			"way POST /api/import does in replace mode (the platforms, genres, developers and " +
-			"publishers survive), replaces your name, picture and password, and restores every " +
-			"image the archive carries.\n\n" +
-			"Because the file carries your password hash as it was at export time, restoring it " +
-			"ends every session the account had, this browser's included (a fresh one opens in " +
-			"its place), and nothing but changing your password works until you do.\n\n" +
-			"Not with an API token, since it replaces the password: only a signed-in browser " +
+			"publishers survive), replaces your name, picture and preferences, and restores every " +
+			"image the archive carries. The password stays as it is: a backup carries none.\n\n" +
+			"Not with an API token, since it replaces the whole library: only a signed-in browser " +
 			"can restore a backup.",
 		Tags:     []string{portabilityTag},
 		Metadata: auth.RequireSession(auth.AccessUser),
@@ -255,7 +247,7 @@ func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service
 		}
 
 		account := backup.Account
-		if err := authentication.RestoreAccount(ctx, user.ID, account.Name, account.AvatarURL, account.PasswordHash, account.Preferences.Normalise()); err != nil {
+		if err := authentication.RestoreAccount(ctx, user.ID, account.Name, account.AvatarURL, account.Preferences.Normalise()); err != nil {
 			return nil, apiError(err, "no such account")
 		}
 
@@ -276,12 +268,7 @@ func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service
 			slog.Warn("a restored image could not be read", "image", failure.Name, "error", failure.Err)
 		}
 
-		session, err := authentication.Open(ctx, user.ID)
-		if err != nil {
-			return nil, fmt.Errorf("opening a fresh session: %w", err)
-		}
-
-		return &importBackupOutput{SetCookie: authentication.Cookie(session), Body: report}, nil
+		return &importBackupOutput{Body: report}, nil
 	})
 }
 

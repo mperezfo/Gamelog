@@ -26,13 +26,7 @@ type User struct {
 	// PasswordHash is bcrypt output. The json:"-" tag is what keeps it out of
 	// every response, since this struct is what the API returns.
 	PasswordHash string `gorm:"column:password_hash" json:"-"`
-	// MustChangePassword is set when PasswordHash was written by restoring a
-	// backup rather than chosen through the application. The auth middleware
-	// refuses every request but the ones about the session itself until it is
-	// cleared, since a backup can be stale or have reached somebody it
-	// should not have.
-	MustChangePassword bool `gorm:"column:must_change_password" json:"must_change_password"`
-	IsAdmin            bool `gorm:"column:is_admin" json:"is_admin"`
+	IsAdmin      bool   `gorm:"column:is_admin" json:"is_admin"`
 
 	CreatedAt time.Time `gorm:"column:created_at" json:"created_at"`
 	UpdatedAt time.Time `gorm:"column:updated_at" json:"updated_at"`

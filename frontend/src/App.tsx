@@ -20,7 +20,6 @@ import { Account } from './pages/Account'
 import { Admin } from './pages/Admin'
 import { Dashboard } from './pages/Dashboard'
 import { GameDetail } from './pages/GameDetail'
-import { ForcedPasswordChange } from './pages/ForcedPasswordChange'
 import { GamesPage } from './pages/GamesPage'
 import { Guide } from './pages/Guide'
 import { LookupPage } from './pages/LookupPage'
@@ -131,10 +130,6 @@ function Gate() {
 
   if (!session.data) {
     return <Login />
-  }
-
-  if (session.data.must_change_password) {
-    return <ForcedPasswordChange />
   }
 
   return (
