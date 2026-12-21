@@ -102,7 +102,7 @@ export function ScheduledBackupsSection() {
   return (
     <Section
       title="Scheduled"
-      description={`The server takes one every day, and keeps ${retentionWords(retention)}: up to ${
+      description={`The server creates a backup every day. It keeps ${retentionWords(retention)}. That is up to ${
         retention.daily + retention.weekly + retention.monthly
       } at a time.`}
     >
@@ -112,13 +112,13 @@ export function ScheduledBackupsSection() {
             {newest
               ? `The last backup is from ${formatDate(newest.date, dateFormat)}, but one should be taken every day.`
               : 'No backup has been taken yet, but the first one should be done by now.'}{' '}
-            Details can be found in the server's logs.
+            Details can be found in the server logs.
           </p>
         )}
         {!overdue && !newest && (
           <p
             tabIndex={0}
-            data-tooltip="The server takes it as soon as it starts with backups on, and checks again every hour. A large library takes a few minutes."
+            data-tooltip="The server creates it when it starts, if backups are on. Then it checks again every hour. A large library takes a few minutes."
             className="flex w-fit cursor-help items-center gap-1.5 rounded-control text-[13px] text-ink-muted transition-colors duration-75 hover:text-ink focus-visible:text-ink focus-visible:outline-none"
           >
             The first backup is on its way.
@@ -253,10 +253,10 @@ export function RestoreBackup() {
         <div className="rounded-control bg-danger-soft px-3 py-3 text-[13px]">
           <p className="font-medium text-ink">Replace everything with {pendingFile.name}?</p>
           <p className="mt-1 text-ink-muted">
-            Games, profile and password are replaced with what the backup holds, and its genres,
-            developers, publishers and platforms are added to the existing ones. The password
-            must be changed afterwards, and every other browser signed in to this account is
-            signed out.
+            The games, profile and password are replaced with the ones in the backup. Its genres,
+            developers, publishers and platforms are added to the existing ones. Afterwards, the
+            password must be changed, and every other browser signed in to this account is signed
+            out.
           </p>
           <div className="mt-3 flex gap-2">
             <Button variant="danger" onClick={confirmImport} disabled={importBackup.isPending}>

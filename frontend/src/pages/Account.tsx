@@ -195,7 +195,7 @@ function GroupContent({ id, user }: { id: GroupId; user: User }) {
   switch (id) {
     case 'profile':
       return (
-        <Section title="Profile" description="Name and picture shown throughout the application.">
+        <Section title="Profile" description="The name and picture shown across the app.">
           <ProfileForm user={user} />
         </Section>
       )

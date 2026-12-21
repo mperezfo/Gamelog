@@ -2,10 +2,12 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { COMMANDS } from '../../commands/catalogue'
+import { SearchIcon } from '../../components/icons'
 import { Key, Keys } from '../../components/Key'
 import { Section } from '../../components/Section'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useShortcutsOn } from '../../hooks/useShortcutsOn'
+import { useMetadataCapabilities } from '../../queries/useMetadata'
 import type { GuideSectionId } from '../Guide'
 
 interface Tip {
@@ -17,6 +19,9 @@ interface Tip {
   more?: GuideSectionId
   /** About a single-key shortcut: left out while they are turned off. */
   shortcut?: boolean
+  /** About IGDB's Identify or the image search: left out while this server
+   * has no credentials for it. */
+  needs?: 'identify' | 'images'
 }
 
 /**
@@ -33,8 +38,8 @@ const TIPS: Tip[] = [
     on: 'pointer',
     text: (
       <>
-        <Keys of={COMMANDS.newGame} /> adds a game, or a new entry on the pages of genres, developers, publishers
-        and platforms.
+        <Keys of={COMMANDS.newGame} /> adds a game. On the Genres, Developers, Publishers and Platforms pages, it
+        adds a new one.
       </>
     ),
     shortcut: true,
@@ -43,8 +48,8 @@ const TIPS: Tip[] = [
     on: 'pointer',
     text: (
       <>
-        <Keys of={COMMANDS.search} /> goes to the global search box from anywhere,{' '}
-        <Keys of={COMMANDS.searchGames} /> to the page's own search.
+        <Keys of={COMMANDS.search} /> jumps to the search box in the sidebar, from any page.{' '}
+        <Keys of={COMMANDS.searchGames} /> jumps to the page's own search.
       </>
     ),
     shortcut: true,
@@ -53,7 +58,8 @@ const TIPS: Tip[] = [
     on: 'pointer',
     text: (
       <>
-        <Keys of={COMMANDS.goGames} prefix /> marks each section of the sidebar with a key that goes to it.
+        <Keys of={COMMANDS.goGames} prefix /> shows a key next to each section in the sidebar. Press that key to
+        open the section.
       </>
     ),
     more: 'shortcuts',
@@ -63,7 +69,8 @@ const TIPS: Tip[] = [
     on: 'pointer',
     text: (
       <>
-        <Keys of={COMMANDS.palette} /> lists what can be done on the page, with the keys for each.
+        <Keys of={COMMANDS.palette} /> opens the command palette. It lists the page's commands and their
+        shortcuts.
       </>
     ),
     more: 'shortcuts',
@@ -78,40 +85,55 @@ const TIPS: Tip[] = [
   },
   {
     on: 'pointer',
-    text: 'A right-click on a game anywhere opens its menu; on a link, a menu to open it in a new tab or copy it.',
+    text: 'Right-click a game anywhere to open its menu. Right-click a link to open it in a new tab or copy it.',
   },
-  { on: 'pointer', text: 'In a date field, the numbers can be typed straight through.', more: 'shortcuts' },
-  { on: 'pointer', text: 'On the board, a game dragged to another column changes status.', more: 'statuses' },
-  { on: 'pointer', text: 'On Stats, pointing at a count or a bar previews its games.' },
-  { on: 'pointer', text: 'A collapsed sidebar opens while pointed at.' },
-  { on: 'pointer', text: 'An image file dropped onto the cover becomes the cover.' },
-  { on: 'pointer', text: 'A right-click puts away the notice a delete leaves.' },
+  { on: 'pointer', text: 'In a date field, the numbers can be typed in one go (the field moves to the next part by itself).', more: 'shortcuts' },
+  { on: 'pointer', text: 'On the board, drag a game to another column to change its status.', more: 'statuses' },
+  { on: 'pointer', text: 'On Stats, point at a count or a bar to preview its games.' },
+  { on: 'pointer', text: 'A collapsed sidebar expands while the pointer is over it.' },
+  { on: 'pointer', text: 'Drop an image file onto the cover to use it as the cover.' },
+  { on: 'pointer', text: 'Right-click the notice after a delete to dismiss it.' },
 
-  { on: 'touch', text: 'Holding a game anywhere opens its menu.' },
-  { on: 'touch', text: 'Holding anything with a tooltip shows it.' },
-  { on: 'touch', text: 'A swipe moves between the Library tabs.' },
-  { on: 'touch', text: 'On Stats, holding a bar or a row previews its games.' },
+  { on: 'touch', text: 'Touch and hold a game anywhere to open its menu.' },
+  { on: 'touch', text: 'Touch and hold anything with a tooltip to see the tooltip.' },
+  { on: 'touch', text: 'On the Dashboard, swipe to move between the status tabs.' },
+  { on: 'touch', text: 'On Stats, touch and hold a bar or a row to preview its games.' },
   {
     on: 'touch',
-    text: 'The ⋯ of a row on the pages of genres, developers, publishers and platforms brings out its actions.',
+    text: "On the Genres, Developers, Publishers and Platforms pages, a row's ⋯ shows its actions.",
   },
-  { on: 'touch', text: 'A calendar day with several games lists them on a tap.' },
-  { on: 'touch', text: 'A swipe to the side puts away the notice a delete leaves.' },
+  { on: 'touch', text: 'Tap a calendar day with several games to list them.' },
+  { on: 'touch', text: 'Swipe the notice after a delete to the side to dismiss it.' },
 
-  { on: 'both', text: "Identify fills in a game's details from IGDB.", more: 'identify' },
-  { on: 'both', text: 'Search image finds a cover on IGDB and SteamGridDB, then it can be moved and zoomed.' },
+  { on: 'both', text: "Identify fills in a game's details from IGDB.", more: 'identify', needs: 'identify' },
+  {
+    on: 'both',
+    text: (
+      <>
+        <SearchIcon className="inline size-3.5 align-[-2px]" /> Search an image finds a cover online. The cover
+        can then be moved and zoomed.
+      </>
+    ),
+    needs: 'images',
+  },
   { on: 'both', text: 'A played game needs a logged date to count in Stats.', more: 'details' },
   { on: 'both', text: 'Anything deleted can be restored from Account → Deleted for a while.', more: 'deleted' },
-  { on: 'both', text: 'Without a connection, the app still opens, read-only.', more: 'app' },
+  { on: 'both', text: 'Without a connection, the app still opens in read-only mode.', more: 'app' },
 ]
 
 /** The tips for this device and those for every device, then the way to
- * the whole guide. Those about single-key shortcuts only while they are on. */
+ * the whole guide. Those about single-key shortcuts only while they are on,
+ * and those about IGDB or the image search only where the server has them. */
 export function TipsGroup() {
   const touch = useMediaQuery('(pointer: coarse)')
   const shortcutsOn = useShortcutsOn()
+  const capabilities = useMetadataCapabilities().data
+  const available = { identify: !!capabilities?.identify, images: !!capabilities?.image_sources.length }
   const shown = TIPS.filter(
-    (tip) => (tip.on === 'both' || tip.on === (touch ? 'touch' : 'pointer')) && (shortcutsOn || !tip.shortcut),
+    (tip) =>
+      (tip.on === 'both' || tip.on === (touch ? 'touch' : 'pointer')) &&
+      (shortcutsOn || !tip.shortcut) &&
+      (!tip.needs || available[tip.needs]),
   )
 
   return (

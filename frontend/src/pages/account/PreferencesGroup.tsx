@@ -89,7 +89,7 @@ function SearchKindsField({ hidden, onChange }: { hidden: SearchKind[]; onChange
             type="button"
             aria-pressed={shown}
             disabled={last}
-            data-tooltip={last ? 'At least one stays on' : undefined}
+            data-tooltip={last ? 'At least one must stay on' : undefined}
             onClick={() => onChange(shown ? [...hidden, value] : hidden.filter((kind) => kind !== value))}
             className={[
               'inline-flex items-center rounded-control px-2 py-1 text-xs font-medium transition-colors duration-75',
@@ -124,7 +124,7 @@ export function PreferencesGroup() {
     <>
       <Section
         title="Appearance"
-        description="Theme, date format, default views and order are saved to the account and apply on every device."
+        description="These settings are saved to the account. They apply on every device."
       >
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex flex-col gap-1.5">
@@ -162,7 +162,7 @@ export function PreferencesGroup() {
 
       <Section
         title="Search"
-        description="What the search box at the top of the sidebar looks through. Saved to the account, like the rest."
+        description="What the search box in the sidebar looks through. Saved to the account, like the other settings."
       >
         <SearchKindsField
           hidden={searchHidden}
@@ -174,9 +174,9 @@ export function PreferencesGroup() {
         title="Keyboard shortcuts"
         description={
           <>
-            Single keys pressed outside a text field, such as {keyText(COMMANDS.newGame.keys)} to add a game or{' '}
-            {keyText(COMMANDS.search.keys)} to search. {keyText(COMMANDS.palette.keys)}, Esc, the arrow keys and Enter
-            work either way.{' '}
+            Single-key shortcuts, such as {keyText(COMMANDS.newGame.keys)} to add a game or{' '}
+            {keyText(COMMANDS.search.keys)} to search. They work anywhere except in text fields.{' '}
+            {keyText(COMMANDS.palette.keys)}, Esc, the arrow keys and Enter always work.{' '}
             {/* Every shortcut, in the guide: the list is kept there only. */}
             <Link to="/guide#shortcuts" className="whitespace-nowrap text-accent hover:underline">
               More

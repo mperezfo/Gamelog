@@ -8,11 +8,11 @@ export function SecurityGroup({ user }: { user: User }) {
     <>
       <Section
         title="Username"
-        description="Used to sign in. Shown nowhere else in the application; only the admin can change it."
+        description="Used to sign in. It is not shown anywhere else in the app. Only the admin can change it."
       >
         <p className="text-sm font-medium text-ink">{user.username}</p>
       </Section>
-      <Section title="Password" description="Changing it signs out every other browser signed in to this account.">
+      <Section title="Password" description="Changing it signs this account out of every other browser.">
         <ChangePassword />
       </Section>
     </>
