@@ -88,7 +88,7 @@ export function DatePicker({ value, onPick, undated = false, onUndatedChange }: 
             type="button"
             onClick={() => onUndatedChange(!undated)}
             aria-pressed={undated}
-            data-tooltip="To be determined: not dated yet"
+            data-tooltip="To be determined: the date is not known yet"
             className={`${FOOTER_BUTTON} ${undated ? 'text-accent! hover:text-accent-strong!' : ''}`}
           >
             TBD
