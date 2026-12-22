@@ -1,4 +1,5 @@
 import { ChangePassword } from '../../components/ChangePassword'
+import { RecoveryCodes } from '../../components/RecoveryCodes'
 import { Section } from '../../components/Section'
 import type { User } from '../../types/auth'
 
@@ -14,6 +15,12 @@ export function SecurityGroup({ user }: { user: User }) {
       </Section>
       <Section title="Password" description="Changing it signs this account out of every other browser.">
         <ChangePassword />
+      </Section>
+      <Section
+        title="Recovery codes"
+        description="Single-use codes to sign in with a new password if this one is lost, without the admin."
+      >
+        <RecoveryCodes />
       </Section>
     </>
   )

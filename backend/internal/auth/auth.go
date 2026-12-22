@@ -79,6 +79,7 @@ type Service struct {
 	sessions *repository.SessionRepository
 	tokens   *repository.APITokenRepository
 	invites  *repository.InviteRepository
+	recovery *repository.RecoveryCodeRepository
 	options  Options
 }
 
@@ -89,6 +90,7 @@ func NewService(db *gorm.DB, options Options) *Service {
 		sessions: repository.NewSessionRepository(db),
 		tokens:   repository.NewAPITokenRepository(db),
 		invites:  repository.NewInviteRepository(db),
+		recovery: repository.NewRecoveryCodeRepository(db),
 		options:  options,
 	}
 }

@@ -5,6 +5,7 @@ import { Button } from '../components/Button'
 import { Field } from '../components/Field'
 import { ErrorNotice } from '../components/Notice'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useRecoverAccount } from '../queries/useRecoveryCodes'
 import { useLogin } from '../queries/useSession'
 import { MAX_PASSWORD } from '../types/auth'
 
@@ -16,12 +17,26 @@ export function Login() {
   useDocumentTitle('Sign in')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  // A recovery code in place of the password, with the new password it
+  // leaves the account with.
+  const [recovering, setRecovering] = useState(false)
+  const [code, setCode] = useState('')
 
   const signIn = useLogin()
+  const recover = useRecoverAccount()
+  const pending = signIn.isPending || recover.isPending
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    signIn.mutate({ username, password })
+    if (recovering) recover.mutate({ username, code, password })
+    else signIn.mutate({ username, password })
+  }
+
+  function switchMode() {
+    setRecovering(!recovering)
+    setPassword('')
+    signIn.reset()
+    recover.reset()
   }
 
   return (
@@ -40,24 +55,54 @@ export function Login() {
           autoFocus
           required
         />
+        {recovering && (
+          <Field
+            label="Recovery code"
+            autoComplete="one-time-code"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={64}
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            autoFocus
+            required
+          />
+        )}
+        {/* Keyed by mode: the browser offers saved passwords for one and
+            a new one for the other. */}
         <Field
-          label="Password"
+          key={recovering ? 'new' : 'current'}
+          label={recovering ? 'New password' : 'Password'}
           type="password"
           maxLength={MAX_PASSWORD}
-          autoComplete="current-password"
+          minLength={recovering ? 8 : undefined}
+          autoComplete={recovering ? 'new-password' : 'current-password'}
+          hint={recovering ? 'At least 8 characters. The code is then used up.' : undefined}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           required
         />
 
-        <ErrorNotice error={signIn.error} />
+        <ErrorNotice error={recovering ? recover.error : signIn.error} />
 
-        <Button type="submit" variant="primary" block disabled={signIn.isPending}>
-          {signIn.isPending ? 'Signing in…' : 'Sign in'}
+        <Button type="submit" variant="primary" block disabled={pending}>
+          {pending ? 'Signing in…' : 'Sign in'}
         </Button>
 
         <p className="text-xs leading-relaxed text-ink-faint">
-          Forgot the password? The admin of this server can set a new one.
+          {recovering ? (
+            <button type="button" onClick={switchMode} className="text-ink-muted hover:text-ink hover:underline">
+              Use the password
+            </button>
+          ) : (
+            <>
+              Forgot the password?{' '}
+              <button type="button" onClick={switchMode} className="text-ink-muted hover:text-ink hover:underline">
+                Use a recovery code
+              </button>
+              , or ask the admin of this server to set a new one.
+            </>
+          )}
         </p>
       </form>
     </AuthLayout>

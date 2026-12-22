@@ -18,6 +18,7 @@ export const queryKeys = {
   lookups: (kind: LookupKind) => [kind],
   users: ['users'],
   apiTokens: ['api-tokens'],
+  recoveryCodes: ['recovery-codes'],
   deleted: ['deleted'],
   scheduledBackups: ['backup', 'scheduled'],
   /** What IGDB and SteamGridDB answer, under this root. */
@@ -38,15 +39,17 @@ function rootsOf(...keys: readonly (readonly unknown[])[]): ReadonlySet<unknown>
 const KEPT_SIGNED_OUT = rootsOf(queryKeys.session, queryKeys.setup, queryKeys.health)
 
 /** What makes no sense to show from the copy on the device: the API's live
- * health, the admin's account list and the API tokens, which stay behind a
- * connection, IGDB's answers, which offline could not be acted on anyway,
- * the covers' sizes, one per cover ever opened, which are cheap to ask
- * again, and an invite link, whose token is kept nowhere. */
+ * health, the admin's account list, the API tokens and the recovery codes
+ * left, which stay behind a connection, IGDB's answers, which offline could
+ * not be acted on anyway, the covers' sizes, one per cover ever opened,
+ * which are cheap to ask again, and an invite link, whose token is kept
+ * nowhere. */
 const LEFT_OFF_DEVICE = rootsOf(
   queryKeys.health,
   queryKeys.users,
   queryKeys.metadata,
   queryKeys.apiTokens,
+  queryKeys.recoveryCodes,
   queryKeys.imageSize(''),
   queryKeys.invite(''),
 )

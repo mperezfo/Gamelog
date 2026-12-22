@@ -82,3 +82,17 @@ type Invite struct {
 
 // TableName is the table Invite is stored in.
 func (Invite) TableName() string { return "invites" }
+
+// RecoveryCode is one of an account's single-use codes for getting back in
+// without its password. See migration 00034.
+type RecoveryCode struct {
+	ID     uint64 `gorm:"column:id;primaryKey"`
+	UserID uint64 `gorm:"column:user_id"`
+	// CodeHash is the SHA-256 of the account and the code (see
+	// auth.hashRecoveryCode). The code itself is only shown once.
+	CodeHash  []byte    `gorm:"column:code_hash"`
+	CreatedAt time.Time `gorm:"column:created_at"`
+}
+
+// TableName is the table RecoveryCode is stored in.
+func (RecoveryCode) TableName() string { return "recovery_codes" }

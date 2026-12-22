@@ -31,6 +31,9 @@ POST   /api/auth/login                      opens a session and sets the cookie
 POST   /api/auth/logout
 GET    /api/auth/me                         the current account, or 401
 PUT    /api/auth/password                   change your own
+GET    /api/auth/recovery-codes             how many recovery codes are left
+POST   /api/auth/recovery-codes             new codes in place of the old ones, shown this once
+POST   /api/auth/recover                    a recovery code and a new password, opens a session
 PUT    /api/auth/profile                    display name and avatar
 PUT    /api/auth/preferences                theme and view settings
 GET    /api/tokens                          your API tokens, never the tokens themselves
@@ -127,7 +130,7 @@ See [Import and export](import-export.md) for the export document and what the i
 
 ## Access
 
-Everything except `/api/health`, `/api/setup`, the invite links and logging in needs a session. Everything except account management needs a regular account's session. The admin is refused from the games, the genres, developers, publishers and platforms, and the import and export. Every record belongs to one account. Another account's records behave as if they did not exist.
+Everything except `/api/health`, `/api/setup`, the invite links, logging in and recovering an account needs a session. Everything except account management needs a regular account's session. The admin is refused from the games, the genres, developers, publishers and platforms, and the import and export. Every record belongs to one account. Another account's records behave as if they did not exist.
 
 A script, a shortcut on a phone or another service uses a personal API token instead. Tokens are created on the Account page (or with `POST /api/tokens`), with the account's password. A token is sent as `Authorization: Bearer <token>`. It starts with `glt_`, is shown once and is stored hashed. It never expires, and works until it is revoked. Changing the password keeps the tokens. A reset by the admin revokes them. A token acts as its account, with two limits:
 
