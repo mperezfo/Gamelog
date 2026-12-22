@@ -6,6 +6,14 @@ import { useMediaQuery } from './useMediaQuery'
  * bleed (see LibraryTabs), so that a neighbour never peeks in while at rest. */
 const PANEL_GAP = 16
 
+/** How the pager's parts are laid out, where they differ from LibraryTabs'. */
+interface PagerLayout {
+  /** The viewport's padding, taken back by a negative margin, in px. */
+  bleed?: number
+  /** The space between two pages on the track, in px. */
+  gap?: number
+}
+
 /** How long a slide takes when nothing sets its pace: a tap on a tab, or a
  * swipe let go of at rest. A quick release shortens it (see glide). */
 const SLIDE_MS = 300
@@ -96,8 +104,17 @@ interface Swipe {
  * The refs it returns go on the pager's parts (the viewport that clips the
  * track, the track, each page, each tab and the tabs' SlidingThumb), and
  * `trackHandlers` on the track too.
+ *
+ * `placeNext` puts the track on the next index at once, without a slide: for
+ * pages that change under it, as the calendar's months do once it recentres
+ * (see GameCalendar).
  */
-export function useSwipePager(count: number, index: number, onChange: (index: number) => void) {
+export function useSwipePager(
+  count: number,
+  index: number,
+  onChange: (index: number) => void,
+  { bleed = 4, gap = PANEL_GAP }: PagerLayout = {},
+) {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 
   const tabRefs = useRef<(HTMLElement | null)[]>([])
@@ -121,6 +138,7 @@ export function useSwipePager(count: number, index: number, onChange: (index: nu
   /** The transition a swipe let go of picked for the slide to the new tab,
    * for the effect below to use in place of a tap's. */
   const releaseTransition = useRef<{ duration: number; ease: string } | null>(null)
+  const placeAtOnce = useRef(false)
 
   /** Puts the track on the current tab's list, shifted by `offset` px
    * while a finger drags it. */
@@ -129,7 +147,7 @@ export function useSwipePager(count: number, index: number, onChange: (index: nu
     if (!track) return
     track.style.transition =
       transition && !reducedMotion ? `transform ${transition.duration}ms ${transition.ease}` : 'none'
-    track.style.transform = `translateX(calc(${-indexRef.current} * (100% + ${PANEL_GAP}px) + ${offset}px))`
+    track.style.transform = `translateX(calc(${-indexRef.current} * (100% + ${gap}px) + ${offset}px))`
   }
 
   /** Sizes the viewport to the current tab's list. It is otherwise as tall
@@ -138,8 +156,8 @@ export function useSwipePager(count: number, index: number, onChange: (index: nu
     const viewport = viewportRef.current
     const panel = panelRefs.current[indexRef.current]
     if (!viewport || !panel) return
-    // The viewport's own padding (p-1, on both sides) is inside its height.
-    const height = panel.offsetHeight + 8
+    // The viewport's own padding, on both sides, is inside its height.
+    const height = panel.offsetHeight + 2 * bleed
     if (height === viewportHeight.current) return
     viewportHeight.current = height
     viewport.style.transition =
@@ -182,10 +200,12 @@ export function useSwipePager(count: number, index: number, onChange: (index: nu
   // the viewport's height follow. The very first placement is instant.
   useLayoutEffect(() => {
     indexRef.current = index
-    const transition = settled.current
-      ? (releaseTransition.current ?? { duration: SLIDE_MS, ease: TAP_EASE })
-      : null
+    const transition =
+      settled.current && !placeAtOnce.current
+        ? (releaseTransition.current ?? { duration: SLIDE_MS, ease: TAP_EASE })
+        : null
     releaseTransition.current = null
+    placeAtOnce.current = false
     moveTrack(0, transition)
     fitViewport(transition)
     settled.current = true
@@ -247,10 +267,10 @@ export function useSwipePager(count: number, index: number, onChange: (index: nu
     const track = trackRef.current
     if (!viewport || !track) return
 
-    const width = viewport.clientWidth - 8
+    const width = viewport.clientWidth - 2 * bleed
     // A list still sliding is caught where it is, as in any app that pages
     // with a swipe, rather than jumping to where it was going.
-    const rest = -indexRef.current * (width + PANEL_GAP)
+    const rest = -indexRef.current * (width + gap)
     const at = new DOMMatrixReadOnly(getComputedStyle(track).transform).m41
     const base = Math.abs(at - rest) >= 1 ? at - rest : 0
     const caught = base !== 0
@@ -336,7 +356,7 @@ export function useSwipePager(count: number, index: number, onChange: (index: nu
       // once React has re-rendered the four lists for the new tab: that
       // took long enough on a phone for the list to visibly stop first. The
       // effect then finds it all already on its way and leaves it be.
-      const transition = glide(current.width + PANEL_GAP - Math.abs(offset), Math.max(0, speed))
+      const transition = glide(current.width + gap - Math.abs(offset), Math.max(0, speed))
       releaseTransition.current = transition
       indexRef.current = target
       moveTrack(0, transition)
@@ -389,7 +409,10 @@ export function useSwipePager(count: number, index: number, onChange: (index: nu
       onTransitionEnd: (event: { target: EventTarget; currentTarget: HTMLElement }) => {
         if (event.target === event.currentTarget && !swipe.current) event.currentTarget.style.willChange = ''
       },
-      style: { gap: PANEL_GAP },
+      style: { gap },
+    },
+    placeNext: () => {
+      placeAtOnce.current = true
     },
   }
 }

@@ -4,6 +4,7 @@ import { COMMANDS } from '../commands/catalogue'
 import { useCommands } from '../commands/registry'
 import { useGameMenu } from '../hooks/useGameMenu'
 import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useSwipePager } from '../hooks/useSwipePager'
 import { useToday } from '../hooks/useToday'
 import { usePreference } from '../queries/useSession'
 import { monthGrid, WEEKDAY_LABELS } from '../lib/calendar'
@@ -55,6 +56,15 @@ function startOfThisMonth(): Date {
   return new Date(now.getFullYear(), now.getMonth(), 1)
 }
 
+function addMonths(month: Date, months: number): Date {
+  return new Date(month.getFullYear(), month.getMonth() + months, 1)
+}
+
+/** How many months `to` is after `from`. */
+function monthsBetween(from: Date, to: Date): number {
+  return (to.getFullYear() - from.getFullYear()) * 12 + to.getMonth() - from.getMonth()
+}
+
 /** A month grid, toggling between when a game came out and when you logged
  * it. Built by hand: a calendar is arithmetic on a handful of integers, not
  * worth a library for one view. */
@@ -64,6 +74,12 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
   // moment, and leaves the account's preference as it was.
   const [field, setField] = useState<DateField>(VIEW_FIELDS[defaultView])
   const [month, setMonth] = useState(startOfThisMonth)
+  // The month in the middle of the track a swipe moves, with the one before
+  // and the one after on either side. It catches up with `month` once a
+  // swipe's slide is over, and the track is put back on the middle at once,
+  // which shows the same month in the same place: months have no end, and
+  // the track only ever needs these three.
+  const [centre, setCentre] = useState(month)
   // A phone's day is too narrow for a title: there it is the first game's
   // cover alone, and a day of several opens a list of them in full.
   const isPhone = !useMediaQuery('(min-width: 640px)')
@@ -84,11 +100,40 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
     return map
   }, [games, field])
 
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const index = 1 + monthsBetween(centre, month)
+  const { viewportRef, trackRef, panelRef, trackHandlers, placeNext } = useSwipePager(3, index, swipedTo, {
+    bleed: 0,
+    gap: 1,
+  })
+
+  /** A swipe let go of, towards the month before (0) or after (2). */
+  function swipedTo(page: number) {
+    const swiped = addMonths(centre, page - 1)
+    setMonth(swiped)
+    setOpenDay(null)
+    // With nothing sliding, there is no end of a slide to wait for.
+    if (reducedMotion) {
+      placeNext()
+      setCentre(swiped)
+    }
+  }
+
+  /** Shows another month at once, from a button, a key or the picker. */
+  function go(next: Date) {
+    // Mid-slide, the track is on a side month: it goes back to the middle
+    // at once, under the month now there.
+    if (index !== 1) placeNext()
+    setMonth(next)
+    setCentre(next)
+    setOpenDay(null)
+  }
+
   const showingThisMonth = month.getTime() === startOfThisMonth().getTime()
-  const step = (months: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + months, 1))
+  const step = (months: number) => go(addMonths(month, months))
   // Its buttons, found by typing in the palette.
   useCommands([
-    { command: COMMANDS.calendarToday, run: () => setMonth(startOfThisMonth()), enabled: !showingThisMonth },
+    { command: COMMANDS.calendarToday, run: () => go(startOfThisMonth()), enabled: !showingThisMonth },
     { command: COMMANDS.calendarNext, run: () => step(1) },
     { command: COMMANDS.calendarPrevious, run: () => step(-1) },
     { command: COMMANDS.calendarRelease, run: () => setField('release_date'), enabled: field !== 'release_date' },
@@ -96,7 +141,14 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
   ])
 
   const todayKey = useToday()
-  const cells = useMemo(() => monthGrid(month, todayKey), [month, todayKey])
+  const pages = useMemo(
+    () =>
+      [-1, 0, 1].map((offset) => {
+        const shown = addMonths(centre, offset)
+        return { key: `${shown.getFullYear()}-${shown.getMonth()}`, cells: monthGrid(shown, todayKey) }
+      }),
+    [centre, todayKey],
+  )
   const openGames = openDay ? (byDay.get(openDay) ?? []) : []
 
   function openGame(game: Game) {
@@ -115,10 +167,10 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
       />
 
       <div className="flex items-center justify-between gap-2">
-        <MonthPicker month={month} onChange={setMonth} />
+        <MonthPicker month={month} onChange={go} />
 
         <div className="flex items-center gap-1">
-          <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => setMonth(startOfThisMonth())}>
+          <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => go(startOfThisMonth())}>
             Today
           </Button>
           <Button
@@ -140,60 +192,92 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-7 gap-px overflow-hidden rounded-control border border-line bg-line text-xs">
-        {WEEKDAY_LABELS.map((label) => (
-          <div key={label} className="bg-sunken px-1.5 py-1 text-center font-medium text-ink-faint">
-            {label}
-          </div>
-        ))}
-
-        {/* Every day is the same height, so a month keeps the calendar's
-            height whatever it holds: tall enough for three titles and a
-            "+N more", and a single game's cover fills whatever is left. On a
-            phone, a day is its first game's cover (see CoverDay). */}
-        {cells.map((cell) => {
-          const dayGames = byDay.get(cell.key) ?? []
-          if (isPhone) {
-            return (
-              <CoverDay
-                key={cell.key}
-                cell={cell}
-                dayGames={dayGames}
-                open={openDay === cell.key}
-                onToggle={(anchor) => {
-                  setDayAnchor(anchor)
-                  setOpenDay(openDay === cell.key ? null : cell.key)
-                }}
-                onOpenGame={openGame}
-              />
-            )
-          }
-          const single = dayGames.length === 1
-          return (
-            <div
-              key={cell.key}
-              className={[
-                'flex h-[92px] flex-col gap-0.5 overflow-hidden bg-surface px-1 py-1 2xl:h-28',
-                cell.inMonth ? '' : 'opacity-40',
-              ].join(' ')}
-            >
-              <span className={cell.isToday ? 'inline-flex size-4 items-center justify-center rounded-full bg-accent text-[11px] text-accent-ink' : 'text-[11px] text-ink-faint'}>
-                {cell.date.getDate()}
-              </span>
-              {/* A few pixels apart, so that each game, and each dashed
-                  outline, stands on its own: three rows and the "+N more"
-                  line still fit the cell's height (see CalendarGame). */}
-              <div className={`flex flex-col gap-[5px] ${single ? 'min-h-0 flex-1' : ''}`}>
-                {dayGames.slice(0, MAX_PER_DAY).map((game) => (
-                  <CalendarGame key={game.id} game={game} single={single} onSelect={() => onSelectGame(game)} />
-                ))}
-              </div>
-              {dayGames.length > MAX_PER_DAY && (
-                <MoreGames date={cell.key} dayGames={dayGames} onOpenGame={onSelectGame} />
-              )}
+      <div className="overflow-hidden rounded-control border border-line bg-line text-xs">
+        <div className="grid grid-cols-7 gap-px">
+          {WEEKDAY_LABELS.map((label) => (
+            <div key={label} className="bg-sunken px-1.5 py-1 text-center font-medium text-ink-faint">
+              {label}
             </div>
-          )
-        })}
+          ))}
+        </div>
+
+        {/* The months, side by side on a track that a swipe moves (see
+            useSwipePager), a line apart, like the days. Every day is the
+            same height, so a month keeps the calendar's height whatever it
+            holds: tall enough for three titles and a "+N more", and a
+            single game's cover fills whatever is left. On a phone, a day is
+            its first game's cover (see CoverDay). */}
+        <div ref={viewportRef} className="mt-px overflow-clip">
+          <div
+            ref={trackRef}
+            {...trackHandlers}
+            onTransitionEnd={(event) => {
+              trackHandlers.onTransitionEnd(event)
+              // A swipe's slide to a side month is over: back to the middle.
+              if (event.target === event.currentTarget && index !== 1) {
+                placeNext()
+                setCentre(month)
+              }
+            }}
+            className="flex touch-pan-y touch-pinch-zoom items-start"
+          >
+            {pages.map(({ key, cells }, page) => (
+              <div
+                // By month, so that a month moving to the middle keeps
+                // what it has drawn.
+                key={key}
+                ref={panelRef(page)}
+                // Only the month shown can be reached.
+                inert={page !== index}
+                className="grid w-full shrink-0 grid-cols-7 gap-px"
+              >
+                {cells.map((cell) => {
+                  const dayGames = byDay.get(cell.key) ?? []
+                  if (isPhone) {
+                    return (
+                      <CoverDay
+                        key={cell.key}
+                        cell={cell}
+                        dayGames={dayGames}
+                        open={openDay === cell.key}
+                        onToggle={(anchor) => {
+                          setDayAnchor(anchor)
+                          setOpenDay(openDay === cell.key ? null : cell.key)
+                        }}
+                        onOpenGame={openGame}
+                      />
+                    )
+                  }
+                  const single = dayGames.length === 1
+                  return (
+                    <div
+                      key={cell.key}
+                      className={[
+                        'flex h-[92px] flex-col gap-0.5 overflow-hidden bg-surface px-1 py-1 2xl:h-28',
+                        cell.inMonth ? '' : 'opacity-40',
+                      ].join(' ')}
+                    >
+                      <span className={cell.isToday ? 'inline-flex size-4 items-center justify-center rounded-full bg-accent text-[11px] text-accent-ink' : 'text-[11px] text-ink-faint'}>
+                        {cell.date.getDate()}
+                      </span>
+                      {/* A few pixels apart, so that each game, and each dashed
+                          outline, stands on its own: three rows and the "+N more"
+                          line still fit the cell's height (see CalendarGame). */}
+                      <div className={`flex flex-col gap-[5px] ${single ? 'min-h-0 flex-1' : ''}`}>
+                        {dayGames.slice(0, MAX_PER_DAY).map((game) => (
+                          <CalendarGame key={game.id} game={game} single={single} onSelect={() => onSelectGame(game)} />
+                        ))}
+                      </div>
+                      {dayGames.length > MAX_PER_DAY && (
+                        <MoreGames date={cell.key} dayGames={dayGames} onOpenGame={onSelectGame} />
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       <Popover
