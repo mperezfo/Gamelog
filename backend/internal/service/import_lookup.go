@@ -22,6 +22,9 @@ type lookupPort interface {
 	// link ties the record to the IGDB records it stands for. Genres cannot
 	// be linked; see section.links.
 	link(ctx context.Context, id uint64, igdbIDs []uint64) error
+	// deleteAll deletes every record of the entity, for a restore that
+	// replaces them (see ImportOptions.ReplaceRecords).
+	deleteAll(ctx context.Context) (int64, error)
 }
 
 // lookupAttributes are what a simple entity carries besides its name: an
@@ -141,6 +144,10 @@ func (a lookupAttributes) cleaned() lookupAttributes {
 
 // link ties one record to the IGDB records it stands for, on top of the
 // ones it already has.
+func (l *lookupImporter[T]) deleteAll(ctx context.Context) (int64, error) {
+	return l.repo.DeleteAll(ctx)
+}
+
 func (l *lookupImporter[T]) link(ctx context.Context, id uint64, igdbIDs []uint64) error {
 	links := make([]repository.IGDBLink, 0, len(igdbIDs))
 	for _, igdbID := range igdbIDs {

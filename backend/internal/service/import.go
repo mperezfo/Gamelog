@@ -43,6 +43,12 @@ type ImportOptions struct {
 	// DryRun runs the whole import and rolls it back, so that the report can
 	// be read before anything is written.
 	DryRun bool
+	// ReplaceRecords has the replace mode empty the platforms, genres,
+	// developers and publishers too, not only the games. A backup restore
+	// does, since a backup carries every record with all of it. A document
+	// made by hand or by another app may carry only games: replacing the
+	// records with it would lose every icon, colour and country.
+	ReplaceRecords bool
 	// Then, when set, runs inside the import's transaction once the document
 	// is written, so that what it writes is kept or rolled back with the
 	// library. A backup restore writes the account's profile with it.
@@ -76,7 +82,7 @@ type ImportReport struct {
 
 	Created Counts `json:"created" doc:"Records created."`
 	Updated Counts `json:"updated" doc:"Records written over."`
-	Deleted Counts `json:"deleted" doc:"Records removed before loading the document. Only the replace mode deletes anything, and only games: the platforms, genres, developers and publishers stay, at worst unused entries in a dropdown afterwards."`
+	Deleted Counts `json:"deleted" doc:"Records removed before loading the document. Only the replace mode deletes anything, and only games, except in a backup restore, which replaces the platforms, genres, developers and publishers too."`
 
 	Skipped  []Note `json:"skipped" doc:"Entries that could not be imported. Everything else in the document still was."`
 	Warnings []Note `json:"warnings" doc:"Entries that were imported after the importer had to interpret something."`
@@ -161,7 +167,7 @@ func (i *Importer) Import(ctx context.Context, document ImportDocument, options 
 	}
 
 	err := i.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := newImportRun(tx, i.userID, report).apply(ctx, document, options.Mode); err != nil {
+		if err := newImportRun(tx, i.userID, report).apply(ctx, document, options); err != nil {
 			return err
 		}
 		if options.Then != nil {
@@ -248,6 +254,7 @@ type section struct {
 	entries []ImportLookup
 	created *int
 	updated *int
+	deleted *int
 	// links is the field of an entry that links the entity to IGDB:
 	// igdb_company_ids for developers and publishers (see migration 00016),
 	// igdb_platform_ids for platforms (00018), and none for genres.
@@ -258,19 +265,19 @@ type section struct {
 // written: a game names them, so they exist before the games section runs.
 func (r *importRun) sections(document ImportDocument) []section {
 	return []section{
-		{"platforms", r.platforms, document.Platforms, &r.report.Created.Platforms, &r.report.Updated.Platforms, "igdb_platform_ids"},
-		{"genres", r.genres, document.Genres, &r.report.Created.Genres, &r.report.Updated.Genres, ""},
-		{"developers", r.developers, document.Developers, &r.report.Created.Developers, &r.report.Updated.Developers, "igdb_company_ids"},
-		{"publishers", r.publishers, document.Publishers, &r.report.Created.Publishers, &r.report.Updated.Publishers, "igdb_company_ids"},
+		{"platforms", r.platforms, document.Platforms, &r.report.Created.Platforms, &r.report.Updated.Platforms, &r.report.Deleted.Platforms, "igdb_platform_ids"},
+		{"genres", r.genres, document.Genres, &r.report.Created.Genres, &r.report.Updated.Genres, &r.report.Deleted.Genres, ""},
+		{"developers", r.developers, document.Developers, &r.report.Created.Developers, &r.report.Updated.Developers, &r.report.Deleted.Developers, "igdb_company_ids"},
+		{"publishers", r.publishers, document.Publishers, &r.report.Created.Publishers, &r.report.Updated.Publishers, &r.report.Deleted.Publishers, "igdb_company_ids"},
 	}
 }
 
 // apply writes the whole document.
-func (r *importRun) apply(ctx context.Context, document ImportDocument, mode ImportMode) error {
+func (r *importRun) apply(ctx context.Context, document ImportDocument, options ImportOptions) error {
 	sections := r.sections(document)
 
-	if mode == ImportModeReplace {
-		if err := r.wipe(ctx); err != nil {
+	if options.Mode == ImportModeReplace {
+		if err := r.wipe(ctx, sections, options.ReplaceRecords); err != nil {
 			return err
 		}
 	}
@@ -291,15 +298,24 @@ func (r *importRun) apply(ctx context.Context, document ImportDocument, mode Imp
 // wipe empties the caller's library. The join-table rows go with the games (ON
 // DELETE CASCADE), so nothing is left pointing at a record that is gone.
 //
-// The platforms, genres, developers and publishers survive a replace on
-// purpose, same as a merge: they are, at worst, unused entries in a dropdown
-// afterwards, and deleting one is its own deliberate act.
-func (r *importRun) wipe(ctx context.Context) error {
+// The platforms, genres, developers and publishers go too only when records
+// says so (see ImportOptions.ReplaceRecords). None of it goes to Deleted.
+func (r *importRun) wipe(ctx context.Context, sections []section, records bool) error {
 	deleted, err := r.games.DeleteAll(ctx)
 	if err != nil {
 		return err
 	}
 	r.report.Deleted.Games = int(deleted)
+	if !records {
+		return nil
+	}
+	for _, section := range sections {
+		deleted, err := section.port.deleteAll(ctx)
+		if err != nil {
+			return err
+		}
+		*section.deleted = int(deleted)
+	}
 	return nil
 }
 

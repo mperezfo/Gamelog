@@ -267,9 +267,11 @@ export function RestoreBackup() {
         <div className="rounded-control bg-danger-soft px-3 py-3 text-[13px]">
           <p className="font-medium text-ink">Replace everything with {pendingFile.name}?</p>
           <p className="mt-1 text-ink-muted">
-            The games, profile and preferences are replaced with the ones in the backup. Its
-            genres, developers, publishers and platforms are added to the existing ones. The
-            password does not change.
+            Everything but the password and the{' '}
+            <Link to="/account/deleted" className="text-accent hover:underline">
+              Deleted section
+            </Link>{' '}
+            is replaced with what the backup holds.
           </p>
           <div className="mt-3 flex gap-2">
             <Button variant="danger" onClick={confirmImport} disabled={importBackup.isPending}>
