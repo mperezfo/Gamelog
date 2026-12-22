@@ -284,7 +284,9 @@ export function GamesPage() {
 
   // One sorted order shared by both views: the table renders it through
   // `table` directly, and the grid reads `sortedRows` off the same instance
-  // so the two stay identical when switching between them.
+  // so the two stay identical when switching between them. The app does
+  // not use React Compiler, the only thing the warning is about.
+  // oxlint-disable-next-line react/incompatible-library
   const table = useReactTable({
     data: rows,
     columns,
