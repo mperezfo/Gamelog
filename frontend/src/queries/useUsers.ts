@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { createUser, deleteUser, listUsers, renameUser, resetUserPassword, unlockUser } from '../api/users'
+import { createUser, deleteUser, listUsers, newInviteLink, renameUser, resetUserPassword, unlockUser } from '../api/users'
 import { queryKeys } from './queryKeys'
 
 /** How often the list is read again while an account in it is locked, so
@@ -22,6 +22,15 @@ export function useCreateUser() {
   return useMutation({
     mutationFn: ({ username, password }: { username: string; password: string }) =>
       createUser(username, password),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.users }),
+  })
+}
+
+export function useNewInviteLink() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: newInviteLink,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.users }),
   })
 }

@@ -2,14 +2,14 @@ import { useState, type FormEvent } from 'react'
 
 import { Button } from '../../components/Button'
 import { Field } from '../../components/Field'
-import { CheckIcon, CopyIcon, TrashIcon, XIcon } from '../../components/icons'
+import { CopyField } from '../../components/CopyField'
+import { TrashIcon, XIcon } from '../../components/icons'
 import { ErrorNotice } from '../../components/Notice'
 import { RowActions } from '../../components/RowActions'
 import { Section } from '../../components/Section'
 import { Switch } from '../../components/Switch'
 import { useApiTokens, useCreateApiToken, useRevokeApiToken } from '../../queries/useApiTokens'
 import { usePreference } from '../../queries/useSession'
-import { copyText } from '../../lib/clipboard'
 import { ago, formatDayOf } from '../../lib/format'
 import { MAX_TOKEN_NAME, type ApiToken, type CreatedApiToken } from '../../types/apiToken'
 import { MAX_PASSWORD } from '../../types/auth'
@@ -64,34 +64,6 @@ export function ApiTokensGroup() {
         </div>
       </Section>
     </>
-  )
-}
-
-/** Something to copy: a field that selects all of it, and a button. */
-function CopyField({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = useState(false)
-
-  return (
-    <div className="flex items-center gap-2">
-      <input
-        readOnly
-        value={value}
-        aria-label={label}
-        onFocus={(event) => event.currentTarget.select()}
-        // As tall as the button beside it.
-        className="h-8 min-w-0 flex-1 rounded-control bg-field px-2.5 font-mono text-xs text-ink shadow-field outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-      />
-      <Button
-        onClick={() => {
-          void copyText(value).then(() => setCopied(true))
-        }}
-        aria-label={`Copy ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
-        data-tooltip={copied ? 'Copied' : 'Copy'}
-        className="px-2"
-      >
-        {copied ? <CheckIcon /> : <CopyIcon />}
-      </Button>
-    </div>
   )
 }
 

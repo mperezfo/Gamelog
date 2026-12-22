@@ -1,4 +1,4 @@
-import type { Account, User } from '../types/auth'
+import type { Account, CreatedAccount, Invite, User } from '../types/auth'
 import { apiFetch, apiSend } from './client'
 
 /** The admin's account management. Every call here needs an admin session. */
@@ -7,8 +7,21 @@ export function listUsers(): Promise<Account[]> {
   return apiFetch<Account[]>('/users')
 }
 
-export function createUser(username: string, password: string): Promise<User> {
-  return apiSend<User>('/users', 'POST', { username, password })
+/** No password creates the account with an invite link instead. */
+export function createUser(username: string, password: string): Promise<CreatedAccount> {
+  return apiSend<CreatedAccount>('/users', 'POST', password ? { username, password } : { username })
+}
+
+/** A new invite link for an account with no password yet, in place of the
+ * one it had. */
+export function newInviteLink(id: number): Promise<Invite> {
+  return apiSend<Invite>(`/users/${id}/invite`, 'POST', {})
+}
+
+/** The address an invite link opens. The token goes after a #, which a
+ * browser never sends anywhere, so that it stays out of every log. */
+export function inviteLink(token: string): string {
+  return `${window.location.origin}/invite#${token}`
 }
 
 export function deleteUser(id: number): Promise<void> {

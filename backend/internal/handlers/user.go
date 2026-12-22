@@ -22,8 +22,31 @@ const usersTag = "Users"
 type createUserInput struct {
 	Body struct {
 		Username string `json:"username" minLength:"1" maxLength:"64" pattern:"\\S" patternDescription:"more than blank space" doc:"Account name. Unique, and compared ignoring case and accents." example:"martin"`
-		Password string `json:"password" minLength:"8" maxLength:"72" doc:"Initial password. Between 8 and 72 characters. The account can change it afterwards."`
+		Password string `json:"password,omitempty" required:"false" maxLength:"72" doc:"Initial password. Between 8 and 72 characters. The account can change it afterwards. Left out or empty, the account is created with an invite link instead, for its owner to choose one."`
 	}
+}
+
+// inviteBody is a new invite link, as the admin passes it on.
+type inviteBody struct {
+	Token     string    `json:"token" doc:"The link's token, shown this once. The link is the application's address followed by /invite#token."`
+	ExpiresAt time.Time `json:"expires_at" doc:"When the link stops working." example:"2026-12-29T18:00:00Z"`
+}
+
+type inviteOutput struct {
+	Body inviteBody
+}
+
+// createdAccount is a new account, with its invite link if it was made with
+// one. It embeds the model itself rather than account, which Huma's schema
+// link would leave out of the answer.
+type createdAccount struct {
+	models.User
+	InviteExpiresAt *time.Time  `json:"invite_expires_at,omitempty" doc:"When the account's invite link stops working, when it was created without a password." example:"2026-12-29T18:00:00Z"`
+	Invite          *inviteBody `json:"invite,omitempty" doc:"The account's invite link, when it was created without a password."`
+}
+
+type createdAccountOutput struct {
+	Body createdAccount
 }
 
 type userIDInput struct {
@@ -46,7 +69,8 @@ type resetPasswordInput struct {
 // failed logins put on it, if any.
 type account struct {
 	models.User
-	LockedUntil *time.Time `json:"locked_until,omitempty" doc:"Until when logins to the account are refused after too many failed attempts, from at least one address. Left out when they are not." example:"2026-11-13T18:42:00Z"`
+	LockedUntil     *time.Time `json:"locked_until,omitempty" doc:"Until when logins to the account are refused after too many failed attempts, from at least one address. Left out when they are not." example:"2026-11-13T18:42:00Z"`
+	InviteExpiresAt *time.Time `json:"invite_expires_at,omitempty" doc:"For an account whose owner has not chosen a password yet: when its invite link stops working, or stopped. Left out for any other." example:"2026-12-29T18:00:00Z"`
 }
 
 type userListOutput struct {
@@ -87,11 +111,18 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		if err != nil {
 			return nil, apiError(err, "no accounts")
 		}
+		invites, err := service.Invites().Expiries(ctx)
+		if err != nil {
+			return nil, apiError(err, "no accounts")
+		}
 		accounts := make([]account, len(list))
 		for i, user := range list {
 			accounts[i] = account{User: user}
 			if until := service.Limiter().LockedUntil(user.Username); !until.IsZero() {
 				accounts[i].LockedUntil = &until
+			}
+			if expiry, ok := invites[user.ID]; ok {
+				accounts[i].InviteExpiresAt = &expiry
 			}
 		}
 		return &userListOutput{Body: accounts}, nil
@@ -103,17 +134,24 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		Path:        "/api/users",
 		Summary:     "Create an account",
 		Description: "Creates a regular account with an initial password, which its owner can " +
-			"change afterwards.\n\n" +
+			"change afterwards. Without one, the account is created with an invite link " +
+			"instead, which lets its owner choose a password once: see `accept-invite`. The " +
+			"link works for a week, and its username is taken from the start.\n\n" +
 			"The new account starts with an empty library. It sees none of the games of any " +
 			"other account, and none of its own are visible to them.",
 		Tags:          []string{usersTag},
 		Metadata:      auth.Require(auth.AccessAdmin),
 		DefaultStatus: http.StatusCreated,
 		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusConflict, http.StatusUnprocessableEntity},
-	}, func(ctx context.Context, input *createUserInput) (*userOutput, error) {
-		hash, err := auth.HashPassword(input.Body.Password)
-		if err != nil {
-			return nil, apiError(err, "no such account")
+	}, func(ctx context.Context, input *createUserInput) (*createdAccountOutput, error) {
+		// No password leaves the hash empty, which nothing signs in with,
+		// until the owner chooses one through the invite link.
+		var hash string
+		if input.Body.Password != "" {
+			var err error
+			if hash, err = auth.HashPassword(input.Body.Password); err != nil {
+				return nil, apiError(err, "no such account")
+			}
 		}
 
 		user := &models.User{Username: input.Body.Username, PasswordHash: hash}
@@ -123,9 +161,42 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 			}
 			return nil, apiError(err, "no such account")
 		}
+		output := &createdAccountOutput{Body: createdAccount{User: *user}}
 
-		slog.Info("account created", "username", user.Username, "id", user.ID)
-		return &userOutput{Body: user}, nil
+		if hash == "" {
+			token, expiry, err := service.Invite(ctx, user)
+			if err != nil {
+				return nil, apiError(err, "no such account")
+			}
+			output.Body.Invite = &inviteBody{Token: token, ExpiresAt: expiry}
+			output.Body.InviteExpiresAt = &expiry
+		}
+
+		slog.Info("account created", "username", user.Username, "id", user.ID, "invited", hash == "")
+		return output, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "new-invite-link",
+		Method:      http.MethodPost,
+		Path:        "/api/users/{id}/invite",
+		Summary:     "Make a new invite link",
+		Description: "Makes a new invite link for an account whose owner has not chosen a password " +
+			"yet, in place of the one it had, which stops working. The new link works for a week.",
+		Tags:     []string{usersTag},
+		Metadata: auth.Require(auth.AccessAdmin),
+		Errors:   []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict},
+	}, func(ctx context.Context, input *userIDInput) (*inviteOutput, error) {
+		user, err := users.Get(ctx, input.ID)
+		if err != nil {
+			return nil, apiError(err, "no account with that id")
+		}
+		token, expiry, err := service.Invite(ctx, user)
+		if err != nil {
+			return nil, apiError(err, "no account with that id")
+		}
+		slog.Info("invite link made", "id", user.ID)
+		return &inviteOutput{Body: inviteBody{Token: token, ExpiresAt: expiry}}, nil
 	})
 
 	huma.Register(api, huma.Operation{

@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react'
 
 import { errorMessage } from '../api/client'
+import { inviteLink } from '../api/users'
 import { Button } from '../components/Button'
 import { RowActions } from '../components/RowActions'
 import { ChangePassword } from '../components/ChangePassword'
+import { CopyField } from '../components/CopyField'
 import { Field } from '../components/Field'
-import { KeyIcon, PencilIcon, TrashIcon } from '../components/icons'
+import { KeyIcon, PencilIcon, TrashIcon, XIcon } from '../components/icons'
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
@@ -15,13 +17,14 @@ import { usePreference } from '../queries/useSession'
 import {
   useCreateUser,
   useDeleteUser,
+  useNewInviteLink,
   useRenameUser,
   useResetUserPassword,
   useUnlockUser,
   useUsers,
 } from '../queries/useUsers'
 import { formatDayOf, formatTime } from '../lib/format'
-import { MAX_PASSWORD, MAX_USERNAME, type Account, type User } from '../types/auth'
+import { MAX_PASSWORD, MAX_USERNAME, type Account, type Invite, type User } from '../types/auth'
 
 /**
  * What the admin sees: the accounts, and nothing else.
@@ -32,6 +35,9 @@ import { MAX_PASSWORD, MAX_USERNAME, type Account, type User } from '../types/au
 export function Admin({ admin }: { admin: User }) {
   useDocumentTitle('Accounts')
   const users = useUsers()
+  // The invite link just made, shown under its account this once: only its
+  // hash is kept.
+  const [fresh, setFresh] = useState<{ id: number; invite: Invite } | null>(null)
 
   return (
     <PageContainer>
@@ -46,12 +52,18 @@ export function Admin({ admin }: { admin: User }) {
           {users.data && (
             <ul className="flex flex-col">
               {users.data.map((user) => (
-                <UserRow key={user.id} user={user} isSelf={user.id === admin.id} />
+                <UserRow
+                  key={user.id}
+                  user={user}
+                  isSelf={user.id === admin.id}
+                  invite={fresh?.id === user.id ? fresh.invite : undefined}
+                  onInvite={(invite) => setFresh(invite && { id: user.id, invite })}
+                />
               ))}
             </ul>
           )}
 
-          <CreateUser />
+          <CreateUser onInvite={(id, invite) => setFresh({ id, invite })} />
         </Section>
 
         <Section
@@ -67,11 +79,31 @@ export function Admin({ admin }: { admin: User }) {
 
 /** The time of day a lock ends, which is never more than minutes away. */
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** How long an invite link has left, or that it has run out. */
+function inviteState(expiresAt: string): { label: string; expired: boolean } {
+  const days = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / DAY_MS)
+  if (days <= 0) return { label: 'Invited · link expired', expired: true }
+  return { label: `Invited · link expires in ${days} ${days === 1 ? 'day' : 'days'}`, expired: false }
+}
+
+interface UserRowProps {
+  user: Account
+  isSelf: boolean
+  /** Its invite link, when one was just made. */
+  invite?: Invite
+  onInvite: (invite: Invite | null) => void
+}
+
 /** One account, with the things that can be done to it. */
-function UserRow({ user, isSelf }: { user: Account; isSelf: boolean }) {
+function UserRow({ user, isSelf, invite, onInvite }: UserRowProps) {
   const dateFormat = usePreference('date_format')
   const [panel, setPanel] = useState<'none' | 'rename' | 'reset' | 'delete'>('none')
   const unlock = useUnlockUser()
+  const newLink = useNewInviteLink()
+  const cancel = useDeleteUser()
+  const invited = user.invite_expires_at ? inviteState(user.invite_expires_at) : null
 
   return (
     <li className="group border-b border-line last:border-0">
@@ -93,7 +125,12 @@ function UserRow({ user, isSelf }: { user: Account; isSelf: boolean }) {
               Locked until {formatTime(user.locked_until)} after too many failed sign-ins
             </p>
           )}
+          {invited && (
+            <p className={`mt-0.5 text-xs ${invited.expired ? 'text-danger' : 'text-ink-faint'}`}>{invited.label}</p>
+          )}
           {unlock.isError && <p className="mt-0.5 text-xs text-danger">{errorMessage(unlock.error)}</p>}
+          {newLink.isError && <p className="mt-0.5 text-xs text-danger">{errorMessage(newLink.error)}</p>}
+          {cancel.isError && <p className="mt-0.5 text-xs text-danger">{errorMessage(cancel.error)}</p>}
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -113,6 +150,24 @@ function UserRow({ user, isSelf }: { user: Account; isSelf: boolean }) {
             the section below does the same thing properly, and deleting yourself
             is refused by the API anyway.
           */}
+          {/* Nobody can have used the account yet, so cancelling the invite
+              deletes it without asking. */}
+          {user.invite_expires_at && (
+            <>
+              <Button disabled={newLink.isPending} onClick={() => newLink.mutate(user.id, { onSuccess: onInvite })}>
+                {newLink.isPending ? 'Making…' : 'New link'}
+              </Button>
+              <Button
+                disabled={cancel.isPending}
+                data-tooltip="Delete the account"
+                aria-label={`Cancel the invite for ${user.username}`}
+                onClick={() => cancel.mutate(user.id)}
+              >
+                {cancel.isPending ? 'Cancelling…' : 'Cancel'}
+              </Button>
+            </>
+          )}
+
           {!isSelf && (
             <RowActions name={user.username}>
               <Button
@@ -147,10 +202,35 @@ function UserRow({ user, isSelf }: { user: Account; isSelf: boolean }) {
         </div>
       </div>
 
+      {invite && <NewInvite username={user.username} invite={invite} onDone={() => onInvite(null)} />}
       {panel === 'rename' && <RenameUser user={user} onDone={() => setPanel('none')} />}
       {panel === 'reset' && <ResetPassword user={user} onDone={() => setPanel('none')} />}
       {panel === 'delete' && <DeleteUser user={user} onCancel={() => setPanel('none')} />}
     </li>
+  )
+}
+
+/** An invite link just made, to copy and pass on: it is never shown again. */
+function NewInvite({ username, invite, onDone }: { username: string; invite: Invite; onDone: () => void }) {
+  return (
+    <div className="mb-4 flex flex-col gap-2 rounded-control bg-accent-soft p-3">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[13px] text-ink">
+          The link for <span className="font-medium">{username}</span> to choose a password. It works for 7 days.
+          Copy it now: it won't be shown again.
+        </p>
+        <button
+          type="button"
+          onClick={onDone}
+          aria-label="Done"
+          data-tooltip="Done"
+          className="-m-1 shrink-0 rounded-control p-1 text-ink-faint transition-colors duration-75 hover:text-ink"
+        >
+          <XIcon className="size-3.5" />
+        </button>
+      </div>
+      <CopyField value={inviteLink(invite.token)} label={`The invite link for ${username}`} />
+    </div>
   )
 }
 
@@ -252,8 +332,9 @@ function DeleteUser({ user, onCancel }: { user: User; onCancel: () => void }) {
   )
 }
 
-/** Adding an account. The person it belongs to changes the password later. */
-function CreateUser() {
+/** Adding an account, with a password the owner changes later, or with an
+ * invite link for them to choose one. */
+function CreateUser({ onInvite }: { onInvite: (id: number, invite: Invite) => void }) {
   const [open, setOpen] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -266,7 +347,8 @@ function CreateUser() {
     create.mutate(
       { username: username.trim(), password },
       {
-        onSuccess: () => {
+        onSuccess: (account) => {
+          if (account.invite) onInvite(account.id, account.invite)
           setUsername('')
           setPassword('')
           setOpen(false)
@@ -303,10 +385,9 @@ function CreateUser() {
         maxLength={MAX_PASSWORD}
         autoComplete="new-password"
         minLength={8}
-        hint="At least 8 characters. The owner can change it after signing in."
+        hint="At least 8 characters. The owner can change it after signing in. Leave empty for an invite link."
         value={password}
         onChange={(event) => setPassword(event.target.value)}
-        required
       />
 
       <ErrorNotice error={create.error} />

@@ -44,7 +44,18 @@ var (
 	ErrNoSession = errors.New("no session")
 	// ErrAlreadySetUp is returned by Bootstrap once any account exists.
 	ErrAlreadySetUp = errors.New("already set up")
+	// ErrUnknownInvite is returned for an invite link that is not there: it
+	// was used, or its account was deleted, or it never existed.
+	ErrUnknownInvite = errors.New("this link was used or cancelled")
+	// ErrExpiredInvite is returned for an invite link past its expiry.
+	ErrExpiredInvite = errors.New("this link has expired: the admin can make a new one")
+	// ErrHasPassword is returned for a new invite link to an account that
+	// already has a password.
+	ErrHasPassword = errors.New("this account already has a password")
 )
+
+// InviteLifetime is how long an invite link works.
+const InviteLifetime = 7 * 24 * time.Hour
 
 // Options are the two deployment decisions authentication needs.
 type Options struct {
@@ -67,6 +78,7 @@ type Service struct {
 	users    *repository.UserRepository
 	sessions *repository.SessionRepository
 	tokens   *repository.APITokenRepository
+	invites  *repository.InviteRepository
 	options  Options
 }
 
@@ -76,6 +88,7 @@ func NewService(db *gorm.DB, options Options) *Service {
 		users:    repository.NewUserRepository(db),
 		sessions: repository.NewSessionRepository(db),
 		tokens:   repository.NewAPITokenRepository(db),
+		invites:  repository.NewInviteRepository(db),
 		options:  options,
 	}
 }
@@ -87,6 +100,9 @@ func (s *Service) Limiter() *LoginLimiter { return s.options.Limiter }
 // Users exposes the account repository, which the admin's management
 // endpoints write through.
 func (s *Service) Users() *repository.UserRepository { return s.users }
+
+// Invites exposes the invite links, for the admin's list of accounts.
+func (s *Service) Invites() *repository.InviteRepository { return s.invites }
 
 // Sessions exposes the session repository, so that removing an account or
 // resetting a password can end the sessions that went with it.
@@ -113,6 +129,12 @@ func (s *Service) Login(ctx context.Context, username, password string) (*models
 		return nil, Session{}, err
 	}
 
+	// An account still waiting for its owner to choose a password (see
+	// Invite) has none to sign in with, and takes as long to say so.
+	if user.PasswordHash == "" {
+		comparePassword(decoyHash(), password)
+		return nil, Session{}, ErrInvalidCredentials
+	}
 	if !comparePassword(user.PasswordHash, password) {
 		return nil, Session{}, ErrInvalidCredentials
 	}
@@ -257,6 +279,10 @@ func (s *Service) SetPassword(ctx context.Context, userID uint64, password strin
 	if err := s.users.SetPassword(ctx, userID, hash); err != nil {
 		return err
 	}
+	// An account given a password needs its invite link no more.
+	if err := s.invites.Delete(ctx, userID); err != nil {
+		return err
+	}
 	if _, err := s.sessions.DeleteForUser(ctx, userID); err != nil {
 		return err
 	}
@@ -287,6 +313,65 @@ func (s *Service) AccountName(ctx context.Context, username string) string {
 		return username
 	}
 	return user.Username
+}
+
+// Invite makes a new invite link for an account with no password yet, in
+// place of any it had, and returns its token, shown this once, and when it
+// stops working.
+func (s *Service) Invite(ctx context.Context, user *models.User) (string, time.Time, error) {
+	if user.PasswordHash != "" {
+		return "", time.Time{}, ErrHasPassword
+	}
+	token, hash, err := newToken()
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	now := time.Now().UTC()
+	invite := &models.Invite{UserID: user.ID, TokenHash: hash, ExpiresAt: now.Add(InviteLifetime), CreatedAt: now}
+	if err := s.invites.Put(ctx, invite); err != nil {
+		return "", time.Time{}, err
+	}
+	return token, invite.ExpiresAt, nil
+}
+
+// Invited returns the account an invite link is for, or ErrUnknownInvite or
+// ErrExpiredInvite.
+func (s *Service) Invited(ctx context.Context, token string) (*models.User, error) {
+	invite, user, err := s.invites.Resolve(ctx, HashToken(token))
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrUnknownInvite
+		}
+		return nil, err
+	}
+	if time.Now().After(invite.ExpiresAt) {
+		return nil, ErrExpiredInvite
+	}
+	return user, nil
+}
+
+// AcceptInvite gives the account an invite link is for the password its
+// owner chose, which uses the link up, and opens a session for it.
+func (s *Service) AcceptInvite(ctx context.Context, token, password string) (*models.User, Session, error) {
+	user, err := s.Invited(ctx, token)
+	if err != nil {
+		return nil, Session{}, err
+	}
+	if err := s.SetPassword(ctx, user.ID, password); err != nil {
+		return nil, Session{}, err
+	}
+	session, err := s.Open(ctx, user.ID)
+	if err != nil {
+		return nil, Session{}, err
+	}
+	slog.Info("invite accepted", "username", user.Username, "id", user.ID)
+	return user, session, nil
+}
+
+// RestoreAccount writes the profile a backup carries. The password and the
+// sessions stay as they are: a backup carries no password.
+func (s *Service) RestoreAccount(ctx context.Context, userID uint64, name string, avatarURL *string, preferences models.Preferences) error {
+	return s.users.RestoreAccount(ctx, userID, name, avatarURL, preferences)
 }
 
 // Cookie is the Set-Cookie carrying a session.
