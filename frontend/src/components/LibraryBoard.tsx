@@ -4,16 +4,16 @@ import {
   DndContext,
   DragOverlay,
   PointerSensor,
-  closestCenter,
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragMoveEvent,
   type DragOverEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { SortableContext, useSortable, type SortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 
 import { useEdgeFade } from '../hooks/useEdgeFade'
@@ -93,7 +93,7 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
     const dropped = droppedRef.current
     if (!dropped || !byStatus[dropped.status].some((g) => g.id === dropped.id)) return
     droppedRef.current = null
-    const card = document.querySelector<HTMLElement>(`[data-board-card="${dropped.id}"]`)
+    const card = boardCard(dropped.id)
     if (card) revealCard(card)
   }, [byStatus])
 
@@ -201,7 +201,10 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
     if (pointer == null) return null
 
     const targetIndex = column.findIndex((g) => g.id === target.id)
-    const pointerIsAboveTarget = pointer < over.rect.top + over.rect.height / 2
+    // Where the card is now, rather than where it was when the drag began:
+    // the drop line itself moves the cards below it.
+    const rect = boardCard(target.id)?.getBoundingClientRect() ?? over.rect
+    const pointerIsAboveTarget = pointer < rect.top + rect.height / 2
     const beforeId = pointerIsAboveTarget ? target.id : (column[targetIndex + 1]?.id ?? null)
     return { status, beforeId }
   }
@@ -283,7 +286,7 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
+      collisionDetection={collisionAtPointer}
       // dnd-kit's default auto-scroll hunts for the nearest scrollable
       // ancestor of whatever the pointer is over, which, mid-drag, is often
       // a column's own internal scroll area (`BoardColumn`'s
@@ -307,6 +310,7 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
         {GAME_STATUSES.map((status) => (
           <div
             key={status}
+            data-board-column={status}
             className="flex min-w-0 flex-col gap-1.5"
             style={columnHeight != null ? { height: columnHeight } : undefined}
           >
@@ -316,7 +320,7 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
             </p>
             <SortableContext
               items={byStatus[status].map((g) => g.id)}
-              strategy={verticalListSortingStrategy}
+              strategy={staticList}
             >
               <BoardColumn status={status} isHovered={hoveredColumn === status}>
                 {byStatus[status].length === 0 ? (
@@ -352,6 +356,40 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
       </DragOverlay>
     </DndContext>
   )
+}
+
+/** The cards stay where they are during a drag, the dragged one included
+ * (invisible): the drop line shows where it would land. dnd-kit's own
+ * sorting moved them out of the way as well, so the line and the cards
+ * disagreed, and the pointer ended up over a card that had moved under
+ * it. */
+const staticList: SortingStrategy = () => null
+
+function boardCard(id: number): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-board-card="${id}"]`)
+}
+
+/** What a drop lands on: the card under the pointer or, in the gap above
+ * it, that card; below a column's last card, or over its empty space, the
+ * column. Both go by the pointer and by where the cards are now, the same
+ * as the drop line, so a drop lands where the line shows. dnd-kit's own
+ * collisions go by the dragged card's centre and by where the cards were
+ * when the drag began, and the dragged card is a full one, taller than a
+ * compact card: over a long column they picked the column itself, which
+ * drops at the end, or a card next to the one under the pointer. Between
+ * columns there is nothing to land on. */
+const collisionAtPointer: CollisionDetection = ({ pointerCoordinates, droppableContainers }) => {
+  if (!pointerCoordinates) return []
+  const { x, y } = pointerCoordinates
+  const column = document
+    .elementsFromPoint(x, y)
+    .find((element): element is HTMLElement => element instanceof HTMLElement && Boolean(element.dataset.boardColumn))
+  if (!column) return []
+  const card = Array.from(column.querySelectorAll<HTMLElement>('[data-board-card]')).find(
+    (element) => element.getBoundingClientRect().bottom > y,
+  )
+  const id = card ? Number(card.dataset.boardCard) : `column-${column.dataset.boardColumn}`
+  return droppableContainers.some((container) => container.id === id) ? [{ id }] : []
 }
 
 type Move = Partial<Pick<Game, 'status' | 'position'>>
@@ -402,9 +440,17 @@ function revealCard(card: HTMLElement) {
   card.scrollIntoView({ block: 'nearest' })
 }
 
-/** The line that marks where a dragged card will land. */
+/** The line that marks where a dragged card will land, drawn in the middle
+ * of the gap between two cards without taking any room: its margins give
+ * back the column's gap (gap-1.5) it adds. Had it pushed the cards below
+ * it down, a pointer near a card's middle would be on the other half once
+ * the line showed, and the drop would land a place away from the line. */
 function DropIndicator() {
-  return <div aria-hidden="true" className="h-0.5 shrink-0 rounded-full bg-accent" />
+  return (
+    <div aria-hidden="true" className="relative -my-[3px] h-0 shrink-0">
+      <div className="absolute inset-x-0 -top-px h-0.5 rounded-full bg-accent" />
+    </div>
+  )
 }
 
 /** A status column's drop target: its own droppable, so a column with no
