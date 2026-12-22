@@ -33,6 +33,7 @@ import {
   BriefcaseIcon,
   BuildingIcon,
   CalendarIcon,
+  CheckIcon,
   ChartIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -121,6 +122,8 @@ export const COMMANDS = defineCommands({
   copyLink: { where: 'game', label: 'Copy link', icon: LinkIcon },
   saveCover: { where: 'game', label: 'Save cover', icon: DownloadIcon },
   deleteGame: { where: 'game', label: 'Delete', icon: TrashIcon, danger: true },
+  // Its form's main button, from any field.
+  saveGame: { where: 'game', label: 'Save the game', guideLabel: 'Save the game, or create it', icon: CheckIcon, keys: 'Ctrl+Enter' },
 
   // The Dashboard, which has no search of its own: `/` goes to the
   // sidebar's, as it goes to the page's elsewhere.

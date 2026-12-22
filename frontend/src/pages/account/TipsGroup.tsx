@@ -85,6 +85,14 @@ const TIPS: Tip[] = [
   },
   {
     on: 'pointer',
+    text: (
+      <>
+        <Keys of={COMMANDS.saveGame} /> saves the game, or creates it, from any field of its form.
+      </>
+    ),
+  },
+  {
+    on: 'pointer',
     text: 'Right-click a game anywhere to open its menu. Right-click a link to open it in a new tab or copy it.',
   },
   { on: 'pointer', text: 'In a date field, the numbers can be typed in one go (the field moves to the next part by itself).', more: 'shortcuts' },
