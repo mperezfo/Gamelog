@@ -254,7 +254,7 @@ The address is the one the client connected from, as seen by the Caddy inside th
 
 Set `GAMELOG_SECURE_COOKIE=true` on any deployment served over HTTPS. It is off by default because browsers never send a `Secure` cookie over plain `http://`. A Tailscale address is usually reached over plain `http://`, and nobody could log in there.
 
-**Recovery codes.** Any account, the admin's included, can make ten single-use codes in Account → Security (on the Accounts page for the admin). Making them asks for the password, and new ones replace the old. On the login screen, "Use a recovery code" takes the username, a code and a new password, and signs in with it. Every other session of the account ends. A wrong, used or replaced code gets the same answer as a wrong password, and counts against the same failed-login limits. Codes are stored hashed, and are not part of a backup. An account with no codes and nobody to set a new password for it has no other way back.
+**Recovery codes.** Every account can generate ten recovery codes in Account → Security. The admin does it on the Accounts page. Generating them asks for the password, and new codes replace the old ones. On the login screen, "Use a recovery code" asks for the username, a code and a new password, then signs in. Each code works once. Every other session of the account ends. A wrong, used or replaced code gets the same answer as a wrong password. It also counts against the same failed-login limits. Codes are stored hashed and are not part of a backup. Without codes, only the admin can set a new password for an account.
 
 **If the admin password is lost**, and there is no recovery code, reset it from a shell in the container:
 

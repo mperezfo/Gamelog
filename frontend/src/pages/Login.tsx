@@ -77,7 +77,7 @@ export function Login() {
           maxLength={MAX_PASSWORD}
           minLength={recovering ? 8 : undefined}
           autoComplete={recovering ? 'new-password' : 'current-password'}
-          hint={recovering ? 'At least 8 characters. The code is then used up.' : undefined}
+          hint={recovering ? 'At least 8 characters. The code can\'t be used again.' : undefined}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           required

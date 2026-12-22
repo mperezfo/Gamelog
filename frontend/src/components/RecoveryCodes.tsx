@@ -73,7 +73,7 @@ function Generate({
         type="password"
         maxLength={MAX_PASSWORD}
         autoComplete="current-password"
-        hint={replacing ? 'The codes there are now stop working.' : undefined}
+        hint={replacing ? 'The current codes stop working.' : undefined}
         value={password}
         onChange={(event) => setPassword(event.target.value)}
         autoFocus
@@ -99,7 +99,7 @@ function NewCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
     <div className="flex flex-col gap-3 rounded-control bg-accent-soft p-3">
       <div className="flex items-start justify-between gap-3">
         <p className="text-[13px] text-ink">
-          Each code works once. Keep them somewhere safe now: they won't be shown again.
+          Save them somewhere safe. They won't be shown again.
         </p>
         <button
           type="button"

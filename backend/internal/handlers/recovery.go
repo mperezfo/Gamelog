@@ -18,13 +18,13 @@ type recoveryCodesLeftOutput struct {
 
 type generateRecoveryCodesInput struct {
 	Body struct {
-		Password string `json:"password" minLength:"1" maxLength:"72" doc:"The account's password, which replacing its codes asks for."`
+		Password string `json:"password" minLength:"1" maxLength:"72" doc:"The account's current password."`
 	}
 }
 
 type recoveryCodesOutput struct {
 	Body struct {
-		Codes []string `json:"codes" doc:"The new codes, shown this once. Each works once." example:"[\"k7m2-q9xd-4p8w\"]"`
+		Codes []string `json:"codes" doc:"The new codes. They are only returned this once. Each one works once." example:"[\"k7m2-q9xd-4p8w\"]"`
 	}
 }
 
@@ -55,7 +55,7 @@ func registerRecovery(api huma.API, service *auth.Service) {
 		Method:      http.MethodGet,
 		Path:        "/api/auth/recovery-codes",
 		Summary:     "Count your recovery codes",
-		Description: "Says how many unused recovery codes the account has. The codes themselves are " +
+		Description: "Returns how many unused recovery codes the account has. The codes themselves are " +
 			"only shown when they are made.\n\nNot with an API token.",
 		Tags:     []string{authTag},
 		Metadata: auth.RequireSession(auth.AccessAny),
@@ -79,9 +79,9 @@ func registerRecovery(api huma.API, service *auth.Service) {
 		Method:      http.MethodPost,
 		Path:        "/api/auth/recovery-codes",
 		Summary:     "Make new recovery codes",
-		Description: "Makes ten single-use codes for getting back into the account without its " +
-			"password (see `recover-account`), in place of the ones it had, and shows them this " +
-			"once. Asks for the password.\n\nNot with an API token.",
+		Description: "Makes ten recovery codes. Each one sets a new password once (see `recover-account`). " +
+			"The old codes stop working. The new ones are only shown this once. Asks for the " +
+			"password.\n\nNot with an API token.",
 		Tags:     []string{authTag},
 		Metadata: auth.RequireSession(auth.AccessAny),
 		Errors:   []int{http.StatusUnauthorized},
@@ -107,10 +107,10 @@ func registerRecovery(api huma.API, service *auth.Service) {
 		Method:      http.MethodPost,
 		Path:        "/api/auth/recover",
 		Summary:     "Get back in with a recovery code",
-		Description: "Spends one of the account's recovery codes to give it a new password, which " +
-			"ends every session it had, and opens a session, as logging in does.\n\n" +
-			"An unknown username and a wrong, used or replaced code give the same answer as a " +
-			"wrong password, and count against the same failed-login limits.",
+		Description: "Uses up one recovery code to set a new password. Every session of the account ends. " +
+			"Then a new session opens, as logging in does.\n\n" +
+			"An unknown username gets the same answer as a wrong, used or replaced code. These " +
+			"count as failed logins, under the same limits.",
 		Tags:     []string{authTag},
 		Metadata: auth.Require(auth.AccessPublic),
 		Errors:   []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusTooManyRequests},
