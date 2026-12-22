@@ -22,7 +22,9 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useFilterParams } from '../hooks/useFilterParams'
 import { useGameModal } from '../hooks/useGameModal'
 import { useGames } from '../queries/useGames'
-import { COVER_MIN_WIDTH, useGridCoverSize } from '../hooks/useGridCoverSize'
+import { COVER_MIN_WIDTH, PHONE_COVER_COLUMNS, useGridCoverSize } from '../hooks/useGridCoverSize'
+import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useStoredState } from '../hooks/useStoredState'
 import { useLookups } from '../queries/useLookups'
 import { useOffline } from '../queries/useOffline'
 import { useReloadScroll } from '../hooks/useReloadScroll'
@@ -302,6 +304,9 @@ export function GamesPage() {
   // A library with no games at all is not one the filters emptied.
   const emptyMessage = games.data?.length === 0 ? 'No games yet.' : 'No games match these filters.'
   const [coverSize, setCoverSize] = useGridCoverSize()
+  const phone = !useMediaQuery('(min-width: 640px)')
+  // PROTOTYPE (#415), removed before merging.
+  const [smallText, setSmallText] = useStoredState('gamelog.prototype415', ['line', 'none', 'two'] as const, 'line')
 
   // The toolbar's smaller controls, found by typing in the palette (the
   // sort's, the cover size's and "+ Filter" bind their own): the search
@@ -401,8 +406,12 @@ export function GamesPage() {
               <p className="px-1 py-6 text-[13px] text-ink-faint">{emptyMessage}</p>
             ) : (
               <div
-                className="grid gap-x-4 gap-y-6"
-                style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${COVER_MIN_WIDTH[coverSize]}px, 1fr))` }}
+                className="grid gap-x-3 gap-y-5 sm:gap-x-4 sm:gap-y-6"
+                style={{
+                  gridTemplateColumns: phone
+                    ? `repeat(${PHONE_COVER_COLUMNS[coverSize]}, minmax(0, 1fr))`
+                    : `repeat(auto-fill, minmax(${COVER_MIN_WIDTH[coverSize]}px, 1fr))`,
+                }}
               >
                 {sortedRows.map((game) => (
                   <GameCoverCard
@@ -411,6 +420,7 @@ export function GamesPage() {
                     onClick={() => modal.openGame(game)}
                     caption={gridCaption(game, sortField, dateFormat)}
                     className="w-full"
+                    text={phone && coverSize === 'small' ? smallText : 'line'}
                   />
                 ))}
               </div>
@@ -420,6 +430,29 @@ export function GamesPage() {
       </div>
 
       <GamesStats stats={stats} />
+
+      {/* PROTOTYPE (#415), removed before merging. */}
+      {phone && view === 'grid' && coverSize === 'small' && (
+        <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 flex items-center gap-1 rounded-control bg-surface p-1 text-xs shadow-dialog">
+          <span className="px-1.5 font-medium text-warn-ink">#415</span>
+          {(
+            [
+              ['line', 'One line'],
+              ['none', 'No title'],
+              ['two', 'Two lines'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setSmallText(value)}
+              className={`h-8 flex-1 rounded-[4px] ${smallText === value ? 'bg-hover font-medium text-ink' : 'text-ink-muted'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

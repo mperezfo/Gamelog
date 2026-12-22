@@ -16,12 +16,15 @@ interface GameCoverCardProps {
   /** Overrides the fixed width the horizontal galleries use, for a card
    * that instead fills a grid cell. */
   className?: string
+  /** PROTOTYPE (#415), removed before merging: how the text under a narrow
+   * cover reads. */
+  text?: 'line' | 'none' | 'two'
 }
 
 /** A poster: cover art first, everything else underneath in small text.
  * The gallery unit for "Top rated" and "Best of each genre", and (sized
  * wider) the Games page's grid view. */
-export function GameCoverCard({ game, onClick, caption, className = 'w-32 shrink-0' }: GameCoverCardProps) {
+export function GameCoverCard({ game, onClick, caption, className = 'w-32 shrink-0', text = 'line' }: GameCoverCardProps) {
   const unreleased = isUnreleased(game)
   const triggerProps = useGameMenu(game)
   return (
@@ -48,8 +51,10 @@ export function GameCoverCard({ game, onClick, caption, className = 'w-32 shrink
         <WishlistCoverMark game={game} slot="card" />
       </CoverImage>
 
-      <div className="flex flex-col gap-0.5">
-        <span className="truncate text-[13px] font-medium text-ink"><Emoji value={game.title} /></span>
+      <div className={`flex flex-col gap-0.5 ${text === 'none' ? 'hidden' : ''}`}>
+        <span className={`text-[13px] font-medium text-ink ${text === 'two' ? 'line-clamp-2 break-words' : 'truncate'}`}>
+          <Emoji value={game.title} />
+        </span>
         <span className="flex items-center gap-1 truncate text-xs text-ink-faint">
           {game.score != null && (
             <span className="flex shrink-0 items-center gap-0.5">
