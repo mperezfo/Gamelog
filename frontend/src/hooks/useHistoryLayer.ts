@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 
 /** What a layer keeps in the history entry it opened: the ids of the layers
  * open in that entry, alongside whatever else the entry's state holds. */
@@ -75,9 +75,14 @@ export function useHistoryLayer() {
 export function useBackCloses(open: boolean, close: () => void) {
   const layer = useHistoryLayer()
   const navigate = useNavigate()
+  const { key } = useLocation()
+  const navigationType = useNavigationType()
   // Its entry in history, from opening until it is closed or left: added,
   // then shown once the location has caught up with it.
   const entry = useRef<'none' | 'added' | 'shown'>('none')
+  // The location whose stale entry is being gone back over, so that a
+  // render before Back lands does not go back a second time.
+  const skipping = useRef<string | null>(null)
 
   useEffect(() => {
     if (open) {
@@ -94,6 +99,12 @@ export function useBackCloses(open: boolean, close: () => void) {
     } else if (entry.current !== 'none') {
       entry.current = 'none'
       layer.hide()
+    } else if (layer.open && navigationType === 'POP' && skipping.current !== key) {
+      // Its entry, left behind as it closed for a page or the game panel
+      // opened over it (see `forget`), and reached again by Back: gone back
+      // over, so that Back does not stop on it with nothing open.
+      skipping.current = key
+      layer.hide()
     }
   })
 
@@ -103,5 +114,12 @@ export function useBackCloses(open: boolean, close: () => void) {
     navigate(to, { replace })
   }
 
-  return { leave }
+  /** For a close that goes along with a navigation of its own, such as a
+   * link's: its entry is left where it is, rather than gone back over,
+   * which would undo that navigation before it lands. */
+  function forget() {
+    entry.current = 'none'
+  }
+
+  return { leave, forget }
 }
