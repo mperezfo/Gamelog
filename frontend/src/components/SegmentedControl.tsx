@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import type { ComponentType, RefObject } from 'react'
 
 import { SlidingThumb } from './SlidingThumb'
 
@@ -20,6 +20,10 @@ interface SegmentedControlProps<T> {
   /** Placement, and the height, which an icon control needs (`h-8`, `h-9`):
    * its square buttons fill it. */
   className?: string
+  /** For tabs that a swipe moves between (see useSwipePager): the thumb,
+   * and each option, by its place. */
+  thumbRef?: RefObject<HTMLSpanElement | null>
+  optionRef?: (index: number) => (element: HTMLElement | null) => void
 }
 
 /**
@@ -33,6 +37,8 @@ export function SegmentedControl<T>({
   onChange,
   'aria-label': ariaLabel,
   className = '',
+  thumbRef,
+  optionRef,
 }: SegmentedControlProps<T>) {
   return (
     <div
@@ -40,13 +46,14 @@ export function SegmentedControl<T>({
       aria-label={ariaLabel}
       className={`relative flex items-center gap-0.5 rounded-control bg-sunken p-0.5 ${className}`}
     >
-      <SlidingThumb selected={value} />
-      {options.map((option) => {
+      <SlidingThumb selected={value} thumbRef={thumbRef} />
+      {options.map((option, index) => {
         const selected = option.value === value
         const Icon = option.icon
         return (
           <button
             key={String(option.value)}
+            ref={optionRef?.(index)}
             type="button"
             aria-label={Icon ? option.label : undefined}
             data-tooltip={option.tooltip ?? (Icon ? option.label : undefined)}

@@ -14,6 +14,7 @@ import { ScoreHistogram } from '../components/ScoreHistogram'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useHistoryParam } from '../hooks/useHistoryParam'
+import { useSwipePager } from '../hooks/useSwipePager'
 import { useGameModal } from '../hooks/useGameModal'
 import { useGames } from '../queries/useGames'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -95,7 +96,6 @@ export function Stats() {
   // Developers and publishers can also be grouped by where they are from.
   // Kept while moving between the two tabs, so as to compare them.
   const [byCountry, setByCountry] = useState(false)
-  const countries = byCountry && isCompanyKind(kind)
   const [preview, setPreview] = useState<Highlight | null>(null)
   const [pinned, setPinned] = useState<Highlight | null>(null)
   const active = preview ?? pinned
@@ -114,9 +114,24 @@ export function Stats() {
   const scoped = useMemo(() => inYear(played, year), [played, year])
 
   const buckets = useMemo(() => (year ? monthBuckets(scoped) : yearBuckets(played)), [year, scoped, played])
-  const rows = useMemo(
-    () => (countries && isCompanyKind(kind) ? countryBreakdown(scoped, kind, year) : breakdown(scoped, kind, year)),
-    [scoped, kind, year, countries],
+  // Every tab's list, side by side for a swipe to move between them. The
+  // countries in place of the companies apply to both company tabs.
+  const rowsByKind = useMemo(
+    () =>
+      BREAKDOWN_OPTIONS.map(({ value }) =>
+        byCountry && isCompanyKind(value) ? countryBreakdown(scoped, value, year) : breakdown(scoped, value, year),
+      ),
+    [scoped, year, byCountry],
+  )
+  const kindIndex = BREAKDOWN_OPTIONS.findIndex((option) => option.value === kind)
+  function pickKind(next: BreakdownKind) {
+    setKind(next)
+    setPreview(null)
+  }
+  const { viewportRef, trackRef, thumbRef, tabRef, panelRef, trackHandlers } = useSwipePager(
+    BREAKDOWN_OPTIONS.length,
+    kindIndex,
+    (index) => pickKind(BREAKDOWN_OPTIONS[index].value),
   )
   const bins = useMemo(() => scoreBins(scoped), [scoped])
   const age = useMemo(() => releaseAge(scoped, year), [scoped, year])
@@ -279,26 +294,42 @@ export function Stats() {
                       aria-label="Breakdown"
                       options={BREAKDOWN_OPTIONS}
                       value={kind}
-                      onChange={(next) => {
-                        setKind(next)
-                        setPreview(null)
-                      }}
+                      onChange={pickKind}
+                      thumbRef={thumbRef}
+                      optionRef={tabRef}
                       className="self-start overflow-x-auto"
                     />
                     <div>
                       <div ref={breakdownStartRef} style={{ height: alignment?.breakdownOffset }} aria-hidden="true" />
-                      {/* Keyed by what it lists, so that a new tab, or the
-                          countries in place of the companies, starts
-                          scrolled to the top. */}
-                      <BarList
-                        key={`${kind}:${countries}`}
-                        rows={rows}
-                        visibleRows={alignment?.rows ?? STACKED_ROWS}
-                        games={scoped}
-                        onOpenGame={modal.openGame}
-                        previewDetail={loggedMonth(year)}
-                        {...selection}
-                      />
+                      {/* The track a swipe moves, as in LibraryTabs. Its
+                          padding, taken back by the margin, keeps the rows'
+                          focus rings from being clipped. */}
+                      <div ref={viewportRef} className="-m-1 overflow-clip p-1">
+                        <div ref={trackRef} {...trackHandlers} className="flex touch-pan-y touch-pinch-zoom items-start">
+                          {BREAKDOWN_OPTIONS.map((option, index) => (
+                            <div
+                              key={option.value}
+                              ref={panelRef(index)}
+                              // Only the current list can be reached.
+                              inert={index !== kindIndex}
+                              className="w-full shrink-0"
+                            >
+                              {/* Keyed by what it lists, so that the
+                                  countries in place of the companies start
+                                  scrolled to the top. */}
+                              <BarList
+                                key={String(byCountry && isCompanyKind(option.value))}
+                                rows={rowsByKind[index]}
+                                visibleRows={alignment?.rows ?? STACKED_ROWS}
+                                games={scoped}
+                                onOpenGame={modal.openGame}
+                                previewDetail={loggedMonth(year)}
+                                {...selection}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                   </Section>
                 </div>
