@@ -169,15 +169,15 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
    * final position without a move event in between. */
   function resolveDropIndicator(
     dragged: Game,
-    over: { id: number | string; rect: { top: number; height: number } } | null | undefined,
+    overId: number | string | undefined,
     pointer: number | null,
   ): { status: GameStatus; beforeId: number | null } | null {
-    if (!over) return null
+    if (overId == null) return null
 
-    const status = containerOf(over.id)
+    const status = containerOf(overId)
     if (!status) return null
 
-    const target = all.find((g) => g.id === over.id)
+    const target = all.find((g) => g.id === overId)
     const column = byStatus[status]
 
     if (target && target.id === dragged.id) {
@@ -205,12 +205,13 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
     // Reordering only ever breaks a tie: a target already sitting on a
     // different logged date stays there no matter where the pointer lands.
     if (!sameDateGroup(dragged, target)) return null
-    if (pointer == null) return null
+    // Where the card is now, as collisionAtPointer measures it, rather than
+    // where dnd-kit measured it when the drag began: the column may have
+    // scrolled since.
+    const rect = boardCard(target.id)?.getBoundingClientRect()
+    if (pointer == null || !rect) return null
 
     const targetIndex = column.findIndex((g) => g.id === target.id)
-    // Where the card is now, rather than where it was when the drag began:
-    // the drop line itself moves the cards below it.
-    const rect = boardCard(target.id)?.getBoundingClientRect() ?? over.rect
     const pointerIsAboveTarget = pointer < rect.top + rect.height / 2
     const beforeId = pointerIsAboveTarget ? target.id : (column[targetIndex + 1]?.id ?? null)
     return { status, beforeId }
@@ -222,7 +223,7 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
    * card would land on flips, and that has to track the pointer live. */
   function handleDragMove(event: DragMoveEvent) {
     const dragged = all.find((g) => g.id === event.active.id)
-    const next = dragged ? resolveDropIndicator(dragged, event.over, pointerY(event)) : null
+    const next = dragged ? resolveDropIndicator(dragged, event.over?.id, pointerY(event)) : null
     // Most moves leave the line where it is: the board renders only when
     // it moves.
     setDropIndicator((current) =>
@@ -230,10 +231,14 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
     )
   }
 
-  function handleDragEnd(event: DragEndEvent) {
+  function clearDrag() {
     setActiveGame(undefined)
     setHoveredColumn(null)
     setDropIndicator(null)
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    clearDrag()
 
     const { active, over } = event
     if (!over) return
@@ -246,13 +251,13 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
 
     // Recomputed fresh from this event's own position rather than read back
     // from state: see resolveDropIndicator's doc comment.
-    const indicator = resolveDropIndicator(dragged, over, pointerY(event))
+    const indicator = resolveDropIndicator(dragged, over.id, pointerY(event))
 
     // No usable reorder cue for this drop (a different tie group, or an
     // empty column with no matching group to land among): status is the
     // only thing decided here; position settles on its own via the date
     // sort, same as dropping anywhere in a column normally would.
-    if (!indicator || indicator.status !== destStatus) {
+    if (!indicator) {
       if (destStatus !== dragged.status) {
         droppedRef.current = { id: dragged.id, status: destStatus }
         saveGame(dragged, { status: destStatus })
@@ -312,11 +317,7 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
       onDragOver={handleDragOver}
       onDragMove={handleDragMove}
       onDragEnd={handleDragEnd}
-      onDragCancel={() => {
-        setActiveGame(undefined)
-        setHoveredColumn(null)
-        setDropIndicator(null)
-      }}
+      onDragCancel={clearDrag}
     >
       <div ref={ref} className="grid grid-cols-4 gap-x-4">
         {GAME_STATUSES.map((status) => (

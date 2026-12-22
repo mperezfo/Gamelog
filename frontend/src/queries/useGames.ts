@@ -114,12 +114,11 @@ export function useCreateGame() {
 const updateGameKey = [...queryKeys.games, 'update'] as const
 
 /** A drag-and-drop reorder or status change on the Dashboard board is the
- * main caller here, often several in a row (see Dashboard's duplicate-
- * position renumbering): waiting for each PUT's round trip before
- * updating the board made a drop visibly snap back to its old spot for a
- * beat before jumping to its new one. Patching the cached list immediately
- * (`onMutate`) and only rolling it back if the request actually fails is
- * what makes a drop land where it was dropped, instantly.
+ * main caller here, often several in a row (see the renumbering in
+ * LibraryBoard). The cached list is patched at once (`onMutate`) and only
+ * rolled back if the request fails, so that the board does not wait for
+ * the server's answer, which put a dropped card back in its old place for
+ * a moment.
  *
  * Saves in a row refresh the games once, after the last one: a refresh
  * landing between two of them would put the cards not saved yet back where
@@ -132,12 +131,9 @@ export function useUpdateGame() {
     mutationKey: updateGameKey,
     mutationFn: ({ id, input }: { id: number; input: GameInput }) => updateGame(id, input),
     onMutate: async ({ id, input }) => {
-      // The cache write happens before `cancelQueries` is awaited, not
-      // after: it has to land in the same microtask as the drop itself
-      // (before dnd-kit's own drop animation samples the destination
-      // card's DOM position on the next animation frame) or the ghost
-      // card animates to where the card *used* to be, one frame of
-      // flicker before the real card jumps under it.
+      // Written before `cancelQueries` is awaited, so that it shows as
+      // soon as it can. The board does not wait even for that: it shows a
+      // drop in the same render (see showMoves in LibraryBoard).
       const previous = queryClient.getQueryData<Game[]>(queryKeys.library)?.find((game) => game.id === id)
       queryClient.setQueryData<Game[]>(queryKeys.library, (games) =>
         games?.map((game) => (game.id === id ? patchGame(game, input) : game)),
