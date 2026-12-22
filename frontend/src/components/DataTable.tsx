@@ -1,4 +1,4 @@
-import { memo, type ReactElement } from 'react'
+import type { ReactElement } from 'react'
 
 import { flexRender, type Row, type Table } from '@tanstack/react-table'
 
@@ -14,9 +14,7 @@ interface DataTableProps<T> {
   onRowPointerEnter?: (row: T) => void
   /** A menu for each row, held on a touch screen or right-clicked: wraps
    * the row, drawn by `renderRow`, in whatever opens the menu, and hands it
-   * the props that does it (see GameMenuTrigger). Should be stable, like
-   * the other callbacks, for the table to skip a render when nothing it
-   * shows has changed. */
+   * the props that does it (see GameMenuTrigger). */
   rowMenu?: (
     row: T,
     renderRow: (triggerProps: ContextMenuTriggerProps<HTMLTableRowElement>) => ReactElement,
@@ -38,7 +36,7 @@ interface DataTableProps<T> {
  * this many columns a card view would need its own design per entity, and a
  * scrollable table stays usable with a thumb.
  */
-function DataTableInner<T>({
+export function DataTable<T>({
   table,
   onRowClick,
   onRowPointerEnter,
@@ -136,6 +134,3 @@ function DataRow<T>({
   }
   return rowMenu ? rowMenu(row.original, renderRow) : renderRow()
 }
-
-// Cast preserves the generic signature that `memo` would otherwise erase.
-export const DataTable = memo(DataTableInner) as typeof DataTableInner
