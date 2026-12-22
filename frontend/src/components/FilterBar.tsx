@@ -249,7 +249,7 @@ function FilterRangeEditor({
               }
             }}
             placeholder="Any"
-            className="h-8 w-14 min-w-0 rounded-control bg-field px-2 text-sm text-ink tabular-nums shadow-field outline-none placeholder:text-ink-faint"
+            className="h-8 w-14 min-w-0 rounded-control bg-field px-2 text-sm text-ink tabular-nums shadow-field outline-none placeholder:text-ink-faint pointer-coarse:text-base"
           />
           <Dropdown
             aria-label={`${field.label}, ${side === 'from' ? 'from' : 'under'}, unit`}
@@ -458,7 +458,8 @@ function FilterPill({
         type="button"
         onClick={onRemove}
         aria-label={`Remove ${field.label} filter`}
-        className="flex size-5 items-center justify-center rounded-full text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink"
+        // The pseudo-element stretches it to a 44px touch target.
+        className="relative flex size-5 items-center justify-center rounded-full text-ink-faint transition-colors duration-75 before:absolute before:-inset-3 hover:bg-hover hover:text-ink"
       >
         <XIcon className="size-3" />
       </button>

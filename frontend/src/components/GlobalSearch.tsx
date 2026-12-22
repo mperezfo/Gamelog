@@ -221,7 +221,7 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
         }}
         onKeyDown={handleKeyDown}
         className={[
-          'peer h-8 w-full rounded-control bg-field shadow-field pl-7 text-sm text-ink',
+          'peer h-8 w-full rounded-control bg-field shadow-field pl-7 text-sm text-ink pointer-coarse:text-base',
           query ? 'pr-7' : shortcutsOn ? 'pr-2.5 sm:pr-8' : 'pr-2.5',
           'placeholder:text-ink-faint outline-none transition-colors duration-75',
           'focus-visible:ring-2 focus-visible:ring-accent/40',
@@ -250,7 +250,8 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
             inputRef.current?.focus()
           }}
           aria-label="Clear search"
-          className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-full text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink"
+          // The pseudo-element stretches it to a 44px touch target.
+          className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-full text-ink-faint transition-colors duration-75 before:absolute before:-inset-3 hover:bg-hover hover:text-ink"
         >
           <XIcon className="size-3.5" />
         </button>

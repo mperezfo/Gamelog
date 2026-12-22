@@ -200,7 +200,7 @@ function LibraryShell({ user, children }: AppShellProps) {
             page silently pushes main past the viewport instead of scrolling
             inside it. A page like GamesPage that manages its own internal
             scroll region sets h-full and never triggers this one at all. */}
-        <main ref={mainRef} className="pad-bottom-safe min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-persistent">
+        <main ref={mainRef} className="pad-bottom-safe min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-persistent [scrollbar-gutter:stable]">
           {children}
         </main>
       </div>
@@ -247,7 +247,7 @@ function AdminShell({ user, children }: AppShellProps) {
 
       <OfflineBanner />
 
-      <main className="pad-bottom-safe min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-persistent">{children}</main>
+      <main className="pad-bottom-safe min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-persistent [scrollbar-gutter:stable]">{children}</main>
     </div>
   )
 }

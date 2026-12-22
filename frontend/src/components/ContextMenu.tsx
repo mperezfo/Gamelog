@@ -436,18 +436,21 @@ function Sheet({
           setDrag(null)
           closed()
         }}
-        className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain touch-none rounded-t-2xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-dialog outline-none sm:mx-auto sm:w-96 ${
+        className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-dialog outline-none sm:mx-auto sm:w-96 ${
           closing
             ? 'animate-[gl-sheet-out_120ms_ease-in_forwards]'
             : `animate-[gl-sheet-in_240ms_cubic-bezier(0.2,0.8,0.2,1)] ${start?.dragging ? '' : 'transition-[translate] duration-200 ease-out'}`
         }`}
         style={drag ? { translate: `0 ${drag}px` } : undefined}
       >
-        <div aria-hidden="true" className="flex h-6 items-center justify-center">
+        {/* The handle and the header drag the sheet down, and only they keep
+            the browser's own gestures off: the entries scroll with a finger
+            when there are more than fit. */}
+        <div aria-hidden="true" className="flex h-6 touch-none items-center justify-center">
           <div className="h-1 w-9 rounded-full bg-line-strong" />
         </div>
         <CloseMenu.Provider value={actions}>
-          {header && <div className="border-b border-line px-3 pt-0.5 pb-2.5">{header}</div>}
+          {header && <div className="touch-none border-b border-line px-3 pt-0.5 pb-2.5">{header}</div>}
           <MenuBody label={label}>{children}</MenuBody>
         </CloseMenu.Provider>
       </div>

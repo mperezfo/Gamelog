@@ -174,7 +174,8 @@ function NewToken({ token, onDone }: { token: CreatedApiToken; onDone: () => voi
           onClick={onDone}
           aria-label="Done"
           data-tooltip="Done"
-          className="-m-1 shrink-0 rounded-control p-1 text-ink-faint transition-colors duration-75 hover:text-ink"
+          // The pseudo-element stretches it to a 44px touch target.
+          className="relative -m-1 shrink-0 rounded-control p-1 text-ink-faint transition-colors duration-75 before:absolute before:-inset-[11px] hover:text-ink"
         >
           <XIcon className="size-3.5" />
         </button>

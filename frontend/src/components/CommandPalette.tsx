@@ -143,7 +143,7 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
               setActiveIndex(0)
             }}
             onKeyDown={handleKeyDown}
-            className="h-10 w-full bg-transparent pr-3 pl-8 text-sm text-ink outline-none placeholder:text-ink-faint"
+            className="h-10 w-full bg-transparent pr-3 pl-8 text-sm text-ink outline-none placeholder:text-ink-faint pointer-coarse:text-base"
           />
         </div>
         <div id={listId} role="listbox" aria-label="Commands" className="scrollbar-persistent min-h-0 overflow-y-auto p-1">

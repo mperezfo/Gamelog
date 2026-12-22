@@ -82,7 +82,7 @@ export function IconPanel({ search, onSearch, onPick, selected, color, onColor }
           data-autofocus={touch ? undefined : ''}
           autoFocus={!touch}
           spellCheck={false}
-          className="h-8 w-full rounded-control bg-field shadow-field px-2.5 text-sm text-ink outline-none placeholder:text-ink-faint focus-visible:ring-2 focus-visible:ring-accent/40"
+          className="h-8 w-full rounded-control bg-field shadow-field px-2.5 text-sm text-ink outline-none placeholder:text-ink-faint pointer-coarse:text-base focus-visible:ring-2 focus-visible:ring-accent/40"
         />
       </PanelSearch>
       <Suspense
