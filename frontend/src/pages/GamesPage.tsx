@@ -306,7 +306,7 @@ export function GamesPage() {
   const [coverSize, setCoverSize] = useGridCoverSize()
   const phone = !useMediaQuery('(min-width: 640px)')
   // PROTOTYPE (#415), removed before merging.
-  const [smallText, setSmallText] = useStoredState('gamelog.prototype415', ['line', 'none', 'two'] as const, 'line')
+  const [smallText, setSmallText] = useStoredState('gamelog.prototype415', ['line', 'none', 'two', 'small'] as const, 'small')
 
   // The toolbar's smaller controls, found by typing in the palette (the
   // sort's, the cover size's and "+ Filter" bind their own): the search
@@ -437,6 +437,7 @@ export function GamesPage() {
           <span className="px-1.5 font-medium text-warn-ink">#415</span>
           {(
             [
+              ['small', 'Smaller'],
               ['line', 'One line'],
               ['none', 'No title'],
               ['two', 'Two lines'],

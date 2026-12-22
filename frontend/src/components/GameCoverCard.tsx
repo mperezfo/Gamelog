@@ -18,7 +18,7 @@ interface GameCoverCardProps {
   className?: string
   /** PROTOTYPE (#415), removed before merging: how the text under a narrow
    * cover reads. */
-  text?: 'line' | 'none' | 'two'
+  text?: 'line' | 'none' | 'two' | 'small'
 }
 
 /** A poster: cover art first, everything else underneath in small text.
@@ -51,14 +51,16 @@ export function GameCoverCard({ game, onClick, caption, className = 'w-32 shrink
         <WishlistCoverMark game={game} slot="card" />
       </CoverImage>
 
-      <div className={`flex flex-col gap-0.5 ${text === 'none' ? 'hidden' : ''}`}>
-        <span className={`text-[13px] font-medium text-ink ${text === 'two' ? 'line-clamp-2 break-words' : 'truncate'}`}>
+      <div className={`flex flex-col ${text === 'small' ? '' : 'gap-0.5'} ${text === 'none' ? 'hidden' : ''}`}>
+        <span
+          className={`font-medium text-ink ${text === 'small' ? 'text-[11px] leading-4' : 'text-[13px]'} ${text === 'two' ? 'line-clamp-2 break-words' : 'truncate'}`}
+        >
           <Emoji value={game.title} />
         </span>
-        <span className="flex items-center gap-1 truncate text-xs text-ink-faint">
+        <span className={`flex items-center gap-1 truncate text-ink-faint ${text === 'small' ? 'text-[10px] leading-3.5' : 'text-xs'}`}>
           {game.score != null && (
             <span className="flex shrink-0 items-center gap-0.5">
-              <StarIcon className="size-3" />
+              <StarIcon className={text === 'small' ? 'size-2.5' : 'size-3'} />
               {formatScore(game.score)}
             </span>
           )}
