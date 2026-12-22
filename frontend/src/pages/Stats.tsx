@@ -7,6 +7,7 @@ import { BarList } from '../components/BarList'
 import { Dropdown } from '../components/Dropdown'
 import { Empty } from '../components/Empty'
 import { ChevronLeftIcon, WarningIcon, XIcon } from '../components/icons'
+import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { PlayedChart } from '../components/PlayedChart'
 import { ScoreHistogram } from '../components/ScoreHistogram'
@@ -178,7 +179,11 @@ export function Stats() {
 
       {!offline && <ErrorNotice error={games.error} />}
 
-      {!games.isPending && (
+      {/* While a request is out: offline, with nothing kept on the device,
+          the offline banner says why the page is empty. */}
+      {games.isLoading && <Loading />}
+
+      {games.data && (
         <>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
             <Figure

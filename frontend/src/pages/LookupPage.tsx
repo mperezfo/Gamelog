@@ -11,6 +11,7 @@ import { PencilIcon, PlusIcon, TrashIcon } from '../components/icons'
 import { SearchBox } from '../components/SearchBox'
 import { RowActions } from '../components/RowActions'
 import { LookupIcon } from '../components/LookupIcon'
+import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { PlatformBadge } from '../components/PlatformBadge'
@@ -223,7 +224,7 @@ export function LookupPage({ kind, title }: LookupPageProps) {
       </div>
 
       {!offline && <ErrorNotice error={list.error} />}
-      {list.isPending && <p className="text-[13px] text-ink-faint">Loading…</p>}
+      {list.isPending && <Loading />}
 
       {editing === 'new' && (
         <div className="mb-4 rounded-control border border-line bg-raised p-4">

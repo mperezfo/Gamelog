@@ -4,6 +4,7 @@ import { GameCoverCard } from '../components/GameCoverCard'
 import { Gallery } from '../components/Gallery'
 import { LibraryBoard } from '../components/LibraryBoard'
 import { LibraryTabs } from '../components/LibraryTabs'
+import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { GameCalendar } from '../components/GameCalendar'
 import { UpcomingRelease } from '../components/UpcomingRelease'
@@ -140,7 +141,13 @@ export function Dashboard() {
 
       {empty && <Welcome offline={offline} />}
 
-      {!games.isPending && !empty && (
+      {/* While a request is out: offline, with nothing kept on the device,
+          the offline banner says why the page is empty. */}
+      {games.isLoading && <Loading />}
+
+      {/* Only with games to show: with an error and nothing kept on the
+          device, the notice above is the whole page. */}
+      {games.data && !empty && (
         <>
           {hasUpcoming && (
             <Section title="Coming up">

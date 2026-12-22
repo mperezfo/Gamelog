@@ -6,6 +6,7 @@ import { RowActions } from '../components/RowActions'
 import { ChangePassword } from '../components/ChangePassword'
 import { Field } from '../components/Field'
 import { KeyIcon, PencilIcon, TrashIcon } from '../components/icons'
+import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { Section } from '../components/Section'
@@ -39,7 +40,7 @@ export function Admin({ admin }: { admin: User }) {
           title="Accounts"
           description="Everyone who can sign in to this server. Each account has its own library, which nobody else can see."
         >
-          {users.isPending && <p className="text-[13px] text-ink-faint">Loading…</p>}
+          {users.isPending && <Loading />}
           <ErrorNotice error={users.error} />
 
           {users.data && (

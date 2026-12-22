@@ -478,7 +478,7 @@
      long enough to notice, so a fast load (restoring the copy on the
      device, an image from the cache) never flashes it at all. */
   .appear-late {
-    animation: gl-appear 150ms ease-out 500ms both;
+    animation: gl-appear 150ms ease-out 300ms both;
   }
 
   /* A control that is there but cannot be used right now (offline, most of
