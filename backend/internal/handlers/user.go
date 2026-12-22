@@ -22,13 +22,13 @@ const usersTag = "Users"
 type createUserInput struct {
 	Body struct {
 		Username string `json:"username" minLength:"1" maxLength:"64" pattern:"\\S" patternDescription:"more than blank space" doc:"Account name. Unique, and compared ignoring case and accents." example:"martin"`
-		Password string `json:"password,omitempty" required:"false" maxLength:"72" doc:"Initial password. Between 8 and 72 characters. The account can change it afterwards. Left out or empty, the account is created with an invite link instead, for its owner to choose one."`
+		Password string `json:"password,omitempty" required:"false" maxLength:"72" doc:"Initial password. Between 8 and 72 characters. The owner can change it afterwards. Without it, the response holds an invite link, and the owner chooses the password with it."`
 	}
 }
 
 // inviteBody is a new invite link, as the admin passes it on.
 type inviteBody struct {
-	Token     string    `json:"token" doc:"The link's token, shown this once. The link is the application's address followed by /invite#token."`
+	Token     string    `json:"token" doc:"The link's token. It is only returned this once. The link is the app's address followed by /invite#token."`
 	ExpiresAt time.Time `json:"expires_at" doc:"When the link stops working." example:"2026-12-29T18:00:00Z"`
 }
 
@@ -181,8 +181,8 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		Method:      http.MethodPost,
 		Path:        "/api/users/{id}/invite",
 		Summary:     "Make a new invite link",
-		Description: "Makes a new invite link for an account whose owner has not chosen a password " +
-			"yet, in place of the one it had, which stops working. The new link works for a week.",
+		Description: "Makes a new invite link for an account that has no password yet. The old link stops " +
+			"working. The new one works for 7 days.",
 		Tags:     []string{usersTag},
 		Metadata: auth.Require(auth.AccessAdmin),
 		Errors:   []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict},

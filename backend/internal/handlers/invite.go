@@ -39,8 +39,8 @@ func registerInvites(api huma.API, service *auth.Service) {
 		Method:      http.MethodPost,
 		Path:        "/api/invites/read",
 		Summary:     "Read an invite link",
-		Description: "Says which account an invite link is for, without using it up. A link that was " +
-			"used, or whose account was deleted, gives 404, and one past its expiry gives 410.",
+		Description: "Returns the account an invite link is for. The link stays usable. A used link, or one " +
+			"whose account was deleted, gives 404. An expired link gives 410.",
 		Tags:     []string{authTag},
 		Metadata: auth.Require(auth.AccessPublic),
 		Errors:   []int{http.StatusNotFound, http.StatusGone},
@@ -59,8 +59,8 @@ func registerInvites(api huma.API, service *auth.Service) {
 		Method:      http.MethodPost,
 		Path:        "/api/invites/accept",
 		Summary:     "Accept an invite link",
-		Description: "Gives the account an invite link is for the password its owner chose, and " +
-			"opens a session for it, as logging in does. The link is then used up.",
+		Description: "Sets the password the owner chose and opens a session, as logging in does. " +
+			"The link can't be used again.",
 		Tags:     []string{authTag},
 		Metadata: auth.Require(auth.AccessPublic),
 		Errors:   []int{http.StatusNotFound, http.StatusGone, http.StatusUnprocessableEntity},

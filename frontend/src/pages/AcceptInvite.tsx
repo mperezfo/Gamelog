@@ -57,7 +57,7 @@ export function AcceptInvite() {
 
   const { username } = invite.data
   return (
-    <AuthLayout title="Choose a password" description={`For the account ${username}. It is then signed in.`}>
+    <AuthLayout title="Choose a password" description={`For the account ${username}.`}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {/* Hidden, but there so that a password manager files the entry under
             the right account (see Setup). */}

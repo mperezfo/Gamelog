@@ -9,7 +9,7 @@ import { CopyField } from '../components/CopyField'
 import { Field } from '../components/Field'
 import { KeyIcon, PencilIcon, TrashIcon, XIcon } from '../components/icons'
 import { Loading } from '../components/Loading'
-import { ErrorNotice } from '../components/Notice'
+import { ErrorNotice, InfoMark } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { Section } from '../components/Section'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -216,8 +216,8 @@ function NewInvite({ username, invite, onDone }: { username: string; invite: Inv
     <div className="mb-4 flex flex-col gap-2 rounded-control bg-accent-soft p-3">
       <div className="flex items-start justify-between gap-3">
         <p className="text-[13px] text-ink">
-          The link for <span className="font-medium">{username}</span> to choose a password. It works for 7 days.
-          Copy it now: it won't be shown again.
+          With this link, <span className="font-medium">{username}</span> chooses a password. It works for 7 days.
+          Copy it now. It won't be shown again.
         </p>
         <button
           type="button"
@@ -379,16 +379,22 @@ function CreateUser({ onInvite }: { onInvite: (id: number, invite: Invite) => vo
         required
         maxLength={MAX_USERNAME}
       />
-      <Field
-        label="Initial password"
-        type="password"
-        maxLength={MAX_PASSWORD}
-        autoComplete="new-password"
-        minLength={8}
-        hint="At least 8 characters. The owner can change it after signing in. Leave empty for an invite link."
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-      />
+      <div className="flex flex-col gap-2.5">
+        <Field
+          label="Initial password"
+          type="password"
+          maxLength={MAX_PASSWORD}
+          autoComplete="new-password"
+          minLength={8}
+          hint="At least 8 characters. The owner can change it after signing in."
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+        <p className="flex gap-1.5 text-[13px] text-ink-muted">
+          <InfoMark />
+          <span>Leave the password empty to get an invite link. The owner opens it and chooses a password.</span>
+        </p>
+      </div>
 
       <ErrorNotice error={create.error} />
 
