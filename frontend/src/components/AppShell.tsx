@@ -156,58 +156,62 @@ function LibraryShell({ user, children }: AppShellProps) {
 
   return (
     <div className="h-dvh overflow-hidden">
-      <Sidebar
-        user={user}
-        open={sidebarOpen}
-        onOpen={() => setSidebarOpen(true)}
-        onClose={() => setSidebarOpen(false)}
-        onSelectGame={modal.openGame}
-        pinned={sidebarPinned}
-        onTogglePinned={() => setSidebarPinned(!sidebarPinned)}
-        searchFocusRequest={searchFocusRequest}
-      />
+      {/* Out of reach while the game panel covers it, so that Tab stays in
+          the panel, as it does in a dialog. */}
+      <div className="contents" inert={panelOpen}>
+        <Sidebar
+          user={user}
+          open={sidebarOpen}
+          onOpen={() => setSidebarOpen(true)}
+          onClose={() => setSidebarOpen(false)}
+          onSelectGame={modal.openGame}
+          pinned={sidebarPinned}
+          onTogglePinned={() => setSidebarPinned(!sidebarPinned)}
+          searchFocusRequest={searchFocusRequest}
+        />
 
-      {/* The sidebar is fixed and out of flow, so its width is reserved
-          here by hand instead of by a flex row sharing height with it.
-          Only its resting width (16rem pinned, 3.5rem collapsed): the wider
-          hover/focus reveal a collapsed sidebar gets is deliberately not
-          reserved, so it overlaps the page like a flyout instead of
-          shoving content sideways every time the pointer crosses it. */}
-      <div className={`flex h-dvh min-w-0 flex-col ${sidebarPinned ? 'sm:pl-64' : 'sm:pl-14'}`}>
-        <div className="pad-top-safe shrink-0 border-b border-line sm:hidden">
-          <div className="flex h-12 items-center px-3">
-            <Button variant="ghost" className="px-2" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
-              <MenuIcon />
-            </Button>
-            {/* Plain text, not a link to the dashboard like the drawer's own
-                name: right next to the menu button, a tap that just misses
-                the button would leave the page. */}
-            <span className="ml-1 text-sm font-semibold tracking-tight text-ink">Gamelog</span>
+        {/* The sidebar is fixed and out of flow, so its width is reserved
+            here by hand instead of by a flex row sharing height with it.
+            Only its resting width (16rem pinned, 3.5rem collapsed): the wider
+            hover/focus reveal a collapsed sidebar gets is deliberately not
+            reserved, so it overlaps the page like a flyout instead of
+            shoving content sideways every time the pointer crosses it. */}
+        <div className={`flex h-dvh min-w-0 flex-col ${sidebarPinned ? 'sm:pl-64' : 'sm:pl-14'}`}>
+          <div className="pad-top-safe shrink-0 border-b border-line sm:hidden">
+            <div className="flex h-12 items-center px-3">
+              <Button variant="ghost" className="px-2" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
+                <MenuIcon />
+              </Button>
+              {/* Plain text, not a link to the dashboard like the drawer's own
+                  name: right next to the menu button, a tap that just misses
+                  the button would leave the page. */}
+              <span className="ml-1 text-sm font-semibold tracking-tight text-ink">Gamelog</span>
+            </div>
           </div>
+
+          <OfflineBanner />
+
+          {/* Asked from the sidebar on its way out of a section, or for the
+              browser's Back (see unsavedChanges). The game panel asks in its
+              own place while it covers the page. */}
+          {unsaved.leaving && !panelOpen && (
+            <div className="shrink-0 px-4 pt-3 sm:px-6">
+              <DiscardPrompt onDiscard={unsaved.discard} onKeep={unsaved.keep} />
+            </div>
+          )}
+
+          {/* min-h-0 is what lets a flex item actually shrink to this bounded
+              height instead of growing to fit its content; without it, a tall
+              page silently pushes main past the viewport instead of scrolling
+              inside it. A page like GamesPage that manages its own internal
+              scroll region sets h-full and never triggers this one at all.
+              The scrollbar's room is kept on both sides, so that a page does
+              not shift when it starts to scroll and sits as far from either
+              edge. */}
+          <main ref={mainRef} className="pad-bottom-safe min-h-0 min-w-0 flex-1 overflow-y-auto page-scroll scrollbar-persistent [scrollbar-gutter:stable_both-edges]">
+            {children}
+          </main>
         </div>
-
-        <OfflineBanner />
-
-        {/* Asked from the sidebar on its way out of a section, or for the
-            browser's Back (see unsavedChanges). The game panel asks in its
-            own place while it covers the page. */}
-        {unsaved.leaving && !panelOpen && (
-          <div className="shrink-0 px-4 pt-3 sm:px-6">
-            <DiscardPrompt onDiscard={unsaved.discard} onKeep={unsaved.keep} />
-          </div>
-        )}
-
-        {/* min-h-0 is what lets a flex item actually shrink to this bounded
-            height instead of growing to fit its content; without it, a tall
-            page silently pushes main past the viewport instead of scrolling
-            inside it. A page like GamesPage that manages its own internal
-            scroll region sets h-full and never triggers this one at all.
-            The scrollbar's room is kept on both sides, so that a page does
-            not shift when it starts to scroll and sits as far from either
-            edge. */}
-        <main ref={mainRef} className="pad-bottom-safe min-h-0 min-w-0 flex-1 overflow-y-auto page-scroll scrollbar-persistent [scrollbar-gutter:stable_both-edges]">
-          {children}
-        </main>
       </div>
 
       {(panelOpen || panelExiting) && (
