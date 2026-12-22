@@ -207,10 +207,10 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 		} `json:"created"`
 	}
 	decode(t, imported, &report)
-	if report.Created.Games != 0 {
-		// The same games are already there under the same title, so a
-		// replace of the library it came from updates rather than creates.
-		t.Logf("created.games = %d (informational)", report.Created.Games)
+	// A replace empties the games first, so every game in the backup is
+	// created again.
+	if report.Created.Games != 1 {
+		t.Errorf("created.games = %d, want the one game the backup carries", report.Created.Games)
 	}
 
 	// No session ends, and none is held back: the password is the same.

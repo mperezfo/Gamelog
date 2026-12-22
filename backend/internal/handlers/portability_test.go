@@ -510,6 +510,35 @@ func TestImportReplaceEmptiesTheGamesOnly(t *testing.T) {
 	}
 }
 
+// TestImportReplaceKeepsGamesThatShareATitle: titles are matched ignoring
+// case and accents, and a replace that matched each entry against the games
+// it had just created would fold "Doom" and "DOOM" into one game.
+func TestImportReplaceKeepsGamesThatShareATitle(t *testing.T) {
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+
+	report := importLibrary(t, handler, "/api/import?mode=replace", map[string]any{
+		"games": []map[string]any{
+			{"title": "Doom", "status": "played", "release_date": "1993-12-10"},
+			{"title": "DOOM", "status": "played", "release_date": "2016-05-13"},
+		},
+	})
+
+	if report.Created.Games != 2 || report.Updated.Games != 0 {
+		t.Errorf("created %d and updated %d games, want 2 created", report.Created.Games, report.Updated.Games)
+	}
+	games := listGames(t, handler)
+	if len(games) != 2 {
+		t.Fatalf("the library holds %d games, want both", len(games))
+	}
+	titles := map[string]bool{}
+	for _, game := range games {
+		titles[game.Title] = true
+	}
+	if !titles["Doom"] || !titles["DOOM"] {
+		t.Errorf("the library holds %+v, want Doom and DOOM", games)
+	}
+}
+
 // A TBD release date travels in a backup, and an import that sets it on a game
 // with a date clears the date, unless it gives one too.
 func TestImportCarriesReleaseDateTBD(t *testing.T) {
