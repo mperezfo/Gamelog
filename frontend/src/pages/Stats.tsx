@@ -5,7 +5,9 @@ import { useCommand } from '../commands/registry'
 import { BarList } from '../components/BarList'
 import { Dropdown } from '../components/Dropdown'
 import { Empty } from '../components/Empty'
-import { ChevronLeftIcon, XIcon } from '../components/icons'
+import { Link } from 'react-router-dom'
+
+import { ChevronLeftIcon, WarningIcon, XIcon } from '../components/icons'
 import { ErrorNotice } from '../components/Notice'
 import { PlayedChart } from '../components/PlayedChart'
 import { ScoreHistogram } from '../components/ScoreHistogram'
@@ -15,6 +17,7 @@ import { useHistoryParam } from '../hooks/useHistoryParam'
 import { useGameModal } from '../hooks/useGameModal'
 import { useGames } from '../queries/useGames'
 import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useStoredState } from '../hooks/useStoredState'
 import { useOffline } from '../queries/useOffline'
 import { formatScore } from '../lib/format'
 import { daysAfterRelease } from '../lib/releaseAge'
@@ -105,6 +108,13 @@ export function Stats() {
   // out since it cannot be placed in a year.
   const playedTotal = useMemo(() => all.filter((game) => game.status === 'played').length, [all])
   const undated = playedTotal - played.length
+  // PROTOTYPE (#427), removed before merging: how the played games with no
+  // logged date are pointed out.
+  const [undatedStyle, setUndatedStyle] = useStoredState(
+    'gamelog.prototype427',
+    ['icon', 'notice', 'pill'] as const,
+    'icon',
+  )
   const years = useMemo(() => playedYears(played), [played])
   // A year from an old link that has nothing in it any more reads as "all
   // time" rather than as an empty page.
@@ -162,6 +172,16 @@ export function Stats() {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-(--page-pad) py-5 sm:py-6">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-lg font-semibold tracking-tight text-ink">Stats</h1>
+        {undatedStyle === 'pill' && undated > 0 && (
+          <Link
+            to={UNDATED_HREF}
+            data-tooltip={undatedMessage(undated)}
+            className="mr-auto flex h-7 items-center gap-1.5 rounded-full bg-warn/10 px-2.5 text-xs font-medium text-warn-ink transition-opacity duration-75 hover:opacity-85"
+          >
+            <WarningIcon className="size-3.5" />
+            {undated} without a logged date
+          </Link>
+        )}
         {years.length > 0 && (
           <Dropdown
             ref={periodRef}
@@ -182,8 +202,26 @@ export function Stats() {
           <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
             <Figure
               label={year ? `Played in ${year}` : 'Played'}
-              value={year ? scoped.length : playedTotal}
-              tooltip={!year && undated > 0 ? `${undated} without a logged date` : undefined}
+              value={
+                undatedStyle === 'icon' && undated > 0 ? (
+                  <span className="flex items-center gap-2">
+                    {year ? scoped.length : playedTotal}
+                    <Link
+                      to={UNDATED_HREF}
+                      aria-label={undatedMessage(undated)}
+                      data-tooltip={undatedMessage(undated)}
+                      className="-m-1 rounded-control p-1 text-warn transition-opacity duration-75 hover:opacity-75"
+                    >
+                      <WarningIcon className="size-4.5" />
+                    </Link>
+                  </span>
+                ) : year ? (
+                  scoped.length
+                ) : (
+                  playedTotal
+                )
+              }
+              tooltip={undatedStyle !== 'icon' && !year && undated > 0 ? `${undated} without a logged date` : undefined}
             />
             <Figure
               label="Average score"
@@ -197,6 +235,16 @@ export function Stats() {
               tooltip={`${backlog.pending} pending, ${backlog.wishlist} on the wishlist`}
             />
           </dl>
+
+          {undatedStyle === 'notice' && undated > 0 && (
+            <p className="-mt-3 flex items-center gap-2 rounded-control bg-warn/10 px-3 py-2 text-[13px] text-warn-ink">
+              <WarningIcon className="size-4 shrink-0" />
+              <span className="min-w-0 flex-1">{undatedMessage(undated)}</span>
+              <Link to={UNDATED_HREF} className="shrink-0 font-medium hover:underline">
+                Show them
+              </Link>
+            </p>
+          )}
 
           {played.length === 0 ? (
             <Empty>Games marked as played appear here.</Empty>
@@ -322,6 +370,29 @@ export function Stats() {
           )}
         </>
       )}
+
+      {/* PROTOTYPE (#427), removed before merging. */}
+      {undated > 0 && (
+        <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 mx-auto flex max-w-sm items-center gap-1 rounded-control bg-surface p-1 text-xs shadow-dialog">
+          <span className="px-1.5 font-medium text-warn-ink">#427</span>
+          {(
+            [
+              ['icon', 'Icon'],
+              ['notice', 'Notice'],
+              ['pill', 'Pill'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setUndatedStyle(value)}
+              className={`h-8 flex-1 rounded-[4px] ${undatedStyle === value ? 'bg-hover font-medium text-ink' : 'text-ink-muted'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -413,6 +484,15 @@ function useAlignedRows(
   // Left over from the last time the columns sat side by side, and of no
   // use now that they stack.
   return ageRows === 0 ? null : alignment
+}
+
+/** The Games page, showing the played games with no logged date. */
+const UNDATED_HREF = '/games?status=played&missing=logged_date'
+
+function undatedMessage(count: number): string {
+  return count === 1
+    ? '1 played game has no logged date. The charts leave it out.'
+    : `${count} played games have no logged date. The charts leave them out.`
 }
 
 function Figure({ label, value, tooltip }: { label: string; value: ReactNode; tooltip?: string }) {
