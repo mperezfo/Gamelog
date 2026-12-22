@@ -97,18 +97,35 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
  * Reads the explanation out of a failed response.
  *
  * The API answers errors as RFC 9457 problem details, whose `detail` is a
- * sentence written for a person. Anything else (a proxy's HTML error page,
- * say) falls back to naming the status, which is at least true.
+ * sentence written for a person. A request the schema refuses only says
+ * "validation failed" there, and lists what failed in `errors`: the first of
+ * those is said instead, with the field it is about. Anything else (a
+ * proxy's HTML error page, say) falls back to naming the status, which is at
+ * least true.
  */
 async function readError(response: Response, path: string): Promise<ApiError> {
   let detail = `${path} responded ${response.status}`
   try {
-    const body = (await response.json()) as { detail?: string; title?: string }
-    detail = body.detail ?? body.title ?? detail
+    const body = (await response.json()) as {
+      detail?: string
+      title?: string
+      errors?: { message?: string; location?: string }[]
+    }
+    detail = validationMessage(body.errors?.[0]) ?? body.detail ?? body.title ?? detail
   } catch {
     // Not JSON. The status is all there is to say.
   }
   return new ApiError(response.status, detail)
+}
+
+/** One schema error as a sentence: "Release date: expected string to be
+ * RFC 3339 date-time." from `body.release_date`. */
+function validationMessage(error?: { message?: string; location?: string }): string | undefined {
+  if (!error?.message) return undefined
+  const field = error.location?.split('.').pop()?.replace(/\[\d+\]$/, '').replaceAll('_', ' ')
+  const sentence = `${error.message.replace(/\.$/, '')}.`
+  if (!field || field === 'body') return sentence.charAt(0).toUpperCase() + sentence.slice(1)
+  return `${field.charAt(0).toUpperCase()}${field.slice(1)}: ${sentence}`
 }
 
 /** Performs a request and returns the typed JSON body. `timeoutMs` is how

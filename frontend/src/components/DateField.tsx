@@ -137,10 +137,14 @@ export function DateField({
 
   /** Writes a date out once all three segments are complete, or clears it
    * once all three are empty; a partial combination (typing the day, not
-   * the month yet) commits nothing either way. */
+   * the month yet) commits nothing either way. A day past the end of its
+   * month (31/02) is brought down to the month's last one. */
   function commit(next: Record<SegmentKind, string>) {
     if (next.d.length === 2 && next.m.length === 2 && next.y.length === 4) {
-      onChange(`${next.y}-${next.m}-${next.d}`)
+      const last = daysInMonth(Number(next.y), Number(next.m))
+      const d = Number(next.d) > last ? String(last) : next.d
+      if (d !== next.d) setDay(d)
+      onChange(`${next.y}-${next.m}-${d}`)
     } else if (next.d === '' && next.m === '' && next.y === '') {
       onChange('')
     }
@@ -381,4 +385,10 @@ export function DateField({
       </Popover>
     </div>
   )
+}
+
+/** How many days a month (1 to 12) has in a year. */
+function daysInMonth(year: number, month: number): number {
+  if (month === 2) return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28
+  return [4, 6, 9, 11].includes(month) ? 30 : 31
 }
