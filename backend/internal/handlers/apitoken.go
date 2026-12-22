@@ -28,7 +28,9 @@ type createAPITokenInput struct {
 	Body struct {
 		Name     string `json:"name" minLength:"1" maxLength:"64" pattern:"\\S" patternDescription:"more than blank space" doc:"What the token is for, to tell it apart in the list." example:"Home Assistant"`
 		ReadOnly bool   `json:"read_only,omitempty" doc:"Refuse the token anything that writes: it can only read. Left out, it can do anything the account can, except what needs a signed-in browser."`
+		Password string `json:"password" minLength:"1" maxLength:"72" doc:"The account's current password. A token outlives a password change, so a session alone is not enough to make one."`
 	}
+	clientAddress
 }
 
 type createdAPIToken struct {
@@ -80,14 +82,21 @@ func registerAPITokens(api huma.API, service *auth.Service) {
 		Description: "Creates a personal API token, for a script or another service to use the API " +
 			"as you. The answer carries the token itself, which is shown this once.\n\n" +
 			"A token has the access of its account, or only reads when it is read-only. It never " +
-			"expires: it works until it is revoked.",
+			"expires: it works until it is revoked, or until the admin resets the account's " +
+			"password.\n\n" +
+			"It needs the account's current password. Wrong ones count against the same limit as " +
+			"failed logins.",
 		Tags:          []string{apiTokensTag},
 		Metadata:      auth.RequireSession(auth.AccessUser),
 		DefaultStatus: http.StatusCreated,
-		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusConflict, http.StatusUnprocessableEntity},
+		Errors: []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusConflict,
+			http.StatusUnprocessableEntity, http.StatusTooManyRequests},
 	}, func(ctx context.Context, input *createAPITokenInput) (*createAPITokenOutput, error) {
 		user, err := currentUser(ctx)
 		if err != nil {
+			return nil, err
+		}
+		if err := checkPassword(service, user, input.Body.Password, input.address); err != nil {
 			return nil, err
 		}
 		count, err := tokens.Count(ctx, user.ID)

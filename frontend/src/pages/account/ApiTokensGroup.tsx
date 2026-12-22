@@ -12,6 +12,7 @@ import { usePreference } from '../../queries/useSession'
 import { copyText } from '../../lib/clipboard'
 import { ago, formatDayOf } from '../../lib/format'
 import { MAX_TOKEN_NAME, type ApiToken, type CreatedApiToken } from '../../types/apiToken'
+import { MAX_PASSWORD } from '../../types/auth'
 
 /** The account's personal API tokens: made, listed and revoked here. */
 export function ApiTokensGroup() {
@@ -183,10 +184,12 @@ function NewToken({ token, onDone }: { token: CreatedApiToken; onDone: () => voi
   )
 }
 
-/** Making a token: a name, and whether it may write. */
+/** Making a token: a name, whether it may write, and the account's
+ * password. */
 function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => void }) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
+  const [password, setPassword] = useState('')
   // Read only unless asked otherwise: most uses only read.
   const [readOnly, setReadOnly] = useState(true)
   const create = useCreateApiToken()
@@ -195,11 +198,12 @@ function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => voi
     event.preventDefault()
     if (!name.trim()) return
     create.mutate(
-      { name: name.trim(), readOnly },
+      { name: name.trim(), readOnly, password },
       {
         onSuccess: (token) => {
           onCreated(token)
           setName('')
+          setPassword('')
           setReadOnly(true)
           setOpen(false)
         },
@@ -243,10 +247,20 @@ function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => voi
         </div>
       </div>
 
+      <Field
+        label="Password"
+        type="password"
+        autoComplete="current-password"
+        maxLength={MAX_PASSWORD}
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        required
+      />
+
       <ErrorNotice error={create.error} />
 
       <div className="flex gap-2">
-        <Button type="submit" variant="primary" disabled={create.isPending || !name.trim()}>
+        <Button type="submit" variant="primary" disabled={create.isPending || !name.trim() || !password}>
           {create.isPending ? 'Creating…' : 'Create token'}
         </Button>
         <Button onClick={() => setOpen(false)}>Cancel</Button>

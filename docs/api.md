@@ -124,12 +124,14 @@ See [Import and export](import-export.md) for the export document and what the i
 
 Everything except `/api/health`, `/api/setup` and logging in needs a session. Everything except account management needs a regular account's session. The admin is refused from the games, the genres, developers, publishers and platforms, and the import and export. Every record belongs to one account. Another account's records behave as if they did not exist.
 
-A script, a shortcut on a phone or another service uses a personal API token instead. Tokens are created on the Account page (or with `POST /api/tokens`). A token is sent as `Authorization: Bearer <token>`. It starts with `glt_`, is shown once and is stored hashed. It never expires, and works until it is revoked. A token acts as its account, with two limits:
+A script, a shortcut on a phone or another service uses a personal API token instead. Tokens are created on the Account page (or with `POST /api/tokens`), with the account's password. A token is sent as `Authorization: Bearer <token>`. It starts with `glt_`, is shown once and is stored hashed. It never expires, and works until it is revoked. Changing the password keeps the tokens. A reset by the admin revokes them. A token acts as its account, with two limits:
 
 - A read-only token is refused anything but `GET`.
 - No token can change the password, restore a backup or manage tokens. Those need a signed-in browser.
 
 The admin account has no tokens. A wrong or revoked token is answered like a missing session. The failed-login limits do not apply to tokens, since a token is far too random to guess.
+
+A browser on another origin cannot write, even with a session: requests whose `Sec-Fetch-Site` or `Origin` header names another origin are refused with 403, another port of the same host included. Scripts send neither header and are not affected.
 
 ```sh
 curl -H "Authorization: Bearer glt_..." https://gamelog.example/api/games?status=playing

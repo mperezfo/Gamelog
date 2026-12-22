@@ -242,9 +242,9 @@ There are no roles. One account, named `admin`, creates and removes the others. 
 
 **The first run.** While the database has no accounts, the app shows a form to choose the admin password instead of a login screen. The form goes away as soon as any account exists. For an unattended install, set `GAMELOG_ADMIN_PASSWORD` to create the admin at startup instead. The downside is a password stored in a file.
 
-**Sessions** are a random token in an `HttpOnly` cookie, stored hashed. They last a year by default (`GAMELOG_SESSION_LIFETIME`). They renew themselves while in use, so in practice nobody is ever signed out. Sessions are database rows rather than self-contained tokens, so that they can be revoked. Deleting an account ends its sessions at once. Changing a password ends every session except the one that changed it.
+**Sessions** are a random token in an `HttpOnly` cookie, stored hashed. They last a year by default (`GAMELOG_SESSION_LIFETIME`). They renew themselves while in use, so in practice nobody is ever signed out. Sessions are database rows rather than self-contained tokens, so that they can be revoked. Deleting an account ends its sessions at once. Changing a password ends every session except the one that changed it, and keeps the API tokens. A reset by the admin, or with `-reset-admin-password`, ends every session and revokes the API tokens too. Creating a token asks for the password.
 
-**Failed logins** are slowed down. After five failed attempts for the same username from the same address, the next ones are refused for 30 seconds. The wait doubles with each further failure, up to 15 minutes. A successful login clears the count. Counts are kept in memory. They are forgotten half an hour after the last failure, or when the container restarts. Usernames are compared ignoring case and accents, the same way accounts are told apart. Renaming an account carries its counts over to the new name.
+**Failed logins** are slowed down. After five failed attempts for the same username from the same address, the next ones are refused for 30 seconds. The wait doubles with each further failure, up to 15 minutes. A successful login clears the count. A wrong current password, when changing the password or creating an API token, counts as a failed login too. Counts are kept in memory. They are forgotten half an hour after the last failure, or when the container restarts. Failures count against the account, however its name is written: ignoring case, accents and letter widths, the same way accounts are told apart. Renaming an account carries its counts over to the new name.
 
 The admin's **Accounts** page shows which accounts are locked, and until when. Its **Unlock** button lifts the lock from every address. Setting a new password there lifts it too. An admin who is locked out with no open session can wait, sign in from another address, or restart the container.
 
@@ -258,7 +258,7 @@ Set `GAMELOG_SECURE_COOKIE=true` on any deployment served over HTTPS. It is off 
 docker compose exec gamelog /app/server -reset-admin-password
 ```
 
-It reads the new password from stdin. Every session the account had is ended.
+It reads the new password from stdin. Every session and API token the account had is ended.
 
 ## Backups
 

@@ -47,11 +47,11 @@ func resetAdminPassword(ctx context.Context, authentication *auth.Service) error
 		return fmt.Errorf("looking up the admin account: %w", err)
 	}
 
-	if err := authentication.SetPassword(ctx, user.ID, password); err != nil {
+	if err := authentication.ResetPassword(ctx, user.ID, password); err != nil {
 		return fmt.Errorf("setting the admin password: %w", err)
 	}
 
-	slog.Info("admin password reset", "sessions", "every session the account had has ended")
+	slog.Info("admin password reset", "sessions", "every session and API token the account had has ended")
 	return nil
 }
 
