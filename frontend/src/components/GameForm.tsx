@@ -437,9 +437,11 @@ export function GameForm({
               maxLength={MAX_TITLE}
               // Enter looks the title up, where Identify is available: it is
               // the one thing worth doing straight from the title. The form
-              // itself never saves on Enter (see guardEnter).
+              // itself never saves on Enter (see guardEnter). Ctrl+Enter
+              // saves instead.
               onKeyDown={(event) => {
                 if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+                if (event.ctrlKey || event.metaKey) return
                 if (capabilities.data?.identify && title.trim()) openIdentify()
               }}
               required
