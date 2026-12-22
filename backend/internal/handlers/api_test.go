@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -75,7 +76,9 @@ func newBareRouter(db *gorm.DB, docsEnabled bool) http.Handler {
 	// The system temp dir is good enough here: filenames are content-addressed,
 	// so tests sharing it cannot collide on anything that matters.
 	cfg := config.Config{DocsEnabled: docsEnabled, SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir(),
-		ImageMaxSize: config.DefaultImageMaxSizeMiB << 20, BackupMaxSize: config.DefaultBackupMaxSizeMiB << 20}
+		ImageMaxSize: config.DefaultImageMaxSizeMiB << 20, BackupMaxSize: config.DefaultBackupMaxSizeMiB << 20,
+		// Where a restore keeps the copy of the account it replaces.
+		BackupDir: filepath.Join(os.TempDir(), "gamelog-test-backups")}
 	return router.New(cfg, db, newAuthService(db), handlers.Sources{}, "test")
 }
 

@@ -17,7 +17,8 @@ import (
 
 // Stored is one backup an account has on disk.
 type Stored struct {
-	// Day is the day it was taken on, as its name gives it.
+	// Day is the day it was taken on, as its name gives it. Zero for the
+	// copy taken before a restore (see BeforeRestore).
 	Day time.Time
 	// Size is its size in bytes.
 	Size int64

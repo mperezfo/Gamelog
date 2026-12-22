@@ -18,10 +18,25 @@ export interface StoredBackup {
   too_large: boolean
 }
 
+/** The account as it was just before its last restore. */
+export interface CopyBeforeRestore {
+  /** In bytes. */
+  size: number
+  taken_at: string
+  /** How many games it holds, or null when the server cannot read it. */
+  games: number | null
+  /** Whether it is larger than the server restores. */
+  too_large: boolean
+}
+
 /** The backups the server takes on its own, and the account's. */
 export interface ScheduledBackups {
+  /** Kept whether or not the server takes backups on its own. Left out when
+   * the account has never been restored. */
+  before_restore?: CopyBeforeRestore
   /** Whether the server takes them at all: set in its configuration, the
-   * same for every account. When off, the rest is empty. */
+   * same for every account. When off, the retention and the backups are
+   * empty. */
   enabled: boolean
   /** How many are kept of each kind: the newest of each of the last that
    * many days, weeks and months. */

@@ -3,6 +3,7 @@ package handlers_test
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -16,6 +17,9 @@ import (
 )
 
 type scheduledBackupsBody struct {
+	BeforeRestore *struct {
+		Games *int `json:"games"`
+	} `json:"before_restore"`
 	Enabled   bool `json:"enabled"`
 	Retention struct {
 		Daily   int `json:"daily"`
@@ -162,4 +166,54 @@ func TestScheduledBackupsRefuseTheAdmin(t *testing.T) {
 
 	expectStatus(t, request(t, handler, http.MethodGet, "/api/backup/scheduled", nil),
 		http.StatusForbidden, "listing scheduled backups as the admin")
+}
+
+// A restore first keeps the account as it was, even with scheduled backups
+// off, and a file that is not a backup leaves that copy alone.
+func TestRestoreKeepsACopyOfTheAccount(t *testing.T) {
+	db := testsupport.NewDatabase(t)
+	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir(), BackupDir: t.TempDir()}
+	handler := signedIn(t, router.New(cfg, db, newAuthService(db), handlers.Sources{}, "test"), db, "player", false)
+
+	expectStatus(t, request(t, handler, http.MethodGet, "/api/backup/before-restore", nil),
+		http.StatusNotFound, "downloading the copy before any restore")
+
+	createGame := func(title string) {
+		created := request(t, handler, http.MethodPost, "/api/games", map[string]any{"title": title, "status": "played", "position": 1})
+		expectStatus(t, created, http.StatusCreated, "creating "+title)
+	}
+	createGame("Celeste")
+	exported := request(t, handler, http.MethodGet, "/api/backup", nil)
+	expectStatus(t, exported, http.StatusOK, "exporting a backup")
+	createGame("Hades")
+
+	expectStatus(t, uploadBackup(t, handler, exported.Body.Bytes()), http.StatusOK, "restoring the backup")
+	copyHolds(t, handler, 2)
+
+	expectStatus(t, uploadBackup(t, handler, []byte("not a zip")),
+		http.StatusUnprocessableEntity, "restoring a file that is not a backup")
+	copyHolds(t, handler, 2)
+}
+
+// copyHolds checks that the copy taken before the last restore is listed,
+// and downloads, with that many games.
+func copyHolds(t *testing.T, handler http.Handler, games int) {
+	t.Helper()
+	var body scheduledBackupsBody
+	decode(t, request(t, handler, http.MethodGet, "/api/backup/scheduled", nil), &body)
+	if body.BeforeRestore == nil || body.BeforeRestore.Games == nil || *body.BeforeRestore.Games != games {
+		t.Fatalf("the copy before the restore is listed as %+v, want %d games", body.BeforeRestore, games)
+	}
+
+	downloaded := request(t, handler, http.MethodGet, "/api/backup/before-restore", nil)
+	expectStatus(t, downloaded, http.StatusOK, "downloading the copy before the restore")
+	var document struct {
+		Games []struct{} `json:"games"`
+	}
+	if err := json.Unmarshal(readZipEntry(t, downloaded.Body.Bytes(), "gamelog.json"), &document); err != nil {
+		t.Fatalf("its gamelog.json is not valid JSON: %v", err)
+	}
+	if len(document.Games) != games {
+		t.Errorf("the copy holds %d games, want %d", len(document.Games), games)
+	}
 }

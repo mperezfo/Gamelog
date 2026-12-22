@@ -264,6 +264,8 @@ It reads the new password from stdin. Every session and API token the account ha
 
 The **Account** page downloads a full backup of your account as a `.zip`. It holds every game, genre, developer, publisher and platform, your profile and preferences, and the covers and avatar they use. It does not hold the password. The same page restores a backup, replacing what is there. The account keeps its current password. A backup covers one account. See [Import and export](import-export.md) for the details.
 
+Before each restore, the account as it was is kept as a backup of its own, under `GAMELOG_BACKUP_DIR` with the scheduled ones, whether or not those are on. The Backups section lists it, ready to download and restore to undo the restore. Only the last one is kept.
+
 A restore takes a backup of up to 4 GiB. A library of a few hundred games with their covers makes backups of about 130 MiB. `GAMELOG_BACKUP_MAX_SIZE` changes the limit, in MiB, and `0` removes it. The list of scheduled backups marks the ones over the limit. A reverse proxy in front of Gamelog may have an upload limit of its own: nginx refuses anything over 1 MB unless `client_max_body_size` is raised. The image's own Caddy has no limit.
 
 To back up a whole deployment, back up both volumes. One is the database (`db-data`, or a `mariadb-dump`). The other is `gamelog-data`, which holds the images.
