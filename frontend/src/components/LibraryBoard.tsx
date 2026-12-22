@@ -17,7 +17,9 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities'
 
 import { useEdgeFade } from '../hooks/useEdgeFade'
+import { errorMessage } from '../api/client'
 import { useUpdateGame } from '../queries/useGames'
+import { showNotice } from '../lib/notice'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../queries/useOffline'
 import { gameInput } from '../lib/gameInput'
@@ -102,8 +104,13 @@ export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: Librar
     return GAME_STATUSES.find((status) => byStatus[status].some((g) => g.id === id))
   }
 
+  /** Saves a move. A failed one puts the card back and says why. Through
+   * the promise rather than mutate's own onError, which only the last of
+   * several saves in a row would reach. */
   function saveGame(game: Game, changes: Partial<Pick<Game, 'status' | 'position'>>) {
-    updateGame.mutate({ id: game.id, input: gameInput(game, changes) })
+    updateGame
+      .mutateAsync({ id: game.id, input: gameInput(game, changes) })
+      .catch((error: unknown) => showNotice(errorMessage(error)))
   }
 
   function handleDragStart(event: DragStartEvent) {

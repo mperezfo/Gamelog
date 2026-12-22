@@ -51,6 +51,11 @@ function invalidateGames(queryClient: ReturnType<typeof useQueryClient>) {
  * all, leave them alone and do not refetch them. */
 function invalidateSavedGame(queryClient: ReturnType<typeof useQueryClient>, input: GameInput) {
   invalidateGames(queryClient)
+  invalidateCreatedLookups(queryClient, input)
+}
+
+/** The lists a save created records in, or linked to IGDB. */
+function invalidateCreatedLookups(queryClient: ReturnType<typeof useQueryClient>, input: GameInput) {
   // The form shows a game's genres from this list, so a genre created with
   // it would be missing from the game until the list caught up.
   if (input.new_genres?.length) {
@@ -104,17 +109,27 @@ export function useCreateGame() {
   })
 }
 
+/** Every game save, so that saves in a row can tell whether they are the
+ * last one. */
+const updateGameKey = [...queryKeys.games, 'update'] as const
+
 /** A drag-and-drop reorder or status change on the Dashboard board is the
  * main caller here, often several in a row (see Dashboard's duplicate-
  * position renumbering): waiting for each PUT's round trip before
  * updating the board made a drop visibly snap back to its old spot for a
  * beat before jumping to its new one. Patching the cached list immediately
  * (`onMutate`) and only rolling it back if the request actually fails is
- * what makes a drop land where it was dropped, instantly. */
+ * what makes a drop land where it was dropped, instantly.
+ *
+ * Saves in a row refresh the games once, after the last one: a refresh
+ * landing between two of them would put the cards not saved yet back where
+ * they were, for a moment. A failed save rolls back its own game only, not
+ * the ones saved alongside it. */
 export function useUpdateGame() {
   const queryClient = useQueryClient()
 
   return useMutation({
+    mutationKey: updateGameKey,
     mutationFn: ({ id, input }: { id: number; input: GameInput }) => updateGame(id, input),
     onMutate: async ({ id, input }) => {
       // The cache write happens before `cancelQueries` is awaited, not
@@ -123,17 +138,25 @@ export function useUpdateGame() {
       // card's DOM position on the next animation frame) or the ghost
       // card animates to where the card *used* to be, one frame of
       // flicker before the real card jumps under it.
-      const previous = queryClient.getQueryData<Game[]>(queryKeys.library)
+      const previous = queryClient.getQueryData<Game[]>(queryKeys.library)?.find((game) => game.id === id)
       queryClient.setQueryData<Game[]>(queryKeys.library, (games) =>
         games?.map((game) => (game.id === id ? patchGame(game, input) : game)),
       )
       await queryClient.cancelQueries({ queryKey: queryKeys.games })
       return { previous }
     },
-    onError: (_err, _vars, context) => {
-      queryClient.setQueryData(queryKeys.library, context?.previous)
+    onError: (_err, { id }, context) => {
+      const previous = context?.previous
+      if (!previous) return
+      queryClient.setQueryData<Game[]>(queryKeys.library, (games) =>
+        games?.map((game) => (game.id === id ? previous : game)),
+      )
     },
-    onSuccess: (_game, { input }) => invalidateSavedGame(queryClient, input),
+    onSettled: (_game, _error, { input }) => {
+      invalidateCreatedLookups(queryClient, input)
+      // This save still counts among the pending ones.
+      if (queryClient.isMutating({ mutationKey: updateGameKey }) <= 1) invalidateGames(queryClient)
+    },
   })
 }
 
