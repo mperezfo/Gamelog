@@ -23,7 +23,7 @@ import { showNotice } from '../lib/notice'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../queries/useOffline'
 import { gameInput } from '../lib/gameInput'
-import { sameDateGroup } from '../lib/gameSort'
+import { compareForBoard, sameDateGroup } from '../lib/gameSort'
 import { GAME_STATUSES, STATUS_DOT, STATUS_LABELS, STATUS_PURPOSES, type Game, type GameStatus } from '../types/game'
 import { Empty } from './Empty'
 import { GameCard } from './GameCard'
@@ -45,9 +45,11 @@ interface LibraryBoardProps {
  * one dragged among the cards of its own logged date reorders them. There
  * is no dragging on a touch screen or while offline.
  */
-export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: LibraryBoardProps) {
+export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }: LibraryBoardProps) {
   const updateGame = useUpdateGame()
   const offline = useOffline()
+  const [moved, setMoved] = useState<Moved | null>(null)
+  const byStatus = useMemo(() => showMoves(saved, moved), [saved, moved])
   const all = useMemo(() => GAME_STATUSES.flatMap((status) => byStatus[status]), [byStatus])
   const [activeGame, setActiveGame] = useState<Game | undefined>(undefined)
   // Which column to highlight as the drop target. Tracked separately from
@@ -107,7 +109,12 @@ export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: Librar
   /** Saves a move. A failed one puts the card back and says why. Through
    * the promise rather than mutate's own onError, which only the last of
    * several saves in a row would reach. */
-  function saveGame(game: Game, changes: Partial<Pick<Game, 'status' | 'position'>>) {
+  function saveGame(game: Game, changes: Move) {
+    setMoved((current) => {
+      const moves = new Map(current?.on === saved ? current.moves : undefined)
+      moves.set(game.id, { ...moves.get(game.id), ...changes })
+      return { on: saved, moves }
+    })
     updateGame
       .mutateAsync({ id: game.id, input: gameInput(game, changes) })
       .catch((error: unknown) => showNotice(errorMessage(error)))
@@ -345,6 +352,35 @@ export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: Librar
       </DragOverlay>
     </DndContext>
   )
+}
+
+type Move = Partial<Pick<Game, 'status' | 'position'>>
+
+/** The cards just dropped, by id, and the games they were dropped on. */
+interface Moved {
+  on: Record<GameStatus, Game[]>
+  moves: Map<number, Move>
+}
+
+/** The board with the cards just dropped in their new places, in the same
+ * render as the drop. The saved games only catch up a moment later (the
+ * cache tells React on a timer), after dnd-kit has measured the card for
+ * its drop animation, which then flew it back to its old column first.
+ * The moves apply only to the games they were made on, so they drop away
+ * by themselves once the saved games change, whether the save went through
+ * or was rolled back. */
+function showMoves(saved: Record<GameStatus, Game[]>, moved: Moved | null): Record<GameStatus, Game[]> {
+  if (!moved || moved.on !== saved) return saved
+  const groups: Record<GameStatus, Game[]> = { wishlist: [], pending: [], playing: [], played: [] }
+  for (const status of GAME_STATUSES) {
+    for (const game of saved[status]) {
+      const move = moved.moves.get(game.id)
+      const shown = move ? { ...game, ...move } : game
+      groups[shown.status].push(shown)
+    }
+  }
+  for (const status of GAME_STATUSES) groups[status].sort(compareForBoard)
+  return groups
 }
 
 /** Brings a card that was just dropped on screen, if it landed out of
