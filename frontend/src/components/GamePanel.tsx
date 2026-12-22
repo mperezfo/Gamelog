@@ -202,7 +202,9 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
         className={[
           'relative flex h-full w-full flex-col bg-surface outline-none',
           'shadow-panel transition-transform duration-200 ease-out sm:w-[760px]',
-          shown ? 'translate-x-0' : 'translate-x-full',
+          // With reduced motion it fades in place rather than sliding.
+          'motion-reduce:translate-x-0 motion-reduce:transition-opacity',
+          shown ? 'translate-x-0' : 'translate-x-full motion-reduce:opacity-0',
         ].join(' ')}
       >
         <div

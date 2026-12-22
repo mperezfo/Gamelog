@@ -432,14 +432,18 @@ function Sheet({
           event.stopPropagation()
         }}
         onAnimationEnd={(event) => {
-          if (event.animationName !== 'gl-sheet-out') return
+          // gl-disappear in its place with reduced motion (see below).
+          if (event.target !== event.currentTarget) return
+          if (event.animationName !== 'gl-sheet-out' && event.animationName !== 'gl-disappear') return
           setDrag(null)
           closed()
         }}
         className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-dialog outline-none sm:mx-auto sm:w-96 ${
+          // With reduced motion it fades rather than slides, and a sheet let
+          // go of goes straight back.
           closing
-            ? 'animate-[gl-sheet-out_120ms_ease-in_forwards]'
-            : `animate-[gl-sheet-in_240ms_cubic-bezier(0.2,0.8,0.2,1)] ${start?.dragging ? '' : 'transition-[translate] duration-200 ease-out'}`
+            ? 'animate-[gl-sheet-out_120ms_ease-in_forwards] motion-reduce:animate-[gl-disappear_120ms_ease-in_forwards]'
+            : `animate-[gl-sheet-in_240ms_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:animate-[gl-appear_150ms_ease-out] ${start?.dragging ? '' : 'transition-[translate] duration-200 ease-out motion-reduce:transition-none'}`
         }`}
         style={drag ? { translate: `0 ${drag}px` } : undefined}
       >
