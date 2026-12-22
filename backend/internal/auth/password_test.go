@@ -17,3 +17,28 @@ func TestHashPasswordCountsCharactersAndBytes(t *testing.T) {
 		t.Errorf("forty accented letters (80 bytes): err = %v, want the byte limit", err)
 	}
 }
+
+func TestHashPasswordRefusesCommonPasswords(t *testing.T) {
+	for _, password := range []string{"password123", "qwertyuiop", "PassWord123", "iloveyou"} {
+		_, err := HashPassword(password, MinPasswordLength)
+		if !errors.Is(err, ErrWeakPassword) {
+			t.Errorf("%q: err = %v, want a weak password", password, err)
+			continue
+		}
+		if err.Error() != "this password is too common" {
+			t.Errorf("%q: the refusal says %q", password, err)
+		}
+	}
+
+	if _, err := HashPassword("a good enough password", MinPasswordLength); err != nil {
+		t.Errorf("an uncommon password is refused: %v", err)
+	}
+}
+
+func TestHashPasswordChecksLengthFirst(t *testing.T) {
+	// "password" is common, but too short is what to say about it here.
+	_, err := HashPassword("password", 12)
+	if !errors.Is(err, ErrWeakPassword) || err.Error() != "a password must be at least 12 characters" {
+		t.Errorf("err = %v, want the length rule", err)
+	}
+}

@@ -245,7 +245,7 @@ There are no roles. One account, named `admin`, creates and removes the others. 
 
 **The first run.** While the database has no accounts, the app shows a form to choose the admin password instead of a login screen. The form goes away as soon as any account exists. For an unattended install, set `GAMELOG_ADMIN_PASSWORD` to create the admin at startup instead. The downside is a password stored in a file.
 
-**Passwords** are between 8 and 72 characters. Length is the only rule. `GAMELOG_PASSWORD_MIN_LENGTH` raises the minimum, up to 72, bcrypt's own limit. The rule applies whenever a password is set, `GAMELOG_ADMIN_PASSWORD` and `-reset-admin-password` included. Existing passwords are not checked.
+**Passwords** are between 8 and 72 characters. `GAMELOG_PASSWORD_MIN_LENGTH` raises the minimum, up to 72, bcrypt's own limit. The most common passwords are refused too, whatever their case: about 4,000 of them, from a list built into the server, so a password is never sent anywhere. There are no other rules. They apply whenever a password is set, `GAMELOG_ADMIN_PASSWORD` and `-reset-admin-password` included. Existing passwords are not checked.
 
 **Sessions** are a random token in an `HttpOnly` cookie, stored hashed. They last a year by default (`GAMELOG_SESSION_LIFETIME`). They renew themselves while in use, so in practice nobody is ever signed out. Sessions are database rows rather than self-contained tokens, so that they can be revoked. Deleting an account ends its sessions at once. Changing a password ends every session except the one that changed it, and keeps the API tokens. A reset by the admin, or with `-reset-admin-password`, ends every session and revokes the API tokens too. Creating a token asks for the password.
 

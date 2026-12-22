@@ -1,8 +1,10 @@
 package auth
 
 import (
+	_ "embed"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"unicode/utf8"
 
@@ -46,12 +48,42 @@ func HashPassword(password string, minLength int) (string, error) {
 		return "", weakPassword{fmt.Sprintf(
 			"a password must be at most %d bytes: an accented letter takes two", MaxPasswordLength)}
 	}
+	if isCommon(password) {
+		return "", weakPassword{"this password is too common"}
+	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return "", fmt.Errorf("hashing a password: %w", err)
 	}
 	return string(hash), nil
+}
+
+// commonPasswordList is the passwords people use most, from the
+// Pwdb_top-10000 list of SecLists (https://github.com/danielmiessler/SecLists,
+// MIT license, see common-passwords.LICENSE): only those of 8 characters or
+// more, since shorter ones are refused by length anyway, in lowercase and
+// without repeats, one per line.
+//
+//go:embed common-passwords.txt
+var commonPasswordList string
+
+// commonPasswords is commonPasswordList as a set, built on first use.
+var commonPasswords = sync.OnceValue(func() map[string]struct{} {
+	set := make(map[string]struct{})
+	for _, password := range strings.Split(commonPasswordList, "\n") {
+		if password != "" {
+			set[password] = struct{}{}
+		}
+	}
+	return set
+})
+
+// isCommon reports whether a password is one of the most used ones, whatever
+// its case: the first ones anybody tries, long as some of them are.
+func isCommon(password string) bool {
+	_, common := commonPasswords()[strings.ToLower(password)]
+	return common
 }
 
 // comparePassword reports whether a password matches a stored hash.
