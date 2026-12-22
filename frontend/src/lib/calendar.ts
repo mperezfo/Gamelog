@@ -1,7 +1,7 @@
 /** Minimal month-grid math for the release calendar. No date library: a
  * month grid is a handful of integer operations, not worth a dependency. */
 
-import { dayKey, today } from './dates'
+import { dayKey } from './dates'
 
 interface MonthDay {
   date: Date
@@ -13,8 +13,9 @@ interface MonthDay {
 
 export const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-/** Every cell of a 6-week grid covering `month`, Monday-first. */
-export function monthGrid(month: Date): MonthDay[] {
+/** Every cell of a 6-week grid covering `month`, Monday-first, with
+ * `todayKey` (see `today`) marked. */
+export function monthGrid(month: Date, todayKey: string): MonthDay[] {
   const year = month.getFullYear()
   const monthIndex = month.getMonth()
 
@@ -23,7 +24,6 @@ export function monthGrid(month: Date): MonthDay[] {
   const leadingDays = (firstOfMonth.getDay() + 6) % 7
 
   const start = new Date(year, monthIndex, 1 - leadingDays)
-  const todayKey = today()
 
   return Array.from({ length: 42 }, (_, i) => {
     const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)

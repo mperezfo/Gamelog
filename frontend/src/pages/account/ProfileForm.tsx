@@ -12,21 +12,31 @@ import { ErrorNotice, Notice } from '../../components/Notice'
 export function ProfileForm({ user }: { user: User }) {
   const [name, setName] = useState(user.name)
   const [avatarUrl, setAvatarUrl] = useState(user.avatar_url ?? '')
+  const [avatarBusy, setAvatarBusy] = useState(false)
   const update = useUpdateProfile()
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!name.trim()) return
+    if (!name.trim() || avatarBusy) return
     update.mutate({ name: name.trim(), avatarUrl: avatarUrl.trim() || null })
+  }
+
+  // "Saved." is about what was saved: an edit after it takes it away.
+  function changeAvatar(url: string) {
+    update.reset()
+    setAvatarUrl(url)
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 sm:max-w-[320px]">
-      <AvatarField value={avatarUrl} onChange={setAvatarUrl} />
+      <AvatarField value={avatarUrl} onChange={changeAvatar} onBusyChange={setAvatarBusy} />
       <Field
         label="Display name"
         value={name}
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => {
+          update.reset()
+          setName(event.target.value)
+        }}
         required
         maxLength={MAX_NAME}
       />
@@ -35,7 +45,7 @@ export function ProfileForm({ user }: { user: User }) {
       {update.isSuccess && <Notice tone="ok">Saved.</Notice>}
 
       <div>
-        <Button type="submit" variant="primary" disabled={update.isPending || !name.trim()}>
+        <Button type="submit" variant="primary" disabled={update.isPending || avatarBusy || !name.trim()}>
           {update.isPending ? 'Saving…' : 'Save'}
         </Button>
       </div>

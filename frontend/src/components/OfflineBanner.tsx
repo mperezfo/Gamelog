@@ -2,20 +2,19 @@ import { useEffect, useState } from 'react'
 
 import { useGames } from '../queries/useGames'
 import { useOffline, useOfflineSimulated } from '../queries/useOffline'
+import { ago } from '../lib/format'
 import { CloudOffIcon } from './icons'
 
-const RELATIVE = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
-
-/** How long ago `then` was, worded in full ("5 minutes ago") and short ("5
- * min ago") for a narrow screen. */
+/** How long ago `then` was, worded in full ("5 minutes ago", see `ago`) and
+ * short ("5 min ago") for a narrow screen. */
 function relativeTime(then: number, now: number): { long: string; short: string } {
+  const long = ago(then)
   const minutes = Math.round((now - then) / 60_000)
-  if (minutes < 1) return { long: 'just now', short: 'just now' }
-  if (minutes < 60) return { long: RELATIVE.format(-minutes, 'minute'), short: `${minutes} min ago` }
+  if (minutes < 1) return { long, short: 'just now' }
+  if (minutes < 60) return { long, short: `${minutes} min ago` }
   const hours = Math.round(minutes / 60)
-  if (hours < 24) return { long: RELATIVE.format(-hours, 'hour'), short: `${hours} h ago` }
-  const days = Math.round(hours / 24)
-  return { long: RELATIVE.format(-days, 'day'), short: `${days} d ago` }
+  if (hours < 24) return { long, short: `${hours} h ago` }
+  return { long, short: `${Math.round(hours / 24)} d ago` }
 }
 
 /** How long ago the library was last read from the server, which is how old

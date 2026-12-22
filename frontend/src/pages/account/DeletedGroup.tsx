@@ -12,7 +12,7 @@ import { Section } from '../../components/Section'
 import { useDeleted, useEmptyDeleted, useForgetDeleted, useRestoreDeleted } from '../../queries/useDeleted'
 import { usePreference } from '../../queries/useSession'
 import { dayKey, today } from '../../lib/dates'
-import { ago, formatDate, formatDayOf } from '../../lib/format'
+import { ago, formatDate, formatDayOf, formatTime } from '../../lib/format'
 import type { DateFormat } from '../../types/auth'
 import type { DeletedItem, DeletedKind } from '../../types/deleted'
 
@@ -37,7 +37,6 @@ function timeLeft(iso: string): { text: string; soon: boolean } {
   return { text: `${days} ${days === 1 ? 'day' : 'days'} left`, soon: days <= 3 }
 }
 
-const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 
 /** When something is deleted for good: the day, or within a day the hour,
  * "today at 21:15" or "tomorrow at 09:00". */
@@ -45,7 +44,7 @@ function when(iso: string, dateFormat: DateFormat): string {
   const at = new Date(iso)
   if (at.getTime() - Date.now() >= 86_400_000) return `on ${formatDate(dayKey(at), dateFormat)}`
   const day = dayKey(at) === today() ? 'today' : 'tomorrow'
-  return `${day} at ${clock.format(at)}`
+  return `${day} at ${formatTime(at)}`
 }
 
 /** An API message, as a sentence. */

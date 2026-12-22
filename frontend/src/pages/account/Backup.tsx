@@ -6,7 +6,7 @@ import { useExportBackup, useImportBackup, useScheduledBackups, type ExportProgr
 import { useOffline } from '../../queries/useOffline'
 import { usePreference } from '../../queries/useSession'
 import { dayKey } from '../../lib/dates'
-import { formatDate, formatSize } from '../../lib/format'
+import { formatDate, formatSize, formatTime } from '../../lib/format'
 import type { ScheduledBackups } from '../../types/backup'
 import { Button } from '../../components/Button'
 import { DownloadIcon, InfoIcon } from '../../components/icons'
@@ -34,7 +34,6 @@ function retentionWords({ daily, weekly, monthly }: ScheduledBackups['retention'
 
 /** The time of day a backup was written, as the browser's locale writes
  * one (the same as an admin's lock ends in). */
-const takenAt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
 
 /** The kinds of backup kept, in the order the list shows them: the same
  * as the sentence above it. */
@@ -155,7 +154,7 @@ export function ScheduledBackupsSection() {
                   >
                     <span className="flex min-w-0 flex-1 items-baseline gap-2">
                       <span
-                        data-tooltip={`Taken at ${takenAt.format(new Date(backup.taken_at))}. Kept until about ${formatDate(backup.kept_until, dateFormat)}.`}
+                        data-tooltip={`Taken at ${formatTime(backup.taken_at)}. Kept until about ${formatDate(backup.kept_until, dateFormat)}.`}
                         className="truncate tabular-nums"
                       >
                         {date}

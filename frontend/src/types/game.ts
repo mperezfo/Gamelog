@@ -3,6 +3,9 @@ import type { Lookup } from './lookup'
 /** The longest title the API takes, in characters. */
 export const MAX_TITLE = 255
 
+/** The longest notes the API takes. */
+export const MAX_NOTES = 10_000
+
 /** Lifecycle stage of a game, in the order the dashboard columns follow. */
 export type GameStatus = 'wishlist' | 'pending' | 'playing' | 'played'
 

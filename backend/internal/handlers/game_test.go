@@ -4,7 +4,9 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/repository"
@@ -394,4 +396,40 @@ func TestGameReleaseDateTBD(t *testing.T) {
 	if game.ReleaseDateTBD || game.ReleaseDate == nil {
 		t.Errorf("release_date_tbd = %v, release_date = %v, want the date to win", game.ReleaseDateTBD, game.ReleaseDate)
 	}
+}
+
+// A date written with a time zone keeps the day it is written with.
+func TestGameDateWithATimeZoneKeepsItsDay(t *testing.T) {
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+
+	created := request(t, handler, http.MethodPost, "/api/games", map[string]any{
+		"title":        "Elden Ring",
+		"status":       models.StatusPlayed,
+		"position":     1,
+		"release_date": "2022-02-25T00:00:00+02:00",
+		"logged_date":  "2024-05-17T23:30:00-05:00",
+	})
+	expectStatus(t, created, http.StatusCreated, "creating a game with dates in other time zones")
+
+	var game models.Game
+	decode(t, created, &game)
+	if game.ReleaseDate == nil || game.ReleaseDate.Format(time.DateOnly) != "2022-02-25" {
+		t.Errorf("release_date = %v, want 2022-02-25", game.ReleaseDate)
+	}
+	if game.LoggedDate == nil || game.LoggedDate.Format(time.DateOnly) != "2024-05-17" {
+		t.Errorf("logged_date = %v, want 2024-05-17", game.LoggedDate)
+	}
+}
+
+// Notes are capped where the column would otherwise fail.
+func TestGameNotesHaveALimit(t *testing.T) {
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+
+	game := func(notes string) map[string]any {
+		return map[string]any{"title": "Hades", "status": models.StatusPlayed, "position": 1, "notes": notes}
+	}
+	expectStatus(t, request(t, handler, http.MethodPost, "/api/games", game(strings.Repeat("é", 10001))),
+		http.StatusUnprocessableEntity, "a note over the limit")
+	expectStatus(t, request(t, handler, http.MethodPost, "/api/games", game(strings.Repeat("é", 10000))),
+		http.StatusCreated, "a note at the limit")
 }

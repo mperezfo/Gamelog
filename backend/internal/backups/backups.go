@@ -121,6 +121,14 @@ func (s *Scheduler) write(ctx context.Context, user *models.User, dir, target st
 		_ = os.Remove(file.Name())
 		return err
 	}
+	// On disk before it is renamed: after a power cut, a renamed file
+	// whose bytes never made it would be an empty backup, and the day would
+	// count as backed up.
+	if err := file.Sync(); err != nil {
+		_ = file.Close()
+		_ = os.Remove(file.Name())
+		return err
+	}
 	if err := file.Close(); err != nil {
 		_ = os.Remove(file.Name())
 		return err

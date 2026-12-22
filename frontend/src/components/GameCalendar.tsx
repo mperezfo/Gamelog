@@ -4,6 +4,7 @@ import { COMMANDS } from '../commands/catalogue'
 import { useCommands } from '../commands/registry'
 import { useGameMenu } from '../hooks/useGameMenu'
 import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useToday } from '../hooks/useToday'
 import { usePreference } from '../queries/useSession'
 import { monthGrid, WEEKDAY_LABELS } from '../lib/calendar'
 import { preloadImage } from '../lib/cover'
@@ -94,7 +95,8 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
     { command: COMMANDS.calendarLogged, run: () => setField('logged_date'), enabled: field !== 'logged_date' },
   ])
 
-  const cells = useMemo(() => monthGrid(month), [month])
+  const todayKey = useToday()
+  const cells = useMemo(() => monthGrid(month, todayKey), [month, todayKey])
   const openGames = openDay ? (byDay.get(openDay) ?? []) : []
 
   function openGame(game: Game) {

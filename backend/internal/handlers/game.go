@@ -34,7 +34,8 @@ type gameBody struct {
 	// Scores are stored as DECIMAL(3,1): anything beyond one decimal is
 	// rounded by the database.
 	Score *float64 `json:"score,omitempty" minimum:"0" maximum:"10" doc:"Personal score from 0 to 10, with one decimal. Null while the game is unplayed." example:"9.2"`
-	Notes *string  `json:"notes,omitempty" doc:"Free-form notes. Stored without the blank space around them; nothing but blank space clears them."`
+	// The column is a TEXT, 64 KiB: 10,000 characters fit whatever they are.
+	Notes *string `json:"notes,omitempty" maxLength:"10000" doc:"Free-form notes, up to 10,000 characters. Stored without the blank space around them; nothing but blank space clears them."`
 
 	// uri-reference rather than uri: a cover almost always points at this
 	// deployment's own /api/images/{name} (see the Images tag), which has no
@@ -174,6 +175,17 @@ func (b gameBody) platformLinks() []repository.IGDBLink {
 	return []repository.IGDBLink{{ID: b.PlatformLink.ID, IGDBID: b.PlatformLink.IGDBPlatformID}}
 }
 
+// dateOnly keeps the date a time is written with, at midnight UTC: the date
+// part of "2024-05-17T00:00:00+02:00" is the 17th, though in UTC it is still
+// the 16th.
+func dateOnly(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	date := service.NewDate(*t).Time
+	return &date
+}
+
 // model turns the request body into the pair the repository expects.
 func (b gameBody) model(id uint64) (*models.Game, repository.GameRelations) {
 	return &models.Game{
@@ -187,9 +199,9 @@ func (b gameBody) model(id uint64) (*models.Game, repository.GameRelations) {
 			CoverFocalX:    b.CoverFocalX,
 			CoverFocalY:    b.CoverFocalY,
 			CoverZoom:      b.CoverZoom,
-			ReleaseDate:    b.ReleaseDate,
+			ReleaseDate:    dateOnly(b.ReleaseDate),
 			ReleaseDateTBD: b.ReleaseDateTBD && b.ReleaseDate == nil,
-			LoggedDate:     b.LoggedDate,
+			LoggedDate:     dateOnly(b.LoggedDate),
 			PlatformID:     b.PlatformID,
 			IGDBID:         b.IGDBID,
 		}, repository.GameRelations{
