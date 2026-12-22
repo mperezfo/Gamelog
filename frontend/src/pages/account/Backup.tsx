@@ -171,7 +171,7 @@ export function ScheduledBackupsSection() {
                         formatSize(backup.size)
                       )}
                     </span>
-                    <DownloadIcon className="size-4 shrink-0 text-ink-faint" />
+                    <DownloadIcon className="size-4 shrink-0 -translate-y-px text-ink-faint" />
                   </a>
                 </li>
               )
@@ -271,8 +271,8 @@ export function RestoreBackup() {
             <Link to="/account/deleted" className="text-accent hover:underline">
               Deleted section
             </Link>{' '}
-            is replaced with what the backup holds. The account as it is now is kept, so
-            this can be undone.
+            is replaced with what the backup holds. A copy of the account as it is now is
+            saved first. Restoring that copy undoes this.
           </p>
           <div className="mt-3 flex gap-2">
             <Button variant="danger" onClick={confirmImport} disabled={importBackup.isPending}>
@@ -328,7 +328,7 @@ function CopyBeforeRestoreLink() {
         {games && <>{games} · </>}
         {formatSize(copy.size)}
       </span>
-      <DownloadIcon className="size-4 shrink-0 text-ink-faint" />
+      <DownloadIcon className="size-4 shrink-0 -translate-y-px text-ink-faint" />
     </a>
   )
 }
