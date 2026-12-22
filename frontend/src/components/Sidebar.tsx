@@ -533,7 +533,6 @@ function SidebarFooter({
             className="px-2!"
             data-tooltip={pinned ? 'Collapse sidebar' : 'Expand sidebar'}
             aria-label={pinned ? 'Collapse sidebar' : 'Expand sidebar'}
-            aria-pressed={pinned}
             onClick={onTogglePinned}
           >
             <SidebarIcon className="size-4" />

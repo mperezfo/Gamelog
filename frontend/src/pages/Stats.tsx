@@ -448,9 +448,18 @@ function UndatedMark({ count }: { count: number }) {
 
 function Figure({ label, value, tooltip }: { label: string; value: ReactNode; tooltip?: string }) {
   return (
-    <div className="flex flex-col gap-1" data-tooltip={tooltip}>
+    // One with a tooltip takes the focus, which shows it, and a screen
+    // reader reads it after the figure.
+    <div
+      className="flex flex-col gap-1 rounded-control focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+      data-tooltip={tooltip}
+      tabIndex={tooltip ? 0 : undefined}
+    >
       <dt className="text-xs text-ink-faint">{label}</dt>
-      <dd className="text-2xl font-semibold tracking-tight text-ink tabular-nums">{value}</dd>
+      <dd className="text-2xl font-semibold tracking-tight text-ink tabular-nums">
+        {value}
+        {tooltip && <span className="sr-only">, {tooltip}</span>}
+      </dd>
     </div>
   )
 }

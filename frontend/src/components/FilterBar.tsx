@@ -401,6 +401,8 @@ function AddFilterButton({ fields, values, onChange }: FilterBarProps) {
         // menu opens again on the list of fields rather than on the step it
         // was left at.
         onClick={() => (open ? close() : setOpen(true))}
+        aria-haspopup="dialog"
+        aria-expanded={open}
         className="inline-flex h-9 items-center gap-1.5 rounded-control bg-sunken px-2.5 text-[13px] font-medium text-ink-muted transition-colors duration-75 hover:bg-hover hover:text-ink"
       >
         <PlusIcon className="size-3.5" />
@@ -445,6 +447,8 @@ function FilterPill({
         ref={anchorRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
         className="flex min-w-0 items-baseline gap-1 py-1.5 text-left"
       >
         {/* The summary truncates, and never the marker after it. */}
