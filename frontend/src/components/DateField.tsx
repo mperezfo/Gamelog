@@ -231,12 +231,17 @@ export function DateField({
 
   const PLACEHOLDER: Record<SegmentKind, string> = { d: 'DD', m: 'MM', y: 'YYYY' }
   const WIDTH: Record<SegmentKind, string> = { d: 'w-6', m: 'w-6', y: 'w-10' }
+  // Each part names itself, after the field's label: a screen reader read
+  // out only the placeholder ("DD").
+  const SEGMENT_NAME: Record<SegmentKind, string> = { d: 'day', m: 'month', y: 'year' }
 
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
-          <label className="text-[13px] font-medium text-ink-muted">{label}</label>
+          <label htmlFor={id} className="text-[13px] font-medium text-ink-muted">
+            {label}
+          </label>
           {lastInfo && (
             <span
               tabIndex={0}
@@ -326,6 +331,7 @@ export function DateField({
                   inputMode="numeric"
                   autoComplete="off"
                   placeholder={PLACEHOLDER[kind]}
+                  aria-label={`${label}, ${SEGMENT_NAME[kind]}`}
                   value={VALUES[kind]}
                   onChange={(event) => handleSegmentInput(kind, event.target.value)}
                   onFocus={(event) => event.currentTarget.select()}

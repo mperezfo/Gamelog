@@ -252,6 +252,8 @@ function CoverDay({
           type="button"
           onPointerEnter={() => preloadImage(first.cover_image_url)}
           onClick={(event) => (dayGames.length === 1 ? onOpenGame(first) : onToggle(event.currentTarget))}
+          // A cover alone says nothing to a screen reader.
+          aria-label={dayGames.length === 1 ? first.title : `All ${dayGames.length} games of the day`}
           // White, for the press's ripple to read over the picture.
           className={`relative flex min-h-0 w-full flex-1 rounded-[3px] text-white ${isUnreleased(first) ? UNRELEASED_RING : ''}`}
         >
