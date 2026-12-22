@@ -91,7 +91,7 @@ func registerRecovery(api huma.API, service *auth.Service) {
 			return nil, err
 		}
 		if !service.Verify(user, input.Body.Password) {
-			return nil, huma.Error401Unauthorized("the password is not right")
+			return nil, huma.Error401Unauthorized("the password is wrong")
 		}
 		codes, err := service.GenerateRecoveryCodes(ctx, user.ID)
 		if err != nil {
@@ -124,7 +124,7 @@ func registerRecovery(api huma.API, service *auth.Service) {
 		if err != nil {
 			if errors.Is(err, auth.ErrInvalidCredentials) {
 				limiter.Failed(input.Body.Username, input.address)
-				return nil, huma.Error401Unauthorized("invalid username or recovery code")
+				return nil, huma.Error401Unauthorized("the username or recovery code is wrong")
 			}
 			return nil, apiError(err, "no such account")
 		}
