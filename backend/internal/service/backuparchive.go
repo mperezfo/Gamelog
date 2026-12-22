@@ -17,6 +17,7 @@ import (
 
 	"github.com/mperezfo/gamelog/internal/imagefile"
 	"github.com/mperezfo/gamelog/internal/models"
+	"github.com/mperezfo/gamelog/internal/repository"
 )
 
 // BackupDocumentName is the library and account document inside a backup
@@ -188,7 +189,9 @@ func ReadBackup(r io.ReaderAt, size, maxSize int64) (Backup, error) {
 
 	archive, err := zip.NewReader(r, size)
 	if err != nil {
-		return empty, fmt.Errorf("not a valid .zip file: %w", err)
+		// The zip reader's own words ("zip: not a valid zip file") only
+		// repeat this.
+		return empty, errors.New("this file is not a .zip")
 	}
 
 	// The sizes the archive declares are checked up front, so that a backup
@@ -211,7 +214,7 @@ func ReadBackup(r io.ReaderAt, size, maxSize int64) (Backup, error) {
 		return empty, err
 	}
 	if err != nil {
-		return empty, fmt.Errorf("the archive has no %s: %w", BackupDocumentName, err)
+		return empty, fmt.Errorf("this .zip is not a Gamelog backup: it has no %s", BackupDocumentName)
 	}
 
 	var library ImportDocument
@@ -228,6 +231,7 @@ func ReadBackup(r io.ReaderAt, size, maxSize int64) (Backup, error) {
 	if err := wrapper.Account.Validate(); err != nil {
 		return empty, err
 	}
+	wrapper.Account.Name = strings.TrimSpace(wrapper.Account.Name)
 
 	images := []BackupImage{}
 	seen := map[string]bool{}
@@ -260,6 +264,21 @@ func (b Backup) StoreImages(dir string) error {
 		}
 	}
 	return nil
+}
+
+// RestoreBackup replaces an account's games with a backup's, as a replace
+// import does, and its name, picture and preferences with the backup's
+// account section, in one transaction: either all of it is restored or none
+// of it is. The images are stored beforehand (see StoreImages).
+func RestoreBackup(ctx context.Context, db *gorm.DB, userID uint64, backup Backup) (*ImportReport, error) {
+	account := backup.Account
+	return NewImporter(db, userID).Import(ctx, backup.Library, ImportOptions{
+		Mode: ImportModeReplace,
+		Then: func(tx *gorm.DB) error {
+			return repository.NewUserRepository(tx).RestoreAccount(
+				ctx, userID, account.Name, account.AvatarURL, account.Preferences.Normalise())
+		},
+	})
 }
 
 // ImageNames is the names the backup's images are restored under.

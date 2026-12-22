@@ -345,6 +345,45 @@ func TestImportBackupRejectsAnArchiveThatDecompressesTooFar(t *testing.T) {
 	expectStatus(t, rejected, http.StatusUnprocessableEntity, "restoring a backup that decompresses past its cap")
 }
 
+// TestImportBackupWithAnUnusableAccountChangesNothing: a backup whose account
+// section cannot be restored (a name longer than the profile form takes) is
+// refused before anything is written, and the library stays as it was.
+func TestImportBackupWithAnUnusableAccountChangesNothing(t *testing.T) {
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+
+	created := request(t, handler, http.MethodPost, "/api/games", map[string]any{
+		"title": "Celeste", "status": "played", "position": 1,
+	})
+	expectStatus(t, created, http.StatusCreated, "creating a game")
+
+	var archive bytes.Buffer
+	writer := zip.NewWriter(&archive)
+	entry, err := writer.Create("gamelog.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := json.Marshal(map[string]any{
+		"version": 1,
+		"games":   []map[string]any{{"title": "Hades", "status": "played"}},
+		"account": map[string]any{"name": strings.Repeat("n", 101)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := entry.Write(document); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	rejected := uploadBackup(t, handler, archive.Bytes())
+	expectStatus(t, rejected, http.StatusUnprocessableEntity, "restoring a backup whose name is too long")
+	if games := listGames(t, handler); len(games) != 1 || games[0].Title != "Celeste" {
+		t.Errorf("the library holds %+v after a refused restore, want it as it was", games)
+	}
+}
+
 func containsString(items []string, want string) bool {
 	for _, item := range items {
 		if item == want {

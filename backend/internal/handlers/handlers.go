@@ -62,7 +62,7 @@ func Register(api huma.API, deps Deps) {
 	registerDeleted(api, db, deleted)
 	// One for every image the server decodes, whatever for.
 	budget := imagefile.NewBudget()
-	registerPortability(api, db, authentication, deps.Images, budget, deps.BackupMaxSize)
+	registerPortability(api, db, deps.Images, budget, deps.BackupMaxSize)
 	registerScheduledBackups(api, deps.ScheduledBackups, deps.BackupMaxSize, deps.Now)
 	registerImages(api, deps.Images, budget, deps.Sources.ImageClient)
 	registerMetadata(api, db, deps.Sources)

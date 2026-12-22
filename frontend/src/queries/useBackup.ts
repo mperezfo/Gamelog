@@ -7,7 +7,7 @@ import { saveBlob } from '../lib/download'
 import { getSimulatedBackups, simulateBackups, subscribeSimulatedBackups } from '../lib/simulatedBackups'
 import type { ScheduledBackups } from '../types/backup'
 import { cachedLibrary } from './useGames'
-import { queryKeys } from './queryKeys'
+import { queryKeys, survivesSignOut } from './queryKeys'
 
 /** How far an export has got, from 0 to 1. */
 export interface ExportProgress {
@@ -84,19 +84,23 @@ export function useExportBackup() {
 
 /** Restores a full account backup.
  *
- * Everything the previous account read (games, catalogues, the profile and
- * preferences in the session) is stale after this, so the whole cache is
- * dropped rather than patched, and the session read again.
+ * Everything the account read (games, catalogues, the profile and
+ * preferences in the session) is stale after this, so it is reset rather than
+ * patched: those queries go back to their initial state, and the ones on
+ * screen are fetched again at once. The session is read again instead, keeping
+ * what it holds meanwhile: reset, it would take the whole application back to
+ * its loading screen. The restore counts as done once all of it is back.
  */
 export function useImportBackup() {
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: importBackup,
-    onSuccess: () => {
-      queryClient.clear()
-      void queryClient.invalidateQueries({ queryKey: queryKeys.session })
-    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.resetQueries({ predicate: (query) => !survivesSignOut(query) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.session }),
+      ]),
   })
 }
 

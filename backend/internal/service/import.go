@@ -43,6 +43,10 @@ type ImportOptions struct {
 	// DryRun runs the whole import and rolls it back, so that the report can
 	// be read before anything is written.
 	DryRun bool
+	// Then, when set, runs inside the import's transaction once the document
+	// is written, so that what it writes is kept or rolled back with the
+	// library. A backup restore writes the account's profile with it.
+	Then func(tx *gorm.DB) error
 }
 
 // Counts is one number per section of the document.
@@ -159,6 +163,11 @@ func (i *Importer) Import(ctx context.Context, document ImportDocument, options 
 	err := i.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := newImportRun(tx, i.userID, report).apply(ctx, document, options.Mode); err != nil {
 			return err
+		}
+		if options.Then != nil {
+			if err := options.Then(tx); err != nil {
+				return err
+			}
 		}
 		if options.DryRun {
 			return errDryRun

@@ -67,7 +67,7 @@ type importBackupOutput struct {
 //
 // backupMaxSize is the largest backup a restore takes, in bytes, 0 for any.
 func registerPortability(
-	api huma.API, db *gorm.DB, authentication *auth.Service, stored Images, budget *imagefile.Budget, backupMaxSize int64,
+	api huma.API, db *gorm.DB, stored Images, budget *imagefile.Budget, backupMaxSize int64,
 ) {
 	imagesDir := stored.Dir
 	huma.Register(api, huma.Operation{
@@ -246,15 +246,8 @@ func registerPortability(
 			return nil, err
 		}
 
-		report, err := service.NewImporter(db, user.ID).Import(ctx, backup.Library, service.ImportOptions{
-			Mode: service.ImportModeReplace,
-		})
+		report, err := service.RestoreBackup(ctx, db, user.ID, backup)
 		if err != nil {
-			return nil, apiError(err, "nothing to import")
-		}
-
-		account := backup.Account
-		if err := authentication.RestoreAccount(ctx, user.ID, account.Name, account.AvatarURL, account.Preferences.Normalise()); err != nil {
 			return nil, apiError(err, "no such account")
 		}
 
