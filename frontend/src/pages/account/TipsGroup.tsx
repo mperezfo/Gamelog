@@ -104,6 +104,7 @@ const TIPS: Tip[] = [
 
   { on: 'touch', text: 'Touch and hold a game anywhere to open its menu.' },
   { on: 'touch', text: 'Touch and hold anything with a tooltip to see the tooltip.' },
+  { on: 'touch', text: "Swipe a game's panel to the right to close it." },
   { on: 'touch', text: 'On the Dashboard, swipe to move between the status tabs.' },
   { on: 'touch', text: 'On Stats, swipe the breakdown to move between its tabs.' },
   { on: 'touch', text: 'Swipe the calendar to go to the next or the previous month.' },

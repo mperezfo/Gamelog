@@ -7,6 +7,7 @@ import { useGameActions } from '../hooks/useGameActions'
 import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
 import { useOffline } from '../queries/useOffline'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
+import { useSwipeToClose } from '../hooks/useSwipeToClose'
 import type { Game } from '../types/game'
 import { Button } from './Button'
 import { DiscardPrompt } from './DiscardPrompt'
@@ -134,6 +135,21 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
     unsaved.leaveUnasked(onClose)
   }
 
+  // A finger swipes it to the right to close it, as the ×, asking first
+  // when changes would be lost.
+  const backdropRef = useRef<HTMLDivElement>(null)
+  const swipeHandlers = useSwipeToClose(panelRef, backdropRef, {
+    mayClose: () => {
+      if (pendingDiscard) return false
+      if (dirty) {
+        setPendingDiscard('close')
+        return false
+      }
+      return true
+    },
+    onGone: closeNow,
+  })
+
   function requestClose() {
     if (pendingDiscard) return
     if (dirty) {
@@ -174,6 +190,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
     // Out of reach while it slides out, so that a tap goes to the page.
     <div className="fixed inset-0 z-50 flex justify-end" inert={closing}>
       <div
+        ref={backdropRef}
         className={`absolute inset-0 bg-black/30 transition-opacity duration-200 ${shown ? 'opacity-100' : 'opacity-0'}`}
         onClick={requestClose}
         aria-hidden="true"
@@ -194,6 +211,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
       )}
       <div
         ref={panelRef}
+        {...swipeHandlers}
         role="dialog"
         data-game-panel=""
         aria-modal="true"

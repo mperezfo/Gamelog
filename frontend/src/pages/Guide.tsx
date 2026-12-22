@@ -126,6 +126,7 @@ export function Guide() {
             Genres, developers, publishers and the platform can be picked from the existing ones or typed in. A name
             that does not exist yet shows a small <B>new</B> tag. It is only created when the game is saved.
           </P>
+          <P>On a phone, swipe a game's panel to the right to close it.</P>
         </GuideSection>
 
         <GuideSection id="identify">
