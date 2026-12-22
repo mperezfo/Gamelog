@@ -1,16 +1,15 @@
 package handlers
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
-	"path/filepath"
+	"os"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"gorm.io/gorm"
 
 	"github.com/mperezfo/gamelog/internal/auth"
@@ -51,18 +50,6 @@ type importOutput struct {
 	Body *service.ImportReport
 }
 
-// exportBackupOutput carries a whole backup .zip and the header that makes a
-// browser save it as a file. The archive is built in full before it is sent,
-// so its length is known, and spelled out: net/http would otherwise send a
-// body this large in chunks, leaving a browser no way to tell how much of the
-// download is left.
-type exportBackupOutput struct {
-	ContentType        string `header:"Content-Type"`
-	ContentDisposition string `header:"Content-Disposition"`
-	ContentLength      int    `header:"Content-Length"`
-	Body               []byte
-}
-
 // importBackupInput is a backup .zip, uploaded as a form file the same way a
 // cover image is.
 type importBackupInput struct {
@@ -77,7 +64,11 @@ type importBackupOutput struct {
 
 // registerPortability registers the JSON import and export, and the full
 // account backup.
-func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service, stored Images, budget *imagefile.Budget) {
+//
+// backupMaxSize is the largest backup a restore takes, in bytes, 0 for any.
+func registerPortability(
+	api huma.API, db *gorm.DB, authentication *auth.Service, stored Images, budget *imagefile.Budget, backupMaxSize int64,
+) {
 	imagesDir := stored.Dir
 	huma.Register(api, huma.Operation{
 		OperationID: "export-library",
@@ -176,24 +167,43 @@ func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service
 			"otherwise sign in as you until it is changed.",
 		Tags:   []string{portabilityTag},
 		Errors: []int{http.StatusUnauthorized},
-	}, func(ctx context.Context, _ *struct{}) (*exportBackupOutput, error) {
+		Responses: map[string]*huma.Response{
+			"200": {
+				Description: "The backup.",
+				Content:     map[string]*huma.MediaType{"application/zip": {}},
+			},
+		},
+	}, func(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) {
 		user, err := currentUser(ctx)
 		if err != nil {
 			return nil, err
 		}
 
-		var archive bytes.Buffer
-		exportedAt, err := service.ExportBackup(ctx, db, user, imagesDir, &archive)
+		// Built in a temporary file rather than in memory, since a backup
+		// carries every image, and sent from there with its length, so that
+		// a browser can show how much of the download is left.
+		archive, err := os.CreateTemp("", "gamelog-backup-*.zip")
 		if err != nil {
+			return nil, fmt.Errorf("creating the backup file: %w", err)
+		}
+		discard := func() {
+			_ = archive.Close()
+			_ = os.Remove(archive.Name())
+		}
+		exportedAt, err := service.ExportBackup(ctx, db, user, imagesDir, archive)
+		if err != nil {
+			discard()
 			return nil, apiError(err, "nothing to export")
 		}
 
-		return &exportBackupOutput{
-			ContentType:        "application/zip",
-			ContentDisposition: fmt.Sprintf("attachment; filename=%q", service.BackupFilename(exportedAt)),
-			ContentLength:      archive.Len(),
-			Body:               archive.Bytes(),
-		}, nil
+		return &huma.StreamResponse{Body: func(ctx huma.Context) {
+			defer discard()
+			r, w := humachi.Unwrap(ctx)
+			name := service.BackupFilename(exportedAt)
+			w.Header().Set("Content-Type", "application/zip")
+			w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
+			http.ServeContent(w, r, name, exportedAt, archive)
+		}}, nil
 	})
 
 	huma.Register(api, huma.Operation{
@@ -209,34 +219,31 @@ func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service
 			"can restore a backup.",
 		Tags:     []string{portabilityTag},
 		Metadata: auth.RequireSession(auth.AccessUser),
-		Errors:   []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity},
+		Errors: []int{
+			http.StatusUnauthorized, http.StatusForbidden,
+			http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity,
+		},
+		Middlewares: huma.Middlewares{limitBody(api, backupMaxSize, backupTooLarge(backupMaxSize))},
 	}, func(ctx context.Context, input *importBackupInput) (*importBackupOutput, error) {
 		user, err := currentUser(ctx)
 		if err != nil {
 			return nil, err
 		}
 
+		// Read where the upload already is, in a temporary file, rather than
+		// into memory: a backup carries every image of the library.
 		file := input.RawBody.Data().File
-		if file.Size > service.MaxBackupSize {
-			return nil, huma.Error422UnprocessableEntity("backups are capped at 128 MiB")
+		if backupMaxSize > 0 && file.Size > backupMaxSize {
+			return nil, huma.Error413RequestEntityTooLarge(backupTooLarge(backupMaxSize))
 		}
 
-		data, err := io.ReadAll(io.LimitReader(file, service.MaxBackupSize+1))
-		if err != nil {
-			return nil, fmt.Errorf("reading the uploaded backup: %w", err)
-		}
-
-		backup, err := service.ReadBackup(data)
+		backup, err := service.ReadBackup(file, file.Size, backupMaxSize)
 		if err != nil {
 			return nil, huma.Error422UnprocessableEntity(err.Error())
 		}
 
-		// Each name is content-addressed, so a file already on disk under it
-		// keeps its bytes, which are already right, as with a duplicate upload.
-		for name, content := range backup.Images {
-			if err := imagefile.Store(filepath.Join(imagesDir, name), content); err != nil {
-				return nil, fmt.Errorf("restoring %s: %w", name, err)
-			}
+		if err := backup.StoreImages(imagesDir); err != nil {
+			return nil, err
 		}
 
 		report, err := service.NewImporter(db, user.ID).Import(ctx, backup.Library, service.ImportOptions{
@@ -256,11 +263,7 @@ func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service
 		// are stored at now. Converted only now,
 		// once the games and the account point at them, so that converting
 		// moves those references along.
-		names := make([]string, 0, len(backup.Images))
-		for name := range backup.Images {
-			names = append(names, name)
-		}
-		normalized, err := imagefile.NormalizeStored(ctx, db, budget, imagesDir, names, stored.MaxSide, false)
+		normalized, err := imagefile.NormalizeStored(ctx, db, budget, imagesDir, backup.ImageNames(), stored.MaxSide, false)
 		if err != nil {
 			return nil, err
 		}
@@ -275,4 +278,9 @@ func registerPortability(api huma.API, db *gorm.DB, authentication *auth.Service
 // exportFilename is what a browser saves the export as.
 func exportFilename(at time.Time) string {
 	return "gamelog-" + at.Format(time.DateOnly) + ".json"
+}
+
+// backupTooLarge is the error for a backup over maxSize bytes.
+func backupTooLarge(maxSize int64) string {
+	return fmt.Sprintf("this server restores backups of up to %d MiB (GAMELOG_BACKUP_MAX_SIZE)", maxSize>>20)
 }

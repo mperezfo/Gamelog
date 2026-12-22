@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm"
 
+	"github.com/mperezfo/gamelog/internal/config"
 	"github.com/mperezfo/gamelog/internal/handlers"
 	"github.com/mperezfo/gamelog/internal/igdb"
 	"github.com/mperezfo/gamelog/internal/models"
@@ -134,7 +135,7 @@ func (f *fakeSearcher) ReleaseDates(_ context.Context, ids []uint64) ([]igdb.Rel
 func newMetadataRouter(db *gorm.DB, source handlers.IGDB) http.Handler {
 	r := chi.NewRouter()
 	api := humachi.New(r, huma.DefaultConfig("Gamelog API", "test"))
-	handlers.Register(api, handlers.Deps{DB: db, Auth: newAuthService(db), Version: "test", Images: handlers.Images{Dir: os.TempDir()}, Sources: handlers.Sources{IGDB: source}, Now: time.Now})
+	handlers.Register(api, handlers.Deps{DB: db, Auth: newAuthService(db), Version: "test", Images: handlers.Images{Dir: os.TempDir(), MaxSize: config.DefaultImageMaxSizeMiB << 20}, Sources: handlers.Sources{IGDB: source}, Now: time.Now})
 	return r
 }
 

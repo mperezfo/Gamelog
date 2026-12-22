@@ -62,8 +62,8 @@ func Register(api huma.API, deps Deps) {
 	registerDeleted(api, db, deleted)
 	// One for every image the server decodes, whatever for.
 	budget := imagefile.NewBudget()
-	registerPortability(api, db, authentication, deps.Images, budget)
-	registerScheduledBackups(api, deps.ScheduledBackups, deps.Now)
+	registerPortability(api, db, authentication, deps.Images, budget, deps.BackupMaxSize)
+	registerScheduledBackups(api, deps.ScheduledBackups, deps.BackupMaxSize, deps.Now)
 	registerImages(api, deps.Images, budget, deps.Sources.ImageClient)
 	registerMetadata(api, db, deps.Sources)
 	registerImageSearch(api, imageSearchSources(deps.Sources))
@@ -79,6 +79,9 @@ type Deps struct {
 	Sources Sources
 	// ScheduledBackups is how the server takes backups on its own.
 	ScheduledBackups ScheduledBackups
+	// BackupMaxSize is the largest backup a restore takes, in bytes, 0 for
+	// any size.
+	BackupMaxSize int64
 	// DeletedDays is how many days a deleted game or record is kept to be
 	// restored, 0 for until it is deleted by hand.
 	DeletedDays int
@@ -92,6 +95,8 @@ type Images struct {
 	// MaxSide is how long the longer side of a stored image is at most, 0
 	// for no limit (see imagefile.Normalize).
 	MaxSide int
+	// MaxSize is the largest upload taken, in bytes.
+	MaxSize int64
 }
 
 // Sources are the outside services the API looks games and their images up

@@ -69,15 +69,16 @@ func New(cfg config.Config, db *gorm.DB, authentication *auth.Service, sources h
 		DB:      db,
 		Auth:    authentication,
 		Version: version,
-		Images:  handlers.Images{Dir: cfg.ImagesDir, MaxSide: cfg.ImageMaxSide},
+		Images:  handlers.Images{Dir: cfg.ImagesDir, MaxSide: cfg.ImageMaxSide, MaxSize: cfg.ImageMaxSize},
 		Sources: sources,
 		ScheduledBackups: handlers.ScheduledBackups{
 			Dir:       cfg.BackupDir,
 			Retention: cfg.BackupRetention,
 			Started:   time.Now(),
 		},
-		DeletedDays: cfg.DeletedDays,
-		Now:         time.Now,
+		BackupMaxSize: cfg.BackupMaxSize,
+		DeletedDays:   cfg.DeletedDays,
+		Now:           time.Now,
 	})
 
 	// Outside Huma, since the page is ours. Left out, the route simply does
@@ -104,9 +105,11 @@ const RequestTimeout = 30 * time.Second
 // import every game, and both are written in one transaction that a large
 // library cannot be expected to finish in the time any other request gets.
 //
-// Downloading a scheduled backup is left without one too (see
-// handlers.IsBackupDownload): it is one large file, to whatever connection.
+// Downloading a backup is left without one too, whether made on the spot or
+// a scheduled one (see handlers.IsBackupDownload): it is one large file, to
+// whatever connection, and making it reads every image.
 var untimed = map[string]bool{
+	http.MethodGet + " /api/backup":  true,
 	http.MethodPost + " /api/backup": true,
 	http.MethodPost + " /api/import": true,
 }

@@ -71,6 +71,8 @@ type Config struct {
 	// a larger one is scaled down to it on the way in (see
 	// imagefile.Normalize). 0 keeps every image at its own resolution.
 	ImageMaxSide int
+	// ImageMaxSize is the largest image upload taken, in bytes.
+	ImageMaxSize int64
 
 	// DeletedDays is how many days a deleted game or record is kept to be
 	// restored before it is deleted for good. 0 keeps it until it is deleted
@@ -100,6 +102,9 @@ type Config struct {
 	// BackupDir is where scheduled backups are stored, in a directory per
 	// account.
 	BackupDir string
+	// BackupMaxSize is the largest backup a restore takes, in bytes. 0 takes
+	// a backup of any size.
+	BackupMaxSize int64
 }
 
 // Retention is how many backups to keep of each kind: the newest of each of
@@ -125,6 +130,17 @@ const DefaultImageMaxSide = 3840
 // DefaultDeletedDays is how long a deleted game or record is kept, in days,
 // when GAMELOG_DELETED_DAYS does not say: what a trash usually keeps.
 const DefaultDeletedDays = 30
+
+// DefaultImageMaxSizeMiB is the largest image upload, in MiB, unless
+// GAMELOG_IMAGE_MAX_SIZE says otherwise: far more than any cover needs.
+const DefaultImageMaxSizeMiB = 8
+
+// DefaultBackupMaxSizeMiB is the largest backup a restore takes, in MiB,
+// unless GAMELOG_BACKUP_MAX_SIZE says otherwise. A library of a few hundred
+// games with their covers makes backups of about 130 MiB, so this leaves
+// room for one many times larger, while a stray upload still cannot fill the
+// disk.
+const DefaultBackupMaxSizeMiB = 4096
 
 // MinImageMaxSide is the shortest GAMELOG_IMAGE_MAX_SIDE can be: the shorter
 // side of the largest thumbnail, the one the game's panel shows (see
@@ -214,6 +230,22 @@ func Load(dotEnvPath string) (Config, error) {
 		return Config{}, fmt.Errorf("GAMELOG_IMAGE_MAX_SIDE: %d must be 0 or at least %d", imageMaxSide, MinImageMaxSide)
 	}
 
+	imageMaxSize, err := src.integer("GAMELOG_IMAGE_MAX_SIZE", DefaultImageMaxSizeMiB)
+	if err != nil {
+		return Config{}, err
+	}
+	if imageMaxSize < 1 {
+		return Config{}, fmt.Errorf("GAMELOG_IMAGE_MAX_SIZE: %d must be at least 1", imageMaxSize)
+	}
+
+	backupMaxSize, err := src.integer("GAMELOG_BACKUP_MAX_SIZE", DefaultBackupMaxSizeMiB)
+	if err != nil {
+		return Config{}, err
+	}
+	if backupMaxSize < 0 {
+		return Config{}, fmt.Errorf("GAMELOG_BACKUP_MAX_SIZE: %d must be 0 or more", backupMaxSize)
+	}
+
 	deletedDays, err := src.integer("GAMELOG_DELETED_DAYS", DefaultDeletedDays)
 	if err != nil {
 		return Config{}, err
@@ -256,6 +288,7 @@ func Load(dotEnvPath string) (Config, error) {
 		ShutdownTimeout: 8 * time.Second,
 		ImagesDir:       src.text("GAMELOG_IMAGES_DIR", "./data/images"),
 		ImageMaxSide:    imageMaxSide,
+		ImageMaxSize:    int64(imageMaxSize) << 20,
 		DeletedDays:     deletedDays,
 
 		IGDBClientID:     igdbClientID,
@@ -266,6 +299,7 @@ func Load(dotEnvPath string) (Config, error) {
 
 		BackupRetention: Retention{Daily: retention[0], Weekly: retention[1], Monthly: retention[2]},
 		BackupDir:       src.text("GAMELOG_BACKUP_DIR", "./data/backups"),
+		BackupMaxSize:   int64(backupMaxSize) << 20,
 	}, nil
 }
 

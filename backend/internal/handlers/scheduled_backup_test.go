@@ -24,9 +24,10 @@ type scheduledBackupsBody struct {
 	} `json:"retention"`
 	Overdue bool `json:"overdue"`
 	Backups []struct {
-		Date  string `json:"date"`
-		Size  int64  `json:"size"`
-		Games *int   `json:"games"`
+		Date     string `json:"date"`
+		Size     int64  `json:"size"`
+		Games    *int   `json:"games"`
+		TooLarge bool   `json:"too_large"`
 	} `json:"backups"`
 }
 
@@ -36,7 +37,9 @@ type scheduledBackupsBody struct {
 func TestScheduledBackupsListAndDownload(t *testing.T) {
 	db := testsupport.NewDatabase(t)
 	dir := t.TempDir()
-	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir(), BackupDir: dir, BackupRetention: config.Retention{Daily: 7, Monthly: 12}}
+	// Restores take 100 bytes at most: the real backup below is larger.
+	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir(), BackupDir: dir,
+		BackupRetention: config.Retention{Daily: 7, Monthly: 12}, BackupMaxSize: 100}
 	handler := signedIn(t, router.New(cfg, db, newAuthService(db), handlers.Sources{}, "test"), db, "Plåyer", false)
 
 	var me models.User
@@ -99,6 +102,10 @@ func TestScheduledBackupsListAndDownload(t *testing.T) {
 	}
 	if games := body.Backups[1].Games; games != nil {
 		t.Errorf("games in a file that is not a backup = %d, want none", *games)
+	}
+	if !body.Backups[0].TooLarge || body.Backups[1].TooLarge {
+		t.Errorf("too large = %v and %v, want only the newest, over the 100 bytes a restore takes",
+			body.Backups[0].TooLarge, body.Backups[1].TooLarge)
 	}
 
 	downloaded := request(t, handler, http.MethodGet, "/api/backup/scheduled/2026-12-13", nil)

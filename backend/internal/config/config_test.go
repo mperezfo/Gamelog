@@ -144,3 +144,55 @@ func TestDeletedDays(t *testing.T) {
 		}
 	}
 }
+
+func TestImageMaxSize(t *testing.T) {
+	tests := []struct {
+		value   string
+		want    int64
+		wantErr bool
+	}{
+		{"", DefaultImageMaxSizeMiB << 20, false},
+		{"20", 20 << 20, false},
+		{"0", 0, true},
+		{"-1", 0, true},
+		{"8MB", 0, true},
+	}
+	for _, test := range tests {
+		t.Setenv("GAMELOG_IMAGE_MAX_SIZE", test.value)
+
+		cfg, err := Load("")
+		if (err != nil) != test.wantErr {
+			t.Errorf("%q: err = %v, want an error: %v", test.value, err, test.wantErr)
+			continue
+		}
+		if err == nil && cfg.ImageMaxSize != test.want {
+			t.Errorf("%q: ImageMaxSize = %d, want %d", test.value, cfg.ImageMaxSize, test.want)
+		}
+	}
+}
+
+func TestBackupMaxSize(t *testing.T) {
+	tests := []struct {
+		value   string
+		want    int64
+		wantErr bool
+	}{
+		{"", DefaultBackupMaxSizeMiB << 20, false},
+		{"0", 0, false},
+		{"512", 512 << 20, false},
+		{"-1", 0, true},
+		{"4G", 0, true},
+	}
+	for _, test := range tests {
+		t.Setenv("GAMELOG_BACKUP_MAX_SIZE", test.value)
+
+		cfg, err := Load("")
+		if (err != nil) != test.wantErr {
+			t.Errorf("%q: err = %v, want an error: %v", test.value, err, test.wantErr)
+			continue
+		}
+		if err == nil && cfg.BackupMaxSize != test.want {
+			t.Errorf("%q: BackupMaxSize = %d, want %d", test.value, cfg.BackupMaxSize, test.want)
+		}
+	}
+}

@@ -98,6 +98,7 @@ function year(newest: Date): StoredBackup[] {
         size: Math.round((126 - age * 0.15 - (i % 3) * 0.4) * 1024 * 1024),
         taken_at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 4, 12).toISOString(),
         games: 428 - Math.round(age * 0.6),
+        too_large: false,
         ...keptFor(day),
       }
     })

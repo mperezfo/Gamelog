@@ -98,6 +98,7 @@ export function ScheduledBackupsSection() {
   const shown = showAll ? ordered : ordered.slice(0, SHOWN_AT_FIRST)
   const grouped = new Set(backups.map((backup) => backup.kept_for)).size > 1
   const newest = backups[0]
+  const tooLarge = backups.some((backup) => backup.too_large)
 
   return (
     <Section
@@ -113,6 +114,11 @@ export function ScheduledBackupsSection() {
               ? `The last backup is from ${formatDate(newest.date, dateFormat)}, but one should be taken every day.`
               : 'No backup has been taken yet, but the first one should be done by now.'}{' '}
             Details can be found in the server logs.
+          </p>
+        )}
+        {tooLarge && (
+          <p role="status" className="rounded-control bg-warn/10 px-2.5 py-2 text-[13px] text-warn-ink">
+            Some backups are larger than this server can restore. The limit is set with GAMELOG_BACKUP_MAX_SIZE.
           </p>
         )}
         {!overdue && !newest && (
@@ -144,7 +150,7 @@ export function ScheduledBackupsSection() {
                     href={offline ? undefined : scheduledBackupUrl(backup.date)}
                     download
                     aria-disabled={offline || undefined}
-                    aria-label={`Download the backup of ${date}: ${[games, formatSize(backup.size)].filter(Boolean).join(', ')}`}
+                    aria-label={`Download the backup of ${date}: ${[games, formatSize(backup.size), backup.too_large && 'too large to restore'].filter(Boolean).join(', ')}`}
                     className="flex h-9 items-center gap-3 rounded-control px-2 text-sm text-ink transition-colors duration-75 hover:bg-hover aria-disabled:pointer-events-none aria-disabled:opacity-50"
                   >
                     <span className="flex min-w-0 flex-1 items-baseline gap-2">
@@ -158,7 +164,13 @@ export function ScheduledBackupsSection() {
                     </span>
                     <span className="shrink-0 text-[13px] text-ink-muted tabular-nums">
                       {games && <>{games} · </>}
-                      {formatSize(backup.size)}
+                      {backup.too_large ? (
+                        <span data-tooltip="Too large to restore on this server." className="text-warn-ink">
+                          {formatSize(backup.size)}
+                        </span>
+                      ) : (
+                        formatSize(backup.size)
+                      )}
                     </span>
                     <DownloadIcon className="size-4 shrink-0 text-ink-faint" />
                   </a>

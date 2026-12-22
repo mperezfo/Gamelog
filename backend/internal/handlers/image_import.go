@@ -22,7 +22,7 @@ import (
 const importTimeout = 20 * time.Second
 
 // maxImportSize caps the download of an imported image, which can be larger
-// than an upload: one over maxImageSize is reduced to importMaxSide before it
+// than an upload: one over the upload limit is reduced to importMaxSide before it
 // is stored (see imageImporter.download), so that what is kept stays under
 // the same cap as an upload. SteamGridDB's banners are what needs it: PNGs of
 // up to 3840 pixels wide, some of them past 8 MiB.
@@ -69,12 +69,14 @@ type imageImporter struct {
 	client *http.Client
 	// budget is what reducing an image waits for (see imagefile.Budget).
 	budget *imagefile.Budget
+	// maxSize is the largest image stored, the same as an upload.
+	maxSize int64
 }
 
 // newImageImporter builds an importer around client, or a client of its own
 // when it is nil. Redirects are only followed within importHosts, whatever
 // the client was configured to do.
-func newImageImporter(client *http.Client, budget *imagefile.Budget) *imageImporter {
+func newImageImporter(client *http.Client, budget *imagefile.Budget, maxSize int64) *imageImporter {
 	own := http.Client{Timeout: importTimeout}
 	if client != nil {
 		own = *client
@@ -88,11 +90,12 @@ func newImageImporter(client *http.Client, budget *imagefile.Budget) *imageImpor
 		}
 		return nil
 	}
-	return &imageImporter{client: &own, budget: budget}
+	return &imageImporter{client: &own, budget: budget, maxSize: maxSize}
 }
 
-// download fetches the image at raw, up to maxImportSize, and reduces it
-// when it is over maxImageSize, failing with the error the operation
+// download fetches the image at raw, up to maxImportSize (or the upload
+// limit, when that is larger), and reduces it when it is over the upload
+// limit, failing with the error the operation
 // answers.
 func (i *imageImporter) download(ctx context.Context, raw string) ([]byte, error) {
 	u, err := url.Parse(raw)
@@ -117,19 +120,20 @@ func (i *imageImporter) download(ctx context.Context, raw string) ([]byte, error
 		slog.Warn("downloading an image to import failed", "url", raw, "status", resp.StatusCode)
 		return nil, errImportFailed(u)
 	}
-	if resp.ContentLength > maxImportSize {
+	limit := max(maxImportSize, i.maxSize)
+	if resp.ContentLength > limit {
 		return nil, errImportTooLarge()
 	}
 
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxImportSize+1))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		slog.Warn("downloading an image to import failed", "url", raw, "error", err)
 		return nil, errImportFailed(u)
 	}
-	if len(data) > maxImportSize {
+	if int64(len(data)) > limit {
 		return nil, errImportTooLarge()
 	}
-	if len(data) <= maxImageSize {
+	if int64(len(data)) <= i.maxSize {
 		return data, nil
 	}
 
@@ -143,7 +147,7 @@ func (i *imageImporter) download(ctx context.Context, raw string) ([]byte, error
 	}
 	// Still too heavy, which only a large image with transparency to keep
 	// can be.
-	if len(shrunk) > maxImageSize {
+	if int64(len(shrunk)) > i.maxSize {
 		return nil, errImportTooLarge()
 	}
 	slog.Info("reduced an imported image", "url", raw, "from", len(data), "to", len(shrunk))

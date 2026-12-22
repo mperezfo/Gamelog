@@ -15,10 +15,6 @@ import (
 	"github.com/mperezfo/gamelog/internal/imagefile"
 )
 
-// maxImageSize caps an upload before it is even read into memory. Cover art,
-// not photo libraries: nothing legitimate needs more than this.
-const maxImageSize = 8 << 20 // 8 MiB
-
 type uploadImageInput struct {
 	RawBody huma.MultipartFormFiles[struct {
 		// AVIF is accepted and converted (see imagefile.Normalize). The
@@ -68,7 +64,7 @@ type getImageOutput struct {
 func registerImages(api huma.API, images Images, budget *imagefile.Budget, client *http.Client) {
 	dir := images.Dir
 	store := newImageStore(dir, budget)
-	importer := newImageImporter(client, budget)
+	importer := newImageImporter(client, budget, images.MaxSize)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "upload-image",
@@ -76,13 +72,15 @@ func registerImages(api huma.API, images Images, budget *imagefile.Budget, clien
 		Path:        "/api/images",
 		Summary:     "Upload a cover image",
 		Description: "Stores an image and returns the URL to use as a game's cover_image_url. " +
-			"Uploading the same bytes twice returns the same URL. A JPEG, PNG, WebP or GIF is stored as it is, " +
+			"Uploading the same bytes twice returns the same URL. An upload is at most 8 MiB, or the limit the deployment sets. " +
+			"A JPEG, PNG, WebP or GIF is stored as it is, " +
 			"unless it is larger than 3840 pixels on its longer side (or the limit the deployment sets), which is scaled down to that, " +
 			"or a PNG with no transparency over 1 MiB, which becomes a JPEG, as long as that makes it lighter. An AVIF is converted to a JPEG " +
 			"(a PNG if it has transparency). An image over 100 million pixels is refused.",
 		Tags:          []string{"Images"},
 		DefaultStatus: http.StatusCreated,
 		Errors:        []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusRequestEntityTooLarge},
+		Middlewares:   huma.Middlewares{limitBody(api, images.MaxSize, imageTooLarge(images.MaxSize))},
 	}, func(ctx context.Context, input *uploadImageInput) (*uploadImageOutput, error) {
 		return uploadImage(ctx, images, budget, input)
 	})
@@ -94,7 +92,7 @@ func registerImages(api huma.API, images Images, budget *imagefile.Budget, clien
 		Summary:     "Import a cover image from a search",
 		Description: "Downloads an image found with search-game-images and stores it as upload-image does, " +
 			"returning the URL to use as a game's cover_image_url. Only images hosted by IGDB or " +
-			"SteamGridDB are accepted. One over 8 MiB, up to 32 MiB, is stored reduced: at most 3840 " +
+			"SteamGridDB are accepted. One over the upload limit (8 MiB, or the limit the deployment sets), up to 32 MiB, is stored reduced: at most 3840 " +
 			"pixels on its longer side, as a JPEG (a PNG if it has transparency).",
 		Tags:          []string{"Images"},
 		DefaultStatus: http.StatusCreated,
@@ -126,16 +124,16 @@ func registerImages(api huma.API, images Images, budget *imagefile.Budget, clien
 
 func uploadImage(ctx context.Context, images Images, budget *imagefile.Budget, input *uploadImageInput) (*uploadImageOutput, error) {
 	file := input.RawBody.Data().File
-	if file.Size > maxImageSize {
-		return nil, huma.Error413RequestEntityTooLarge("images are capped at 8 MiB")
+	if file.Size > images.MaxSize {
+		return nil, huma.Error413RequestEntityTooLarge(imageTooLarge(images.MaxSize))
 	}
 
-	data, err := io.ReadAll(io.LimitReader(file, maxImageSize+1))
+	data, err := io.ReadAll(io.LimitReader(file, images.MaxSize+1))
 	if err != nil {
 		return nil, fmt.Errorf("reading the uploaded image: %w", err)
 	}
-	if len(data) > maxImageSize {
-		return nil, huma.Error413RequestEntityTooLarge("images are capped at 8 MiB")
+	if int64(len(data)) > images.MaxSize {
+		return nil, huma.Error413RequestEntityTooLarge(imageTooLarge(images.MaxSize))
 	}
 	return storeImage(ctx, images, budget, data)
 }
@@ -214,4 +212,9 @@ func originalSize(path string) string {
 		return ""
 	}
 	return fmt.Sprintf("%dx%d", config.Width, config.Height)
+}
+
+// imageTooLarge is the error for an upload over maxSize bytes.
+func imageTooLarge(maxSize int64) string {
+	return fmt.Sprintf("images are capped at %d MiB", maxSize>>20)
 }

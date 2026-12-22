@@ -2,7 +2,6 @@ package service
 
 import (
 	"archive/zip"
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -146,19 +145,16 @@ func referencedImages(document *Document, avatarURL *string) []string {
 	return names
 }
 
-// MaxBackupSize caps a backup upload before it is read into memory: a
-// library's own covers add up, but nothing legitimate needs more than this.
-const MaxBackupSize = 128 << 20 // 128 MiB
+// maxBackupEntry caps one file of a backup once decompressed, so that a
+// small archive cannot decompress into more than the server can hold. An
+// image is at most what an upload or an import stores, so no real backup
+// comes near it.
+const maxBackupEntry = 64 << 20 // 64 MiB
 
-// maxBackupEntry caps one file of a backup once decompressed, and
-// maxBackupContents all of them together, so that a small archive cannot
-// decompress into more than the server can hold. An image is at most what an
-// upload or an import stores, and the images, already compressed, take about
-// as much room in the archive as out of it.
-const (
-	maxBackupEntry    = 64 << 20 // 64 MiB
-	maxBackupContents = 4 * MaxBackupSize
-)
+// contentsPerArchive is how many times its own size a backup may decompress
+// into, all its files together. The images, already compressed, take about as
+// much room in the archive as out of it.
+const contentsPerArchive = 4
 
 // errBackupTooLarge is a backup whose files decompress past those caps.
 var errBackupTooLarge = errors.New("the backup decompresses into more than a backup can hold")
@@ -168,19 +164,46 @@ type Backup struct {
 	// Library is the games and records, to import in replace mode.
 	Library ImportDocument
 	Account AccountEntry
-	// Images are keyed by the content-addressed name they are restored
-	// under, already checked to be one.
-	Images map[string][]byte
+	// Images are the images the archive carries. Each is read only as it is
+	// stored (see StoreImages), so that a backup is never held in memory.
+	Images []BackupImage
 }
 
-// ReadBackup splits a backup .zip into the library, the account section and
-// the images it carries.
-func ReadBackup(data []byte) (Backup, error) {
+// BackupImage is one image of a backup.
+type BackupImage struct {
+	// Name is the content-addressed name it is restored under, already
+	// checked to be one.
+	Name string
+	file *zip.File
+}
+
+// ReadBackup opens a backup .zip of size bytes, read from r, and reads its
+// library and account section. The images stay in the archive until
+// StoreImages writes them.
+//
+// maxSize is the largest backup the server takes, 0 for any size. All its
+// files together may decompress into at most contentsPerArchive times that.
+func ReadBackup(r io.ReaderAt, size, maxSize int64) (Backup, error) {
 	var empty Backup
 
-	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	archive, err := zip.NewReader(r, size)
 	if err != nil {
 		return empty, fmt.Errorf("not a valid .zip file: %w", err)
+	}
+
+	// The sizes the archive declares are checked up front, so that a backup
+	// too large to hold fails before anything is written. A file that
+	// decompresses into more than it declares fails as it is read, since the
+	// zip reader checks each one against its declared size.
+	var total uint64
+	for _, file := range archive.File {
+		if file.UncompressedSize64 > maxBackupEntry {
+			return empty, errBackupTooLarge
+		}
+		total += file.UncompressedSize64
+	}
+	if maxSize > 0 && total > uint64(contentsPerArchive*maxSize) {
+		return empty, errBackupTooLarge
 	}
 
 	body, err := readZipFile(archive, BackupDocumentName)
@@ -190,7 +213,6 @@ func ReadBackup(data []byte) (Backup, error) {
 	if err != nil {
 		return empty, fmt.Errorf("the archive has no %s: %w", BackupDocumentName, err)
 	}
-	total := len(body)
 
 	var library ImportDocument
 	if err := json.Unmarshal(body, &library); err != nil {
@@ -207,30 +229,46 @@ func ReadBackup(data []byte) (Backup, error) {
 		return empty, err
 	}
 
-	images := map[string][]byte{}
+	images := []BackupImage{}
+	seen := map[string]bool{}
 	for _, file := range archive.File {
 		// Only a stored image's own kind of name: a hash and an extension,
 		// which leaves no way to reach outside the images directory. The
 		// check for ".." says so outright, for whoever reads this.
 		name, ok := strings.CutPrefix(file.Name, "images/")
-		if !ok || name == "" || strings.Contains(name, "..") || !imagefile.ValidName(name) {
+		if !ok || name == "" || strings.Contains(name, "..") || !imagefile.ValidName(name) || seen[name] {
 			continue
 		}
-
-		content, err := readZipEntry(file)
-		if errors.Is(err, errBackupTooLarge) {
-			return empty, err
-		}
-		if err != nil {
-			return empty, fmt.Errorf("reading %s: %w", file.Name, err)
-		}
-		if total += len(content); total > maxBackupContents {
-			return empty, errBackupTooLarge
-		}
-		images[name] = content
+		seen[name] = true
+		images = append(images, BackupImage{Name: name, file: file})
 	}
 
 	return Backup{Library: library, Account: wrapper.Account, Images: images}, nil
+}
+
+// StoreImages writes the backup's images into dir, one at a time. Each name
+// is content-addressed, so a file already on disk under it keeps its bytes,
+// which are already right, as with a duplicate upload.
+func (b Backup) StoreImages(dir string) error {
+	for _, image := range b.Images {
+		content, err := readZipEntry(image.file)
+		if err != nil {
+			return fmt.Errorf("reading %s: %w", image.file.Name, err)
+		}
+		if err := imagefile.Store(filepath.Join(dir, image.Name), content); err != nil {
+			return fmt.Errorf("restoring %s: %w", image.Name, err)
+		}
+	}
+	return nil
+}
+
+// ImageNames is the names the backup's images are restored under.
+func (b Backup) ImageNames() []string {
+	names := make([]string, 0, len(b.Images))
+	for _, image := range b.Images {
+		names = append(names, image.Name)
+	}
+	return names
 }
 
 func readZipFile(archive *zip.Reader, name string) ([]byte, error) {
