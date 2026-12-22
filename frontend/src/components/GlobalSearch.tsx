@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useLocation } from 'react-router-dom'
 
 import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
@@ -109,6 +109,10 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
   }, [query, hidden, games.data, developers.data, publishers.data, platforms.data, genres.data])
   const firstLookup = results.findIndex((result) => result.type === 'lookup')
   const safeIndex = Math.min(activeIndex, Math.max(results.length - 1, 0))
+  // Announced as a list, the way the palette's is: focus stays in the box
+  // and the arrows move the highlight, which a screen reader follows.
+  const listId = useId()
+  const listShown = open && query.trim() !== '' && results.length > 0
 
   // F anywhere on the page focuses the search box, and so does / on the
   // Dashboard, which has no search of its own for it (see GamesPage).
@@ -157,6 +161,10 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
           triggerProps?.ref(el)
         }}
         type="button"
+        id={`${listId}-${index}`}
+        role="option"
+        aria-selected={index === safeIndex}
+        tabIndex={-1}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => select(result)}
         onMouseEnter={() => setActiveIndex(index)}
@@ -205,6 +213,11 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
         value={query}
         placeholder="Search…"
         aria-label="Search the library"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={listShown}
+        aria-controls={listShown ? listId : undefined}
+        aria-activedescendant={listShown ? `${listId}-${safeIndex}` : undefined}
         aria-keyshortcuts={keyHint['aria-keyshortcuts']}
         onChange={(event) => {
           setQuery(event.target.value)
@@ -260,21 +273,28 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
       {open && query.trim() && (
         <div className="absolute inset-x-0 top-full z-50 mt-1 max-h-[min(30rem,calc(100dvh-6rem))] overflow-y-auto rounded-control border border-line bg-surface shadow-popover">
           {results.length === 0 ? (
-            <p className="px-3 py-2 text-[13px] text-ink-faint">Nothing matches &ldquo;{query}&rdquo;.</p>
+            <p role="status" className="px-3 py-2 text-[13px] text-ink-faint">
+              Nothing matches &ldquo;{query}&rdquo;.
+            </p>
           ) : (
-            results.map((result, index) => (
-              <div key={result.type === 'game' ? `game-${result.game.id}` : `${result.kind}-${result.item.id}`}>
-                {/* The rest come as a group of their own after the games. */}
-                {index === firstLookup && index > 0 && <div className="mx-3 my-1 border-t border-line" />}
-                {result.type === 'game' ? (
-                  <GameMenuTrigger game={result.game} keepFocus onLeave={dismiss}>
-                    {(triggerProps) => option(result, index, triggerProps)}
-                  </GameMenuTrigger>
-                ) : (
-                  option(result, index)
-                )}
-              </div>
-            ))
+            <div id={listId} role="listbox" aria-label="Results">
+              {results.map((result, index) => (
+                <div
+                  key={result.type === 'game' ? `game-${result.game.id}` : `${result.kind}-${result.item.id}`}
+                  role="none"
+                >
+                  {/* The rest come as a group of their own after the games. */}
+                  {index === firstLookup && index > 0 && <div role="separator" className="mx-3 my-1 border-t border-line" />}
+                  {result.type === 'game' ? (
+                    <GameMenuTrigger game={result.game} keepFocus onLeave={dismiss}>
+                      {(triggerProps) => option(result, index, triggerProps)}
+                    </GameMenuTrigger>
+                  ) : (
+                    option(result, index)
+                  )}
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}
