@@ -11,6 +11,7 @@ import { ErrorNotice, Notice } from '../../components/Notice'
 import { Section } from '../../components/Section'
 import { useDeleted, useEmptyDeleted, useForgetDeleted, useRestoreDeleted } from '../../queries/useDeleted'
 import { usePreference } from '../../queries/useSession'
+import { coverFocalStyle } from '../../lib/cover'
 import { dayKey, today } from '../../lib/dates'
 import { ago, formatDate, formatDayOf, formatTime } from '../../lib/format'
 import type { DateFormat } from '../../types/auth'
@@ -176,6 +177,7 @@ function Thumbnail({ item }: { item: DeletedItem }) {
         url={item.game.cover_image_url}
         size="sm"
         className="h-9 w-7 shrink-0 rounded-[3px] bg-sunken"
+        style={coverFocalStyle(item.game)}
         iconClassName="size-3.5"
       />
     )

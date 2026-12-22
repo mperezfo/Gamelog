@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, type ReactNode } from 'react'
 
 import { useEdgeFade } from '../hooks/useEdgeFade'
+import { coverFocalStyle } from '../lib/cover'
 import { formatScore } from '../lib/format'
 import { byLoggedDate } from '../lib/stats'
 import type { Game } from '../types/game'
@@ -80,6 +81,7 @@ export function GamesPreview({ heading, games, detail, order = byLoggedDate, onO
                   url={game.cover_image_url}
                   size="sm"
                   className="h-9 w-7 rounded-[3px] bg-sunken"
+                  style={coverFocalStyle(game)}
                   iconClassName="size-3.5"
                 />
                 <span className="min-w-0 flex-1 truncate">

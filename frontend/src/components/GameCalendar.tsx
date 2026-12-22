@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 
 import { COMMANDS } from '../commands/catalogue'
 import { useCommands } from '../commands/registry'
@@ -7,7 +7,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useToday } from '../hooks/useToday'
 import { usePreference } from '../queries/useSession'
 import { monthGrid, WEEKDAY_LABELS } from '../lib/calendar'
-import { preloadImage } from '../lib/cover'
+import { coverFitStyle, coverFocalStyle, preloadImage } from '../lib/cover'
 import { formatDate } from '../lib/format'
 import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
 import type { CalendarView } from '../types/auth'
@@ -259,6 +259,7 @@ function CoverDay({
             url={first.cover_image_url}
             size="sm"
             className="size-full rounded-[3px] bg-black/10 text-ink-faint"
+            style={coverFocalStyle(first)}
             imageClassName={isUnreleased(first) ? UNRELEASED_IMAGE : ''}
             iconClassName="size-3"
           >
@@ -349,6 +350,7 @@ const DAY_UNRELEASED_RING = UNRELEASED_RING.replace('outline-offset-1', 'outline
 function CalendarGame({ game, single, onSelect }: { game: Game; single: boolean; onSelect: () => void }) {
   const triggerProps = useGameMenu(game)
   const unreleased = isUnreleased(game)
+  const fit = useCoverFit(game)
   return (
     <button
       {...triggerProps}
@@ -365,6 +367,8 @@ function CalendarGame({ game, single, onSelect }: { game: Game; single: boolean;
         url={game.cover_image_url}
         size="sm"
         className={single ? 'w-full grow basis-0 bg-black/10' : 'size-3 shrink-0 rounded-[2px] bg-black/10'}
+        style={single ? fit.style : coverFocalStyle(game)}
+        onLoad={single ? fit.onLoad : undefined}
         imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
         iconClassName={single ? 'size-3.5' : 'size-2.5'}
         overlay={single}
@@ -378,6 +382,29 @@ function CalendarGame({ game, single, onSelect }: { game: Game; single: boolean;
       </span>
     </button>
   )
+}
+
+/** The crop of a cover in a box of any shape (see coverFitStyle): a day's
+ * only game takes whatever shape the day leaves it, wide on a large screen.
+ * The portrait crop's zoom would stretch a thumbnail past its resolution
+ * there, so the box is only slid to centre on the crop. Measured once the
+ * image is in, and again whenever the box changes shape. */
+function useCoverFit(game: Game) {
+  const [image, setImage] = useState<HTMLImageElement | null>(null)
+  const [boxAspect, setBoxAspect] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (!image) return
+    const observer = new ResizeObserver(() => setBoxAspect(image.clientWidth / image.clientHeight))
+    observer.observe(image)
+    return () => observer.disconnect()
+  }, [image])
+
+  const style =
+    image && boxAspect && image.naturalHeight
+      ? coverFitStyle(game, image.naturalWidth / image.naturalHeight, boxAspect)
+      : undefined
+  return { style, onLoad: setImage }
 }
 
 /** A game in the list a phone's day of several opens. */
@@ -395,6 +422,7 @@ function DayRow({ game, onSelect }: { game: Game; onSelect: () => void }) {
         url={game.cover_image_url}
         size="sm"
         className="size-9 rounded-[3px] bg-well"
+        style={coverFocalStyle(game)}
         imageClassName={isUnreleased(game) ? UNRELEASED_IMAGE : ''}
         iconClassName="size-3.5"
       >
