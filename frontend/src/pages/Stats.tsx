@@ -100,6 +100,11 @@ export function Stats() {
 
   const all = useMemo(() => games.data ?? [], [games.data])
   const played = useMemo(() => playedGames(all), [all])
+  // All time counts every played game, the same as the board's Played
+  // column, even one with no logged date, which the rest of the page leaves
+  // out since it cannot be placed in a year.
+  const playedTotal = useMemo(() => all.filter((game) => game.status === 'played').length, [all])
+  const undated = playedTotal - played.length
   const years = useMemo(() => playedYears(played), [played])
   // A year from an old link that has nothing in it any more reads as "all
   // time" rather than as an empty page.
@@ -175,7 +180,11 @@ export function Stats() {
       {!games.isPending && (
         <>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
-            <Figure label={year ? `Played in ${year}` : 'Played'} value={scoped.length} />
+            <Figure
+              label={year ? `Played in ${year}` : 'Played'}
+              value={year ? scoped.length : playedTotal}
+              tooltip={!year && undated > 0 ? `${undated} without a logged date` : undefined}
+            />
             <Figure
               label="Average score"
               value={formatScore(average)}
