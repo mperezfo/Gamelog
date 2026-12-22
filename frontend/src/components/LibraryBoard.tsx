@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
+import { Fragment, memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 
 import {
   DndContext,
@@ -49,6 +49,13 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
   const updateGame = useUpdateGame()
   const offline = useOffline()
   const [moved, setMoved] = useState<Moved | null>(null)
+  // The same function from one render to the next, so that a card whose
+  // game has not changed does not render again (see BoardCard).
+  const onOpenGameRef = useRef(onOpenGame)
+  useLayoutEffect(() => {
+    onOpenGameRef.current = onOpenGame
+  })
+  const openGame = useCallback((game: Game) => onOpenGameRef.current(game), [])
   const byStatus = useMemo(() => showMoves(saved, moved), [saved, moved])
   const all = useMemo(() => GAME_STATUSES.flatMap((status) => byStatus[status]), [byStatus])
   const [activeGame, setActiveGame] = useState<Game | undefined>(undefined)
@@ -215,7 +222,12 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
    * card would land on flips, and that has to track the pointer live. */
   function handleDragMove(event: DragMoveEvent) {
     const dragged = all.find((g) => g.id === event.active.id)
-    setDropIndicator(dragged ? resolveDropIndicator(dragged, event.over, pointerY(event)) : null)
+    const next = dragged ? resolveDropIndicator(dragged, event.over, pointerY(event)) : null
+    // Most moves leave the line where it is: the board renders only when
+    // it moves.
+    setDropIndicator((current) =>
+      current?.status === next?.status && current?.beforeId === next?.beforeId ? current : next,
+    )
   }
 
   function handleDragEnd(event: DragEndEvent) {
@@ -335,7 +347,7 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
                         game={game}
                         draggable={!isTouchDevice}
                         compact={status === 'wishlist' || status === 'pending'}
-                        onClick={() => onOpenGame(game)}
+                        onOpenGame={openGame}
                       />
                     </Fragment>
                   ))
@@ -510,12 +522,12 @@ function SortableGameCard({
   game,
   draggable,
   compact,
-  onClick,
+  onOpenGame,
 }: {
   game: Game
   draggable: boolean
   compact?: boolean
-  onClick: () => void
+  onOpenGame: (game: Game) => void
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: game.id,
@@ -532,7 +544,23 @@ function SortableGameCard({
       {...(draggable ? attributes : undefined)}
       {...(draggable ? listeners : undefined)}
     >
-      <GameCard game={game} onClick={onClick} compact={compact} />
+      <BoardCard game={game} compact={compact} onOpenGame={onOpenGame} />
     </div>
   )
 }
+
+/** The card itself, which renders only when its game changes. Its wrapper
+ * above renders on every move of a drag, as dnd-kit tells each one where
+ * the drag is, and drawing every card of a large library each time made a
+ * drag stutter. */
+const BoardCard = memo(function BoardCard({
+  game,
+  compact,
+  onOpenGame,
+}: {
+  game: Game
+  compact?: boolean
+  onOpenGame: (game: Game) => void
+}) {
+  return <GameCard game={game} onClick={() => onOpenGame(game)} compact={compact} />
+})
