@@ -23,15 +23,17 @@ const LEAVING = {
  */
 export function NoticeBar() {
   const notice = useNotice()
-  if (!notice) return null
   return (
+    // Always there, even empty: a screen reader tends to skip a live region
+    // that appears together with its message.
     <div
+      role="status"
       className="pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-4"
       style={{ bottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}
     >
       {/* Keyed, so that a new notice starts afresh: its own time, its own
           way in. */}
-      <NoticeBox key={notice.id} notice={notice} />
+      {notice && <NoticeBox key={notice.id} notice={notice} />}
     </div>
   )
 }
@@ -60,7 +62,6 @@ function NoticeBox({ notice }: { notice: Notice }) {
   return (
     <div
       ref={swipe.ref}
-      role="status"
       {...swipe.handlers}
       onPointerEnter={(event) => event.pointerType === 'mouse' && setHeld(true)}
       onPointerLeave={(event) => event.pointerType === 'mouse' && setHeld(false)}
