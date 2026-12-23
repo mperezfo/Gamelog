@@ -47,7 +47,7 @@ var (
 	// was used, or its account was deleted, or it never existed.
 	ErrUnknownInvite = errors.New("this link was used or cancelled")
 	// ErrExpiredInvite is returned for an invite link past its expiry.
-	ErrExpiredInvite = errors.New("this link has expired: the admin can make a new one")
+	ErrExpiredInvite = errors.New("this link has expired. The admin can make a new one")
 	// ErrHasPassword is returned for a new invite link to an account that
 	// already has a password.
 	ErrHasPassword = errors.New("this account already has a password")
@@ -111,6 +111,12 @@ func (s *Service) MinPasswordLength() int {
 // passwords are never checked against them: the rules apply when one is set.
 func (s *Service) HashPassword(password string) (string, error) {
 	return HashPassword(password, s.MinPasswordLength())
+}
+
+// ValidatePassword returns why a new password is refused, with the
+// deployment's minimum length, or nil when it may be used.
+func (s *Service) ValidatePassword(password string) error {
+	return ValidatePassword(password, s.MinPasswordLength())
 }
 
 // Users exposes the account repository, which the admin's management

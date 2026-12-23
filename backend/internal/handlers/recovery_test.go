@@ -115,3 +115,24 @@ func TestRecoveryCodesCountAsFailedLogins(t *testing.T) {
 		"username": "player", "password": testPassword,
 	}), http.StatusTooManyRequests, "a login after six wrong codes")
 }
+
+func TestARefusedNewPasswordIsNotAFailedRecovery(t *testing.T) {
+	db := testsupport.NewDatabase(t)
+	bare := newBareRouter(db, false)
+	player := signedIn(t, bare, db, "player", false)
+	rec := request(t, player, http.MethodPost, "/api/auth/recovery-codes", map[string]string{"password": testPassword})
+	expectStatus(t, rec, http.StatusOK, "making codes")
+	var made struct {
+		Codes []string `json:"codes"`
+	}
+	decode(t, rec, &made)
+
+	for range 6 {
+		expectStatus(t, request(t, bare, http.MethodPost, "/api/auth/recover", map[string]string{
+			"username": "player", "code": made.Codes[0], "password": "password123",
+		}), http.StatusUnprocessableEntity, "a common new password")
+	}
+	expectStatus(t, request(t, bare, http.MethodPost, "/api/auth/recover", map[string]string{
+		"username": "player", "code": made.Codes[0], "password": "a brand new password",
+	}), http.StatusOK, "a good new password after six refused ones")
+}

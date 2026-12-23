@@ -40,9 +40,9 @@ type recoveryCodesOutput struct {
 
 type recoverInput struct {
 	Body struct {
-		Username string `json:"username" minLength:"1" maxLength:"64" doc:"Account name. Compared ignoring case and accents." example:"martin"`
+		Username string `json:"username" minLength:"1" maxLength:"64" doc:"The username. Compared ignoring case and accents." example:"martin"`
 		Code     string `json:"code" minLength:"1" maxLength:"64" doc:"One of the account's recovery codes. Case, spaces and dashes do not matter." example:"k7m2-q9xd-4p8w"`
-		Password string `json:"password" minLength:"8" maxLength:"72" doc:"The account's new password. Between 8 and 72 characters."`
+		Password string `json:"password" minLength:"8" maxLength:"72" doc:"The account's new password. At least 8 characters, or the minimum the deployment sets (password_min_length in GET /api/setup), and at most 72."`
 	}
 	// address is the client's, which failed attempts are counted against,
 	// together with the failed logins.
@@ -141,11 +141,17 @@ func registerRecovery(api huma.API, service *auth.Service) {
 		Description: "Uses up one recovery code to set a new password. Every session of the account ends. " +
 			"Then a new session opens, as logging in does.\n\n" +
 			"An unknown username gets the same answer as a wrong, used or replaced code. These " +
-			"count as failed logins, under the same limits.",
+			"count as failed logins, under the same limits. A new password that is refused is " +
+			"answered first, and does not count.",
 		Tags:     []string{authTag},
 		Metadata: auth.Require(auth.AccessPublic),
 		Errors:   []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusTooManyRequests},
 	}, func(ctx context.Context, input *recoverInput) (*sessionOutput, error) {
+		// A new password that is refused is not an attempt at the code: it
+		// is said at once, and does not count as a failed login.
+		if err := service.ValidatePassword(input.Body.Password); err != nil {
+			return nil, apiError(err, "no such account")
+		}
 		limiter := service.Limiter()
 		username := service.AccountName(ctx, input.Body.Username)
 		if wait := limiter.Attempt(username, input.address); wait > 0 {

@@ -27,7 +27,7 @@ type invitedOutput struct {
 type acceptInviteInput struct {
 	Body struct {
 		Token    string `json:"token" minLength:"1" maxLength:"64" doc:"The token of the invite link."`
-		Password string `json:"password" minLength:"8" maxLength:"72" doc:"The password the account's owner chose. Between 8 and 72 characters."`
+		Password string `json:"password" minLength:"8" maxLength:"72" doc:"The password the account's owner chose. At least 8 characters, or the minimum the deployment sets (password_min_length in GET /api/setup), and at most 72."`
 	}
 }
 

@@ -5,7 +5,8 @@ import { ThemeSwitch } from './ThemeSwitch'
 
 interface AuthLayoutProps {
   title: string
-  description: string
+  /** Left out where the page has nothing to say yet (still loading). */
+  description?: string
   children: ReactNode
 }
 
@@ -28,7 +29,7 @@ export function AuthLayout({ title, description, children }: AuthLayoutProps) {
       <main className="flex flex-1 items-start justify-center px-4 pb-16 sm:items-center sm:pb-24">
         <div className="w-full max-w-[320px]">
           <h1 className="text-[15px] font-semibold tracking-tight text-ink">{title}</h1>
-          <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">{description}</p>
+          {description && <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">{description}</p>}
           <div className="mt-6">{children}</div>
         </div>
       </main>
