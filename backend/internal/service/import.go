@@ -103,7 +103,9 @@ type textLimit struct {
 
 var (
 	titleLimit = textLimit{max: 255}
-	notesLimit = textLimit{max: 65535, bytes: true}
+	// notesLimit is the API's (see handlers.gameBody), shorter than the
+	// column: an import does not store notes the app could not save.
+	notesLimit = textLimit{max: 10000}
 	urlLimit   = textLimit{max: 2048}
 	// nameLimit is the API's own limit for the four simple entities (see
 	// handlers.lookupBody), the shortest of their columns.
