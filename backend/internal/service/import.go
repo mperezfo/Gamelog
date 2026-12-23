@@ -287,7 +287,7 @@ func (r *importRun) apply(ctx context.Context, document ImportDocument, options 
 			return err
 		}
 	}
-	if err := r.importGames(ctx, document.Games, mode); err != nil {
+	if err := r.importGames(ctx, document.Games, options.Mode); err != nil {
 		return err
 	}
 
