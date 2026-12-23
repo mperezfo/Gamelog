@@ -1,27 +1,29 @@
-import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
+import { Fragment, memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 
 import {
   DndContext,
   DragOverlay,
   PointerSensor,
-  closestCenter,
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragMoveEvent,
   type DragOverEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { SortableContext, useSortable, type SortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 
 import { useEdgeFade } from '../hooks/useEdgeFade'
+import { errorMessage } from '../api/client'
 import { useUpdateGame } from '../queries/useGames'
+import { showNotice } from '../lib/notice'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../queries/useOffline'
 import { gameInput } from '../lib/gameInput'
-import { sameDateGroup } from '../lib/gameSort'
+import { compareForBoard, sameDateGroup } from '../lib/gameSort'
 import { GAME_STATUSES, STATUS_DOT, STATUS_LABELS, STATUS_PURPOSES, type Game, type GameStatus } from '../types/game'
 import { Empty } from './Empty'
 import { GameCard } from './GameCard'
@@ -43,9 +45,18 @@ interface LibraryBoardProps {
  * one dragged among the cards of its own logged date reorders them. There
  * is no dragging on a touch screen or while offline.
  */
-export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: LibraryBoardProps) {
+export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }: LibraryBoardProps) {
   const updateGame = useUpdateGame()
   const offline = useOffline()
+  const [moved, setMoved] = useState<Moved | null>(null)
+  // The same function from one render to the next, so that a card whose
+  // game has not changed does not render again (see BoardCard).
+  const onOpenGameRef = useRef(onOpenGame)
+  useLayoutEffect(() => {
+    onOpenGameRef.current = onOpenGame
+  })
+  const openGame = useCallback((game: Game) => onOpenGameRef.current(game), [])
+  const byStatus = useMemo(() => showMoves(saved, moved), [saved, moved])
   const all = useMemo(() => GAME_STATUSES.flatMap((status) => byStatus[status]), [byStatus])
   const [activeGame, setActiveGame] = useState<Game | undefined>(undefined)
   // Which column to highlight as the drop target. Tracked separately from
@@ -89,7 +100,7 @@ export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: Librar
     const dropped = droppedRef.current
     if (!dropped || !byStatus[dropped.status].some((g) => g.id === dropped.id)) return
     droppedRef.current = null
-    const card = document.querySelector<HTMLElement>(`[data-board-card="${dropped.id}"]`)
+    const card = boardCard(dropped.id)
     if (card) revealCard(card)
   }, [byStatus])
 
@@ -102,8 +113,18 @@ export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: Librar
     return GAME_STATUSES.find((status) => byStatus[status].some((g) => g.id === id))
   }
 
-  function saveGame(game: Game, changes: Partial<Pick<Game, 'status' | 'position'>>) {
-    updateGame.mutate({ id: game.id, input: gameInput(game, changes) })
+  /** Saves a move. A failed one puts the card back and says why. Through
+   * the promise rather than mutate's own onError, which only the last of
+   * several saves in a row would reach. */
+  function saveGame(game: Game, changes: Move) {
+    setMoved((current) => {
+      const moves = new Map(current?.on === saved ? current.moves : undefined)
+      moves.set(game.id, { ...moves.get(game.id), ...changes })
+      return { on: saved, moves }
+    })
+    updateGame
+      .mutateAsync({ id: game.id, input: gameInput(game, changes) })
+      .catch((error: unknown) => showNotice(errorMessage(error)))
   }
 
   function handleDragStart(event: DragStartEvent) {
@@ -148,15 +169,15 @@ export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: Librar
    * final position without a move event in between. */
   function resolveDropIndicator(
     dragged: Game,
-    over: { id: number | string; rect: { top: number; height: number } } | null | undefined,
+    overId: number | string | undefined,
     pointer: number | null,
   ): { status: GameStatus; beforeId: number | null } | null {
-    if (!over) return null
+    if (overId == null) return null
 
-    const status = containerOf(over.id)
+    const status = containerOf(overId)
     if (!status) return null
 
-    const target = all.find((g) => g.id === over.id)
+    const target = all.find((g) => g.id === overId)
     const column = byStatus[status]
 
     if (target && target.id === dragged.id) {
@@ -184,10 +205,14 @@ export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: Librar
     // Reordering only ever breaks a tie: a target already sitting on a
     // different logged date stays there no matter where the pointer lands.
     if (!sameDateGroup(dragged, target)) return null
-    if (pointer == null) return null
+    // Where the card is now, as collisionAtPointer measures it, rather than
+    // where dnd-kit measured it when the drag began: the column may have
+    // scrolled since.
+    const rect = boardCard(target.id)?.getBoundingClientRect()
+    if (pointer == null || !rect) return null
 
     const targetIndex = column.findIndex((g) => g.id === target.id)
-    const pointerIsAboveTarget = pointer < over.rect.top + over.rect.height / 2
+    const pointerIsAboveTarget = pointer < rect.top + rect.height / 2
     const beforeId = pointerIsAboveTarget ? target.id : (column[targetIndex + 1]?.id ?? null)
     return { status, beforeId }
   }
@@ -198,13 +223,22 @@ export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: Librar
    * card would land on flips, and that has to track the pointer live. */
   function handleDragMove(event: DragMoveEvent) {
     const dragged = all.find((g) => g.id === event.active.id)
-    setDropIndicator(dragged ? resolveDropIndicator(dragged, event.over, pointerY(event)) : null)
+    const next = dragged ? resolveDropIndicator(dragged, event.over?.id, pointerY(event)) : null
+    // Most moves leave the line where it is: the board renders only when
+    // it moves.
+    setDropIndicator((current) =>
+      current?.status === next?.status && current?.beforeId === next?.beforeId ? current : next,
+    )
   }
 
-  function handleDragEnd(event: DragEndEvent) {
+  function clearDrag() {
     setActiveGame(undefined)
     setHoveredColumn(null)
     setDropIndicator(null)
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    clearDrag()
 
     const { active, over } = event
     if (!over) return
@@ -217,13 +251,13 @@ export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: Librar
 
     // Recomputed fresh from this event's own position rather than read back
     // from state: see resolveDropIndicator's doc comment.
-    const indicator = resolveDropIndicator(dragged, over, pointerY(event))
+    const indicator = resolveDropIndicator(dragged, over.id, pointerY(event))
 
     // No usable reorder cue for this drop (a different tie group, or an
     // empty column with no matching group to land among): status is the
     // only thing decided here; position settles on its own via the date
     // sort, same as dropping anywhere in a column normally would.
-    if (!indicator || indicator.status !== destStatus) {
+    if (!indicator) {
       if (destStatus !== dragged.status) {
         droppedRef.current = { id: dragged.id, status: destStatus }
         saveGame(dragged, { status: destStatus })
@@ -269,7 +303,7 @@ export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: Librar
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
+      collisionDetection={collisionAtPointer}
       // dnd-kit's default auto-scroll hunts for the nearest scrollable
       // ancestor of whatever the pointer is over, which, mid-drag, is often
       // a column's own internal scroll area (`BoardColumn`'s
@@ -283,16 +317,13 @@ export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: Librar
       onDragOver={handleDragOver}
       onDragMove={handleDragMove}
       onDragEnd={handleDragEnd}
-      onDragCancel={() => {
-        setActiveGame(undefined)
-        setHoveredColumn(null)
-        setDropIndicator(null)
-      }}
+      onDragCancel={clearDrag}
     >
       <div ref={ref} className="grid grid-cols-4 gap-x-4">
         {GAME_STATUSES.map((status) => (
           <div
             key={status}
+            data-board-column={status}
             className="flex min-w-0 flex-col gap-1.5"
             style={columnHeight != null ? { height: columnHeight } : undefined}
           >
@@ -302,7 +333,7 @@ export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: Librar
             </p>
             <SortableContext
               items={byStatus[status].map((g) => g.id)}
-              strategy={verticalListSortingStrategy}
+              strategy={staticList}
             >
               <BoardColumn status={status} isHovered={hoveredColumn === status}>
                 {byStatus[status].length === 0 ? (
@@ -317,7 +348,7 @@ export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: Librar
                         game={game}
                         draggable={!isTouchDevice}
                         compact={status === 'wishlist' || status === 'pending'}
-                        onClick={() => onOpenGame(game)}
+                        onOpenGame={openGame}
                       />
                     </Fragment>
                   ))
@@ -340,6 +371,69 @@ export function LibraryBoard({ byStatus, columnHeight, onOpenGame, ref }: Librar
   )
 }
 
+/** The cards stay where they are during a drag, the dragged one included
+ * (invisible): the drop line shows where it would land. dnd-kit's own
+ * sorting moved them out of the way as well, so the line and the cards
+ * disagreed, and the pointer ended up over a card that had moved under
+ * it. */
+const staticList: SortingStrategy = () => null
+
+function boardCard(id: number): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-board-card="${id}"]`)
+}
+
+/** What a drop lands on: the card under the pointer or, in the gap above
+ * it, that card; below a column's last card, or over its empty space, the
+ * column. Both go by the pointer and by where the cards are now, the same
+ * as the drop line, so a drop lands where the line shows. dnd-kit's own
+ * collisions go by the dragged card's centre and by where the cards were
+ * when the drag began, and the dragged card is a full one, taller than a
+ * compact card: over a long column they picked the column itself, which
+ * drops at the end, or a card next to the one under the pointer. Between
+ * columns there is nothing to land on. */
+const collisionAtPointer: CollisionDetection = ({ pointerCoordinates, droppableContainers }) => {
+  if (!pointerCoordinates) return []
+  const { x, y } = pointerCoordinates
+  const column = document
+    .elementsFromPoint(x, y)
+    .find((element): element is HTMLElement => element instanceof HTMLElement && Boolean(element.dataset.boardColumn))
+  if (!column) return []
+  const card = Array.from(column.querySelectorAll<HTMLElement>('[data-board-card]')).find(
+    (element) => element.getBoundingClientRect().bottom > y,
+  )
+  const id = card ? Number(card.dataset.boardCard) : `column-${column.dataset.boardColumn}`
+  return droppableContainers.some((container) => container.id === id) ? [{ id }] : []
+}
+
+type Move = Partial<Pick<Game, 'status' | 'position'>>
+
+/** The cards just dropped, by id, and the games they were dropped on. */
+interface Moved {
+  on: Record<GameStatus, Game[]>
+  moves: Map<number, Move>
+}
+
+/** The board with the cards just dropped in their new places, in the same
+ * render as the drop. The saved games only catch up a moment later (the
+ * cache tells React on a timer), after dnd-kit has measured the card for
+ * its drop animation, which then flew it back to its old column first.
+ * The moves apply only to the games they were made on, so they drop away
+ * by themselves once the saved games change, whether the save went through
+ * or was rolled back. */
+function showMoves(saved: Record<GameStatus, Game[]>, moved: Moved | null): Record<GameStatus, Game[]> {
+  if (!moved || moved.on !== saved) return saved
+  const groups: Record<GameStatus, Game[]> = { wishlist: [], pending: [], playing: [], played: [] }
+  for (const status of GAME_STATUSES) {
+    for (const game of saved[status]) {
+      const move = moved.moves.get(game.id)
+      const shown = move ? { ...game, ...move } : game
+      groups[shown.status].push(shown)
+    }
+  }
+  for (const status of GAME_STATUSES) groups[status].sort(compareForBoard)
+  return groups
+}
+
 /** Brings a card that was just dropped on screen, if it landed out of
  * sight: by scrolling its column to the part of it that is on screen, and
  * the page only as far as the column alone cannot show the whole card. */
@@ -359,9 +453,17 @@ function revealCard(card: HTMLElement) {
   card.scrollIntoView({ block: 'nearest' })
 }
 
-/** The line that marks where a dragged card will land. */
+/** The line that marks where a dragged card will land, drawn in the middle
+ * of the gap between two cards without taking any room: its margins give
+ * back the column's gap (gap-1.5) it adds. Had it pushed the cards below
+ * it down, a pointer near a card's middle would be on the other half once
+ * the line showed, and the drop would land a place away from the line. */
 function DropIndicator() {
-  return <div aria-hidden="true" className="h-0.5 shrink-0 rounded-full bg-accent" />
+  return (
+    <div aria-hidden="true" className="relative -my-[3px] h-0 shrink-0">
+      <div className="absolute inset-x-0 -top-px h-0.5 rounded-full bg-accent" />
+    </div>
+  )
 }
 
 /** A status column's drop target: its own droppable, so a column with no
@@ -421,12 +523,12 @@ function SortableGameCard({
   game,
   draggable,
   compact,
-  onClick,
+  onOpenGame,
 }: {
   game: Game
   draggable: boolean
   compact?: boolean
-  onClick: () => void
+  onOpenGame: (game: Game) => void
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: game.id,
@@ -443,7 +545,23 @@ function SortableGameCard({
       {...(draggable ? attributes : undefined)}
       {...(draggable ? listeners : undefined)}
     >
-      <GameCard game={game} onClick={onClick} compact={compact} />
+      <BoardCard game={game} compact={compact} onOpenGame={onOpenGame} />
     </div>
   )
 }
+
+/** The card itself, which renders only when its game changes. Its wrapper
+ * above renders on every move of a drag, as dnd-kit tells each one where
+ * the drag is, and drawing every card of a large library each time made a
+ * drag stutter. */
+const BoardCard = memo(function BoardCard({
+  game,
+  compact,
+  onOpenGame,
+}: {
+  game: Game
+  compact?: boolean
+  onOpenGame: (game: Game) => void
+}) {
+  return <GameCard game={game} onClick={() => onOpenGame(game)} compact={compact} />
+})
