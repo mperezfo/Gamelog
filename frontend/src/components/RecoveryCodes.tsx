@@ -66,7 +66,7 @@ export function RecoveryCodes() {
         <div className="flex flex-wrap gap-2">
           <Button
             onClick={() => setOpen(true)}
-            data-tooltip={count > 0 ? 'The current codes stop working.' : undefined}
+            data-tooltip={count > 0 ? 'The current codes will stop working.' : undefined}
           >
             {count > 0 ? 'Generate new codes' : 'Generate codes'}
           </Button>
@@ -112,7 +112,7 @@ function Generate({
         type="password"
         maxLength={MAX_PASSWORD}
         autoComplete="current-password"
-        hint={replacing ? 'The current codes stop working.' : undefined}
+        hint={replacing ? 'The current codes will stop working.' : undefined}
         value={password}
         onChange={(event) => setPassword(event.target.value)}
         autoFocus
