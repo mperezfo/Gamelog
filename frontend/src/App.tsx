@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 
 import { QueryClient, useQueryClient } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
-import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from 'react-router-dom'
+import { createBrowserRouter, Navigate, Route, RouterProvider, Routes, useLocation } from 'react-router-dom'
 
 import { errorMessage, UnreachableError } from './api/client'
 import { AppShell } from './components/AppShell'
@@ -16,6 +16,7 @@ import { useSession } from './queries/useSession'
 import { useSetupStatus } from './queries/useSetup'
 import { clearOfflineCache, persistOptions } from './lib/offlineCache'
 import { clearImageCache } from './lib/serviceWorker'
+import { AcceptInvite } from './pages/AcceptInvite'
 import { Account } from './pages/Account'
 import { Admin } from './pages/Admin'
 import { Dashboard } from './pages/Dashboard'
@@ -79,6 +80,7 @@ function Gate() {
   const setup = useSetupStatus()
   const session = useSession()
   const queryClient = useQueryClient()
+  const { pathname } = useLocation()
   useReconnect()
 
   // Nobody signed in, after signing out or because the server ended the
@@ -93,6 +95,12 @@ function Gate() {
     void clearOfflineCache()
     void clearImageCache()
   }, [session.data, queryClient])
+
+  // An invite link needs neither the setup nor a session: it is how an
+  // account gets its first one.
+  if (pathname === '/invite') {
+    return <AcceptInvite />
+  }
 
   // Restoring the copy on the device takes a moment on every page load,
   // too short to be worth a word: the canvas stays empty unless it drags on.

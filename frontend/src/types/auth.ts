@@ -114,6 +114,21 @@ export interface Account extends User {
   /** Until when logins to it are refused, after too many failed attempts
    * from at least one address. Left out when they are not. */
   locked_until?: string
+  /** For an account whose owner has not chosen a password yet: when its
+   * invite link stops working, or stopped. */
+  invite_expires_at?: string
+}
+
+/** An invite link, as the admin passes it on: shown once. */
+export interface Invite {
+  token: string
+  expires_at: string
+}
+
+/** Response of `POST /api/users`. */
+export interface CreatedAccount extends Account {
+  /** Its invite link, when it was created without a password. */
+  invite?: Invite
 }
 
 /** Response of `GET /api/setup`. */

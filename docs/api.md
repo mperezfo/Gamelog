@@ -41,8 +41,12 @@ POST   /api/mcp                             the MCP server, for an AI assistant 
 GET    /api/setup                           is the first run still pending?
 POST   /api/setup                           creates the admin, once
 
+POST   /api/invites/read                    whom an invite link is for
+POST   /api/invites/accept                  chooses the password and opens a session
+
 GET    /api/users                           admin only
-POST   /api/users                           admin only
+POST   /api/users                           admin only, without a password gives an invite link
+POST   /api/users/{id}/invite               admin only, a new invite link in place of the old one
 DELETE /api/users/{id}                      admin only
 PUT    /api/users/{id}/username             admin only, renames an account
 PUT    /api/users/{id}/password             admin only, also lifts a login lock
@@ -123,7 +127,7 @@ See [Import and export](import-export.md) for the export document and what the i
 
 ## Access
 
-Everything except `/api/health`, `/api/setup` and logging in needs a session. Everything except account management needs a regular account's session. The admin is refused from the games, the genres, developers, publishers and platforms, and the import and export. Every record belongs to one account. Another account's records behave as if they did not exist.
+Everything except `/api/health`, `/api/setup`, the invite links and logging in needs a session. Everything except account management needs a regular account's session. The admin is refused from the games, the genres, developers, publishers and platforms, and the import and export. Every record belongs to one account. Another account's records behave as if they did not exist.
 
 A script, a shortcut on a phone or another service uses a personal API token instead. Tokens are created on the Account page (or with `POST /api/tokens`), with the account's password. A token is sent as `Authorization: Bearer <token>`. It starts with `glt_`, is shown once and is stored hashed. It never expires, and works until it is revoked. Changing the password keeps the tokens. A reset by the admin revokes them. A token acts as its account, with two limits:
 

@@ -68,3 +68,17 @@ type APIToken struct {
 
 // TableName is the table APIToken is stored in.
 func (APIToken) TableName() string { return "api_tokens" }
+
+// Invite is the link an account was created with, for its owner to choose a
+// password. See migration 00033.
+type Invite struct {
+	UserID uint64 `gorm:"column:user_id;primaryKey"`
+	// TokenHash is the SHA-256 of the link's token, which is only ever shown
+	// once, when the link is made.
+	TokenHash []byte    `gorm:"column:token_hash"`
+	ExpiresAt time.Time `gorm:"column:expires_at"`
+	CreatedAt time.Time `gorm:"column:created_at"`
+}
+
+// TableName is the table Invite is stored in.
+func (Invite) TableName() string { return "invites" }

@@ -55,6 +55,7 @@ func Register(api huma.API, deps Deps) {
 
 	registerHealth(api, db, deps.Version)
 	registerAuth(api, authentication)
+	registerInvites(api, authentication)
 	registerUsers(api, authentication, deps.ScheduledBackups.Dir)
 	registerAPITokens(api, authentication)
 	registerGames(api, db, deleted)
@@ -165,6 +166,12 @@ func apiError(err error, notFound string) error {
 		return huma.Error409Conflict(err.Error())
 	case errors.Is(err, auth.ErrAlreadySetUp):
 		return huma.Error409Conflict("this deployment already has accounts")
+	case errors.Is(err, auth.ErrUnknownInvite):
+		return huma.Error404NotFound(err.Error())
+	case errors.Is(err, auth.ErrExpiredInvite):
+		return huma.Error410Gone(err.Error())
+	case errors.Is(err, auth.ErrHasPassword):
+		return huma.Error409Conflict(err.Error())
 	case errors.Is(err, auth.ErrWeakPassword):
 		return huma.Error422UnprocessableEntity(auth.ErrWeakPassword.Error())
 	default:
