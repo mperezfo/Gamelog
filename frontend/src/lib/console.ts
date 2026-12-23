@@ -19,31 +19,36 @@ const MUTED = 'light-dark(#56534d, #b2b0ab)'
 const FAINT = 'light-dark(#8c8984, #83817c)'
 
 /**
- * The log lines, after charmbracelet/log: the level, short and in its own
- * colour, the message, and then what it is about as key=value, the keys
- * faint. Each level goes through the console's own method for it, so that
- * errors and warnings count, and can be filtered, as the console's own do;
- * the message and the values stay in the ordinary ink on their tinted rows.
- * A failure comes last, on a line of its own, for the console to unfold
- * with its stack.
+ * The log lines, after charmbracelet/log: the time, faint, the level, short
+ * and in its own colour, the message, and then what it is about as
+ * key=value, the keys faint. Errors and warnings go through the console's
+ * own methods, so that they count, and can be filtered, as the console's
+ * own do; the message and the values stay in the ordinary ink on their
+ * tinted rows. A note goes through console.log rather than console.info,
+ * which Firefox marks with an icon. A failure comes last, on a line of its
+ * own, for the console to unfold with its stack.
  *
- * The colours are charmbracelet/log's (ANSI 204, 192, 86 and 63), darker on
+ * The colours are charmbracelet/log's (ANSI 204, 192 and 86), darker on
  * light developer tools to stay readable.
  */
 const LEVELS = {
   ERRO: { method: 'error', colour: 'light-dark(#d1245a, #ff5f87)' },
   WARN: { method: 'warn', colour: 'light-dark(#6a8a00, #d7ff87)' },
-  INFO: { method: 'info', colour: 'light-dark(#008a6c, #5fffd7)' },
-  DEBU: { method: 'debug', colour: 'light-dark(#4545d0, #8787ff)' },
+  INFO: { method: 'log', colour: 'light-dark(#008a6c, #5fffd7)' },
 } as const
 
 /** What a line is about, as key=value after its message. */
 export type Fields = Record<string, string | number>
 
+/** The time of day, as 15:04:05. */
+function now(): string {
+  return new Date().toTimeString().slice(0, 8)
+}
+
 function log(level: keyof typeof LEVELS, message: string, fields: Fields = {}, failure?: unknown) {
   const { method, colour } = LEVELS[level]
-  let format = `%c${level}%c ${message}`
-  const styles = [`color: ${colour}; font-weight: 700`, `color: ${STRONG}`]
+  let format = `%c${now()} %c${level}%c ${message}`
+  const styles = [`color: ${FAINT}`, `color: ${colour}; font-weight: 700`, `color: ${STRONG}`]
   for (const [key, value] of Object.entries(fields)) {
     format += `%c ${key}=%c${quoted(value)}`
     styles.push(`color: ${FAINT}`, `color: ${STRONG}`)
