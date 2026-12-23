@@ -106,7 +106,7 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
   }
   // A transfer is expected to take its time (see TRANSFER_TIMEOUT_MS).
   if (elapsed > SLOW_MS && timeoutMs === RESPONSE_TIMEOUT_MS) {
-    info(`${request} took ${(elapsed / 1000).toFixed(1)} s to answer.`)
+    info('A request was slow.', { request, duration: `${(elapsed / 1000).toFixed(1)}s` })
   }
   return response
 }
@@ -121,9 +121,9 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
  */
 function reportFailure(request: string, failure: ApiError, elapsed: number) {
   if (failure.unauthorised && request.startsWith('GET ')) return
-  const line = `${errorMessage(failure)} (${request}, ${failure.status}, ${elapsed} ms)`
-  if (failure.status >= 500) error(`The server failed: ${line}`)
-  else warn(`The server refused a request: ${line}`)
+  const fields = { status: failure.status, request, duration: `${elapsed}ms`, detail: errorMessage(failure) }
+  if (failure.status >= 500) error('The server failed.', fields)
+  else warn('The server refused a request.', fields)
 }
 
 /**

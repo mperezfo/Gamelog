@@ -34,8 +34,12 @@ export function setServerReachable(reachable: boolean) {
   if (reachable === serverReachable) return
   serverReachable = reachable
   if (!reachable) {
-    const hint = import.meta.env.DEV ? ' Check that the backend is running with air in backend/.' : ''
-    warn(`The server cannot be reached. Gamelog is read-only until it answers again.${hint}`)
+    warn(
+      'The server cannot be reached.',
+      import.meta.env.DEV
+        ? { mode: 'read-only', hint: 'Check that the backend is running with air in backend/.' }
+        : { mode: 'read-only' },
+    )
   }
   notify()
 }
