@@ -4,28 +4,23 @@
  *
  * Its colours are the app's own inks, warmed a touch, in three steps: the
  * logo, the strongest; the name and the labels beside it; and the quietest,
- * for what is only said in passing. The developer tools have a theme of
- * their own, so each comes in a dark and a light version, chosen by the
- * system's theme, the one they most likely follow.
+ * for what is only said in passing. Each comes in a light and a dark
+ * version through CSS's light-dark(), which the console resolves in its
+ * own page, so that they follow the developer tools' theme rather than the
+ * app's or the system's. A browser that does not know light-dark() drops
+ * the colour, and the console's own text colour stands in.
  */
 
 import { COMMANDS } from '../commands/catalogue'
 import { keyText } from '../commands/keys'
 
-/** A colour for dark developer tools and one for light ones. */
-type Tone = readonly [dark: string, light: string]
-
-const STRONG: Tone = ['#d6d4cf', '#37352f']
-const MUTED: Tone = ['#b2b0ab', '#56534d']
-const FAINT: Tone = ['#83817c', '#8c8984']
-
-function colour(tone: Tone): string {
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? tone[0] : tone[1]
-}
+const STRONG = 'light-dark(#37352f, #d6d4cf)'
+const MUTED = 'light-dark(#56534d, #b2b0ab)'
+const FAINT = 'light-dark(#8c8984, #83817c)'
 
 /** Writes one line, after the app's name as a tag. */
 export function info(message: string) {
-  console.log(`%cGamelog%c ${message}`, `color: ${colour(MUTED)}; font-weight: 600`, '')
+  console.log(`%cGamelog%c ${message}`, `color: ${MUTED}; font-weight: 600`, '')
 }
 
 /** The address of a page of this deployment, written out in full so that
@@ -81,10 +76,9 @@ function printParts(lines: Part[][]) {
  * the logo's: they spill over the line above instead.
  */
 function printBanner() {
-  const logo = colour(STRONG)
-  const blocks = `color: ${logo}; font-size: 16px; line-height: 1; text-shadow: 0.5px 0 ${logo}, -0.5px 0 ${logo}`
-  const name = `color: ${colour(MUTED)}; font: 700 34px/0 system-ui, sans-serif`
-  const tagline = `color: ${colour(FAINT)}; font: 12px/0 system-ui, sans-serif`
+  const blocks = `color: ${STRONG}; font-size: 16px; line-height: 1; text-shadow: 0.5px 0 currentColor, -0.5px 0 currentColor`
+  const name = `color: ${MUTED}; font: 700 34px/0 system-ui, sans-serif`
+  const tagline = `color: ${FAINT}; font: 12px/0 system-ui, sans-serif`
 
   const lines = LOGO.map((row): Part[] => [[row, blocks]])
   lines[4].push(['   ', blocks], ['Game', name], ['log', `${name}; font-weight: 400`])
@@ -98,8 +92,8 @@ export function welcome() {
   printBanner()
 
   const link = (label: string, target: string): Part[] => [
-    [label.padEnd(15), `color: ${colour(MUTED)}`],
-    [target, `color: ${colour(STRONG)}`],
+    [label.padEnd(15), `color: ${MUTED}`],
+    [target, `color: ${STRONG}`],
   ]
   printParts([
     link('Guide', address('/guide')),
@@ -110,7 +104,7 @@ export function welcome() {
     [
       [
         'Code pasted here runs with the session of the account signed in. Paste only code that is understood and trusted.',
-        `color: ${colour(FAINT)}`,
+        `color: ${FAINT}`,
       ],
     ],
   ])
