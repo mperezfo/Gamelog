@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 
 import { useChangePassword } from '../queries/useSession'
+import { usePasswordMinLength } from '../queries/useSetup'
 import { MAX_PASSWORD } from '../types/auth'
 import { Button } from './Button'
 import { Field } from './Field'
@@ -19,6 +20,7 @@ export function ChangePassword() {
   const [confirmation, setConfirmation] = useState('')
   const [mismatch, setMismatch] = useState(false)
   const [done, setDone] = useState(false)
+  const minLength = usePasswordMinLength()
 
   const change = useChangePassword()
 
@@ -61,8 +63,8 @@ export function ChangePassword() {
         type="password"
         maxLength={MAX_PASSWORD}
         autoComplete="new-password"
-        minLength={8}
-        hint="At least 8 characters."
+        minLength={minLength}
+        hint={`At least ${minLength} characters.`}
         value={next}
         onChange={(event) => setNext(event.target.value)}
         required

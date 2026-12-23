@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { getSetupStatus, runSetup } from '../api/auth'
+import { MIN_PASSWORD } from '../types/auth'
 import { queryKeys } from './queryKeys'
 
 /** Whether the deployment is still waiting for its admin account. */
@@ -12,6 +13,11 @@ export function useSetupStatus() {
     staleTime: Infinity,
     retry: 1,
   })
+}
+
+/** The shortest a new password can be on this deployment. */
+export function usePasswordMinLength() {
+  return useSetupStatus().data?.password_min_length ?? MIN_PASSWORD
 }
 
 /** Creates the admin account and signs in as it. */

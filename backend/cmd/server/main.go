@@ -130,6 +130,9 @@ func run(tasks maintenance) error {
 		Lifetime:     cfg.SessionLifetime,
 		SecureCookie: cfg.SecureCookie,
 		Limiter:      auth.NewLoginLimiter(time.Now),
+		// Every way a password is set goes through it, the admin's from
+		// GAMELOG_ADMIN_PASSWORD and -reset-admin-password included.
+		MinPasswordLength: cfg.PasswordMinLength,
 	})
 
 	// A maintenance run: do the task and leave without listening.

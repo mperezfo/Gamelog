@@ -22,7 +22,7 @@ const usersTag = "Users"
 type createUserInput struct {
 	Body struct {
 		Username string `json:"username" minLength:"1" maxLength:"64" pattern:"\\S" patternDescription:"more than blank space" doc:"Username. Unique, and compared ignoring case and accents." example:"martin"`
-		Password string `json:"password,omitempty" required:"false" maxLength:"72" doc:"Initial password. Between 8 and 72 characters. The owner can change it afterwards. Without it, the response holds an invite link, and the owner chooses the password with it."`
+		Password string `json:"password,omitempty" required:"false" maxLength:"72" doc:"Initial password. At least 8 characters, or the minimum the deployment sets (password_min_length in GET /api/setup), and at most 72. The owner can change it afterwards. Without it, the response holds an invite link, and the owner chooses the password with it."`
 	}
 }
 
@@ -149,7 +149,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		var hash string
 		if input.Body.Password != "" {
 			var err error
-			if hash, err = auth.HashPassword(input.Body.Password); err != nil {
+			if hash, err = service.HashPassword(input.Body.Password); err != nil {
 				return nil, apiError(err, "no such account")
 			}
 		}

@@ -57,6 +57,33 @@ func TestIGDBSearchLimit(t *testing.T) {
 	}
 }
 
+func TestPasswordMinLength(t *testing.T) {
+	tests := []struct {
+		value   string
+		want    int
+		wantErr bool
+	}{
+		{"", 8, false},
+		{"12", 12, false},
+		{"72", 72, false},
+		{"7", 0, true},
+		{"73", 0, true},
+		{"twelve", 0, true},
+	}
+	for _, test := range tests {
+		t.Setenv("GAMELOG_PASSWORD_MIN_LENGTH", test.value)
+
+		cfg, err := Load("")
+		if (err != nil) != test.wantErr {
+			t.Errorf("%q: err = %v, want an error: %v", test.value, err, test.wantErr)
+			continue
+		}
+		if err == nil && cfg.PasswordMinLength != test.want {
+			t.Errorf("%q: PasswordMinLength = %d, want %d", test.value, cfg.PasswordMinLength, test.want)
+		}
+	}
+}
+
 func TestSteamGridDBKeyIsOptional(t *testing.T) {
 	for _, key := range []string{"", "key"} {
 		t.Setenv("GAMELOG_STEAMGRIDDB_API_KEY", key)

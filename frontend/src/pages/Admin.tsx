@@ -15,6 +15,7 @@ import { RecoveryCodes } from '../components/RecoveryCodes'
 import { Section } from '../components/Section'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { usePreference } from '../queries/useSession'
+import { usePasswordMinLength } from '../queries/useSetup'
 import {
   useCreateUser,
   useDeleteUser,
@@ -283,6 +284,7 @@ function RenameUser({ user, onDone }: { user: User; onDone: () => void }) {
 function ResetPassword({ user, onDone }: { user: User; onDone: () => void }) {
   const [password, setPassword] = useState('')
   const reset = useResetUserPassword()
+  const minLength = usePasswordMinLength()
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -296,8 +298,8 @@ function ResetPassword({ user, onDone }: { user: User; onDone: () => void }) {
         type="password"
         maxLength={MAX_PASSWORD}
         autoComplete="new-password"
-        minLength={8}
-        hint="At least 8 characters. The account is signed out everywhere."
+        minLength={minLength}
+        hint={`At least ${minLength} characters. The account is signed out everywhere.`}
         value={password}
         onChange={(event) => setPassword(event.target.value)}
         autoFocus
@@ -348,6 +350,7 @@ function CreateUser({ onInvite }: { onInvite: (id: number, invite: Invite) => vo
   const [password, setPassword] = useState('')
 
   const create = useCreateUser()
+  const minLength = usePasswordMinLength()
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -393,8 +396,8 @@ function CreateUser({ onInvite }: { onInvite: (id: number, invite: Invite) => vo
           type="password"
           maxLength={MAX_PASSWORD}
           autoComplete="new-password"
-          minLength={8}
-          hint="At least 8 characters. The owner can change it after signing in."
+          minLength={minLength}
+          hint={`At least ${minLength} characters. The owner can change it after signing in.`}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />

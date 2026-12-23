@@ -191,6 +191,7 @@ Everything is configured through environment variables. Each one has a default m
 | `GAMELOG_SECURE_COOKIE` | `false` | Mark the session cookie `Secure`. Turn on when served over HTTPS |
 | `GAMELOG_SESSION_LIFETIME` | `8760h` | How long a session lasts unused. It renews itself while in use |
 | `GAMELOG_ADMIN_PASSWORD` | None | Creates the admin at startup, only on a deployment with no accounts |
+| `GAMELOG_PASSWORD_MIN_LENGTH` | `8` | The shortest a new password can be, from 8 to 72. See [Accounts](#accounts) |
 | `GAMELOG_IMAGES_DIR` | `/data/images` in the image | Where uploaded images are stored. Each file is named by the sha256 of its bytes |
 | `GAMELOG_DELETED_DAYS` | `30` | Days a deleted game, genre, developer, publisher or platform stays in Deleted, on the Account page, before it is deleted for good. `0` keeps it until it is deleted by hand |
 | `GAMELOG_IMAGE_MAX_SIDE` | `3840` | Longest side of a stored image, in pixels. A larger image is scaled down. `0` keeps every image at its own size. Any other value must be at least `1200`. See [Stored images](#stored-images) |
@@ -243,6 +244,8 @@ There are no roles. One account, named `admin`, creates and removes the others. 
 **Invite links.** The admin can create an account without a password. Gamelog then shows a link, only once. The account's owner opens it and chooses a password. The link works for 7 days, and only once. Until then, nobody can sign in to the account, and its username is taken. The Accounts page marks the account as invited. There, New link replaces the link, and the old one stops working. Cancel deletes the account. The token comes after a `#` in the link. Browsers never send that part, so it stays out of server and proxy logs. Only a hash of the token is stored.
 
 **The first run.** While the database has no accounts, the app shows a form to choose the admin password instead of a login screen. The form goes away as soon as any account exists. For an unattended install, set `GAMELOG_ADMIN_PASSWORD` to create the admin at startup instead. The downside is a password stored in a file.
+
+**Passwords** are between 8 and 72 characters. Length is the only rule. `GAMELOG_PASSWORD_MIN_LENGTH` raises the minimum, up to 72, bcrypt's own limit. The rule applies whenever a password is set, `GAMELOG_ADMIN_PASSWORD` and `-reset-admin-password` included. Existing passwords are not checked.
 
 **Sessions** are a random token in an `HttpOnly` cookie, stored hashed. They last a year by default (`GAMELOG_SESSION_LIFETIME`). They renew themselves while in use, so in practice nobody is ever signed out. Sessions are database rows rather than self-contained tokens, so that they can be revoked. Deleting an account ends its sessions at once. Changing a password ends every session except the one that changed it, and keeps the API tokens. A reset by the admin, or with `-reset-admin-password`, ends every session and revokes the API tokens too. Creating a token asks for the password.
 
