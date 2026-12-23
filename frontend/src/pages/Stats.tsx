@@ -12,6 +12,7 @@ import { ErrorNotice } from '../components/Notice'
 import { PlayedChart } from '../components/PlayedChart'
 import { ScoreHistogram } from '../components/ScoreHistogram'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
+import { useConsoleSummary } from '../hooks/useConsoleSummary'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useHistoryParam } from '../hooks/useHistoryParam'
 import { useSwipePager } from '../hooks/useSwipePager'
@@ -118,6 +119,11 @@ export function Stats() {
   // time" rather than as an empty page.
   const year = yearParam.value && years.includes(yearParam.value) ? yearParam.value : ''
   const scoped = useMemo(() => inYear(played, year), [played, year])
+
+  useConsoleSummary(games.data ? `stats ${year}` : null, 'Showing stats', {
+    period: year || 'all time',
+    played: year ? scoped.length : playedTotal,
+  })
 
   const buckets = useMemo(() => (year ? monthBuckets(scoped) : yearBuckets(played)), [year, scoped, played])
   // Every tab's list, side by side for a swipe to move between them. The

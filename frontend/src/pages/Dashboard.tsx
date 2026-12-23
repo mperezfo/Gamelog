@@ -10,6 +10,7 @@ import { GameCalendar } from '../components/GameCalendar'
 import { UpcomingRelease } from '../components/UpcomingRelease'
 import { Welcome } from '../components/Welcome'
 import { NewGameButton } from '../components/NewGameButton'
+import { useConsoleSummary } from '../hooks/useConsoleSummary'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameModal } from '../hooks/useGameModal'
 import { useGames } from '../queries/useGames'
@@ -121,6 +122,13 @@ export function Dashboard() {
     for (const status of GAME_STATUSES) groups[status].sort(compareForBoard)
     return groups
   }, [all])
+
+  useConsoleSummary(games.data ? 'dashboard' : null, 'Showing the dashboard', {
+    wishlist: byStatus.wishlist.length,
+    pending: byStatus.pending.length,
+    playing: byStatus.playing.length,
+    played: byStatus.played.length,
+  })
 
   return (
     // Capped, and centred past the cap, for an ultra-wide screen, where the

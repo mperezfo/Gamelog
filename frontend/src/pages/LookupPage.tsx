@@ -16,6 +16,7 @@ import { ErrorNotice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { PlatformBadge } from '../components/PlatformBadge'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
+import { useConsoleSummary } from '../hooks/useConsoleSummary'
 import { useSearchText } from '../hooks/useSearchText'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useFilterParams } from '../hooks/useFilterParams'
@@ -176,6 +177,15 @@ export function LookupPage({ kind, title }: LookupPageProps) {
     if (debouncedSearch.trim()) out.sort((a, b) => b.score - a.score)
     return out
   }, [sorted, debouncedSearch, editing])
+
+  const searching = debouncedSearch.trim()
+  useConsoleSummary(
+    list.data && games.data ? `${kind} ${searching}` : null,
+    `Showing ${kind}`,
+    searching
+      ? { count: shown.length, total: sorted.length, search: searching }
+      : { count: sorted.length, unused: sorted.filter((item) => !counts.get(item.id)).length },
+  )
 
   // The page scrolls the shell's own `main` (see AppShell), found from
   // inside it. The order of the list depends on the games as well, when it
