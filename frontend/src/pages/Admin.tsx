@@ -393,7 +393,7 @@ function CreateUser({ onInvite }: { onInvite: (id: number, invite: Invite) => vo
         {/* Read as a second line of the hint, in its size and colour. The
             icon sits in the line, so that both lines start at the same edge. */}
         <p className="text-xs text-ink-faint">
-          <InfoIcon className="mr-1 inline size-3 align-[-2px] text-ink-muted" />
+          <InfoIcon className="mr-1 inline size-3 align-[-2px]" />
           Leave the password empty to get an invite link. The owner opens it and chooses a password.
         </p>
       </div>
