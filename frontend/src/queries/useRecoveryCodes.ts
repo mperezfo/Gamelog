@@ -14,7 +14,7 @@ export function useGenerateRecoveryCodes() {
   return useMutation({
     mutationFn: generateRecoveryCodes,
     onSuccess: ({ codes }) => {
-      info('Made new recovery codes. The old ones no longer work.', { count: codes.length })
+      info('Made new recovery codes', { count: codes.length })
       void queryClient.invalidateQueries({ queryKey: queryKeys.recoveryCodes })
     },
   })
@@ -26,7 +26,7 @@ export function useDeleteRecoveryCodes() {
   return useMutation({
     mutationFn: deleteRecoveryCodes,
     onSuccess: () => {
-      info('Deleted the recovery codes.')
+      info('Deleted the recovery codes')
       void queryClient.invalidateQueries({ queryKey: queryKeys.recoveryCodes })
     },
   })
@@ -40,7 +40,7 @@ export function useRecoverAccount() {
     mutationFn: ({ username, code, password }: { username: string; code: string; password: string }) =>
       recoverAccount(username, code, password),
     onSuccess: (user) => {
-      info('Signed in with a recovery code.', { user: user.username })
+      info('Signed in with a recovery code', { user: user.username })
       queryClient.setQueryData(queryKeys.session, user)
     },
   })

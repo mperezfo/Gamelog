@@ -107,7 +107,7 @@ export function useCreateGame() {
   return useMutation({
     mutationFn: (input: GameInput) => createGame(input),
     onSuccess: (game, input) => {
-      info('Added a game.', { title: game.title, status: game.status })
+      info('Added a game', { title: game.title, status: game.status })
       invalidateSavedGame(queryClient, input)
     },
   })
@@ -166,11 +166,11 @@ export function useUpdateGame() {
  * alone, a card dragged up or down its column. */
 function logSave(game: Game, input: GameInput, previous: Game | undefined) {
   if (previous && previous.status !== input.status) {
-    info('Moved a game.', { title: game.title, from: previous.status, to: input.status })
+    info('Moved a game', { title: game.title, from: previous.status, to: input.status })
   } else if (previous && previous.position !== input.position) {
-    info('Reordered a game.', { title: game.title, status: input.status })
+    info('Reordered a game', { title: game.title, status: input.status })
   } else {
-    info('Saved a game.', { title: game.title, status: game.status })
+    info('Saved a game', { title: game.title, status: game.status })
   }
 }
 
@@ -184,7 +184,7 @@ export function useDeleteGame() {
     onSuccess: ({ deleted_id }, game) => {
       invalidateGames(queryClient)
       void queryClient.invalidateQueries({ queryKey: queryKeys.deleted })
-      info('Deleted a game.', { title: game.title })
+      info('Deleted a game', { title: game.title })
       showNotice(`Deleted ${game.title}`, {
         label: 'Undo',
         run: () => restoreAndRefresh(queryClient, { id: deleted_id, kind: 'game', name: game.title }),

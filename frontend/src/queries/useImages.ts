@@ -10,7 +10,7 @@ import { queryKeys } from './queryKeys'
 export function useUploadImage() {
   return useMutation({
     mutationFn: uploadImage,
-    onSuccess: (_result, file) => info('Uploaded an image.', { file: file.name, size: formatSize(file.size) }),
+    onSuccess: (_result, file) => info('Uploaded an image', { file: file.name, size: formatSize(file.size) }),
   })
 }
 
@@ -18,7 +18,7 @@ export function useUploadImage() {
 export function useImportImage() {
   return useMutation({
     mutationFn: importImage,
-    onSuccess: (_result, url) => info('Copied an image.', { from: new URL(url).hostname }),
+    onSuccess: (_result, url) => info('Copied an image', { from: new URL(url).hostname }),
   })
 }
 

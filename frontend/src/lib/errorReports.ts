@@ -9,7 +9,7 @@ import { error } from './console'
  * opens the console.
  */
 export function reportRenderError(failure: unknown) {
-  error('The page could not be drawn.', { page: window.location.pathname }, failure)
+  error('The page could not be drawn', { page: window.location.pathname }, failure)
 }
 
 /** Reports a promise that failed with nothing to catch it, in place of the
@@ -19,6 +19,6 @@ export function installErrorReports() {
   window.addEventListener('unhandledrejection', (event) => {
     event.preventDefault()
     if (event.reason instanceof ApiError || event.reason instanceof UnreachableError) return
-    error('Something failed in the background.', {}, event.reason)
+    error('Something failed in the background', {}, event.reason)
   })
 }

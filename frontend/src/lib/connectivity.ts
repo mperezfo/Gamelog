@@ -35,7 +35,7 @@ export function setServerReachable(reachable: boolean) {
   serverReachable = reachable
   if (!reachable) {
     warn(
-      'The server cannot be reached.',
+      'The server cannot be reached',
       import.meta.env.DEV
         ? { mode: 'read-only', hint: 'Check that the backend is running with air in backend/.' }
         : { mode: 'read-only' },

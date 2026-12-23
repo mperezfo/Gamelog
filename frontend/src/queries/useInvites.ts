@@ -24,7 +24,7 @@ export function useAcceptInvite() {
   return useMutation({
     mutationFn: ({ token, password }: { token: string; password: string }) => acceptInvite(token, password),
     onSuccess: (user) => {
-      info('Chose a password from an invite.', { user: user.username })
+      info('Chose a password from an invite', { user: user.username })
       // Whoever was signed in on this browser before is not any more, and
       // nothing they read may stay behind.
       queryClient.removeQueries({ predicate: (query) => !survivesSignOut(query) })

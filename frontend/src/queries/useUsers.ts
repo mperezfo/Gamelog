@@ -24,7 +24,7 @@ export function useCreateUser() {
     mutationFn: ({ username, password }: { username: string; password: string }) =>
       createUser(username, password),
     onSuccess: (_account, { username, password }) => {
-      info('Created an account.', { user: username, sign_in: password ? 'password' : 'invite link' })
+      info('Created an account', { user: username, sign_in: password ? 'password' : 'invite link' })
       void queryClient.invalidateQueries({ queryKey: queryKeys.users })
     },
   })
@@ -36,7 +36,7 @@ export function useNewInviteLink() {
   return useMutation({
     mutationFn: newInviteLink,
     onSuccess: (_invite, id) => {
-      info('Made a new invite link. The old one no longer works.', { account: id })
+      info('Made a new invite link', { account: id })
       void queryClient.invalidateQueries({ queryKey: queryKeys.users })
     },
   })
@@ -48,7 +48,7 @@ export function useDeleteUser() {
   return useMutation({
     mutationFn: deleteUser,
     onSuccess: (_result, id) => {
-      info('Deleted an account.', { account: id })
+      info('Deleted an account', { account: id })
       void queryClient.invalidateQueries({ queryKey: queryKeys.users })
     },
   })
@@ -60,7 +60,7 @@ export function useRenameUser() {
   return useMutation({
     mutationFn: ({ id, username }: { id: number; username: string }) => renameUser(id, username),
     onSuccess: (_user, { id, username }) => {
-      info('Renamed an account.', { account: id, user: username })
+      info('Renamed an account', { account: id, user: username })
       void queryClient.invalidateQueries({ queryKey: queryKeys.users })
     },
   })
@@ -74,7 +74,7 @@ export function useResetUserPassword() {
       resetUserPassword(id, password),
     // A new password lifts the account's lock too.
     onSuccess: (_result, { id }) => {
-      info("Reset an account's password.", { account: id })
+      info("Reset an account's password", { account: id })
       void queryClient.invalidateQueries({ queryKey: queryKeys.users })
     },
   })
@@ -86,7 +86,7 @@ export function useUnlockUser() {
   return useMutation({
     mutationFn: unlockUser,
     onSuccess: (_result, id) => {
-      info('Unlocked an account.', { account: id })
+      info('Unlocked an account', { account: id })
       void queryClient.invalidateQueries({ queryKey: queryKeys.users })
     },
   })

@@ -15,7 +15,7 @@ export function useCreateApiToken() {
     mutationFn: ({ name, readOnly, password }: { name: string; readOnly: boolean; password: string }) =>
       createApiToken(name, readOnly, password),
     onSuccess: (_token, { name, readOnly }) => {
-      info('Created an API token.', { name, access: readOnly ? 'read-only' : 'read-write' })
+      info('Created an API token', { name, access: readOnly ? 'read-only' : 'read-write' })
       void queryClient.invalidateQueries({ queryKey: queryKeys.apiTokens })
     },
   })
@@ -26,7 +26,7 @@ export function useRevokeApiToken() {
   return useMutation({
     mutationFn: revokeApiToken,
     onSuccess: () => {
-      info('Revoked an API token.')
+      info('Revoked an API token')
       void queryClient.invalidateQueries({ queryKey: queryKeys.apiTokens })
     },
   })

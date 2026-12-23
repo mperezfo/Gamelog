@@ -34,7 +34,7 @@ export function useCreateLookup(kind: LookupKind) {
   return useMutation({
     mutationFn: (input: LookupInput) => createLookup(kind, input),
     onSuccess: (_record, input) => {
-      info(`Added a ${SINGULAR[kind]}.`, { name: input.name })
+      info(`Added a ${SINGULAR[kind]}`, { name: input.name })
       refresh(queryClient, kind)
     },
   })
@@ -52,7 +52,7 @@ export function useUpdateLookup(kind: LookupKind) {
       return updated
     },
     onSuccess: (_record, { input }) => {
-      info(`Saved a ${SINGULAR[kind]}.`, { name: input.name })
+      info(`Saved a ${SINGULAR[kind]}`, { name: input.name })
       refresh(queryClient, kind)
     },
   })
@@ -68,7 +68,7 @@ export function useDeleteLookup(kind: LookupKind) {
     onSuccess: ({ deleted_id }, record) => {
       refresh(queryClient, kind)
       void queryClient.invalidateQueries({ queryKey: queryKeys.deleted })
-      info(`Deleted a ${SINGULAR[kind]}.`, { name: record.name })
+      info(`Deleted a ${SINGULAR[kind]}`, { name: record.name })
       showNotice(`Deleted ${record.name}`, {
         label: 'Undo',
         run: () => restoreAndRefresh(queryClient, { id: deleted_id, kind: SINGULAR[kind], name: record.name }),

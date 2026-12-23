@@ -41,7 +41,7 @@ export function useGameCandidates(title: string | null) {
     queryFn: async () => {
       const start = performance.now()
       const candidates = await searchGameMetadata(title ?? '')
-      info('Searched IGDB.', { title: title ?? '', results: candidates.length, duration: since(start) })
+      info('Searched IGDB', { title: title ?? '', results: candidates.length, duration: since(start) })
       return candidates
     },
     enabled: title !== null,
@@ -61,7 +61,7 @@ export function useGameImages(source: ImageSource, title: string | null, gameId:
     queryFn: async () => {
       const start = performance.now()
       const result = await searchGameImages(source, title, gameId)
-      info('Searched images.', { source, title: title ?? '', images: result.images.length, duration: since(start) })
+      info('Searched images', { source, title: title ?? '', images: result.images.length, duration: since(start) })
       return result
     },
     enabled,

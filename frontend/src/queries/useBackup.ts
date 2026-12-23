@@ -74,7 +74,7 @@ export function useExportBackup() {
           )
         })
         saveBlob(blob, `gamelog-backup-${today()}.zip`)
-        info('Downloaded a backup.', {
+        info('Downloaded a backup', {
           size: formatSize(blob.size),
           duration: `${((performance.now() - start) / 1000).toFixed(1)}s`,
         })
@@ -103,7 +103,7 @@ export function useImportBackup() {
   return useMutation({
     mutationFn: importBackup,
     onSuccess: (_result, file) => {
-      info('Restored a backup.', { file: file.name, size: formatSize(file.size) })
+      info('Restored a backup', { file: file.name, size: formatSize(file.size) })
       return Promise.all([
         queryClient.resetQueries({ predicate: (query) => !survivesSignOut(query) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.session }),

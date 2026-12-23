@@ -45,7 +45,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: logout,
     onSuccess: () => {
-      info('Signed out.')
+      info('Signed out')
       queryClient.setQueryData(queryKeys.session, null)
     },
   })
@@ -86,7 +86,7 @@ export function useUpdatePreferences() {
       if (context?.previous) queryClient.setQueryData(queryKeys.session, context.previous)
     },
     onSuccess: (user, changes) => {
-      info('Saved a preference.', preferenceFields(changes))
+      info('Saved a preference', preferenceFields(changes))
       if (queryClient.isMutating({ mutationKey: preferencesKey }) <= 1) queryClient.setQueryData(queryKeys.session, user)
     },
   })
@@ -107,7 +107,7 @@ export function useUpdateProfile() {
     mutationFn: ({ name, avatarUrl }: { name: string; avatarUrl: string | null }) =>
       updateProfile(name, avatarUrl),
     onSuccess: (user) => {
-      info('Saved the profile.', { name: user.name || '(none)', picture: user.avatar_url ? 'yes' : 'no' })
+      info('Saved the profile', { name: user.name || '(none)', picture: user.avatar_url ? 'yes' : 'no' })
       queryClient.setQueryData(queryKeys.session, user)
     },
   })
@@ -122,7 +122,7 @@ export function useChangePassword() {
       changePassword(current, next),
     // The answer carries a fresh session, so this browser stays signed in.
     onSuccess: (user) => {
-      info('Changed the password. Other sessions were ended.')
+      info('Changed the password and ended the other sessions')
       queryClient.setQueryData(queryKeys.session, user)
     },
   })

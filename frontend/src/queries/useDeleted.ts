@@ -24,9 +24,9 @@ function refreshAfterRestore(queryClient: QueryClient) {
 /** An item in Deleted, as much of it as the console names. */
 type Named = Pick<DeletedItem, 'id' | 'kind' | 'name'>
 
-/** Says a restore in the console, as "Restored a game." */
+/** Says a restore in the console, as "Restored a game". */
 function logRestore(item: Named) {
-  info(`Restored a ${item.kind}.`, { [item.kind === 'game' ? 'title' : 'name']: item.name })
+  info(`Restored a ${item.kind}`, { [item.kind === 'game' ? 'title' : 'name']: item.name })
 }
 
 export function useRestoreDeleted() {
@@ -53,7 +53,7 @@ export function useForgetDeleted() {
   return useMutation({
     mutationFn: (item: Named) => forgetDeleted(item.id),
     onSuccess: (_result, item) => {
-      info(`Deleted a ${item.kind} for good.`, { [item.kind === 'game' ? 'title' : 'name']: item.name })
+      info(`Deleted a ${item.kind} for good`, { [item.kind === 'game' ? 'title' : 'name']: item.name })
       void queryClient.invalidateQueries({ queryKey: queryKeys.deleted })
     },
   })
@@ -64,7 +64,7 @@ export function useEmptyDeleted() {
   return useMutation({
     mutationFn: emptyDeleted,
     onSuccess: () => {
-      info('Emptied Deleted.')
+      info('Emptied Deleted')
       void queryClient.invalidateQueries({ queryKey: queryKeys.deleted })
     },
   })
