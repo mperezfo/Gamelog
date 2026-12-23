@@ -363,7 +363,7 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted) {
 		Method:      http.MethodGet,
 		Path:        "/api/games/stats",
 		Summary:     "Aggregate games",
-		Description: "Count, average score and logged-date range for your games matching the filters: the footer of the table view.",
+		Description: "Count, average score and logged-date range for your games matching the filters.",
 		Tags:        []string{"Games"},
 		Errors:      []int{http.StatusUnauthorized},
 	}, func(ctx context.Context, input *statsGamesInput) (*gameStatsOutput, error) {

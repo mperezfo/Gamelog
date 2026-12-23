@@ -2,8 +2,8 @@
 // deploying the application never requires a separate migration tool or files
 // mounted next to it.
 //
-// The layout (migrations at backend/migrations) follows the spec, and
-// go:embed cannot reach outside its own directory, which is why this package
+// The migrations live at backend/migrations, and go:embed cannot reach
+// outside its own directory, which is why this package
 // exists rather than embedding from internal/database.
 package migrations
 

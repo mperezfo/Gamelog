@@ -3,8 +3,7 @@
 //
 // The design it implements is deliberately small: one library per user, an
 // opaque session token in a cookie, and a single is_admin boolean instead of a
-// role system. The authentication section of the spec explains why each of
-// those is the way it is.
+// role system.
 package auth
 
 import (
@@ -39,7 +38,7 @@ const refreshInterval = time.Hour
 var (
 	// ErrInvalidCredentials is returned for both an unknown username and a
 	// wrong password. Which of the two it was is never disclosed.
-	ErrInvalidCredentials = errors.New("incorrect username or password")
+	ErrInvalidCredentials = errors.New("the username or password is wrong")
 	// ErrNoSession is returned when a token is unknown, expired or absent.
 	ErrNoSession = errors.New("no session")
 	// ErrAlreadySetUp is returned by Bootstrap once any account exists.

@@ -71,7 +71,7 @@ func registerImages(api huma.API, images Images, budget *imagefile.Budget, clien
 		Method:      http.MethodPost,
 		Path:        "/api/images",
 		Summary:     "Upload a cover image",
-		Description: "Stores an image and returns the URL to use as a game's cover_image_url. " +
+		Description: "Stores an image (a cover, a picture or an avatar) and returns the URL to use for it, such as a game's cover_image_url. " +
 			"Uploading the same bytes twice returns the same URL. An upload is at most 8 MiB, or the limit the deployment sets. " +
 			"A JPEG, PNG, WebP or GIF is stored as it is, " +
 			"unless it is larger than 3840 pixels on its longer side (or the limit the deployment sets), which is scaled down to that, " +

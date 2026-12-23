@@ -157,7 +157,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		user := &models.User{Username: input.Body.Username, PasswordHash: hash}
 		if err := users.Create(ctx, user); err != nil {
 			if errors.Is(err, repository.ErrDuplicate) {
-				return nil, huma.Error409Conflict("the username is taken")
+				return nil, huma.Error409Conflict("that username is taken")
 			}
 			return nil, apiError(err, "no such account")
 		}
@@ -206,7 +206,8 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		Summary:     "Delete an account",
 		Description: "Removes an account together with everything that was only ever theirs: its " +
 			"games, its genres, developers, publishers and platforms, and its sessions.\n\n" +
-			"This cannot be undone, and the admin cannot delete itself.",
+			"This cannot be undone. The admin cannot delete itself. The account's scheduled " +
+			"backups stay on the server, in its own folder under the backup directory.",
 		Tags:          []string{usersTag},
 		Metadata:      auth.Require(auth.AccessAdmin),
 		DefaultStatus: http.StatusNoContent,
@@ -275,7 +276,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 				}
 			}
 			if errors.Is(err, repository.ErrDuplicate) {
-				return nil, huma.Error409Conflict("the username is taken")
+				return nil, huma.Error409Conflict("that username is taken")
 			}
 			return nil, apiError(err, "no account with that id")
 		}

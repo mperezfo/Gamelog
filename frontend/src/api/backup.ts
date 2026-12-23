@@ -1,8 +1,8 @@
 import type { ScheduledBackups } from '../types/backup'
 import { apiBlob, apiFetch, TRANSFER_TIMEOUT_MS, type DownloadProgress } from './client'
 
-/** Downloads a full account backup (library, catalogues, profile, password
- * and every image they use) as a .zip. */
+/** Downloads a full account backup (library, catalogues, profile,
+ * preferences and every image they use) as a .zip. */
 export function exportBackup(onProgress?: DownloadProgress): Promise<Blob> {
   return apiBlob('/backup', TRANSFER_TIMEOUT_MS, onProgress)
 }

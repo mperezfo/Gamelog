@@ -14,7 +14,7 @@ CREATE TABLE users (
     -- longer encodings a future algorithm would write.
     password_hash VARCHAR(255) NOT NULL,
     -- The only privilege there is. An admin manages the other accounts and
-    -- owns no games; see the authentication section of the spec.
+    -- owns no games.
     is_admin      BOOLEAN NOT NULL DEFAULT FALSE,
     created_at    DATETIME(3) NOT NULL,
     updated_at    DATETIME(3) NOT NULL,

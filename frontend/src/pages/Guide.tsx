@@ -103,23 +103,26 @@ export function Guide() {
             <li>
               <B>Logged date</B>: the day that matters for the game, usually the day it was finished. The board shows
               the most recently logged games first. Stats places each played game in the month of its logged date,
-              and the <B>Played year</B> filter on the Games page goes by its year. The calendar can switch between release dates and logged dates. A played game without a logged date
-              does not appear in Stats. That is why the field offers a <B>Today</B> button when a game is marked as
-              played.
+              and the <B>Played year</B> filter on the Games page goes by its year. The calendar can switch between
+              release dates and logged dates. A played game without a logged date is left out of the charts in
+              Stats. That is why the field offers a <B>Today</B> button when a game is marked as played.
             </li>
             <li>
               <B>Release date</B>: when the game came out, or will come out. For a game announced without a date,
-              pick <B>TBD</B> in the date picker. The Dashboard lists the games not out yet under Coming up.
+              pick <B>TBD</B> in the date picker. The Dashboard lists the games not out yet under Coming up. When IGDB
+              has a different date for one of them, Coming up shows it (<B>IGDB now says …</B>). <B>Apply</B> saves it.
             </li>
             <li>
               <B>Cover</B>: an image file, uploaded or dropped onto the cover.{' '}
               <B>
                 <InlineIcon icon={SearchIcon} /> Search for an image
               </B>{' '}
-              finds one on IGDB and SteamGridDB. Once picked, the cover can be moved and zoomed so it looks right in the grid.
+              finds one on IGDB and SteamGridDB. Once picked, the cover can be moved and zoomed so it looks right in the
+              grid. Right-click the cover (touch and hold on a phone) to open it in a new tab or save it.
             </li>
             <li>
-              <B>Notes</B>: anything else worth keeping about the game.
+              <B>Notes</B>: anything else worth keeping about the game. Web addresses in the notes become links.
+              Click one to open it. Right-click it (touch and hold on a phone) to open it in a new tab or copy it.
             </li>
           </List>
           <P>
@@ -131,8 +134,9 @@ export function Guide() {
 
         <GuideSection id="identify">
           <P>
-            <B>Identify</B>, in a game's panel, looks up the title on IGDB. It fills in the release date, platform,
-            developers and publishers. It takes two steps, because a title alone is often ambiguous (an original
+            <B>Identify</B>, in a game's panel, looks up the title on IGDB. It fills in the title, release date,
+            platform, developers and publishers. Pressing <Key>Enter</Key> in the title field also starts it. It
+            takes two steps, because a title alone is often ambiguous (an original
             and its remake share one, for example). First pick the game from the results, then choose which fields
             to change.
           </P>
@@ -158,8 +162,8 @@ export function Guide() {
           <P>
             The Games page lists the whole library, as a table or as a grid of covers. Its own search narrows the
             list, and <B>Aa</B> matches the exact words. <B>Filter</B> keeps only the games with a given status,
-            platform, genre, developer, publisher, country or year. It can also keep only the games where a given
-            field is empty. <B>Sort</B> changes the order. In the table, click a column header to sort by it, and
+            platform, genre, developer, publisher, country or year. It can also filter by how long after its
+            release a game was played, or keep only the games where a given field is empty. <B>Sort</B> changes the order. In the table, click a column header to sort by it, and
             click it again to reverse the order. <AppLink to="/account/preferences">Preferences</AppLink> sets the
             default view and order. The games shown can be downloaded as a CSV file.
           </P>
@@ -168,23 +172,26 @@ export function Guide() {
         <GuideSection id="stats">
           <P>
             Stats only looks at played games. Each one is placed in the month of its logged date, so a played game
-            without a logged date is left out. When there are some, a warning sign next to <B>Played</B> leads to
-            them. Pick a specific year to see the whole page for that year only.
+            without a logged date is left out of the charts. When there are some, a warning sign next to{' '}
+            <B>Played</B> leads to them. Pick a specific year to see the whole page for that year only. In the chart
+            of all years, click a year to open its months.
           </P>
           <P>
-            Point at a count or a bar to preview its games. Click it to see them on the Games page. On a phone,
-            touch and hold it to see the preview.
+            Point at a count, a bar or a row to preview its games. On a phone, touch and hold it instead. Click a
+            row to highlight its games in every chart. Click it again to stop. The arrow at the end of a row
+            opens its games on the Games page.
           </P>
           <P>The breakdown lists the games by platform, genre, developer or publisher. On a phone, swipe it to move between them.</P>
         </GuideSection>
 
         <GuideSection id="records">
           <P>
-            The Genres, Developers, Publishers and Platforms pages list these records, with how many games have
-            each one. Click the count to see those games. A record can have an icon or an emoji, and a colour. Developers and publishers can also have a country, and Stats groups games by it.
+            The Genres, Developers, Publishers and Platforms pages show how many games have each item. Click the
+            count to see those games. A genre can have an icon or an emoji, with a colour. A platform can have a
+            colour. A developer or a publisher can have a country. Stats can group games by country.
           </P>
           <P>
-            A record that a game still uses cannot be deleted. Its delete button is disabled, and its tooltip says
+            An item that a game still uses cannot be deleted. Its delete button is disabled, and its tooltip says
             how many games use it. On a phone, a row's actions are behind its <B>⋯</B>.
           </P>
         </GuideSection>
@@ -196,8 +203,8 @@ export function Guide() {
         <GuideSection id="backups">
           <P>
             <AppLink to="/account/backups">Account → Backups</AppLink> downloads the whole account as one .zip file.
-            It holds every game, genre, developer, publisher and platform, the profile, and every cover and avatar.
-            Games and records waiting in Deleted are not included.
+            It holds every game, genre, developer, publisher and platform, the profile, the preferences, and every
+            cover and avatar. Games and other items waiting in Deleted are not included.
           </P>
           <P>
             Restoring a backup replaces the games, the profile and the preferences with the ones in the backup. Its
@@ -298,7 +305,7 @@ function DeletedText() {
         where they can be restored. They are kept there {kept}. After that, they are deleted for good.
       </P>
       <P>
-        Restoring a game also restores the deleted records it had. Nothing can be restored while something else
+        Restoring a game also restores the deleted genres, developers, publishers and platform it had. Nothing can be restored while something else
         has the same name.
       </P>
     </>

@@ -152,7 +152,7 @@ func apiError(err error, notFound string) error {
 	case errors.Is(err, repository.ErrNotFound):
 		return huma.Error404NotFound(notFound)
 	case errors.Is(err, repository.ErrDuplicate):
-		return huma.Error409Conflict("another item already uses that name")
+		return huma.Error409Conflict("that name is already taken")
 	case errors.Is(err, repository.ErrInUse):
 		return huma.Error409Conflict("a game still uses it, so it cannot be deleted")
 	case errors.Is(err, repository.ErrInvalidReference):
