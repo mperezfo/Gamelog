@@ -199,7 +199,10 @@ function LibraryShell({ user, children }: AppShellProps) {
             height instead of growing to fit its content; without it, a tall
             page silently pushes main past the viewport instead of scrolling
             inside it. A page like GamesPage that manages its own internal
-            scroll region sets h-full and never triggers this one at all. */}
+            scroll region sets h-full and never triggers this one at all.
+            The scrollbar's room is kept on both sides, so that a page does
+            not shift when it starts to scroll and sits as far from either
+            edge. */}
         <main ref={mainRef} className="pad-bottom-safe min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-persistent [scrollbar-gutter:stable_both-edges]">
           {children}
         </main>
