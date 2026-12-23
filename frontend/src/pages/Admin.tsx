@@ -305,7 +305,7 @@ function ResetPassword({ user, onDone }: { user: User; onDone: () => void }) {
         maxLength={MAX_PASSWORD}
         autoComplete="new-password"
         minLength={minLength}
-        hint={`At least ${minLength} characters. The account is signed out everywhere, and its API tokens stop working.`}
+        hint={`At least ${minLength} characters. The account will be signed out everywhere, and its API tokens will stop working.`}
         value={password}
         onChange={(event) => setPassword(event.target.value)}
         autoFocus

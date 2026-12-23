@@ -72,7 +72,7 @@ export function AcceptInvite() {
 
         {signedIn && signedIn.username !== username && (
           <Notice tone="info">
-            Signed in as {signedIn.username}. Saving signs that account out of this browser.
+            Signed in as {signedIn.username}. Saving signs out {signedIn.username} and signs in {username}.
           </Notice>
         )}
 

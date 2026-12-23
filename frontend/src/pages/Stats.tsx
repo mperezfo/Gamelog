@@ -337,8 +337,6 @@ export function Stats() {
                             const rows = rowsByKind[index]
                             const countries = byCountry && isCompanyKind(option.value)
                             const listKey = `${option.value}:${countries}`
-                            // Below lg, only the first rows until "Show all".
-                            const cut = !wide && !expanded.has(listKey) && rows.length > PHONE_ROWS
                             return (
                               <div
                                 key={option.value}
@@ -350,35 +348,35 @@ export function Stats() {
                                 inert={index !== kindIndex}
                                 className="w-full shrink-0"
                               >
-                                {/* Keyed by what it lists, so that the
-                                    countries in place of the companies start
-                                    scrolled to the top. */}
-                                <BarList
-                                  key={String(countries)}
-                                  rows={cut ? rows.slice(0, PHONE_ROWS) : rows}
-                                  visibleRows={wide ? (alignment?.rows ?? STACKED_ROWS) : undefined}
-                                  games={scoped}
-                                  onOpenGame={modal.openGame}
-                                  previewDetail={loggedMonth(year)}
-                                  {...selection}
-                                />
-                                {!wide && rows.length > PHONE_ROWS && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setExpanded((open) => {
-                                        const next = new Set(open)
-                                        if (cut) next.add(listKey)
-                                        else next.delete(listKey)
-                                        return next
-                                      })
-                                    }
-                                    className="mt-1.5 flex h-9 w-full items-center justify-center gap-0.5 rounded-control text-[13px] font-medium text-ink-muted transition-colors duration-75 hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
-                                  >
-                                    {cut ? `Show all ${rows.length}` : 'Show fewer'}
-                                    <ChevronDownIcon className={`size-4 ${cut ? '' : 'rotate-180'}`} />
-                                  </button>
-                                )}
+                                {/* Below lg, only the first rows until "Show all". */}
+                                <Fold
+                                  total={rows.length}
+                                  folds={!wide && rows.length > PHONE_ROWS}
+                                  open={expanded.has(listKey)}
+                                  onToggle={(open) =>
+                                    setExpanded((opened) => {
+                                      const next = new Set(opened)
+                                      if (open) next.add(listKey)
+                                      else next.delete(listKey)
+                                      return next
+                                    })
+                                  }
+                                >
+                                  {(shown) => (
+                                    // Keyed by what it lists, so that the
+                                    // countries in place of the companies
+                                    // start scrolled to the top.
+                                    <BarList
+                                      key={String(countries)}
+                                      rows={rows.slice(0, shown)}
+                                      visibleRows={wide ? (alignment?.rows ?? STACKED_ROWS) : undefined}
+                                      games={scoped}
+                                      onOpenGame={modal.openGame}
+                                      previewDetail={loggedMonth(year)}
+                                      {...selection}
+                                    />
+                                  )}
+                                </Fold>
                               </div>
                             )
                           })}
@@ -517,6 +515,121 @@ function undatedMessage(count: number): string {
   return count === 1
     ? "1 played game has no logged date, so it won't appear in the charts."
     : `${count} played games have no logged date, so they won't appear in the charts.`
+}
+
+/** How a phone's list folds back to its first rows. */
+const FOLD_TIMING: KeyframeAnimationOptions = { duration: 250, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
+
+/** How it opens: slower and more even than folding, since most of what
+ * opens is below the button, at the foot of the screen, where a quick slide
+ * goes unseen. */
+const OPEN_TIMING: KeyframeAnimationOptions = { duration: 350, easing: 'ease-in-out' }
+
+interface FoldProps {
+  /** How many rows the list has. */
+  total: number
+  /** Whether it is cut to its first PHONE_ROWS at all: not where it scrolls
+   * in place, nor when it is that short anyway. */
+  folds: boolean
+  open: boolean
+  onToggle: (open: boolean) => void
+  /** The list, with how many of its rows to show. */
+  children: (shown: number) => ReactNode
+}
+
+/**
+ * A breakdown's list on a phone: its first rows, then "Show all" and "Show
+ * fewer", which slide its height open and closed. Folding, the rows stay
+ * until the list has closed over them, and the page scrolls along, so that
+ * the button stays where it was pressed. At once where the system asks for
+ * less motion.
+ */
+function Fold({ total, folds, open, onToggle, children }: FoldProps) {
+  const clipRef = useRef<HTMLDivElement>(null)
+  // The height an opening starts from, measured before the other rows come.
+  const openedFrom = useRef<number | null>(null)
+  const folding = useRef<Animation | null>(null)
+
+  useLayoutEffect(() => {
+    const clip = clipRef.current
+    if (open && clip && openedFrom.current !== null) {
+      clip.animate(
+        [
+          { height: `${openedFrom.current}px`, overflow: 'hidden' },
+          { height: `${clip.offsetHeight}px`, overflow: 'hidden' },
+        ],
+        OPEN_TIMING,
+      )
+    }
+    openedFrom.current = null
+    // Folded: the rows are cut, and the list is that height of itself.
+    if (!open) {
+      folding.current?.cancel()
+      folding.current = null
+    }
+  }, [open])
+
+  function fold(clip: HTMLDivElement) {
+    const last = clip.querySelectorAll('li')[PHONE_ROWS - 1]
+    const from = clip.offsetHeight
+    const to = last ? last.getBoundingClientRect().bottom - clip.getBoundingClientRect().top : from
+    const scroller = clip.closest('main')
+    const start = scroller?.scrollTop ?? 0
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onToggle(false)
+      if (scroller) scroller.scrollTop = start - (from - to)
+      return
+    }
+    const animation = clip.animate(
+      [
+        { height: `${from}px`, overflow: 'hidden' },
+        { height: `${to}px`, overflow: 'hidden' },
+      ],
+      { ...FOLD_TIMING, fill: 'forwards' },
+    )
+    folding.current = animation
+    function follow() {
+      if (!scroller || folding.current !== animation) return
+      scroller.scrollTop = start - (from - clip.offsetHeight)
+      requestAnimationFrame(follow)
+    }
+    requestAnimationFrame(follow)
+    animation.finished.then(
+      () => {
+        if (scroller) scroller.scrollTop = start - (from - to)
+        onToggle(false)
+      },
+      () => {},
+    )
+  }
+
+  function toggle() {
+    const clip = clipRef.current
+    if (!clip || folding.current) return
+    if (open) {
+      fold(clip)
+    } else {
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) openedFrom.current = clip.offsetHeight
+      onToggle(true)
+    }
+  }
+
+  if (!folds) return children(total)
+  return (
+    <>
+      <div ref={clipRef}>{children(open ? total : PHONE_ROWS)}</div>
+      <button
+        type="button"
+        onClick={toggle}
+        className="mt-1.5 flex h-9 w-full items-center justify-center gap-0.5 rounded-control text-[13px] font-medium text-ink-muted transition-colors duration-75 hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+      >
+        {open ? 'Show fewer' : `Show all ${total}`}
+        <ChevronDownIcon
+          className={`size-4 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+    </>
+  )
 }
 
 /** Points out the played games with no logged date, which the charts
