@@ -15,6 +15,7 @@
  */
 
 import { isOfflineSimulated, setServerReachable } from '../lib/connectivity'
+import { error, info, warn } from '../lib/console'
 
 /** Error for a response with an HTTP status outside the 2xx range. */
 export class ApiError extends Error {
@@ -58,12 +59,18 @@ const RESPONSE_TIMEOUT_MS = 10_000
  * other request. */
 export const TRANSFER_TIMEOUT_MS = 10 * 60_000
 
+/** How long a request may take before the console mentions it. */
+const SLOW_MS = 2_000
+
 /** Performs a request, telling an unreachable server apart from any answer
- * it gave. */
+ * it gave, and throws an ApiError for an answer outside the 2xx range. */
 async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOUT_MS): Promise<Response> {
   if (import.meta.env.DEV && isOfflineSimulated()) {
     throw new UnreachableError()
   }
+
+  const request = `${init.method ?? 'GET'} /api${path}`
+  const started = performance.now()
 
   // A timer cleared once the server answers, rather than
   // AbortSignal.timeout: aborting after that would cut off a long download.
@@ -90,7 +97,33 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
     throw new UnreachableError()
   }
   setServerReachable(true)
+
+  const elapsed = Math.round(performance.now() - started)
+  if (!response.ok) {
+    const error = await readError(response)
+    reportFailure(request, error, elapsed)
+    throw error
+  }
+  // A transfer is expected to take its time (see TRANSFER_TIMEOUT_MS).
+  if (elapsed > SLOW_MS && timeoutMs === RESPONSE_TIMEOUT_MS) {
+    info(`${request} took ${(elapsed / 1000).toFixed(1)} s to answer.`)
+  }
   return response
+}
+
+/**
+ * Writes a failed request to the console: a refusal (4xx) as a warning,
+ * since what was sent is what needs changing, and a failure of the server
+ * (5xx) as an error.
+ *
+ * A 401 to a read is left out. It is how the app learns that nobody is
+ * signed in (see getCurrentUser), not a failure.
+ */
+function reportFailure(request: string, failure: ApiError, elapsed: number) {
+  if (failure.unauthorised && request.startsWith('GET ')) return
+  const line = `${errorMessage(failure)} (${request}, ${failure.status}, ${elapsed} ms)`
+  if (failure.status >= 500) error(`The server failed: ${line}`)
+  else warn(`The server refused a request: ${line}`)
 }
 
 /**
@@ -140,10 +173,6 @@ export async function apiFetch<T>(path: string, init?: RequestInit, timeoutMs?: 
     timeoutMs,
   )
 
-  if (!response.ok) {
-    throw await readError(response)
-  }
-
   // Logging out and deleting answer 204, which has no body to parse.
   if (response.status === 204) {
     return undefined as T
@@ -161,10 +190,6 @@ export type DownloadProgress = (received: number, total: number | null) => void
  * server starts answering and again as each piece of the body arrives. */
 export async function apiBlob(path: string, timeoutMs?: number, onProgress?: DownloadProgress): Promise<Blob> {
   const response = await send(path, {}, timeoutMs)
-
-  if (!response.ok) {
-    throw await readError(response)
-  }
 
   if (!onProgress || !response.body) {
     return response.blob()

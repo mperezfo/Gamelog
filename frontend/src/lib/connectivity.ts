@@ -9,6 +9,7 @@
  * the device itself has no network.
  */
 
+import { warn } from './console'
 import { readStored, store } from './storage'
 
 const SIMULATE_KEY = 'gamelog:simulate-offline'
@@ -26,10 +27,16 @@ function notify() {
   listeners.forEach((listener) => listener())
 }
 
-/** Records what the last request found out. */
+/** Records what the last request found out. Losing the server is said in
+ * the console once, when it happens, rather than for every request that
+ * fails while it is gone. */
 export function setServerReachable(reachable: boolean) {
   if (reachable === serverReachable) return
   serverReachable = reachable
+  if (!reachable) {
+    const hint = import.meta.env.DEV ? ' Check that the backend is running with air in backend/.' : ''
+    warn(`The server cannot be reached. Gamelog is read-only until it answers again.${hint}`)
+  }
   notify()
 }
 

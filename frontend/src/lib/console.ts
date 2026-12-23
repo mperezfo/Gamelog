@@ -18,9 +18,23 @@ const STRONG = 'light-dark(#37352f, #d6d4cf)'
 const MUTED = 'light-dark(#56534d, #b2b0ab)'
 const FAINT = 'light-dark(#8c8984, #83817c)'
 
+const TAG = `color: ${MUTED}; font-weight: 600`
+
 /** Writes one line, after the app's name as a tag. */
 export function info(message: string) {
-  console.log(`%cGamelog%c ${message}`, `color: ${MUTED}; font-weight: 600`, '')
+  console.log(`%cGamelog%c ${message}`, TAG, '')
+}
+
+/** Writes a line about something that went wrong but is handled, as a
+ * warning. `details`, such as an Error, follow it, to be unfolded. */
+export function warn(message: string, ...details: unknown[]) {
+  console.warn(`%cGamelog%c ${message}`, TAG, '', ...details)
+}
+
+/** Writes a line about something that failed, as an error. `details`,
+ * such as an Error, follow it, to be unfolded. */
+export function error(message: string, ...details: unknown[]) {
+  console.error(`%cGamelog%c ${message}`, TAG, '', ...details)
 }
 
 /** The address of a page of this deployment, written out in full so that

@@ -6,6 +6,7 @@ import { leaveLeftoverLayer } from './hooks/useHistoryLayer'
 import { cjkStyle } from './lib/cjk'
 import { welcome } from './lib/console'
 import { lockZoomWhenInstalled } from './lib/display'
+import { installErrorReports, reportRenderError } from './lib/errorReports'
 import { installInlineValidation } from './lib/inlineValidation'
 import { installInputModality } from './lib/inputModality'
 import { installScrollbarFade } from './lib/scrollbarFade'
@@ -27,6 +28,7 @@ void import('@fontsource-variable/noto-sans-sc/wght.css')
 void import('@fontsource-variable/noto-sans-tc/wght.css')
 
 welcome()
+installErrorReports()
 leaveLeftoverLayer()
 lockZoomWhenInstalled()
 // One listener (or pair) each on `document`, for the app's whole life.
@@ -38,7 +40,10 @@ installInputModality()
 const cjk = cjkStyle(navigator.languages)
 if (cjk) document.documentElement.dataset.cjk = cjk
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root')!, {
+  onCaughtError: reportRenderError,
+  onUncaughtError: reportRenderError,
+}).render(
   <StrictMode>
     <App />
   </StrictMode>
