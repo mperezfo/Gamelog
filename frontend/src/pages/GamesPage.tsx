@@ -329,7 +329,7 @@ export function GamesPage() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-3 sm:px-6">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 px-(--page-pad) py-3">
         <SearchBox
           ref={searchRef}
           label="Search games"
@@ -383,7 +383,7 @@ export function GamesPage() {
         <NewGameButton className="order-6 sm:order-none" />
       </div>
 
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-persistent py-3 pl-4 pr-[max(0px,calc(1rem-var(--scrollbar,0px)))] sm:pl-6 sm:pr-[max(0px,calc(1.5rem-var(--scrollbar,0px)))]">
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-persistent py-3 pl-(--page-pad) pr-[max(0px,calc(var(--page-pad)-var(--scrollbar,0px)))]">
         {!offline && <ErrorNotice error={games.error} />}
         {games.isPending && <p className="text-[13px] text-ink-faint">Loading…</p>}
         {games.data && view === 'table' && (

@@ -695,6 +695,23 @@
 }
 
 /*
+ * A page's side padding (`px-(--page-pad)`), set on the `main` that scrolls
+ * it (see AppShell). That keeps the scrollbar's room on both sides, and
+ * `--gutter` is the width of both, measured (see useScrollbarWidth): each
+ * side gives back half of its share, so that the page does not sit much
+ * further in than where there is no scrollbar room at all.
+ */
+.page-scroll {
+  --page-pad: calc(1rem - var(--gutter, 0px) / 4);
+}
+
+@media (width >= 40rem) {
+  .page-scroll {
+    --page-pad: calc(1.5rem - var(--gutter, 0px) / 4);
+  }
+}
+
+/*
  * The colour sliders of a genre's icon and a platform (see ColorSliders): a
  * gradient track, and a thumb in the colour picked.
  */
