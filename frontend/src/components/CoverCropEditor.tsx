@@ -133,6 +133,8 @@ export function CoverCropEditor({ src, focalX, focalY, zoom, onSave, onCancel }:
     <>
       <div
         ref={containerRef}
+        // A drag here is the crop's, not the game panel's swipe to close.
+        data-own-drag=""
         // The crop window is moved by dragging it about: a hand that
         // closes while the button is held, for as long as it is.
         className="relative h-96 w-full touch-none cursor-grab overflow-hidden rounded-control bg-sunken active:cursor-grabbing"
