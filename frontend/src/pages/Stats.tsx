@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { startTransition, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 
 import { COMMANDS } from '../commands/catalogue'
@@ -6,7 +6,7 @@ import { useCommand } from '../commands/registry'
 import { BarList } from '../components/BarList'
 import { Dropdown } from '../components/Dropdown'
 import { Empty } from '../components/Empty'
-import { ChevronLeftIcon, WarningIcon, XIcon } from '../components/icons'
+import { ChevronDownIcon, ChevronLeftIcon, WarningIcon, XIcon } from '../components/icons'
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { PlayedChart } from '../components/PlayedChart'
@@ -14,6 +14,7 @@ import { ScoreHistogram } from '../components/ScoreHistogram'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useHistoryParam } from '../hooks/useHistoryParam'
+import { useSwipePager } from '../hooks/useSwipePager'
 import { useGameModal } from '../hooks/useGameModal'
 import { useGames } from '../queries/useGames'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -45,6 +46,12 @@ import type { Game } from '../types/game'
  * own above Scores rather than beside it. From `lg` up the column beside it
  * decides instead (see useAlignedRows). */
 const STACKED_ROWS = 8
+
+/** How many rows a breakdown list shows below `lg` before "Show all": there
+ * it grows with the page, like the Dashboard's status tabs, rather than
+ * scrolling inside itself, which took the page's scroll and the swipe
+ * between tabs whenever a touch started on it. */
+const PHONE_ROWS = 10
 
 /** What a game's line says in the preview of a breakdown row: the month it
  * was played in, and the year too unless the page is about one. */
@@ -95,7 +102,6 @@ export function Stats() {
   // Developers and publishers can also be grouped by where they are from.
   // Kept while moving between the two tabs, so as to compare them.
   const [byCountry, setByCountry] = useState(false)
-  const countries = byCountry && isCompanyKind(kind)
   const [preview, setPreview] = useState<Highlight | null>(null)
   const [pinned, setPinned] = useState<Highlight | null>(null)
   const active = preview ?? pinned
@@ -114,9 +120,29 @@ export function Stats() {
   const scoped = useMemo(() => inYear(played, year), [played, year])
 
   const buckets = useMemo(() => (year ? monthBuckets(scoped) : yearBuckets(played)), [year, scoped, played])
-  const rows = useMemo(
-    () => (countries && isCompanyKind(kind) ? countryBreakdown(scoped, kind, year) : breakdown(scoped, kind, year)),
-    [scoped, kind, year, countries],
+  // Every tab's list, side by side for a swipe to move between them. The
+  // countries in place of the companies apply to both company tabs.
+  const rowsByKind = useMemo(
+    () =>
+      BREAKDOWN_OPTIONS.map(({ value }) =>
+        byCountry && isCompanyKind(value) ? countryBreakdown(scoped, value, year) : breakdown(scoped, value, year),
+      ),
+    [scoped, year, byCountry],
+  )
+  const kindIndex = BREAKDOWN_OPTIONS.findIndex((option) => option.value === kind)
+  // The lists opened past their first rows with "Show all", by what they
+  // list.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  function pickKind(next: BreakdownKind) {
+    setKind(next)
+    setPreview(null)
+  }
+  const { viewportRef, trackRef, thumbRef, tabRef, panelRef, trackHandlers } = useSwipePager(
+    BREAKDOWN_OPTIONS.length,
+    kindIndex,
+    // The list is already sliding when a swipe lets go: the rest of the
+    // page renders after, so as not to hold the slide up on a phone.
+    (index) => startTransition(() => pickKind(BREAKDOWN_OPTIONS[index].value)),
   )
   const bins = useMemo(() => scoreBins(scoped), [scoped])
   const age = useMemo(() => releaseAge(scoped, year), [scoped, year])
@@ -279,26 +305,60 @@ export function Stats() {
                       aria-label="Breakdown"
                       options={BREAKDOWN_OPTIONS}
                       value={kind}
-                      onChange={(next) => {
-                        setKind(next)
-                        setPreview(null)
-                      }}
-                      className="self-start overflow-x-auto"
+                      onChange={pickKind}
+                      thumbRef={thumbRef}
+                      optionRef={tabRef}
+                      fill={!wide}
+                      className={wide ? 'self-start overflow-x-auto' : ''}
                     />
                     <div>
                       <div ref={breakdownStartRef} style={{ height: alignment?.breakdownOffset }} aria-hidden="true" />
-                      {/* Keyed by what it lists, so that a new tab, or the
-                          countries in place of the companies, starts
-                          scrolled to the top. */}
-                      <BarList
-                        key={`${kind}:${countries}`}
-                        rows={rows}
-                        visibleRows={alignment?.rows ?? STACKED_ROWS}
-                        games={scoped}
-                        onOpenGame={modal.openGame}
-                        previewDetail={loggedMonth(year)}
-                        {...selection}
-                      />
+                      {/* The track a swipe moves, as in LibraryTabs. Its
+                          padding, taken back by the margin, keeps the rows'
+                          focus rings from being clipped. */}
+                      <div ref={viewportRef} className="-m-1 overflow-clip p-1">
+                        <div ref={trackRef} {...trackHandlers} className="flex touch-pan-y touch-pinch-zoom items-start">
+                          {BREAKDOWN_OPTIONS.map((option, index) => {
+                            const rows = rowsByKind[index]
+                            const countries = byCountry && isCompanyKind(option.value)
+                            const listKey = `${option.value}:${countries}`
+                            // Below lg, only the first rows until "Show all".
+                            const cut = !wide && !expanded.has(listKey) && rows.length > PHONE_ROWS
+                            return (
+                              <div
+                                key={option.value}
+                                ref={panelRef(index)}
+                                // Only the current list can be reached.
+                                inert={index !== kindIndex}
+                                className="w-full shrink-0"
+                              >
+                                {/* Keyed by what it lists, so that the
+                                    countries in place of the companies start
+                                    scrolled to the top. */}
+                                <BarList
+                                  key={String(countries)}
+                                  rows={cut ? rows.slice(0, PHONE_ROWS) : rows}
+                                  visibleRows={wide ? (alignment?.rows ?? STACKED_ROWS) : undefined}
+                                  games={scoped}
+                                  onOpenGame={modal.openGame}
+                                  previewDetail={loggedMonth(year)}
+                                  {...selection}
+                                />
+                                {cut && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setExpanded((open) => new Set(open).add(listKey))}
+                                    className="mt-1.5 flex h-9 w-full items-center justify-center gap-0.5 rounded-control text-[13px] font-medium text-ink-muted transition-colors duration-75 hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+                                  >
+                                    Show all {rows.length}
+                                    <ChevronDownIcon className="size-4" />
+                                  </button>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
                     </div>
                   </Section>
                 </div>

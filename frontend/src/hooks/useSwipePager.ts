@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type MouseEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 
 import { useMediaQuery } from './useMediaQuery'
 
@@ -104,6 +104,14 @@ export function useSwipePager(count: number, index: number, onChange: (index: nu
   const panelRefs = useRef<(HTMLElement | null)[]>([])
   const viewportRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
+  // The track itself, as state too: the effects below that listen on it
+  // must wait for it, and a page such as Stats only renders it once its
+  // data is in, well after the first render.
+  const [trackNode, setTrackNode] = useState<HTMLDivElement | null>(null)
+  const attachTrack = useCallback((element: HTMLDivElement | null) => {
+    trackRef.current = element
+    setTrackNode(element)
+  }, [])
   const thumbRef = useRef<HTMLSpanElement>(null)
   const indexRef = useRef(index)
   const settled = useRef(false)
@@ -188,14 +196,17 @@ export function useSwipePager(count: number, index: number, onChange: (index: nu
 
   // A list that changes length (a game added, or moved to another status)
   // resizes the viewport at once: only a change of tab animates it.
+  // A track that turns up after the first render is put on the current tab
+  // at once, as the first placement above would have.
   useLayoutEffect(() => {
+    if (!trackNode) return
+    moveTrack(0, null)
     const observer = new ResizeObserver(() => fitViewport(null))
     for (const panel of Object.values(panelRefs.current)) if (panel) observer.observe(panel)
     return () => observer.disconnect()
-    // The panels are there from the first render and stay; fitViewport reads
-    // refs only.
+    // The panels come and go with the track; the helpers read refs only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [trackNode])
 
   // Once a swipe has started, the page must not scroll under it. Touch
   // events are the only way to say so mid-gesture, and React only listens to
@@ -203,14 +214,13 @@ export function useSwipePager(count: number, index: number, onChange: (index: nu
   // page crept up or down along with it, and the little fling it left behind
   // took the next tap to stop, which then did nothing.
   useEffect(() => {
-    const track = trackRef.current
-    if (!track) return
+    if (!trackNode) return
     function handleTouchMove(event: TouchEvent) {
       if (swipe.current?.dragging && event.cancelable) event.preventDefault()
     }
-    track.addEventListener('touchmove', handleTouchMove, { passive: false })
-    return () => track.removeEventListener('touchmove', handleTouchMove)
-  }, [])
+    trackNode.addEventListener('touchmove', handleTouchMove, { passive: false })
+    return () => trackNode.removeEventListener('touchmove', handleTouchMove)
+  }, [trackNode])
 
   /** Drops the layer a touch promoted the track to, when it turned out to be
    * a tap or a scroll and nothing is left to animate. */
@@ -360,7 +370,7 @@ export function useSwipePager(count: number, index: number, onChange: (index: nu
 
   return {
     viewportRef,
-    trackRef,
+    trackRef: attachTrack,
     thumbRef,
     tabRef: (i: number) => (element: HTMLElement | null) => {
       tabRefs.current[i] = element

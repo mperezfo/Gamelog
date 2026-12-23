@@ -173,6 +173,7 @@ export function Guide() {
             Point at a count or a bar to preview its games. Click it to see them on the Games page. On a phone,
             touch and hold it to see the preview.
           </P>
+          <P>The breakdown lists the games by platform, genre, developer or publisher. On a phone, swipe it to move between them.</P>
         </GuideSection>
 
         <GuideSection id="records">
