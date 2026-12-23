@@ -43,7 +43,8 @@ export function Field({ label, hint, className = '', onChange, onInvalid, ...pro
       }}
       className={[
         'h-9 w-full rounded-control bg-field shadow-field px-2.5',
-        'text-sm text-ink placeholder:text-ink-faint',
+        // 16px on a touch screen, below which Safari zooms in on focus.
+        'text-sm text-ink placeholder:text-ink-faint pointer-coarse:text-base',
         'outline-none transition-colors duration-75',
         error
           ? 'ring-1 ring-danger focus-visible:ring-2 focus-visible:ring-danger/40'

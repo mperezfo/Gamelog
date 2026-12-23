@@ -57,7 +57,7 @@ export function OptionSearch({ placeholder = 'Search…', ...props }: ComponentP
       data-autofocus=""
       placeholder={placeholder}
       aria-label={placeholder.replace(/…$/, '')}
-      className="w-full shrink-0 border-b border-line bg-transparent px-2.5 py-2 text-sm text-ink outline-none placeholder:text-ink-faint"
+      className="w-full shrink-0 border-b border-line bg-transparent px-2.5 py-2 text-sm text-ink outline-none placeholder:text-ink-faint pointer-coarse:text-base"
       {...props}
     />
   )

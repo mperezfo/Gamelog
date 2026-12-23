@@ -210,7 +210,7 @@ export function LookupPage({ kind, title }: LookupPageProps) {
       </div>
 
       {/* Kept in reach at the top of a long list as it scrolls. */}
-      <div className="sticky top-0 z-10 -mx-4 mb-3 bg-canvas px-4 py-2">
+      <div className="sticky top-0 z-10 -mx-(--page-pad) mb-3 bg-canvas px-(--page-pad) py-2">
         <SearchBox
           ref={searchRef}
           label={`Search ${title.toLowerCase()}`}

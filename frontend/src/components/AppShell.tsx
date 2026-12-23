@@ -3,6 +3,7 @@ import { useLocation, useNavigationType, useSearchParams } from 'react-router-do
 
 import { CommandsProvider } from '../commands/CommandsProvider'
 import { useGameModal } from '../hooks/useGameModal'
+import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
 import { useScrollToTop } from '../hooks/useScrollToTop'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
 import { useOffline } from '../queries/useOffline'
@@ -92,6 +93,7 @@ function LibraryShell({ user, children }: AppShellProps) {
   // run twice on mounting, as React's strict mode does, would otherwise
   // undo that.
   const mainRef = useRef<HTMLElement>(null)
+  useScrollbarWidth(mainRef, '--gutter')
   // Read as it scrolls: by the time a page is left, `main` holds the next.
   const mainTop = useRef(0)
   useEffect(() => {
@@ -199,8 +201,11 @@ function LibraryShell({ user, children }: AppShellProps) {
             height instead of growing to fit its content; without it, a tall
             page silently pushes main past the viewport instead of scrolling
             inside it. A page like GamesPage that manages its own internal
-            scroll region sets h-full and never triggers this one at all. */}
-        <main ref={mainRef} className="pad-bottom-safe min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-persistent">
+            scroll region sets h-full and never triggers this one at all.
+            The scrollbar's room is kept on both sides, so that a page does
+            not shift when it starts to scroll and sits as far from either
+            edge. */}
+        <main ref={mainRef} className="pad-bottom-safe min-h-0 min-w-0 flex-1 overflow-y-auto page-scroll scrollbar-persistent [scrollbar-gutter:stable_both-edges]">
           {children}
         </main>
       </div>
@@ -226,6 +231,8 @@ function AdminShell({ user, children }: AppShellProps) {
   const { theme, setTheme } = useThemeChoice()
   const signOut = useLogout()
   const offline = useOffline()
+  const mainRef = useRef<HTMLElement>(null)
+  useScrollbarWidth(mainRef, '--gutter')
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
@@ -247,7 +254,7 @@ function AdminShell({ user, children }: AppShellProps) {
 
       <OfflineBanner />
 
-      <main className="pad-bottom-safe min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-persistent">{children}</main>
+      <main ref={mainRef} className="pad-bottom-safe min-h-0 min-w-0 flex-1 overflow-y-auto page-scroll scrollbar-persistent [scrollbar-gutter:stable_both-edges]">{children}</main>
     </div>
   )
 }

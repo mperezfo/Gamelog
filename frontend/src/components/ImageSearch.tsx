@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
+import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
 import { SOURCE_NAMES } from '../lib/imageSources'
 import { useGameImages } from '../queries/useMetadata'
 import type { GameImage, ImageKind, ImageSearchGame, ImageSource } from '../types/metadata'
@@ -121,6 +122,8 @@ function SourceImages({
   onSwitch,
   onPick,
 }: SourceImagesProps) {
+  const resultsRef = useRef<HTMLDivElement>(null)
+  useScrollbarWidth(resultsRef)
   // The first search brings the title's matches along. Switching to another
   // one only asks for its images: the matches stay those of the first.
   const first = useGameImages(source, title, firstGameId)
@@ -150,7 +153,10 @@ function SourceImages({
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-5">
+      <div
+        ref={resultsRef}
+        className="min-h-0 flex-1 overflow-y-auto py-3 pl-4 pr-[max(0px,calc(1rem-var(--scrollbar,0px)))] sm:pl-5 sm:pr-[max(0px,calc(1.25rem-var(--scrollbar,0px)))]"
+      >
         {shown.isPending ? (
           <p className="text-sm text-ink-faint">
             Searching {SOURCE_NAMES[source]}

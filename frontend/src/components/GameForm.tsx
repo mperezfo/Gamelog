@@ -536,7 +536,9 @@ export function GameForm({
           </Notice>
         )}
 
-        <div className="grid grid-cols-3 gap-3">
+        {/* On the narrowest phones the score, a number, gives up room for
+            the status and the platform, whose names would be cut short. */}
+        <div className="grid grid-cols-[1fr_4rem_1fr] gap-3 min-[400px]:grid-cols-3">
           <Select
             label="Status"
             value={status}
@@ -580,7 +582,9 @@ export function GameForm({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        {/* One above the other below 400px, where side by side the calendar
+            button would cover the day. */}
+        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
           <DateField
             label="Release date"
             value={releaseDate}
