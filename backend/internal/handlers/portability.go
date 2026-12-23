@@ -13,6 +13,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mperezfo/gamelog/internal/auth"
+	"github.com/mperezfo/gamelog/internal/backups"
 	"github.com/mperezfo/gamelog/internal/imagefile"
 	"github.com/mperezfo/gamelog/internal/service"
 )
@@ -67,7 +68,7 @@ type importBackupOutput struct {
 //
 // backupMaxSize is the largest backup a restore takes, in bytes, 0 for any.
 func registerPortability(
-	api huma.API, db *gorm.DB, stored Images, budget *imagefile.Budget, backupMaxSize int64,
+	api huma.API, db *gorm.DB, stored Images, budget *imagefile.Budget, backupMaxSize int64, backupDir string,
 ) {
 	imagesDir := stored.Dir
 	huma.Register(api, huma.Operation{
@@ -217,6 +218,9 @@ func registerPortability(
 			"preferences, and restores every image the archive carries. Nothing that is replaced " +
 			"goes to Deleted, and what is already in Deleted stays. The password stays as it is: " +
 			"a backup carries none.\n\n" +
+			"First, the account as it is is kept as a backup of its own, which GET " +
+			"/api/backup/before-restore downloads, in case the file was not the one meant. Only " +
+			"the last one is kept.\n\n" +
 			"Not with an API token, since it replaces the whole library: only a signed-in browser " +
 			"can restore a backup.",
 		Tags:     []string{portabilityTag},
@@ -242,6 +246,12 @@ func registerPortability(
 		backup, err := service.ReadBackup(file, file.Size, backupMaxSize)
 		if err != nil {
 			return nil, huma.Error422UnprocessableEntity(err.Error())
+		}
+
+		// Only once the file is known to be a backup, so that a wrong file
+		// does not write over the copy of the last restore.
+		if err := backups.SaveBeforeRestore(ctx, db, user, imagesDir, backupDir); err != nil {
+			return nil, apiError(fmt.Errorf("keeping a copy of the account before a restore: %w", err), "")
 		}
 
 		if err := backup.StoreImages(imagesDir); err != nil {

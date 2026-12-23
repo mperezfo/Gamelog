@@ -98,7 +98,7 @@ func (s *Scheduler) backUp(ctx context.Context, user *models.User) error {
 	name := service.BackupFilename(s.now())
 	target := filepath.Join(dir, name)
 	if _, err := os.Stat(target); errors.Is(err, os.ErrNotExist) {
-		if err := s.write(ctx, user, dir, target); err != nil {
+		if err := write(ctx, s.db, user, s.imagesDir, dir, target); err != nil {
 			return err
 		}
 		slog.Info("backup taken", "account", user.Username, "file", target)
@@ -111,12 +111,12 @@ func (s *Scheduler) backUp(ctx context.Context, user *models.User) error {
 
 // write stores the backup under a temporary name first, so that a backup
 // cut short is never mistaken for a whole one.
-func (s *Scheduler) write(ctx context.Context, user *models.User, dir, target string) error {
+func write(ctx context.Context, db *gorm.DB, user *models.User, imagesDir, dir, target string) error {
 	file, err := os.CreateTemp(dir, tempPattern)
 	if err != nil {
 		return err
 	}
-	if _, err := service.ExportBackup(ctx, s.db, user, s.imagesDir, file); err != nil {
+	if _, err := service.ExportBackup(ctx, db, user, imagesDir, file); err != nil {
 		_ = file.Close()
 		_ = os.Remove(file.Name())
 		return err

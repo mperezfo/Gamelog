@@ -28,3 +28,8 @@ export function listScheduledBackups(): Promise<ScheduledBackups> {
 export function scheduledBackupUrl(date: string): string {
   return `/api/backup/scheduled/${date}`
 }
+
+/** Where the copy of the account taken before its last restore downloads
+ * from, a plain link for the same reason. */
+export const COPY_BEFORE_RESTORE_URL = '/api/backup/before-restore'
+

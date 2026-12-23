@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 
-import { scheduledBackupUrl } from '../../api/backup'
+import { COPY_BEFORE_RESTORE_URL, scheduledBackupUrl } from '../../api/backup'
 import { useExportBackup, useImportBackup, useScheduledBackups, type ExportProgress } from '../../queries/useBackup'
 import { useOffline } from '../../queries/useOffline'
 import { usePreference } from '../../queries/useSession'
@@ -171,7 +171,7 @@ export function ScheduledBackupsSection() {
                         formatSize(backup.size)
                       )}
                     </span>
-                    <DownloadIcon className="size-4 shrink-0 text-ink-faint" />
+                    <DownloadIcon className="size-4 shrink-0 -translate-y-px text-ink-faint" />
                   </a>
                 </li>
               )
@@ -271,7 +271,8 @@ export function RestoreBackup() {
             <Link to="/account/deleted" className="text-accent hover:underline">
               Deleted section
             </Link>{' '}
-            is replaced with what the backup holds.
+            is replaced with what the backup holds. A copy of the account as it is now is
+            saved first, so the restore can be undone if needed.
           </p>
           <div className="mt-3 flex gap-2">
             <Button variant="danger" onClick={confirmImport} disabled={importBackup.isPending}>
@@ -293,7 +294,42 @@ export function RestoreBackup() {
       {imported && (
         <Notice tone="ok">Backup restored.</Notice>
       )}
+
+      <CopyBeforeRestoreLink />
     </div>
+  )
+}
+
+/** The account as it was before its last restore, as a download: restoring
+ * it undoes that restore. Nothing until there has been one. */
+function CopyBeforeRestoreLink() {
+  const copy = useScheduledBackups().data?.before_restore
+  const dateFormat = usePreference('date_format')
+  const offline = useOffline()
+  if (!copy) return null
+
+  const taken = new Date(copy.taken_at)
+  const games = copy.games === null ? null : `${copy.games} ${copy.games === 1 ? 'game' : 'games'}`
+  return (
+    <a
+      href={offline ? undefined : COPY_BEFORE_RESTORE_URL}
+      download
+      aria-disabled={offline || undefined}
+      aria-label={`Download the account as it was before the last restore: ${[games, formatSize(copy.size)].filter(Boolean).join(', ')}`}
+      className="-mx-2 flex h-9 items-center gap-3 rounded-control px-2 text-sm text-ink transition-colors duration-75 hover:bg-hover aria-disabled:pointer-events-none aria-disabled:opacity-50"
+    >
+      <span
+        data-tooltip={`Taken on ${formatDate(dayKey(taken), dateFormat)} at ${formatTime(copy.taken_at)}, just before the restore.`}
+        className="min-w-0 flex-1 truncate"
+      >
+        Before the last restore
+      </span>
+      <span className="shrink-0 text-[13px] text-ink-muted tabular-nums">
+        {games && <>{games} · </>}
+        {formatSize(copy.size)}
+      </span>
+      <DownloadIcon className="size-4 shrink-0 -translate-y-px text-ink-faint" />
+    </a>
   )
 }
 

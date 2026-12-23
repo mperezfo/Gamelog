@@ -44,9 +44,20 @@ type storedBackupBody struct {
 	TooLarge  bool      `json:"too_large" doc:"Whether it is larger than this server restores (GAMELOG_BACKUP_MAX_SIZE)."`
 }
 
+// copyBeforeRestoreBody is the copy of the account taken before its last
+// restore.
+type copyBeforeRestoreBody struct {
+	Size     int64     `json:"size" doc:"Its size in bytes."`
+	TakenAt  time.Time `json:"taken_at" doc:"When it was taken, just before the restore."`
+	Games    *int      `json:"games" nullable:"true" doc:"How many games it holds, or null when the file cannot be read as a backup."`
+	TooLarge bool      `json:"too_large" doc:"Whether it is larger than this server restores (GAMELOG_BACKUP_MAX_SIZE)."`
+}
+
 type scheduledBackupsOutput struct {
 	Body struct {
-		Enabled   bool               `json:"enabled" doc:"Whether this server takes backups on its own. When it does not, the rest is empty."`
+		BeforeRestore *copyBeforeRestoreBody `json:"before_restore,omitempty" doc:"The account as it was just before its last restore, which GET /api/backup/before-restore downloads. Kept whether or not this server takes backups on its own. Left out when the account has never been restored."`
+
+		Enabled   bool               `json:"enabled" doc:"Whether this server takes backups on its own. When it does not, the retention and the backups are empty."`
 		Retention retentionBody      `json:"retention" doc:"How many backups of each kind are kept."`
 		Overdue   bool               `json:"overdue" doc:"Whether the newest backup is older than the schedule allows, which means backups are failing or the server was down."`
 		Backups   []storedBackupBody `json:"backups" doc:"Every backup kept for your account, newest first."`
@@ -62,9 +73,15 @@ type scheduledBackupInput struct {
 // slow phone takes longer than any other request may.
 const backupDownloadPrefix = "/api/backup/scheduled/"
 
-// IsBackupDownload reports whether a request downloads a scheduled backup.
+// beforeRestorePath downloads the copy taken before the last restore, which
+// runs without the request deadline too.
+const beforeRestorePath = "/api/backup/before-restore"
+
+// IsBackupDownload reports whether a request downloads a scheduled backup,
+// or the copy taken before a restore.
 func IsBackupDownload(r *http.Request) bool {
-	return r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, backupDownloadPrefix)
+	return r.Method == http.MethodGet &&
+		(strings.HasPrefix(r.URL.Path, backupDownloadPrefix) || r.URL.Path == beforeRestorePath)
 }
 
 func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreMaxSize int64, now func() time.Time) {
@@ -75,7 +92,7 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreM
 		Summary:     "List your scheduled backups",
 		Description: "Whether the server takes backups on its own, how many it keeps, and the ones " +
 			"kept for your account. They are turned on in the server's configuration, the same " +
-			"for every account.",
+			"for every account. Also the copy of your account taken before its last restore.",
 		Tags:   []string{portabilityTag},
 		Errors: []int{http.StatusUnauthorized},
 	}, func(ctx context.Context, _ *struct{}) (*scheduledBackupsOutput, error) {
@@ -86,6 +103,18 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreM
 
 		out := &scheduledBackupsOutput{}
 		out.Body.Backups = []storedBackupBody{}
+
+		copied, err := backups.BeforeRestore(scheduled.Dir, user)
+		if err == nil {
+			out.Body.BeforeRestore = &copyBeforeRestoreBody{
+				Size:     copied.Size,
+				TakenAt:  copied.TakenAt,
+				Games:    copied.Games,
+				TooLarge: restoreMaxSize > 0 && copied.Size > restoreMaxSize,
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return nil, apiError(fmt.Errorf("finding the copy taken before a restore: %w", err), "")
+		}
 		if !scheduled.Retention.Enabled() {
 			return out, nil
 		}
@@ -157,15 +186,53 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreM
 			return nil, apiError(err, "")
 		}
 
-		return &huma.StreamResponse{Body: func(ctx huma.Context) {
-			defer file.Close()
-			r, w := humachi.Unwrap(ctx)
-			name := filepath.Base(backup.Path)
-			w.Header().Set("Content-Type", "application/zip")
-			w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
-			// Lengths and ranges, so that a browser shows how far it has
-			// got and can resume.
-			http.ServeContent(w, r, name, backup.TakenAt, file)
-		}}, nil
+		return streamBackup(file, backup), nil
 	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "download-copy-before-restore",
+		Method:      http.MethodGet,
+		Path:        beforeRestorePath,
+		Summary:     "Download the copy taken before the last restore",
+		Description: "Returns your account as it was just before its last restore, the same .zip " +
+			"GET /api/backup gives. Restore it with POST /api/backup to undo that restore.",
+		Tags:   []string{portabilityTag},
+		Errors: []int{http.StatusUnauthorized, http.StatusNotFound},
+		Responses: map[string]*huma.Response{
+			"200": {
+				Description: "The backup.",
+				Content:     map[string]*huma.MediaType{"application/zip": {}},
+			},
+		},
+	}, func(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) {
+		user, err := currentUser(ctx)
+		if err != nil {
+			return nil, err
+		}
+		backup, err := backups.BeforeRestore(scheduled.Dir, user)
+		if err == nil {
+			var file *os.File
+			if file, err = os.Open(backup.Path); err == nil {
+				return streamBackup(file, backup), nil
+			}
+		}
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, huma.Error404NotFound("this account has not been restored")
+		}
+		return nil, apiError(err, "")
+	})
+}
+
+// streamBackup sends a stored backup as a download, and closes it.
+func streamBackup(file *os.File, backup backups.Stored) *huma.StreamResponse {
+	return &huma.StreamResponse{Body: func(ctx huma.Context) {
+		defer file.Close()
+		r, w := humachi.Unwrap(ctx)
+		name := filepath.Base(backup.Path)
+		w.Header().Set("Content-Type", "application/zip")
+		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
+		// Lengths and ranges, so that a browser shows how far it has got
+		// and can resume.
+		http.ServeContent(w, r, name, backup.TakenAt, file)
+	}}
 }
