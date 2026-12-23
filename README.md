@@ -39,8 +39,6 @@ There are [more screenshots](docs/screenshots.md) of the desktop and phone layou
 
 - **Multiple accounts**: Each account has its own private library and settings.
 
-- **AI assistants**: An AI assistant can answer questions about your library. See [MCP](docs/api.md#mcp).
-
 - **Self-hosted**: Runs as one Docker image next to a MariaDB database. It has a documented REST API and personal API tokens.
 
 ## Running it
