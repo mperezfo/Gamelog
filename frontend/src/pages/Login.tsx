@@ -10,6 +10,10 @@ import { usePasswordMinLength } from '../queries/useSetup'
 import { useLogin } from '../queries/useSession'
 import { MAX_PASSWORD } from '../types/auth'
 
+/** The links between the password and a recovery code: small text, with a
+ * pseudo-element that makes them 44px tall to a finger. */
+const MODE_LINK = 'relative text-ink-muted before:absolute before:inset-x-0 before:-inset-y-3.5 hover:text-ink hover:underline'
+
 /**
  * The only door. There is no sign-up link because there is no self
  * registration: accounts exist because the admin created them.
@@ -119,13 +123,13 @@ export function Login() {
 
         <p className="text-xs leading-relaxed text-ink-faint">
           {recovering ? (
-            <button type="button" onClick={switchMode} className="text-ink-muted hover:text-ink hover:underline">
+            <button type="button" onClick={switchMode} className={MODE_LINK}>
               Use the password
             </button>
           ) : (
             <>
               Forgot the password?{' '}
-              <button type="button" onClick={switchMode} className="text-ink-muted hover:text-ink hover:underline">
+              <button type="button" onClick={switchMode} className={MODE_LINK}>
                 Use a recovery code
               </button>
               , or ask the admin of this server to set a new one.

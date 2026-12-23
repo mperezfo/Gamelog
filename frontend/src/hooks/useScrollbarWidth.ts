@@ -14,20 +14,27 @@ import { useLayoutEffect, type RefObject } from 'react'
  * content grows past the container and back, which resizes the container's
  * content box: that is what the observer catches.
  */
-export function useScrollbarWidth(ref: RefObject<HTMLElement | null>, property = '--scrollbar') {
+export function useScrollbarWidth(
+  ref: RefObject<HTMLElement | null>,
+  property = '--scrollbar',
+  /** Where the width is written, when what sits beside the scroll container
+   * needs it too: an element around both. */
+  on?: RefObject<HTMLElement | null>,
+) {
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return
+    const target = on?.current ?? element
     function measure() {
       if (!element) return
       const style = getComputedStyle(element)
       const borders = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth)
       const width = Math.max(0, element.offsetWidth - element.clientWidth - borders)
-      element.style.setProperty(property, `${width}px`)
+      target.style.setProperty(property, `${width}px`)
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [ref, property])
+  }, [ref, property, on])
 }

@@ -13,6 +13,7 @@ import { ErrorNotice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { RecoveryCodes } from '../components/RecoveryCodes'
 import { Section } from '../components/Section'
+import { showOnce } from '../components/showOnce'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { usePreference } from '../queries/useSession'
 import { usePasswordMinLength } from '../queries/useSetup'
@@ -164,7 +165,7 @@ function UserRow({ user, isSelf, invite, onInvite }: UserRowProps) {
           {user.invite_expires_at && (
             <>
               <Button disabled={newLink.isPending} onClick={() => newLink.mutate(user.id, { onSuccess: onInvite })}>
-                {newLink.isPending ? 'Making…' : 'New link'}
+                {newLink.isPending ? 'Creating…' : 'New link'}
               </Button>
               <Button
                 disabled={cancel.isPending}
@@ -172,7 +173,7 @@ function UserRow({ user, isSelf, invite, onInvite }: UserRowProps) {
                 aria-label={`Cancel the invite for ${user.username}`}
                 onClick={() => cancel.mutate(user.id)}
               >
-                {cancel.isPending ? 'Cancelling…' : 'Cancel'}
+                {cancel.isPending ? 'Cancelling…' : 'Cancel invite'}
               </Button>
             </>
           )}
@@ -222,7 +223,12 @@ function UserRow({ user, isSelf, invite, onInvite }: UserRowProps) {
 /** An invite link just made, to copy and pass on: it is never shown again. */
 function NewInvite({ username, invite, onDone }: { username: string; invite: Invite; onDone: () => void }) {
   return (
-    <div className="mb-4 flex flex-col gap-2 rounded-control bg-accent-soft p-3">
+    <div
+      ref={showOnce}
+      role="group"
+      aria-label="New invite link"
+      className="mb-4 flex flex-col gap-2 rounded-control bg-accent-soft p-3"
+    >
       <div className="flex items-start justify-between gap-3">
         <p className="text-[13px] text-ink">
           With this link, <span className="font-medium">{username}</span> chooses a password. It works for 7 days.
@@ -299,7 +305,7 @@ function ResetPassword({ user, onDone }: { user: User; onDone: () => void }) {
         maxLength={MAX_PASSWORD}
         autoComplete="new-password"
         minLength={minLength}
-        hint={`At least ${minLength} characters. The account is signed out everywhere.`}
+        hint={`At least ${minLength} characters. The account is signed out everywhere, and its API tokens stop working.`}
         value={password}
         onChange={(event) => setPassword(event.target.value)}
         autoFocus

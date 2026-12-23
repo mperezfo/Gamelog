@@ -712,6 +712,21 @@
 }
 
 /*
+ * Outside that `main`, in line with the page inside it: the page's padding
+ * plus the scrollbar room on that side (the prompt about unsaved changes,
+ * the admin's header).
+ */
+.page-pad-x {
+  padding-inline: calc(1rem + var(--gutter, 0px) / 4);
+}
+
+@media (width >= 40rem) {
+  .page-pad-x {
+    padding-inline: calc(1.5rem + var(--gutter, 0px) / 4);
+  }
+}
+
+/*
  * The colour sliders of a genre's icon and a platform (see ColorSliders): a
  * gradient track, and a thumb in the colour picked.
  */

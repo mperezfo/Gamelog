@@ -97,7 +97,9 @@ function LibraryShell({ user, children }: AppShellProps) {
   // run twice on mounting, as React's strict mode does, would otherwise
   // undo that.
   const mainRef = useRef<HTMLElement>(null)
-  useScrollbarWidth(mainRef, '--gutter')
+  // On the column around `main`, which the prompt above it reads too.
+  const columnRef = useRef<HTMLDivElement>(null)
+  useScrollbarWidth(mainRef, '--gutter', columnRef)
   // Read as it scrolls: by the time a page is left, `main` holds the next.
   const mainTop = useRef(0)
   useEffect(() => {
@@ -180,7 +182,7 @@ function LibraryShell({ user, children }: AppShellProps) {
             hover/focus reveal a collapsed sidebar gets is deliberately not
             reserved, so it overlaps the page like a flyout instead of
             shoving content sideways every time the pointer crosses it. */}
-        <div className={`flex h-dvh min-w-0 flex-col ${sidebarPinned ? 'sm:pl-64' : 'sm:pl-14'}`}>
+        <div ref={columnRef} className={`flex h-dvh min-w-0 flex-col ${sidebarPinned ? 'sm:pl-64' : 'sm:pl-14'}`}>
           <div className="pad-top-safe shrink-0 border-b border-line sm:hidden">
             <div className="flex h-12 items-center px-3">
               <Button variant="ghost" className="px-2" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
@@ -199,7 +201,7 @@ function LibraryShell({ user, children }: AppShellProps) {
               browser's Back (see unsavedChanges). The game panel asks in its
               own place while it covers the page. */}
           {unsaved.leaving && !panelOpen && (
-            <div className="shrink-0 px-4 pt-3 sm:px-6">
+            <div className="page-pad-x shrink-0 pt-3">
               <DiscardPrompt onDiscard={unsaved.discard} onKeep={unsaved.keep} />
             </div>
           )}
@@ -240,13 +242,14 @@ function AdminShell({ user, children }: AppShellProps) {
   const signOut = useLogout()
   const offline = useOffline()
   const mainRef = useRef<HTMLElement>(null)
-  useScrollbarWidth(mainRef, '--gutter')
+  const shellRef = useRef<HTMLDivElement>(null)
+  useScrollbarWidth(mainRef, '--gutter', shellRef)
   useConsoleGreeting(user)
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden">
+    <div ref={shellRef} className="flex h-dvh flex-col overflow-hidden">
       <header className="pad-top-safe shrink-0 border-b border-line">
-        <div className="flex h-12 items-center justify-between gap-3 px-4">
+        <div className="page-pad-x flex h-12 items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <span className="text-sm font-semibold tracking-tight text-ink">Gamelog</span>
             <span className="truncate text-[13px] text-ink-faint">{user.name}</span>

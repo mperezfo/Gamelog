@@ -19,6 +19,7 @@ export function CopyField({ value, label }: { value: string; label: string }) {
         className="h-8 min-w-0 flex-1 rounded-control bg-field px-2.5 font-mono text-xs text-ink shadow-field outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       />
       <Button
+        data-copy
         onClick={() => {
           void copyText(value).then(() => setCopied(true))
         }}

@@ -9,7 +9,7 @@ import { requestScrollToTop } from './useScrollToTop'
 export function useSectionLink() {
   const unsaved = useUnsavedChangesContext()
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
 
   /** Leaving a section with unsaved changes in it asks first (see
    * unsavedChanges), the link's own navigation held back until the answer.
@@ -36,12 +36,17 @@ export function useSectionLink() {
    * let go of, the rail retracts as soon as the pointer leaves it too. A
    * middle click, which opens the link in a new tab, fires `auxclick`
    * rather than `click`, and needs the same. */
-  function linkHandlers(to: string, onNavigate: () => void) {
+  function linkHandlers(to: string, onNavigate: (stays: boolean) => void) {
     return {
       onClick: (event: MouseEvent<HTMLAnchorElement>) => {
         guardLeave(event, to)
         scrollIfCurrent(to)
-        onNavigate()
+        // A link to the very address open goes nowhere: it only takes the
+        // page back to its top, and closes the drawer it is in by going
+        // back over the drawer's entry in history (see Sidebar).
+        const stays = !event.defaultPrevented && to === pathname && !search
+        if (stays) event.preventDefault()
+        onNavigate(stays)
         event.currentTarget.blur()
       },
       onAuxClick: (event: MouseEvent<HTMLAnchorElement>) => event.currentTarget.blur(),

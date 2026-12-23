@@ -397,7 +397,11 @@ export function GameForm({
   // either: a form whose submit button is disabled is not submitted by a
   // key.
   const canSave = !(saving || coverBusy || offline || duplicateGame || !title.trim())
-  useCommand(COMMANDS.saveGame, { run: () => formRef.current?.requestSubmit(), enabled: canSave })
+  useCommand(COMMANDS.saveGame, {
+    run: () => formRef.current?.requestSubmit(),
+    enabled: canSave,
+    label: game ? undefined : 'Create the game',
+  })
   const saveKey = useKeyHint(COMMANDS.saveGame)
 
   return (

@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FocusEvent, type KeyboardEvent, type RefObject } from 'react'
 
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { pad2, today } from '../lib/dates'
 import { MONTH_ABBREVIATIONS } from '../lib/format'
 import type { DateFormat } from '../types/auth'
@@ -240,6 +241,8 @@ export function DateField({
   // Each part names itself, after the field's label: a screen reader read
   // out only the placeholder ("DD").
   const SEGMENT_NAME: Record<SegmentKind, string> = { d: 'day', m: 'month', y: 'year' }
+  // The TBD pill's tooltip says how it is pressed.
+  const touch = useMediaQuery('(pointer: coarse)')
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -307,7 +310,7 @@ export function DateField({
             }}
             className="group/tbd -ml-1 inline-flex items-center gap-1 rounded-[4px] bg-hover px-1.5 py-0.5 text-xs font-medium text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
             aria-label={`${label}: to be determined. Set one`}
-            data-tooltip="To be determined. Click to set a date"
+            data-tooltip={`To be determined. ${touch ? 'Tap' : 'Click'} to set a date`}
           >
             TBD
             <XIcon className="size-3 text-ink-faint transition-colors duration-75 group-hover/tbd:text-ink" />

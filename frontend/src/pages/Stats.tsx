@@ -1,4 +1,4 @@
-import { startTransition, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { startTransition, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 
 import { COMMANDS } from '../commands/catalogue'
@@ -143,6 +143,8 @@ export function Stats() {
     setKind(next)
     setPreview(null)
   }
+  // The breakdown's tabs and their lists, named after each other.
+  const breakdownId = useId()
   const { viewportRef, trackRef, thumbRef, tabRef, panelRef, trackHandlers } = useSwipePager(
     BREAKDOWN_OPTIONS.length,
     kindIndex,
@@ -301,6 +303,8 @@ export function Stats() {
                       >
                         <SegmentedControl
                           aria-label="List by"
+                          // As tall as the tabs beside it on a touch screen.
+                          className="pointer-coarse:h-9"
                           options={BY_COUNTRY_OPTIONS}
                           value={byCountry}
                           onChange={(next) => {
@@ -318,6 +322,7 @@ export function Stats() {
                       onChange={pickKind}
                       thumbRef={thumbRef}
                       optionRef={tabRef}
+                      tabsId={breakdownId}
                       fill={!wide}
                       className={wide ? 'self-start overflow-x-auto' : ''}
                     />
@@ -338,6 +343,9 @@ export function Stats() {
                               <div
                                 key={option.value}
                                 ref={panelRef(index)}
+                                id={`${breakdownId}-panel-${index}`}
+                                role="tabpanel"
+                                aria-labelledby={`${breakdownId}-${index}`}
                                 // Only the current list can be reached.
                                 inert={index !== kindIndex}
                                 className="w-full shrink-0"
@@ -354,14 +362,21 @@ export function Stats() {
                                   previewDetail={loggedMonth(year)}
                                   {...selection}
                                 />
-                                {cut && (
+                                {!wide && rows.length > PHONE_ROWS && (
                                   <button
                                     type="button"
-                                    onClick={() => setExpanded((open) => new Set(open).add(listKey))}
+                                    onClick={() =>
+                                      setExpanded((open) => {
+                                        const next = new Set(open)
+                                        if (cut) next.add(listKey)
+                                        else next.delete(listKey)
+                                        return next
+                                      })
+                                    }
                                     className="mt-1.5 flex h-9 w-full items-center justify-center gap-0.5 rounded-control text-[13px] font-medium text-ink-muted transition-colors duration-75 hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
                                   >
-                                    Show all {rows.length}
-                                    <ChevronDownIcon className="size-4" />
+                                    {cut ? `Show all ${rows.length}` : 'Show fewer'}
+                                    <ChevronDownIcon className={`size-4 ${cut ? '' : 'rotate-180'}`} />
                                   </button>
                                 )}
                               </div>
@@ -514,7 +529,7 @@ function UndatedMark({ count }: { count: number }) {
       to={UNDATED_HREF}
       aria-label={message}
       data-tooltip={message}
-      className="-m-1 rounded-control p-1 text-ink-faint transition-colors duration-75 hover:text-ink"
+      className="relative -m-1 rounded-control p-1 text-ink-faint transition-colors duration-75 before:absolute before:-inset-[11px] hover:text-ink"
     >
       <WarningIcon className="size-3.5" />
     </Link>
