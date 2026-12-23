@@ -319,7 +319,7 @@ function CopyBeforeRestoreLink() {
       className="-mx-2 flex h-9 items-center gap-3 rounded-control px-2 text-sm text-ink transition-colors duration-75 hover:bg-hover aria-disabled:pointer-events-none aria-disabled:opacity-50"
     >
       <span
-        data-tooltip={`Taken on ${formatDate(dayKey(taken), dateFormat)} at ${takenAt.format(taken)}, just before the restore.`}
+        data-tooltip={`Taken on ${formatDate(dayKey(taken), dateFormat)} at ${formatTime(copy.taken_at)}, just before the restore.`}
         className="min-w-0 flex-1 truncate"
       >
         Before the last restore
