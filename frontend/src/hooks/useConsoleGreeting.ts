@@ -22,10 +22,11 @@ export function useConsoleGreeting(user: User, gameCount?: number) {
     if (!user.is_admin && gameCount === undefined) return
     greeted = user.username
 
-    const version = health.version === 'dev' ? 'Development build' : health.version
-    const account = user.is_admin
-      ? `Signed in as ${user.username}, the administrator`
-      : `Signed in as ${user.username} · ${gameCount} ${gameCount === 1 ? 'game' : 'games'}`
-    info(`${version} · ${account}`)
+    info(
+      'Signed in.',
+      user.is_admin
+        ? { user: user.username, role: 'admin', version: health.version }
+        : { user: user.username, games: gameCount ?? 0, version: health.version },
+    )
   }, [user, health, gameCount])
 }

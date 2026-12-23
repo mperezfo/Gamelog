@@ -18,9 +18,65 @@ const STRONG = 'light-dark(#37352f, #d6d4cf)'
 const MUTED = 'light-dark(#56534d, #b2b0ab)'
 const FAINT = 'light-dark(#8c8984, #83817c)'
 
-/** Writes one line, after the app's name as a tag. */
-export function info(message: string) {
-  console.log(`%cGamelog%c ${message}`, `color: ${MUTED}; font-weight: 600`, '')
+/**
+ * The log lines, after charmbracelet/log: the time, faint, the level, short
+ * and in its own colour, the message, and then what it is about as
+ * key=value, the keys faint. Errors and warnings go through the console's
+ * own methods, so that they count, and can be filtered, as the console's
+ * own do; the message and the values stay in the ordinary ink on their
+ * tinted rows. A note goes through console.log rather than console.info,
+ * which Firefox marks with an icon. A failure comes last, on a line of its
+ * own, for the console to unfold with its stack.
+ *
+ * The colours are charmbracelet/log's (ANSI 204, 192 and 86), darker on
+ * light developer tools to stay readable.
+ */
+const LEVELS = {
+  ERRO: { method: 'error', colour: 'light-dark(#d1245a, #ff5f87)' },
+  WARN: { method: 'warn', colour: 'light-dark(#6a8a00, #d7ff87)' },
+  INFO: { method: 'log', colour: 'light-dark(#008a6c, #5fffd7)' },
+} as const
+
+/** What a line is about, as key=value after its message. */
+export type Fields = Record<string, string | number>
+
+/** The time of day, as 15:04:05. */
+function now(): string {
+  return new Date().toTimeString().slice(0, 8)
+}
+
+function log(level: keyof typeof LEVELS, message: string, fields: Fields = {}, failure?: unknown) {
+  const { method, colour } = LEVELS[level]
+  let format = `%c${now()} %c${level}%c ${message}`
+  const styles = [`color: ${FAINT}`, `color: ${colour}; font-weight: 700`, `color: ${STRONG}`]
+  for (const [key, value] of Object.entries(fields)) {
+    format += `%c ${key}=%c${quoted(value)}`
+    styles.push(`color: ${FAINT}`, `color: ${STRONG}`)
+  }
+  if (failure === undefined) console[method](format, ...styles)
+  else console[method](`${format}\n`, ...styles, failure)
+}
+
+/** A value as charmbracelet/log writes it: quoted when it has a space, a
+ * quote or an equals sign in it. */
+function quoted(value: string | number): string {
+  const text = String(value)
+  return /[\s"=]/.test(text) ? JSON.stringify(text) : text
+}
+
+/** Something that failed. `failure`, such as an Error, follows the line. */
+export function error(message: string, fields?: Fields, failure?: unknown) {
+  log('ERRO', message, fields, failure)
+}
+
+/** Something that went wrong but is handled. */
+export function warn(message: string, fields?: Fields) {
+  log('WARN', message, fields)
+}
+
+/** Something worth knowing. */
+export function info(message: string, fields?: Fields) {
+  log('INFO', message, fields)
 }
 
 /** The address of a page of this deployment, written out in full so that
