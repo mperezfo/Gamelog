@@ -332,6 +332,9 @@ export function GameForm({
     // Not left to the disabled button alone: a form has other ways to be
     // submitted than a click on it.
     if (duplicateGame || coverBusy || !title.trim()) return
+    // Created already, the panel on its way out: a second Ctrl+Enter in
+    // the meantime would create it twice.
+    if (!game && (create.isPending || create.isSuccess)) return
 
     // Sent without the blank space around it, as it is stored, so that the
     // cached copy matches the server's.

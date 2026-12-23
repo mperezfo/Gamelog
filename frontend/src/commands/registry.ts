@@ -139,6 +139,7 @@ export function useKeyHint(command: CommandSpec): { 'data-tooltip-kbd'?: string;
   const shortcutsOn = useShortcutsOn()
   const [keys] = alternatives(command.keys)
   if (!keys) return {}
-  const works = shortcutsOn || kindOf(keys) === 'chord'
-  return { 'data-tooltip-kbd': keyCaps(keys).join(' '), 'aria-keyshortcuts': works ? ariaKeys(keys) : undefined }
+  // A combination works with the single keys off, and is named still.
+  if (!shortcutsOn && kindOf(keys) !== 'chord') return {}
+  return { 'data-tooltip-kbd': keyCaps(keys).join(' '), 'aria-keyshortcuts': ariaKeys(keys) }
 }

@@ -296,6 +296,7 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
           <div className={showFull ? '' : 'opacity-0'}>
             <GlobalSearch
               focusRequest={searchFocusRequest}
+              onReveal={onOpen}
               onSelect={(game) => {
                 onSelectGame(game)
                 closeToGo()

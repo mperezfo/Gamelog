@@ -30,6 +30,9 @@ interface GlobalSearchProps {
   /** Grows by one each time the box should take focus, as for an address
    * that asks for it (see AppShell's `?focus=search`). */
   focusRequest?: number
+  /** Brings the box into view where it is out of reach: in the closed
+   * drawer, on a narrow screen. */
+  onReveal?: () => void
 }
 
 /** How many games, and how many of the rest, the results list at most:
@@ -56,7 +59,7 @@ type Result =
  * other view that lists the full library, so it costs nothing extra once
  * anything else has loaded it.
  */
-export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: GlobalSearchProps) {
+export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0, onReveal }: GlobalSearchProps) {
   const games = useGames()
   const developers = useLookups('developers')
   const publishers = useLookups('publishers')
@@ -115,12 +118,23 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
   const listShown = open && query.trim() !== '' && results.length > 0
 
   // F anywhere on the page focuses the search box, and so does / on the
-  // Dashboard, which has no search of its own for it (see GamesPage).
-  useCommand(COMMANDS.search, { run: () => inputRef.current?.focus() })
-  useCommand(COMMANDS.searchFromDashboard, {
-    run: () => inputRef.current?.focus(),
-    enabled: useLocation().pathname === '/',
-  })
+  // Dashboard, which has no search of its own for it (see GamesPage). In
+  // the closed drawer, it cannot take focus: the drawer opens first, and
+  // the box takes it once it is in reach.
+  const [revealed, setRevealed] = useState(0)
+  function focusBox() {
+    if (onReveal && inputRef.current?.closest('[inert]')) {
+      onReveal()
+      setRevealed((count) => count + 1)
+    } else {
+      inputRef.current?.focus()
+    }
+  }
+  useEffect(() => {
+    if (revealed) inputRef.current?.focus({ preventScroll: true })
+  }, [revealed])
+  useCommand(COMMANDS.search, { run: focusBox })
+  useCommand(COMMANDS.searchFromDashboard, { run: focusBox, enabled: useLocation().pathname === '/' })
   const shortcutsOn = useShortcutsOn()
   const keyHint = useKeyHint(COMMANDS.search)
 

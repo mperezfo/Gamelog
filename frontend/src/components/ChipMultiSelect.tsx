@@ -66,7 +66,8 @@ export function ChipMultiSelect({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'Enter') {
+    // Ctrl+Enter is the form's, which saves it.
+    if (event.key === 'Enter' && !(event.ctrlKey || event.metaKey)) {
       // Adds the name rather than submitting the form around the chips.
       event.preventDefault()
       add()
