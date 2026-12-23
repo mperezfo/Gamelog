@@ -1,6 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
+import { COMMANDS } from '../commands/catalogue'
+import { useCommand, useKeyHint } from '../commands/registry'
 import { useGameModal } from '../hooks/useGameModal'
 import { useUnsavedChanges } from '../hooks/unsavedChanges'
 import { useCreateGame, useDeleteGame, useGames, useUpdateGame } from '../queries/useGames'
@@ -126,6 +128,7 @@ export function GameForm({
   const [initial] = useState(() => formValues(game))
   const [title, setTitle] = useState(initial.title)
   const titleRef = useRef<HTMLInputElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
   const [status, setStatus] = useState<GameStatus>(initial.status)
   const [score, setScore] = useState(initial.score)
   const [notes, setNotes] = useState(initial.notes)
@@ -374,17 +377,28 @@ export function GameForm({
 
   // Enter is easy to hit by accident while typing a title, and this form
   // has no undo, so a save should be a deliberate click on the
-  // button, not a keystroke. Only a text field submits a form on Enter:
-  // everything else keeps its own Enter (a button, a link, a new line in
-  // the notes), popovers included, whose events bubble up here too.
+  // button, or Ctrl+Enter, never a plain keystroke. Only a text field
+  // submits a form on Enter: everything else keeps its own Enter (a button,
+  // a link, a new line in the notes), popovers included, whose events
+  // bubble up here too. Ctrl+Enter is left to the saveGame command, bound
+  // below.
   function guardEnter(event: KeyboardEvent<HTMLFormElement>) {
+    if (event.ctrlKey || event.metaKey) return
     if (event.key === 'Enter' && (event.target as HTMLElement).tagName === 'INPUT') {
       event.preventDefault()
     }
   }
 
+  // Ctrl+Enter does what the button does, from any field, and nothing while
+  // the button is off. With it off, a Ctrl+Enter in a field does not submit
+  // either: a form whose submit button is disabled is not submitted by a
+  // key.
+  const canSave = !(saving || coverBusy || offline || duplicateGame || !title.trim())
+  useCommand(COMMANDS.saveGame, { run: () => formRef.current?.requestSubmit(), enabled: canSave })
+  const saveKey = useKeyHint(COMMANDS.saveGame)
+
   return (
-    <form id={formId} onSubmit={submit} onKeyDown={guardEnter} className="flex flex-col gap-5">
+    <form ref={formRef} id={formId} onSubmit={submit} onKeyDown={guardEnter} className="flex flex-col gap-5">
       {/* Offline, the game can still be read here, just not changed. A
           disabled fieldset disables every control inside it at once, and
           keeps whatever was being typed for when the server is back. */}
@@ -423,9 +437,11 @@ export function GameForm({
               maxLength={MAX_TITLE}
               // Enter looks the title up, where Identify is available: it is
               // the one thing worth doing straight from the title. The form
-              // itself never saves on Enter (see guardEnter).
+              // itself never saves on Enter (see guardEnter). Ctrl+Enter
+              // saves instead.
               onKeyDown={(event) => {
                 if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+                if (event.ctrlKey || event.metaKey) return
                 if (capabilities.data?.identify && title.trim()) openIdentify()
               }}
               required
@@ -635,7 +651,14 @@ export function GameForm({
 
         <div className="flex items-center justify-between gap-2">
           <div className="flex gap-2">
-            <Button type="submit" form={formId} variant="primary" disabled={saving || coverBusy || offline || Boolean(duplicateGame) || !title.trim()}>
+            <Button
+              type="submit"
+              form={formId}
+              variant="primary"
+              disabled={!canSave}
+              data-tooltip={game ? 'Save the game' : 'Create the game'}
+              {...saveKey}
+            >
               {saving ? 'Saving…' : coverBusy ? 'Storing cover…' : game ? 'Save' : 'Create game'}
             </Button>
             <Button onClick={onCancel}>Cancel</Button>

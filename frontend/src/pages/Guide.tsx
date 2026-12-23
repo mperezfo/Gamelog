@@ -225,6 +225,10 @@ export function Guide() {
               <Key>Esc</Key> closes the game panel, a menu or a popover.
             </li>
             <li>
+              In a game's form, <Keys of={COMMANDS.saveGame} /> saves the game, or creates it, from any field (
+              <Key>⌘</Key> <Key>Enter</Key> on a Mac). A plain <Key>Enter</Key> never does.
+            </li>
+            <li>
               In the search results, <Key>↑</Key> <Key>↓</Key> move through the list, and <Key>Enter</Key> opens
               the selected result. In menus, the arrow keys move between entries.
             </li>
