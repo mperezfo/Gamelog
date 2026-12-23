@@ -194,7 +194,7 @@ export function ScheduledBackupsSection() {
 }
 
 /** Downloads the whole account as one .zip: games, catalogues, profile and
- * preferences, plus every cover and avatar image they use. The password is
+ * preferences, plus every cover and profile picture they use. The password is
  * not part of it. */
 export function ExportBackup() {
   const exportBackup = useExportBackup()

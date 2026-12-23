@@ -215,7 +215,8 @@ function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => voi
             It can read the library, but not change it.
           </p>
           <p className={`[grid-area:1/1] ${readOnly ? 'invisible' : ''}`} aria-hidden={readOnly}>
-            It can do anything the account can, except change the password, restore a backup or manage tokens.
+            It can do anything the account can, except change the password, restore a backup, or manage tokens and
+            recovery codes.
           </p>
         </div>
       </div>

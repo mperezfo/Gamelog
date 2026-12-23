@@ -3,7 +3,6 @@
 import type { DateFormat } from '../types/auth'
 import { dayKey, pad2 } from './dates'
 
-
 /** The day an instant (a timestamp such as when an account was added) falls
  * on where the screen is, written as the account writes dates. */
 export function formatDayOf(instant: string, format: DateFormat): string {

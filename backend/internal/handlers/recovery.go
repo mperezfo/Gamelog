@@ -69,7 +69,7 @@ func registerRecovery(api huma.API, service *auth.Service) {
 			"only shown when they are made.\n\nNot with an API token.",
 		Tags:     []string{authTag},
 		Metadata: auth.RequireSession(auth.AccessAny),
-		Errors:   []int{http.StatusUnauthorized},
+		Errors:   []int{http.StatusUnauthorized, http.StatusForbidden},
 	}, func(ctx context.Context, _ *struct{}) (*recoveryCodesLeftOutput, error) {
 		user, err := currentUser(ctx)
 		if err != nil {
@@ -93,7 +93,7 @@ func registerRecovery(api huma.API, service *auth.Service) {
 		Tags:          []string{authTag},
 		Metadata:      auth.RequireSession(auth.AccessAny),
 		DefaultStatus: http.StatusNoContent,
-		Errors:        []int{http.StatusUnauthorized},
+		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden},
 	}, func(ctx context.Context, _ *struct{}) (*struct{}, error) {
 		user, err := currentUser(ctx)
 		if err != nil {
@@ -115,7 +115,7 @@ func registerRecovery(api huma.API, service *auth.Service) {
 			"password.\n\nNot with an API token.",
 		Tags:     []string{authTag},
 		Metadata: auth.RequireSession(auth.AccessAny),
-		Errors:   []int{http.StatusUnauthorized},
+		Errors:   []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity, http.StatusTooManyRequests},
 	}, func(ctx context.Context, input *generateRecoveryCodesInput) (*recoveryCodesOutput, error) {
 		user, err := currentUser(ctx)
 		if err != nil {

@@ -264,7 +264,7 @@ export function DateField({
           )}
         </div>
         {/* Beside the label rather than inside the field: two date fields
-            share a row even on a phone, where the segments and the calendar
+            share a row from 400px wide, where the segments and the calendar
             icon already fill the field. Written like NewMark, and padded
             out with a negative margin so that it is easier to tap without
             making the row any taller than the label, which would put this

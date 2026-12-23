@@ -74,8 +74,9 @@ export function BarList({
     // back on.
     //
     // A long list scrolls inside itself, like a board column on the
-    // dashboard, rather than growing the page or hiding its tail behind a
-    // "Show all": the charts above stay where they are while it is read.
+    // dashboard, rather than growing the page: the charts above stay where
+    // they are while it is read. On a phone, Stats shows the first rows and
+    // a "Show all" instead (see Stats).
     <div
       ref={visibleRows != null ? fadeRef : undefined}
       className={visibleRows != null ? 'overflow-y-auto' : ''}

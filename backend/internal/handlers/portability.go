@@ -163,7 +163,7 @@ func registerPortability(
 		Summary:     "Export a full backup",
 		Description: "Returns your whole account as a .zip. It holds the same library as " +
 			"GET /api/export, plus your profile (name and picture), your preferences and every " +
-			"cover, picture and avatar the library uses. The file needs nothing else to be " +
+			"cover and picture the library uses. The file needs nothing else to be " +
 			"restored elsewhere.\n\n" +
 			"It holds no password. Restoring it (POST /api/backup) keeps the account's " +
 			"current password.",
@@ -216,8 +216,8 @@ func registerPortability(
 		Description: "Loads a .zip produced by GET /api/backup: replaces your games, platforms, " +
 			"genres, developers and publishers with the backup's, and your name, picture and " +
 			"preferences, and restores every image the archive carries. Nothing that is replaced " +
-			"goes to Deleted, and what is already in Deleted stays. The password stays as it is: " +
-			"a backup carries none.\n\n" +
+			"goes to Deleted, and what is already in Deleted stays. The password, the recovery " +
+			"codes and the API tokens stay as they are: a backup carries none.\n\n" +
 			"First, the account as it is is kept as a backup of its own, which GET " +
 			"/api/backup/before-restore downloads, in case the file was not the one meant. Only " +
 			"the last one is kept.\n\n" +

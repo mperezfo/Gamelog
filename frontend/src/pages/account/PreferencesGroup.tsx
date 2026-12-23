@@ -176,7 +176,8 @@ export function PreferencesGroup() {
           <>
             Single-key shortcuts, such as {keyText(COMMANDS.newGame.keys)} to add a game or{' '}
             {keyText(COMMANDS.search.keys)} to search. They work anywhere except in text fields.{' '}
-            {keyText(COMMANDS.palette.keys)}, Esc, the arrow keys and Enter always work.{' '}
+            {keyText(COMMANDS.palette.keys)}, {keyText(COMMANDS.saveGame.keys)}, Esc, the arrow keys and Enter always
+            work.{' '}
             {/* Every shortcut, in the guide: the list is kept there only. */}
             <Link to="/guide#shortcuts" className="whitespace-nowrap text-accent hover:underline">
               More
