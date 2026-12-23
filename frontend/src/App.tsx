@@ -11,9 +11,11 @@ import { ContextMenuGuard } from './components/ContextMenuGuard'
 import { Tooltips } from './components/Tooltips'
 import { useReconnect } from './queries/useOffline'
 import { useOfflineSync } from './queries/useOfflineSync'
-import { survivesSignOut, trustedFromDevice } from './queries/queryKeys'
+import { queryKeys, survivesSignOut, trustedFromDevice } from './queries/queryKeys'
 import { useSession } from './queries/useSession'
 import { useSetupStatus } from './queries/useSetup'
+import { debug } from './lib/console'
+import { ago } from './lib/format'
 import { clearOfflineCache, persistOptions } from './lib/offlineCache'
 import { clearImageCache } from './lib/serviceWorker'
 import { AcceptInvite } from './pages/AcceptInvite'
@@ -49,6 +51,20 @@ const queryClient = new QueryClient({
  * still decide what is on screen. */
 const router = createBrowserRouter([{ path: '*', element: <Gate />, errorElement: <RouteError /> }])
 
+/** Says in the console what the copy on the device brought back, and how
+ * old it is: nothing when there was none. A debug line, since it happens on
+ * every page load. */
+function logRestoredCopy() {
+  const queries = queryClient.getQueryCache().getAll()
+  if (queries.length === 0) return
+  const games = queryClient.getQueryData<unknown[]>(queryKeys.library)
+  const saved = Math.max(...queries.map((query) => query.state.dataUpdatedAt))
+  debug('Restored the copy on this device', {
+    ...(games ? { games: games.length } : {}),
+    saved: ago(saved),
+  })
+}
+
 export default function App() {
   return (
     <PersistQueryClientProvider
@@ -58,7 +74,10 @@ export default function App() {
       // answers. Even the session and setup queries, which never go stale on
       // their own, are asked again. All but IGDB's release dates, which are
       // kept for a day on purpose (see useIgdbReleaseDates).
-      onSuccess={() => queryClient.invalidateQueries({ predicate: (query) => !trustedFromDevice(query) })}
+      onSuccess={() => {
+        logRestoredCopy()
+        void queryClient.invalidateQueries({ predicate: (query) => !trustedFromDevice(query) })
+      }}
     >
       <ThemeProvider>
         <RouterProvider router={router} />

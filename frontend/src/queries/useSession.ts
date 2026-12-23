@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { changePassword, getCurrentUser, login, logout, updatePreferences, updateProfile } from '../api/auth'
-import { info, type Fields } from '../lib/console'
+import { info, warn, type Fields } from '../lib/console'
 import { DEFAULT_PREFERENCES, type Preferences, type User } from '../types/auth'
 import { queryKeys } from './queryKeys'
 
@@ -15,9 +15,19 @@ import { queryKeys } from './queryKeys'
  * only ends deliberately, so there is nothing to poll for.
  */
 export function useSession() {
+  const queryClient = useQueryClient()
+
   return useQuery<User | null>({
     queryKey: queryKeys.session,
-    queryFn: getCurrentUser,
+    // An account this browser had, the server no longer has a session for:
+    // it expired, or the password was changed or the account restored
+    // elsewhere. Signing out here never asks, so it is never this.
+    queryFn: async () => {
+      const before = queryClient.getQueryData<User | null>(queryKeys.session)
+      const user = await getCurrentUser()
+      if (before && !user) warn('The session ended', { user: before.username })
+      return user
+    },
     staleTime: Infinity,
     retry: 1,
   })
