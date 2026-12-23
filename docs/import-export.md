@@ -42,6 +42,9 @@
       "score": 9.2,
       "notes": "Lonely bug, big map",
       "cover_image_url": null,
+      "cover_focal_x": null,
+      "cover_focal_y": null,
+      "cover_zoom": null,
       "release_date": "2017-02-24",
       "logged_date": "2026-01-15",
       "igdb_id": 14593,
@@ -56,13 +59,17 @@
 
 Relations are written **by name, never by id**. An id only means something in one database, while a name is what you typed. So the file still works when imported into another copy of Gamelog, edited in a text editor, or kept after its database is gone.
 
-`igdb_company_ids` are the IGDB companies a developer or publisher is linked to, through the game form's Identify button. `igdb_platform_ids` are the IGDB platforms a platform is linked to. A record with no links leaves them out. An import adds them to any links the record already has. An older file without them imports as before. On import, they can also be a single number or a string (`"37, 1234"`). Anything that is not an id is left out with a warning, and the import goes on.
+`igdb_company_ids` are the IGDB companies a developer or publisher is linked to, through the game form's Identify button. `igdb_platform_ids` are the IGDB platforms a platform is linked to. A developer, publisher or platform with no links leaves them out. An import adds them to the links it already has. An older file without them imports as before. On import, they can also be a single number or a string (`"37, 1234"`). Anything that is not an id is left out with a warning, and the import goes on.
 
 Only a genre has an `icon`. It is an emoji, or one of the [Tabler](https://tabler.io/icons), [Lucide](https://lucide.dev/icons) or [UIX](https://github.com/mdrakibshekh/uix-icons) icons the app draws, written as `tabler:<name>`, `lucide:<name>` or `uix:<name>` (`tabler:map`, `lucide:anvil`). A name the app does not know shows no icon. A genre's `color` (`#rrggbb`) is the colour of its icon. It is left out when there is none, and does nothing for an emoji. A platform has a `color` and no icon. A developer or publisher has a `country`, with no icon and no colour. Their `icon` is always `null`, and an icon on one of them in a file is ignored. Older exports have an icon on platforms, and they still import.
 
 A developer's or publisher's `country` is where it is from, as an ISO 3166-1 two-letter code (`"AU"`). It is left out when there is none. Genres and platforms have no country. An import reads the code in upper or lower case. Anything that is not a country is left out with a warning.
 
 A game's `position` is its manual order on the dashboard board, lowest first. It orders the games of a column that have the same logged date (or none). A file without it imports as before. A game already in the library keeps its position, and a new one gets 0.
+
+`cover_focal_x` and `cover_focal_y` go from 0 to 1. They mark the point of the cover that stays in view when it is cropped to a portrait. `cover_zoom` goes from 1 to 3. `null` centres the cover with no zoom.
+
+`release_date_tbd` is `true` for a game announced without a date. It is left out when false.
 
 A game's `igdb_id` is the IGDB game it was identified as, or `null`. An import reads it as a number or a string. An empty value removes the game's link. Anything that is not a single id is left out with a warning.
 
@@ -83,7 +90,7 @@ The import is forgiving on purpose. The files worth importing were written by so
 
 ## What it does with them
 
-Records are matched by name (by title, for a game), ignoring case and accents, as the database compares them. Importing the same file twice updates the same records instead of duplicating them.
+Genres, developers, publishers and platforms are matched by name, and games by title, ignoring case and accents, as the database compares them. Importing the same file twice updates them instead of making copies.
 
 | Query | Default | What it does |
 | --- | --- | --- |

@@ -78,7 +78,7 @@ The [offline mode](self-hosting.md#offline-mode) has two halves. The first is th
 Under `npm run dev`, either:
 
 - Stop `air`. The Vite proxy then answers 502, as Caddy does in production, and the app goes offline. Start `air` again, and the app notices within a few seconds.
-- Or tick **Simulate offline** at the bottom of the Account page (development builds only). Every request then fails as if the server were gone, without stopping anything. The setting survives a reload, so starting from the device copy can be tried too.
+- Or tick **Simulate offline** in Account → About (development builds only). Every request then fails as if the server were gone, without stopping anything. The setting survives a reload, so starting from the device copy can be tried too.
 
 To try everything, service worker included, use a production build. `vite preview` also proxies `/api` to the backend:
 
@@ -229,6 +229,8 @@ backend/
     router/          routes and the API documentation page
     igdb/            IGDB client, for Identify and the image search
     steamgriddb/     SteamGridDB client, for the image search
+    country/         country codes and names, for developers and publishers
+    mcpserver/       the MCP server, for an AI assistant
     namematch/       matching IGDB companies and platforms to a library's own
     imagefile/       stored images: formats, conversion, pruning
     slug/            URL slugs for games and lookups
@@ -251,7 +253,7 @@ docs/                this documentation
 
 - **English only**: code, comments, commit messages, documentation and UI copy.
 - **Mobile-first**: every view is designed for a small screen first and scaled up with Tailwind breakpoints.
-- **Go**: standard library plus chi. No global state: configuration is passed explicitly. `gofmt`, `go vet` and `go test ./...` stay clean.
+- **Go**: standard library plus chi, Huma for the API, GORM for data access and goose for migrations. No global state: configuration is passed explicitly. `gofmt`, `go vet` and `go test ./...` stay clean.
 - **Frontend**: server state goes through TanStack Query. Styling uses Tailwind utilities.
 - **Commands and keys**: every command of the palette and every key are declared in `frontend/src/commands/catalogue.ts`, and only there. Each has its label, icon, keys and where it applies. A component binds one with `useCommand(COMMANDS.x, { run })`, where the action is done. The palette, the keys, the keys named in tooltips, the guide and the Tips all take them from the catalogue. So a new command or a changed key starts there. Text that names a key draws it with `<Keys of={COMMANDS.x} />` rather than writing it out.
 - **Wording**: text in the app follows the rules under Documentation.

@@ -51,7 +51,7 @@ Opening a game slides in a panel over the current page. It shows the cover, stat
 
 ### Genres
 
-There is a page for genres, one for developers, one for publishers and one for platforms. Each lists its records by name, or by how many games use them. Records can be added, renamed and deleted there.
+There is a page for genres, one for developers, one for publishers and one for platforms. Each page lists its items by name, or by how many games use them. Items can be added, renamed and deleted there.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/genres-dark.png">

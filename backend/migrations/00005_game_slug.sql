@@ -3,7 +3,7 @@
 -- internal/slug). Nullable rather than backfilled here: generating it needs
 -- the collision-avoidance logic that already lives in Go, so existing rows
 -- are assigned one at startup instead of by this migration: see
--- ensureSlugs in cmd/server/main.go.
+-- backfillSlugs in cmd/server/main.go.
 --
 -- Unique per owner rather than globally: two accounts on the same deployment
 -- are free to both have a game whose title folds to "doom".

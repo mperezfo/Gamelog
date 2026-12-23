@@ -72,9 +72,9 @@ POST   /api/deleted/{id}/restore            puts one back in the library
 DELETE /api/deleted/{id}                    deletes one for good
 DELETE /api/deleted                         deletes them all for good
 
-POST   /api/images                          uploads a cover or avatar
+POST   /api/images                          uploads a cover, a picture or an avatar
 POST   /api/images/import                   copies an image from the image search
-GET    /api/images/{name}?size=             sm or md for a thumbnail, made once
+GET    /api/images/{name}?size=             sm, md or lg for a smaller copy, made once
 
 GET    /api/export                          the library as one JSON document
 POST   /api/import?mode=&dry_run=           loads one back in
@@ -135,7 +135,7 @@ Everything except `/api/health`, `/api/setup`, the invite links, logging in and 
 
 A script, a shortcut on a phone or another service uses a personal API token instead. Tokens are created on the Account page (or with `POST /api/tokens`), with the account's password. A token is sent as `Authorization: Bearer <token>`. It starts with `glt_`, is shown once and is stored hashed. It never expires, and works until it is revoked. Changing the password keeps the tokens. A reset by the admin revokes them. A token acts as its account, with two limits:
 
-- A read-only token is refused anything but `GET`.
+- A read-only token is refused anything but `GET` and `HEAD`.
 - No token can change the password, restore a backup or manage tokens. Those need a signed-in browser.
 
 The admin account has no tokens. A wrong or revoked token is answered like a missing session. The failed-login limits do not apply to tokens, since a token is far too random to guess.
@@ -152,7 +152,11 @@ Failures come back as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem
 - `403`: the account is the wrong kind, or a token cannot do what was asked.
 - `404`: a missing record, including one that belongs to somebody else.
 - `409`: a name already taken, or deleting a record that a game still uses.
+- `413`: an image or a file too large to take.
 - `422`: a body or parameter the schema rejects, or ids of rows that do not exist.
+- `424`: IGDB or SteamGridDB failed to answer.
+- `429`: too many failed logins. `Retry-After` gives the seconds to wait.
+- `501`: a lookup this server has no credentials for.
 
 ## MCP
 

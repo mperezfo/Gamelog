@@ -1,4 +1,4 @@
-// Package models holds the entities described in the spec.
+// Package models holds the application's entities.
 //
 // The database schema is owned by the migrations in backend/migrations, not by
 // these structs: GORM's AutoMigrate is deliberately disabled. The tags below

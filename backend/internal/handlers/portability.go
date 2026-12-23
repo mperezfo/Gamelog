@@ -160,13 +160,12 @@ func registerPortability(
 		Method:      http.MethodGet,
 		Path:        "/api/backup",
 		Summary:     "Export a full backup",
-		Description: "Returns your whole account as a .zip: the same library GET /api/export " +
-			"writes, plus your profile (name, picture and password) and every cover and " +
-			"avatar image the library uses, so the file needs nothing else to be restored " +
-			"elsewhere.\n\n" +
-			"Restoring it (POST /api/backup) forces a password change before anything else " +
-			"works, since the file carries your password hash and whoever holds it could " +
-			"otherwise sign in as you until it is changed.",
+		Description: "Returns your whole account as a .zip. It holds the same library as " +
+			"GET /api/export, plus your profile (name and picture), your preferences and every " +
+			"cover, picture and avatar the library uses. The file needs nothing else to be " +
+			"restored elsewhere.\n\n" +
+			"It holds no password. Restoring it (POST /api/backup) keeps the account's " +
+			"current password.",
 		Tags:   []string{portabilityTag},
 		Errors: []int{http.StatusUnauthorized},
 		Responses: map[string]*huma.Response{
