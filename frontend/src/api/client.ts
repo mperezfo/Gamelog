@@ -15,7 +15,7 @@
  */
 
 import { isOfflineSimulated, setServerReachable } from '../lib/connectivity'
-import { error, info, warn } from '../lib/console'
+import { error, warn } from '../lib/console'
 
 /** Error for a response with an HTTP status outside the 2xx range. */
 export class ApiError extends Error {
@@ -104,9 +104,11 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
     reportFailure(request, error, elapsed)
     throw error
   }
-  // A transfer is expected to take its time (see TRANSFER_TIMEOUT_MS).
-  if (elapsed > SLOW_MS && timeoutMs === RESPONSE_TIMEOUT_MS) {
-    info('A request was slow', { request, duration: `${(elapsed / 1000).toFixed(1)}s` })
+  // A transfer is expected to take its time (see TRANSFER_TIMEOUT_MS), and
+  // so is a search on IGDB or for images, which waits on a service outside
+  // and says its own time when it is done (see useMetadata).
+  if (elapsed > SLOW_MS && timeoutMs === RESPONSE_TIMEOUT_MS && !path.startsWith('/metadata/')) {
+    warn('A request was slow', { request, duration: `${(elapsed / 1000).toFixed(1)}s` })
   }
   return response
 }
