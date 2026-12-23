@@ -2,10 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 
 import { CommandsProvider } from '../commands/CommandsProvider'
+import { useConsoleGreeting } from '../hooks/useConsoleGreeting'
 import { useGameModal } from '../hooks/useGameModal'
 import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
 import { useScrollToTop } from '../hooks/useScrollToTop'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
+import { useGames } from '../queries/useGames'
 import { useOffline } from '../queries/useOffline'
 import { useSidebarPinned } from '../hooks/useSidebarPinned'
 import { useLogout } from '../queries/useSession'
@@ -73,6 +75,8 @@ function LibraryShell({ user, children }: AppShellProps) {
   const panelOpen = Boolean(modal.game || modal.creating)
   const { pathname, key } = useLocation()
   const navigationType = useNavigationType()
+  const games = useGames()
+  useConsoleGreeting(user, games.data?.length)
 
   // What the panel showed last while open, and on which page, to keep
   // showing as it slides out once its `?modal=` has gone: Back takes it out
@@ -237,6 +241,7 @@ function AdminShell({ user, children }: AppShellProps) {
   const offline = useOffline()
   const mainRef = useRef<HTMLElement>(null)
   useScrollbarWidth(mainRef, '--gutter')
+  useConsoleGreeting(user)
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">

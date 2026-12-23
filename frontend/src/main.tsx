@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { leaveLeftoverLayer } from './hooks/useHistoryLayer'
 import { cjkStyle } from './lib/cjk'
+import { welcome } from './lib/console'
 import { lockZoomWhenInstalled } from './lib/display'
 import { installInlineValidation } from './lib/inlineValidation'
 import { installInputModality } from './lib/inputModality'
@@ -25,6 +26,7 @@ void import('@fontsource-variable/noto-sans-kr/wght.css')
 void import('@fontsource-variable/noto-sans-sc/wght.css')
 void import('@fontsource-variable/noto-sans-tc/wght.css')
 
+welcome()
 leaveLeftoverLayer()
 lockZoomWhenInstalled()
 // One listener (or pair) each on `document`, for the app's whole life.
