@@ -263,12 +263,6 @@ func (s *Service) SetPassword(ctx context.Context, userID uint64, password strin
 	return nil
 }
 
-// RestoreAccount writes the profile a backup carries. The password and the
-// sessions stay as they are: a backup carries no password.
-func (s *Service) RestoreAccount(ctx context.Context, userID uint64, name string, avatarURL *string, preferences models.Preferences) error {
-	return s.users.RestoreAccount(ctx, userID, name, avatarURL, preferences)
-}
-
 // Cookie is the Set-Cookie carrying a session.
 //
 // HttpOnly keeps the token out of reach of any script on the page, SameSite

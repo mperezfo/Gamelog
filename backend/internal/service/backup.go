@@ -2,10 +2,16 @@ package service
 
 import (
 	"errors"
+	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/mperezfo/gamelog/internal/models"
 )
+
+// maxAccountName is the longest name an account can show, the same as the
+// profile form takes.
+const maxAccountName = 100
 
 // AccountEntry is the account section of a backup: the fields of models.User
 // a full export carries alongside the library, so that restoring one
@@ -34,11 +40,16 @@ type BackupDocument struct {
 }
 
 // Validate reports whether an account section is well-formed enough to
-// restore: it needs a name to show. Backups made before the password was
-// left out carry a password_hash, which is read past and ignored.
+// restore: it needs a name to show, no longer than the profile form takes.
+// Backups made before the password was left out carry a password_hash, which
+// is read past and ignored.
 func (a AccountEntry) Validate() error {
-	if strings.TrimSpace(a.Name) == "" {
+	name := strings.TrimSpace(a.Name)
+	if name == "" {
 		return errors.New("the backup's account section has no name")
+	}
+	if utf8.RuneCountInString(name) > maxAccountName {
+		return fmt.Errorf("the backup's account name is longer than %d characters", maxAccountName)
 	}
 	return nil
 }

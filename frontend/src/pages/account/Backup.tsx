@@ -234,6 +234,8 @@ export function RestoreBackup() {
     const file = event.target.files?.[0] ?? null
     event.target.value = ''
     setImported(false)
+    // The error of a restore that failed before belongs to another file.
+    importBackup.reset()
     setPendingFile(file)
   }
 
