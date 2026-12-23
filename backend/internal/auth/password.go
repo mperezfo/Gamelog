@@ -40,16 +40,8 @@ func (e weakPassword) Is(target error) bool { return target == ErrWeakPassword }
 // minLength characters long (MinPasswordLength if smaller), and at most
 // MaxPasswordLength bytes.
 func HashPassword(password string, minLength int) (string, error) {
-	minLength = max(minLength, MinPasswordLength)
-	if utf8.RuneCountInString(password) < minLength {
-		return "", weakPassword{fmt.Sprintf("a password must be at least %d characters", minLength)}
-	}
-	if len(password) > MaxPasswordLength {
-		return "", weakPassword{fmt.Sprintf(
-			"a password must be at most %d bytes: an accented letter takes two", MaxPasswordLength)}
-	}
-	if isCommon(password) {
-		return "", weakPassword{"this password is too common"}
+	if err := ValidatePassword(password, minLength); err != nil {
+		return "", err
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
@@ -57,6 +49,23 @@ func HashPassword(password string, minLength int) (string, error) {
 		return "", fmt.Errorf("hashing a password: %w", err)
 	}
 	return string(hash), nil
+}
+
+// ValidatePassword returns why a password is refused, or nil when it may be
+// used: the checks of HashPassword, without the hashing.
+func ValidatePassword(password string, minLength int) error {
+	minLength = max(minLength, MinPasswordLength)
+	if utf8.RuneCountInString(password) < minLength {
+		return weakPassword{fmt.Sprintf("a password must be at least %d characters", minLength)}
+	}
+	if len(password) > MaxPasswordLength {
+		return weakPassword{fmt.Sprintf(
+			"a password must be at most %d bytes: an accented letter takes two", MaxPasswordLength)}
+	}
+	if isCommon(password) {
+		return weakPassword{"this password is too common"}
+	}
+	return nil
 }
 
 // commonPasswordList is the passwords people use most, from the

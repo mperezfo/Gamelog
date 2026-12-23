@@ -5,7 +5,7 @@ import { SegmentedControl } from './SegmentedControl'
 const OPTIONS = [
   { value: 'light', label: 'Light', icon: SunIcon },
   { value: 'dark', label: 'Dark', icon: MoonIcon },
-  { value: 'system', label: 'Follow the system', icon: MonitorIcon },
+  { value: 'system', label: 'System', icon: MonitorIcon },
 ] satisfies { value: Theme; label: string; icon: typeof SunIcon }[]
 
 interface ThemeSwitchProps {

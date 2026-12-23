@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 
 import { copyText } from '../lib/clipboard'
 import { saveBlob } from '../lib/download'
@@ -8,6 +8,7 @@ import { Button } from './Button'
 import { Field } from './Field'
 import { CheckIcon, CopyIcon, XIcon } from './icons'
 import { ErrorNotice } from './Notice'
+import { showOnce } from './showOnce'
 
 /**
  * The account's recovery codes: how many are left, and a fresh set, asked for
@@ -18,11 +19,28 @@ export function RecoveryCodes() {
   const [codes, setCodes] = useState<string[] | null>(null)
   const [open, setOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const remove = useDeleteRecoveryCodes()
   const count = left.data?.left ?? 0
+  // The button that opened a form gets the focus back once it closes, as
+  // it comes back in place of the form.
+  const focusBack = useRef<'generate' | 'delete' | null>(null)
+  function focusIfBack(which: 'generate' | 'delete') {
+    return (button: HTMLButtonElement | null) => {
+      if (!button || focusBack.current !== which) return
+      focusBack.current = null
+      button.focus()
+    }
+  }
 
   if (codes) {
-    return <NewCodes codes={codes} onDone={() => setCodes(null)} />
+    return (
+      <NewCodes
+        codes={codes}
+        onDone={() => {
+          focusBack.current = 'generate'
+          setCodes(null)
+        }}
+      />
+    )
   }
 
   return (
@@ -40,50 +58,82 @@ export function RecoveryCodes() {
             setCodes(made)
             setOpen(false)
           }}
-          onCancel={() => setOpen(false)}
+          onCancel={() => {
+            focusBack.current = 'generate'
+            setOpen(false)
+          }}
         />
       ) : deleting ? (
-        <div className="flex max-w-[420px] flex-col gap-3 rounded-control bg-danger-soft px-3 py-3 text-[13px]">
-          <p className="text-ink">
-            Delete the {count === 1 ? 'code' : `${count} codes`}? {count === 1 ? 'It' : 'They'} will no longer
-            work.
-          </p>
-          <ErrorNotice error={remove.error} />
-          <div className="flex gap-2">
-            <Button
-              variant="danger"
-              disabled={remove.isPending}
-              onClick={() => remove.mutate(undefined, { onSuccess: () => setDeleting(false) })}
-            >
-              {remove.isPending ? 'Deleting…' : 'Delete'}
-            </Button>
-            <Button variant="ghost" disabled={remove.isPending} onClick={() => setDeleting(false)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
+        <Delete
+          count={count}
+          onClose={(deleted) => {
+            // Once they are gone, so is the button that deleted them.
+            focusBack.current = deleted ? 'generate' : 'delete'
+            setDeleting(false)
+          }}
+        />
       ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            onClick={() => setOpen(true)}
-            data-tooltip={count > 0 ? 'The current codes will stop working.' : undefined}
-          >
-            {count > 0 ? 'Generate new codes' : 'Generate codes'}
-          </Button>
-          {count > 0 && (
+        // Only once the count is in: until then, which buttons there are is
+        // not known.
+        left.data && (
+          <div className="flex flex-wrap gap-2">
             <Button
-              variant="ghost"
-              onClick={() => {
-                remove.reset()
-                setDeleting(true)
-              }}
+              ref={focusIfBack('generate')}
+              onClick={() => setOpen(true)}
+              data-tooltip={count > 0 ? 'The current codes will stop working.' : undefined}
             >
-              Delete codes
+              {count > 0 ? 'Generate new codes' : 'Generate codes'}
             </Button>
-          )}
-        </div>
+            {count > 0 && (
+              <Button ref={focusIfBack('delete')} variant="ghost" onClick={() => setDeleting(true)}>
+                Delete codes
+              </Button>
+            )}
+          </div>
+        )
       )}
     </div>
+  )
+}
+
+/** Asking for the password before deleting the codes. */
+function Delete({ count, onClose }: { count: number; onClose: (deleted: boolean) => void }) {
+  const [password, setPassword] = useState('')
+  const remove = useDeleteRecoveryCodes()
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    remove.mutate(password, { onSuccess: () => onClose(true) })
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="flex max-w-[420px] flex-col gap-3 rounded-control bg-danger-soft px-3 py-3 text-[13px]"
+    >
+      <p className="text-ink">
+        Delete the {count === 1 ? 'code' : `${count} codes`}? {count === 1 ? 'It' : 'They'} will no longer work.
+      </p>
+      <Field
+        label="Password"
+        type="password"
+        maxLength={MAX_PASSWORD}
+        autoComplete="current-password"
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        autoFocus
+        required
+      />
+      <ErrorNotice error={remove.error} />
+      <div className="flex gap-2">
+        <Button type="submit" variant="danger" disabled={remove.isPending}>
+          {remove.isPending ? 'Deleting…' : 'Delete'}
+        </Button>
+        <Button variant="ghost" disabled={remove.isPending} onClick={() => onClose(false)}>
+          Cancel
+        </Button>
+      </div>
+    </form>
   )
 }
 
@@ -135,7 +185,7 @@ function NewCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const text = codes.join('\n') + '\n'
 
   return (
-    <div className="flex flex-col gap-3 rounded-control bg-accent-soft p-3">
+    <div ref={showOnce} role="group" aria-label="New recovery codes" className="flex flex-col gap-3 rounded-control bg-accent-soft p-3">
       <div className="flex items-start justify-between gap-3">
         <p className="text-[13px] text-ink">
           Save them somewhere safe. They won't be shown again.
@@ -145,7 +195,7 @@ function NewCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
           onClick={onDone}
           aria-label="Done"
           data-tooltip="Done"
-          className="-m-1 shrink-0 rounded-control p-1 text-ink-faint transition-colors duration-75 hover:text-ink"
+          className="relative -m-1 shrink-0 rounded-control p-1 text-ink-faint transition-colors duration-75 before:absolute before:-inset-[11px] hover:text-ink"
         >
           <XIcon className="size-3.5" />
         </button>
@@ -156,7 +206,7 @@ function NewCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
         ))}
       </ul>
       <div className="flex gap-2">
-        <Button onClick={() => void copyText(text).then(() => setCopied(true))}>
+        <Button data-copy onClick={() => void copyText(text).then(() => setCopied(true))}>
           {copied ? <CheckIcon /> : <CopyIcon />}
           {copied ? 'Copied' : 'Copy'}
         </Button>

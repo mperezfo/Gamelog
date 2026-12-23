@@ -152,9 +152,11 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
   // field, where it has a use of its own.
   const drawerOpen = open && !isDesktop
   const drawerHistory = useBackCloses(drawerOpen, onClose)
-  // Closes it on the way to a page, or to the game panel.
-  function closeToGo() {
-    drawerHistory.forget()
+  // Closes it on the way to a page, or to the game panel. A link to the
+  // page already open goes nowhere, and closes it as Back would, leaving
+  // no step behind for Back to stop on.
+  function closeToGo(stays = false) {
+    if (!stays) drawerHistory.forget()
     onClose()
   }
   useEffect(() => {
@@ -296,6 +298,7 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
           <div className={showFull ? '' : 'opacity-0'}>
             <GlobalSearch
               focusRequest={searchFocusRequest}
+              onReveal={onOpen}
               onSelect={(game) => {
                 onSelectGame(game)
                 closeToGo()
@@ -389,7 +392,7 @@ function NavGroup({
   label?: string
   items: NavItem[]
   /** Closes the drawer on a phone. */
-  onNavigate: () => void
+  onNavigate: (stays: boolean) => void
   showFull: boolean
   showKeys: boolean
   onMenuOpenChange: (open: boolean) => void
@@ -437,7 +440,7 @@ function NavRow({
   item: NavItem
   showFull: boolean
   showKey: boolean
-  onNavigate: () => void
+  onNavigate: (stays: boolean) => void
   onMenuOpenChange: (open: boolean) => void
 }) {
   const { label, icon: Icon } = item.command
@@ -487,7 +490,7 @@ function SidebarFooter({
   pinned: boolean
   onTogglePinned: (event: MouseEvent<HTMLElement>) => void
   /** Closes the drawer on a phone, as the other links do. */
-  onNavigate: () => void
+  onNavigate: (stays: boolean) => void
   onMenuOpenChange: (open: boolean) => void
 }) {
   const signOut = useLogout()
@@ -531,8 +534,8 @@ function SidebarFooter({
           <Button
             variant="ghost"
             className="px-2!"
-            data-tooltip={pinned ? 'Collapse sidebar' : 'Expand sidebar'}
-            aria-label={pinned ? 'Collapse sidebar' : 'Expand sidebar'}
+            data-tooltip={pinned ? COMMANDS.collapseSidebar.label : COMMANDS.expandSidebar.label}
+            aria-label={pinned ? COMMANDS.collapseSidebar.label : COMMANDS.expandSidebar.label}
             onClick={onTogglePinned}
           >
             <SidebarIcon className="size-4" />

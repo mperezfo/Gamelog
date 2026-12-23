@@ -23,7 +23,8 @@ const (
 	// that waiting one out does not also wipe the count.
 	forgetAfter = 2 * maxLock
 	// maxTracked bounds how many counts are kept at once: past it, the one
-	// whose last failure is oldest makes room.
+	// whose last failure is oldest makes room, unless it is locked (see
+	// dropOldest).
 	maxTracked = 10_000
 	// sweepEvery is how often the expired counts are cleared out, in passing.
 	sweepEvery = time.Minute
@@ -131,7 +132,7 @@ func (l *LoginLimiter) fail(key string, now time.Time) {
 	entry, ok := l.failures[key]
 	if !ok {
 		if len(l.failures) >= maxTracked {
-			l.dropOldest()
+			l.dropOldest(now)
 		}
 		entry = &failures{}
 		l.failures[key] = entry
@@ -246,13 +247,26 @@ func (l *LoginLimiter) sweep(now time.Time) {
 }
 
 // dropOldest makes room for one more count. The caller holds the lock.
-func (l *LoginLimiter) dropOldest() {
-	var oldestKey string
-	var oldest time.Time
+//
+// A lock in force is kept: otherwise a flood of made-up usernames would
+// push an account's lock out and buy more guesses at it. Only when every
+// entry is locked does the one whose lock ends first go.
+func (l *LoginLimiter) dropOldest(now time.Time) {
+	var oldestKey, soonestKey string
+	var oldest, soonest time.Time
 	for key, entry := range l.failures {
+		if now.Before(entry.lockedUntil) {
+			if soonestKey == "" || entry.lockedUntil.Before(soonest) {
+				soonestKey, soonest = key, entry.lockedUntil
+			}
+			continue
+		}
 		if oldestKey == "" || entry.last.Before(oldest) {
 			oldestKey, oldest = key, entry.last
 		}
+	}
+	if oldestKey == "" {
+		oldestKey = soonestKey
 	}
 	delete(l.failures, oldestKey)
 }

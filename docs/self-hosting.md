@@ -62,7 +62,7 @@ volumes:
 
 The `db` healthcheck is needed here, not just for monitoring. Without `condition: service_healthy`, `depends_on` only waits for the container to start. MariaDB takes a few more seconds before it accepts connections. Until then, `gamelog` cannot connect and crashes on its first try.
 
-The `gamelog-data` volume holds the uploaded covers and avatars (see `GAMELOG_IMAGES_DIR` below). Back it up along with the database.
+The `gamelog-data` volume holds the uploaded covers and profile pictures (see `GAMELOG_IMAGES_DIR` below). Back it up along with the database.
 
 To update a deployment:
 
@@ -195,7 +195,7 @@ Everything is configured through environment variables. Each one has a default m
 | `GAMELOG_IMAGES_DIR` | `/data/images` in the image | Where uploaded images are stored. Each file is named by the sha256 of its bytes |
 | `GAMELOG_DELETED_DAYS` | `30` | Days a deleted game, genre, developer, publisher or platform stays in Deleted, on the Account page, before it is deleted for good. `0` keeps it until it is deleted by hand |
 | `GAMELOG_IMAGE_MAX_SIDE` | `3840` | Longest side of a stored image, in pixels. A larger image is scaled down. `0` keeps every image at its own size. Any other value must be at least `1200`. See [Stored images](#stored-images) |
-| `GAMELOG_IMAGE_MAX_SIZE` | `8` | Largest image upload, in MiB |
+| `GAMELOG_IMAGE_MAX_SIZE` | `8` | Largest image upload, in MiB, up to 64 |
 | `GAMELOG_MIGRATE` | `true` | Apply pending migrations at startup. Set to `false` to control when the schema changes yourself |
 | `GAMELOG_DOCS` | `true` | Serve the interactive API documentation at `/api/docs` |
 | `GAMELOG_IGDB_CLIENT_ID` | None | Client ID of a Twitch application, for looking games up on IGDB. See [Game metadata](#game-metadata-igdb) |
@@ -257,7 +257,7 @@ The address is the one the client connected from, as seen by the Caddy inside th
 
 Set `GAMELOG_SECURE_COOKIE=true` on any deployment served over HTTPS. It is off by default because browsers never send a `Secure` cookie over plain `http://`. A Tailscale address is usually reached over plain `http://`, and nobody could log in there.
 
-**Recovery codes.** Every account can generate ten recovery codes in Account → Security. The admin does it on the Accounts page. Generating them asks for the password, and new codes replace the old ones. Delete codes removes them all, for an account that has another way back in. On the login screen, "Use a recovery code" asks for the username, a code and a new password, then signs in. Each code works once. Every other session of the account ends. A wrong, used or replaced code gets the same answer as a wrong password. It also counts against the same failed-login limits. Codes are stored hashed and are not part of a backup. Without codes, only the admin can set a new password for an account.
+**Recovery codes.** Every account can generate ten recovery codes in Account → Security. The admin does it on the Accounts page. Generating them asks for the password, and new codes replace the old ones. Delete codes removes them all, for an account that has another way back in, and asks for the password too. On the login screen, "Use a recovery code" asks for the username, a code and a new password, then signs in. Each code works once. Every other session of the account ends. A wrong, used or replaced code, or an unknown username, gets the same answer. It counts against the same failed-login limits as a wrong password. A new password that is too short or too common is refused before the code is checked, and does not count. Codes are stored hashed and are not part of a backup. Without codes, only the admin can set a new password for an account.
 
 **If the admin password is lost**, and there is no recovery code, reset it from a shell in the container:
 
@@ -269,7 +269,7 @@ It reads the new password from stdin. Every session and API token the account ha
 
 ## Backups
 
-The **Account** page downloads a full backup of your account as a `.zip`. It holds every game, genre, developer, publisher and platform, your profile and preferences, and the covers and avatar they use. It does not hold the password. The same page restores a backup, replacing what is there. The account keeps its current password. A backup covers one account. See [Import and export](import-export.md) for the details.
+**Account → Backups** downloads a full backup of your account as a `.zip`. It holds every game, genre, developer, publisher and platform, your profile and preferences, and the covers and profile picture they use. It does not hold the password. The same page restores a backup, replacing what is there, after saving a copy of the account that undoes it. The account keeps its current password, recovery codes and API tokens. A backup covers one account. See [Import and export](import-export.md) for the details.
 
 Before each restore, the account as it was is kept as a backup of its own, under `GAMELOG_BACKUP_DIR` with the scheduled ones, whether or not those are on. The Backups section lists it, ready to download and restore to undo the restore. Only the last one is kept.
 
@@ -316,7 +316,7 @@ Any backup tool can also read the volume's directory on the host (restic, Borg, 
 
 ## Stored images
 
-Covers and avatars are stored as JPEG, PNG, WebP or GIF. The format is read from the file's bytes, not from its name. Any other format the backend can read is converted on upload: to JPEG, or to PNG when the image has transparency. In practice, that other format is AVIF. Many websites serve it, even when the saved file ends in `.png`. Restoring a backup converts its images the same way.
+Covers and profile pictures are stored as JPEG, PNG, WebP or GIF. The format is read from the file's bytes, not from its name. Any other format the backend can read is converted on upload: to JPEG, or to PNG when the image has transparency. In practice, that other format is AVIF. Many websites serve it, even when the saved file ends in `.png`. Restoring a backup converts its images the same way.
 
 An image is also stored no larger than it needs to be:
 

@@ -197,8 +197,13 @@ export function useSwipePager(
   }
 
   // A new tab, from a tap, a key or a swipe, slides the track over and lets
-  // the viewport's height follow. The very first placement is instant.
+  // the viewport's height follow. The very first placement is instant. A
+  // swipe can also leave the track off the index it ends on: with reduced
+  // motion the calendar recentres at once, and its index stays the same.
+  const placedIndex = useRef<number | null>(null)
   useLayoutEffect(() => {
+    if (placedIndex.current === index && indexRef.current === index) return
+    placedIndex.current = index
     indexRef.current = index
     const transition =
       settled.current && !placeAtOnce.current
@@ -209,21 +214,28 @@ export function useSwipePager(
     moveTrack(0, transition)
     fitViewport(transition)
     settled.current = true
-    // Only a change of tab should slide anything: the two helpers read refs
-    // and reducedMotion, and are new functions on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index])
+  })
 
   // A list that changes length (a game added, or moved to another status)
   // resizes the viewport at once: only a change of tab animates it.
   // A track that turns up after the first render is put on the current tab
   // at once, as the first placement above would have.
+  // Pages that turn up later, as the calendar's months do, are watched as
+  // they come (see panelRef).
+  const observer = useRef<ResizeObserver | null>(null)
   useLayoutEffect(() => {
     if (!trackNode) return
+    // A new track, as on Stats once it has played games again, sits in a
+    // new viewport to size.
+    viewportHeight.current = null
     moveTrack(0, null)
-    const observer = new ResizeObserver(() => fitViewport(null))
-    for (const panel of Object.values(panelRefs.current)) if (panel) observer.observe(panel)
-    return () => observer.disconnect()
+    const watcher = new ResizeObserver(() => fitViewport(null))
+    for (const panel of Object.values(panelRefs.current)) if (panel) watcher.observe(panel)
+    observer.current = watcher
+    return () => {
+      watcher.disconnect()
+      observer.current = null
+    }
     // The panels come and go with the track; the helpers read refs only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trackNode])
@@ -260,6 +272,9 @@ export function useSwipePager(
   function handlePointerDown(event: PointerEvent<HTMLElement>) {
     // Whatever the last swipe left behind, this is a new touch.
     swallowClick.current = false
+    // React passes on the touches of what a page opened in a portal (a
+    // preview's shield, a popover): those are not on the track.
+    if (!event.currentTarget.contains(event.target as Node)) return
     // A mouse keeps clicking the tabs: a drag with it would also fight
     // selecting text.
     if (event.pointerType === 'mouse' || !event.isPrimary) return
@@ -396,7 +411,11 @@ export function useSwipePager(
       tabRefs.current[i] = element
     },
     panelRef: (i: number) => (element: HTMLElement | null) => {
+      const previous = panelRefs.current[i]
+      if (previous === element) return
+      if (previous) observer.current?.unobserve(previous)
       panelRefs.current[i] = element
+      if (element) observer.current?.observe(element)
     },
     trackHandlers: {
       onPointerDown: handlePointerDown,

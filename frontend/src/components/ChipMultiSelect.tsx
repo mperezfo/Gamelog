@@ -66,7 +66,8 @@ export function ChipMultiSelect({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'Enter') {
+    // Ctrl+Enter is the form's, which saves it.
+    if (event.key === 'Enter' && !(event.ctrlKey || event.metaKey)) {
       // Adds the name rather than submitting the form around the chips.
       event.preventDefault()
       add()
@@ -132,7 +133,7 @@ export function ChipMultiSelect({
             onBlur={add}
             maxLength={MAX_LOOKUP_NAME}
             aria-label={newLabel}
-            className="w-32 rounded-control bg-field px-2 py-1 text-xs font-medium text-ink shadow-field outline-none"
+            className="w-32 rounded-control bg-field px-2 py-1 text-xs font-medium text-ink shadow-field outline-none pointer-coarse:w-40 pointer-coarse:text-base"
           />
         )}
       </div>

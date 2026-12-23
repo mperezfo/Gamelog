@@ -1,8 +1,8 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 
 import { COMMANDS } from '../commands/catalogue'
-import { alternatives, keyCaps, matchesKeys } from '../commands/keys'
+import { alternatives, keyCaps, kindOf, matchesKeys } from '../commands/keys'
 import { useCommand, useCommands, useRegisteredCommands, type BoundCommand } from '../commands/registry'
 import { useShortcutsOn } from '../hooks/useShortcutsOn'
 import { useUpdatePreferences } from '../queries/useSession'
@@ -68,6 +68,21 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
     returnFocus.current?.focus({ preventScroll: true })
     returnFocus.current = null
   }
+
+  // Esc and Ctrl+K close it even once a click has taken the focus out of
+  // its box: caught before anything under it, the game panel included,
+  // hears them.
+  useEffect(() => {
+    if (!open) return
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape' && !matchesKeys(event, COMMANDS.palette.keys)) return
+      event.preventDefault()
+      event.stopPropagation()
+      hide()
+    }
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
+  })
 
   function run(command: BoundCommand) {
     // Focus goes back first, for a command that moves it (the search) to
@@ -187,7 +202,7 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
                   </span>
                   {/* One key for the whole sequence, "G S", rather than one
                       for each of its keys. */}
-                  {shortcutsOn && keys && <KeyHint>{keyCaps(keys)}</KeyHint>}
+                  {keys && (shortcutsOn || kindOf(keys) === 'chord') && <KeyHint>{keyCaps(keys)}</KeyHint>}
                 </div>
               </div>
             )

@@ -35,7 +35,7 @@ GET    /api/auth/recovery-codes             how many recovery codes are left
 POST   /api/auth/recovery-codes             new codes in place of the old ones, shown this once
 DELETE /api/auth/recovery-codes             deletes every recovery code
 POST   /api/auth/recover                    a recovery code and a new password, opens a session
-PUT    /api/auth/profile                    display name and avatar
+PUT    /api/auth/profile                    display name and profile picture
 PUT    /api/auth/preferences                theme and view settings
 GET    /api/tokens                          your API tokens, never the tokens themselves
 POST   /api/tokens                          creates one, shown this once
@@ -72,7 +72,7 @@ POST   /api/deleted/{id}/restore            puts one back in the library
 DELETE /api/deleted/{id}                    deletes one for good
 DELETE /api/deleted                         deletes them all for good
 
-POST   /api/images                          uploads a cover, a picture or an avatar
+POST   /api/images                          uploads a cover or a profile picture
 POST   /api/images/import                   copies an image from the image search
 GET    /api/images/{name}?size=             sm, md or lg for a smaller copy, made once
 
@@ -151,7 +151,8 @@ Failures come back as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem
 - `401`: no session.
 - `403`: the account is the wrong kind, or a token cannot do what was asked.
 - `404`: a missing record, including one that belongs to somebody else.
-- `409`: a name already taken, or deleting a record that a game still uses.
+- `409`: a name already taken, deleting a record that a game still uses, restoring from Deleted over an item with the same name, setting up a server that is set up already, or an invite for an account that has a password.
+- `410`: an invite link that has expired.
 - `413`: an image or a file too large to take.
 - `422`: a body or parameter the schema rejects, or ids of rows that do not exist.
 - `424`: IGDB or SteamGridDB failed to answer.

@@ -332,6 +332,9 @@ export function GameForm({
     // Not left to the disabled button alone: a form has other ways to be
     // submitted than a click on it.
     if (duplicateGame || coverBusy || !title.trim()) return
+    // Created already, the panel on its way out: a second Ctrl+Enter in
+    // the meantime would create it twice.
+    if (!game && (create.isPending || create.isSuccess)) return
 
     // Sent without the blank space around it, as it is stored, so that the
     // cached copy matches the server's.
@@ -394,7 +397,11 @@ export function GameForm({
   // either: a form whose submit button is disabled is not submitted by a
   // key.
   const canSave = !(saving || coverBusy || offline || duplicateGame || !title.trim())
-  useCommand(COMMANDS.saveGame, { run: () => formRef.current?.requestSubmit(), enabled: canSave })
+  useCommand(COMMANDS.saveGame, {
+    run: () => formRef.current?.requestSubmit(),
+    enabled: canSave,
+    label: game ? undefined : 'Create the game',
+  })
   const saveKey = useKeyHint(COMMANDS.saveGame)
 
   return (
@@ -603,7 +610,7 @@ export function GameForm({
             suggestToday={status === 'played'}
             // The rule playedGames in lib/stats applies. Only a note: a game
             // can be played without its date being known.
-            info={status === 'played' && !loggedDate ? 'Played games without a logged date are left out of Stats.' : undefined}
+            info={status === 'played' && !loggedDate ? 'Played games without a logged date are left out of the Stats charts.' : undefined}
           />
         </div>
 

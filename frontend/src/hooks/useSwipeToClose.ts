@@ -94,7 +94,9 @@ export function useSwipeToClose(
     if (event.pointerType === 'mouse' || !event.isPrimary || swipe.current || leaving.current) return
     const panel = panelRef.current
     const target = event.target as Element
-    if (!panel || target.closest(OWN_DRAG) || rowScrollsBack(target, panel)) return
+    // React passes on the touches of what the panel opened in a portal (a
+    // menu, a dialog, the image search): those are not on the panel.
+    if (!panel?.contains(target) || target.closest(OWN_DRAG) || rowScrollsBack(target, panel)) return
     swipe.current = {
       id: event.pointerId,
       startX: event.clientX,
@@ -159,7 +161,7 @@ export function useSwipeToClose(
       const rest = current.width - current.x
       const duration = Math.min(240, Math.max(140, rest / Math.max(current.speed, 0.01)))
       leaving.current = true
-      panelRef.current?.addEventListener('transitionend', onGone, { once: true })
+      afterSlide(onGone)
       place(current.width, `transform ${duration}ms cubic-bezier(0.2, 0.8, 0.4, 1)`)
       return
     }
@@ -167,13 +169,22 @@ export function useSwipeToClose(
     // Back to the classes' own transitions once in place: one for
     // `transform` alone would not slide the panel out on its next close,
     // which moves `translate`.
-    panelRef.current?.addEventListener(
-      'transitionend',
-      () => {
-        if (!swipe.current && !leaving.current) place(0, '')
-      },
-      { once: true },
-    )
+    afterSlide(() => {
+      if (!swipe.current && !leaving.current) place(0, '')
+    })
+  }
+
+  /** Runs `then` once the panel's own slide is over: a transition inside it
+   * (a button's colour, say) ends with the same event. */
+  function afterSlide(then: () => void) {
+    const panel = panelRef.current
+    if (!panel) return
+    function listener(event: TransitionEvent) {
+      if (event.target !== panel) return
+      panel?.removeEventListener('transitionend', listener)
+      then()
+    }
+    panel.addEventListener('transitionend', listener)
   }
 
   return {

@@ -22,7 +22,9 @@ export function Switch({ checked, onChange, children, 'aria-label': ariaLabel }:
       aria-checked={checked}
       aria-label={ariaLabel}
       onClick={() => onChange(!checked)}
-      className="group inline-flex items-center gap-2 rounded-control text-xs text-ink-muted transition-colors duration-75 select-none hover:text-ink focus-visible:outline-none disabled:opacity-45"
+      // The pseudo-element stretches it to a 44px touch target, and w-fit
+      // keeps a column (Account's Preferences) from stretching it across.
+      className="group relative inline-flex w-fit items-center gap-2 rounded-control text-xs text-ink-muted transition-colors duration-75 select-none before:absolute before:inset-x-0 before:-inset-y-[14px] hover:text-ink focus-visible:outline-none disabled:opacity-45"
     >
       <span
         aria-hidden="true"

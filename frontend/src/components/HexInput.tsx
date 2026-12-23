@@ -53,7 +53,7 @@ export function HexInput({ value, onChange, clearable = false, className = '' }:
         // As wide as the widest code can be ("#CCCCCC", just under 5em in
         // the interface's face), and the room for the × where there is one,
         // whether it shows yet or not: every code fits, and the × sits close.
-        className={`h-8 rounded-control bg-field shadow-field pl-2.5 text-sm text-ink uppercase tabular-nums outline-none placeholder:text-ink-faint placeholder:normal-case focus-visible:ring-2 focus-visible:ring-accent/40 ${clearable ? 'w-[calc(5em+2px+2.125rem)] pr-6' : 'w-[calc(5em+2px+1.25rem)] pr-2.5'}`}
+        className={`h-8 rounded-control bg-field shadow-field pl-2.5 text-sm text-ink uppercase tabular-nums outline-none pointer-coarse:text-base placeholder:text-ink-faint placeholder:normal-case focus-visible:ring-2 focus-visible:ring-accent/40 ${clearable ? 'w-[calc(5em+2px+2.125rem)] pr-6' : 'w-[calc(5em+2px+1.25rem)] pr-2.5'}`}
       />
       {clearable && value && (
         <button

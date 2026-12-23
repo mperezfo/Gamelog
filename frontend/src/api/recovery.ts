@@ -11,9 +11,9 @@ export function generateRecoveryCodes(password: string): Promise<{ codes: string
   return apiSend<{ codes: string[] }>('/auth/recovery-codes', 'POST', { password })
 }
 
-/** Deletes every code the account has. */
-export function deleteRecoveryCodes(): Promise<void> {
-  return apiFetch<void>('/auth/recovery-codes', { method: 'DELETE' })
+/** Deletes every code the account has, which asks for the password. */
+export function deleteRecoveryCodes(password: string): Promise<void> {
+  return apiSend<void>('/auth/recovery-codes', 'DELETE', { password })
 }
 
 /** Spends a code to give the account a new password, and signs it in. */

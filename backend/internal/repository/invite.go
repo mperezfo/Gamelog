@@ -58,6 +58,13 @@ func (r *InviteRepository) Expiries(ctx context.Context) (map[uint64]time.Time, 
 	return expiries, nil
 }
 
+// Spend removes the link with that hash, and reports whether there was one:
+// of two requests using the same link at once, only one finds it.
+func (r *InviteRepository) Spend(ctx context.Context, tokenHash []byte) (bool, error) {
+	result := r.db.WithContext(ctx).Where("token_hash = ?", tokenHash).Delete(&models.Invite{})
+	return result.RowsAffected == 1, translate(result.Error)
+}
+
 // Delete removes an account's link, if it has one.
 func (r *InviteRepository) Delete(ctx context.Context, userID uint64) error {
 	return translate(r.db.WithContext(ctx).Where("user_id = ?", userID).Delete(&models.Invite{}).Error)

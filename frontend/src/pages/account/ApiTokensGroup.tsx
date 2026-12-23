@@ -7,6 +7,7 @@ import { TrashIcon, XIcon } from '../../components/icons'
 import { ErrorNotice } from '../../components/Notice'
 import { RowActions } from '../../components/RowActions'
 import { Section } from '../../components/Section'
+import { showOnce } from '../../components/showOnce'
 import { Switch } from '../../components/Switch'
 import { useApiTokens, useCreateApiToken, useRevokeApiToken } from '../../queries/useApiTokens'
 import { usePreference } from '../../queries/useSession'
@@ -136,7 +137,7 @@ function TokenRow({ token, onRevoked }: { token: ApiToken; onRevoked: () => void
 /** A token just created, to copy: it is never shown again. */
 function NewToken({ token, onDone }: { token: CreatedApiToken; onDone: () => void }) {
   return (
-    <div className="flex flex-col gap-2 rounded-control bg-accent-soft p-3">
+    <div ref={showOnce} role="group" aria-label="New API token" className="flex flex-col gap-2 rounded-control bg-accent-soft p-3">
       <div className="flex items-start justify-between gap-3">
         <p className="text-[13px] text-ink">
           <span className="font-medium">{token.name}</span> is ready. Copy it now: it will not be shown again.
@@ -215,7 +216,8 @@ function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => voi
             It can read the library, but not change it.
           </p>
           <p className={`[grid-area:1/1] ${readOnly ? 'invisible' : ''}`} aria-hidden={readOnly}>
-            It can do anything the account can, except change the password, restore a backup or manage tokens.
+            It can do anything the account can, except change the password, restore a backup, or manage tokens and
+            recovery codes.
           </p>
         </div>
       </div>

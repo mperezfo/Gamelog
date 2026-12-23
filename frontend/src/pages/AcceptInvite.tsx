@@ -4,9 +4,12 @@ import { useNavigate } from 'react-router-dom'
 import { AuthLayout } from '../components/AuthLayout'
 import { Button } from '../components/Button'
 import { Field } from '../components/Field'
+import { Loading } from '../components/Loading'
 import { ErrorNotice, Notice } from '../components/Notice'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useAcceptInvite, useInvite } from '../queries/useInvites'
+import { useSession } from '../queries/useSession'
+import { usePasswordMinLength } from '../queries/useSetup'
 import { MAX_PASSWORD } from '../types/auth'
 
 /**
@@ -23,6 +26,10 @@ export function AcceptInvite() {
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [mismatch, setMismatch] = useState(false)
+  const minLength = usePasswordMinLength()
+  // Someone already signed in on this browser, the admin trying the link
+  // they just made, say, is signed out by saving.
+  const signedIn = useSession().data
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -44,9 +51,9 @@ export function AcceptInvite() {
 
   if (!invite.data) {
     return (
-      <AuthLayout title="Choose a password" description="">
+      <AuthLayout title="Choose a password">
         {invite.isPending ? (
-          <p className="appear-late text-[13px] text-ink-faint">Loading…</p>
+          <Loading />
         ) : (
           <ErrorNotice error={invite.error} />
         )}
@@ -63,13 +70,19 @@ export function AcceptInvite() {
             the right account (see Setup). */}
         <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
 
+        {signedIn && signedIn.username !== username && (
+          <Notice tone="info">
+            Signed in as {signedIn.username}. Saving signs out {signedIn.username} and signs in {username}.
+          </Notice>
+        )}
+
         <Field
           label="Password"
           type="password"
           maxLength={MAX_PASSWORD}
           autoComplete="new-password"
-          minLength={8}
-          hint="At least 8 characters."
+          minLength={minLength}
+          hint={`At least ${minLength} characters.`}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           autoFocus

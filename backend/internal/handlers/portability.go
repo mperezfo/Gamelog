@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -162,7 +163,7 @@ func registerPortability(
 		Summary:     "Export a full backup",
 		Description: "Returns your whole account as a .zip. It holds the same library as " +
 			"GET /api/export, plus your profile (name and picture), your preferences and every " +
-			"cover, picture and avatar the library uses. The file needs nothing else to be " +
+			"cover and picture the library uses. The file needs nothing else to be " +
 			"restored elsewhere.\n\n" +
 			"It holds no password. Restoring it (POST /api/backup) keeps the account's " +
 			"current password.",
@@ -215,8 +216,8 @@ func registerPortability(
 		Description: "Loads a .zip produced by GET /api/backup: replaces your games, platforms, " +
 			"genres, developers and publishers with the backup's, and your name, picture and " +
 			"preferences, and restores every image the archive carries. Nothing that is replaced " +
-			"goes to Deleted, and what is already in Deleted stays. The password stays as it is: " +
-			"a backup carries none.\n\n" +
+			"goes to Deleted, and what is already in Deleted stays. The password, the recovery " +
+			"codes and the API tokens stay as they are: a backup carries none.\n\n" +
 			"First, the account as it is is kept as a backup of its own, which GET " +
 			"/api/backup/before-restore downloads, in case the file was not the one meant. Only " +
 			"the last one is kept.\n\n" +
@@ -238,6 +239,7 @@ func registerPortability(
 		// Read where the upload already is, in a temporary file, rather than
 		// into memory: a backup carries every image of the library.
 		file := input.RawBody.Data().File
+		defer file.Close()
 		if backupMaxSize > 0 && file.Size > backupMaxSize {
 			return nil, huma.Error413RequestEntityTooLarge(backupTooLarge(backupMaxSize))
 		}
@@ -247,19 +249,32 @@ func registerPortability(
 			return nil, huma.Error422UnprocessableEntity(err.Error())
 		}
 
-		// Only once the file is known to be a backup, so that a wrong file
-		// does not write over the copy of the last restore.
-		if err := backups.SaveBeforeRestore(ctx, db, user, imagesDir, backupDir); err != nil {
-			return nil, apiError(fmt.Errorf("keeping a copy of the account before a restore: %w", err), "")
-		}
-
+		// Every image is read, and its checksum checked, before anything
+		// else: a damaged one is found while the account is still as it was.
+		// Stored by the hash of their content, the images are never another
+		// picture's, so storing them early changes nothing anyone sees.
 		if err := backup.StoreImages(imagesDir); err != nil {
+			var broken service.BackupError
+			if errors.As(err, &broken) {
+				return nil, huma.Error422UnprocessableEntity(broken.Error())
+			}
 			return nil, apiError(err, "")
 		}
 
+		// The copy replaces the one of the last restore only once this one
+		// has gone through: a restore that fails leaves it as it was.
+		copied, err := backups.SaveBeforeRestore(ctx, db, user, imagesDir, backupDir)
+		if err != nil {
+			return nil, apiError(fmt.Errorf("keeping a copy of the account before a restore: %w", err), "")
+		}
 		report, err := service.RestoreBackup(ctx, db, user.ID, backup)
 		if err != nil {
+			copied.Discard()
 			return nil, apiError(err, "no such account")
+		}
+		if err := copied.Keep(); err != nil {
+			// The restore went through, and saying it failed would be wrong.
+			slog.Error("keeping the copy taken before a restore", "account", user.Username, "error", err)
 		}
 
 		// A backup made before uploads were normalised can carry images the

@@ -80,7 +80,13 @@ func TestARecoveryCodeGetsAnAccountBackIn(t *testing.T) {
 	}
 	decode(t, rec, &fresh)
 	expectStatus(t, request(t, again, http.MethodDelete, "/api/auth/recovery-codes", nil),
-		http.StatusNoContent, "deleting the codes")
+		http.StatusBadRequest, "deleting the codes without the password")
+	expectStatus(t, request(t, again, http.MethodDelete, "/api/auth/recovery-codes", map[string]string{
+		"password": "not the password",
+	}), http.StatusUnauthorized, "deleting the codes with a wrong password")
+	expectStatus(t, request(t, again, http.MethodDelete, "/api/auth/recovery-codes", map[string]string{
+		"password": newPassword,
+	}), http.StatusNoContent, "deleting the codes")
 	if status := recoverWith(fresh.Codes[0]); status != http.StatusUnauthorized {
 		t.Fatalf("a deleted code: status %d, want 401", status)
 	}
@@ -114,4 +120,25 @@ func TestRecoveryCodesCountAsFailedLogins(t *testing.T) {
 	expectStatus(t, request(t, bare, http.MethodPost, "/api/auth/login", map[string]string{
 		"username": "player", "password": testPassword,
 	}), http.StatusTooManyRequests, "a login after six wrong codes")
+}
+
+func TestARefusedNewPasswordIsNotAFailedRecovery(t *testing.T) {
+	db := testsupport.NewDatabase(t)
+	bare := newBareRouter(db, false)
+	player := signedIn(t, bare, db, "player", false)
+	rec := request(t, player, http.MethodPost, "/api/auth/recovery-codes", map[string]string{"password": testPassword})
+	expectStatus(t, rec, http.StatusOK, "making codes")
+	var made struct {
+		Codes []string `json:"codes"`
+	}
+	decode(t, rec, &made)
+
+	for range 6 {
+		expectStatus(t, request(t, bare, http.MethodPost, "/api/auth/recover", map[string]string{
+			"username": "player", "code": made.Codes[0], "password": "password123",
+		}), http.StatusUnprocessableEntity, "a common new password")
+	}
+	expectStatus(t, request(t, bare, http.MethodPost, "/api/auth/recover", map[string]string{
+		"username": "player", "code": made.Codes[0], "password": "a brand new password",
+	}), http.StatusOK, "a good new password after six refused ones")
 }

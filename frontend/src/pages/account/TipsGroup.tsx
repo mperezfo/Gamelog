@@ -87,7 +87,7 @@ const TIPS: Tip[] = [
     on: 'pointer',
     text: (
       <>
-        <Keys of={COMMANDS.saveGame} /> saves the game, or creates it, from any field of its form.
+        <Keys of={COMMANDS.saveGame} /> saves the open game, or creates it, from any field.
       </>
     ),
   },
@@ -97,7 +97,7 @@ const TIPS: Tip[] = [
   },
   { on: 'pointer', text: 'In a date field, the numbers can be typed in one go (the field moves to the next part by itself).', more: 'shortcuts' },
   { on: 'pointer', text: 'On the board, drag a game to another column to change its status.', more: 'statuses' },
-  { on: 'pointer', text: 'On Stats, point at a count or a bar to preview its games.' },
+  { on: 'pointer', text: 'On Stats, point at a count, a bar or a row to preview its games.' },
   { on: 'pointer', text: 'A collapsed sidebar expands while the pointer is over it.' },
   { on: 'pointer', text: 'Drop an image file onto the cover to use it as the cover.' },
   { on: 'pointer', text: 'Right-click the notice after a delete to dismiss it.' },
@@ -127,7 +127,7 @@ const TIPS: Tip[] = [
     ),
     needs: 'images',
   },
-  { on: 'both', text: 'A played game needs a logged date to count in Stats.', more: 'details' },
+  { on: 'both', text: 'A played game needs a logged date to appear in the Stats charts.', more: 'details' },
   { on: 'both', text: 'Anything deleted can be restored from Account → Deleted for a while.', more: 'deleted' },
   { on: 'both', text: 'Generate recovery codes in Account → Security, in case the password is lost.' },
   { on: 'both', text: 'Without a connection, the app still opens in read-only mode.', more: 'app' },

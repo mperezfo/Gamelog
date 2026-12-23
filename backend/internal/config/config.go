@@ -148,6 +148,10 @@ const DefaultDeletedDays = 30
 // GAMELOG_IMAGE_MAX_SIZE says otherwise: far more than any cover needs.
 const DefaultImageMaxSizeMiB = 8
 
+// MaxImageMaxSizeMiB is the most GAMELOG_IMAGE_MAX_SIZE can be: the largest
+// file a backup restores (see service.maxBackupEntry).
+const MaxImageMaxSizeMiB = 64
+
 // DefaultBackupMaxSizeMiB is the largest backup a restore takes, in MiB,
 // unless GAMELOG_BACKUP_MAX_SIZE says otherwise. A library of a few hundred
 // games with their covers makes backups of about 130 MiB, so this leaves
@@ -247,8 +251,10 @@ func Load(dotEnvPath string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	if imageMaxSize < 1 {
-		return Config{}, fmt.Errorf("GAMELOG_IMAGE_MAX_SIZE: %d must be at least 1", imageMaxSize)
+	// A backup holds files of up to 64 MiB: a larger image would make every
+	// backup that carries it impossible to restore.
+	if imageMaxSize < 1 || imageMaxSize > MaxImageMaxSizeMiB {
+		return Config{}, fmt.Errorf("GAMELOG_IMAGE_MAX_SIZE: %d must be between 1 and %d", imageMaxSize, MaxImageMaxSizeMiB)
 	}
 
 	backupMaxSize, err := src.integer("GAMELOG_BACKUP_MAX_SIZE", DefaultBackupMaxSizeMiB)

@@ -62,7 +62,7 @@ export function Setup({ adminUsername }: SetupProps) {
           maxLength={MAX_PASSWORD}
           autoComplete="new-password"
           minLength={minLength}
-          hint={`At least ${minLength} characters. There is no way to recover it from the browser.`}
+          hint={`At least ${minLength} characters.`}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           autoFocus

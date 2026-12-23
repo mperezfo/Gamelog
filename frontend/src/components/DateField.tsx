@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FocusEvent, type KeyboardEvent, type RefObject } from 'react'
 
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { pad2, today } from '../lib/dates'
 import { MONTH_ABBREVIATIONS } from '../lib/format'
 import type { DateFormat } from '../types/auth'
@@ -209,7 +210,8 @@ export function DateField({
     if (kind === 'y') return
     const raw = event.currentTarget.value
     if (raw.length !== 1) return
-    const padded = raw.padStart(2, '0')
+    // A lone 0 is no day or month: it becomes 01, as 00 typed in full does.
+    const padded = raw === '0' ? '01' : raw.padStart(2, '0')
     SETTERS[kind](padded)
     commit({ d: day, m: month, y: year, [kind]: padded })
   }
@@ -230,10 +232,17 @@ export function DateField({
   }
 
   const PLACEHOLDER: Record<SegmentKind, string> = { d: 'DD', m: 'MM', y: 'YYYY' }
-  const WIDTH: Record<SegmentKind, string> = { d: 'w-6', m: 'w-6', y: 'w-10' }
+  // Wider on a touch screen, where the text is 16px (see Field).
+  const WIDTH: Record<SegmentKind, string> = {
+    d: 'w-6 pointer-coarse:w-7',
+    m: 'w-6 pointer-coarse:w-7',
+    y: 'w-10 pointer-coarse:w-12',
+  }
   // Each part names itself, after the field's label: a screen reader read
   // out only the placeholder ("DD").
   const SEGMENT_NAME: Record<SegmentKind, string> = { d: 'day', m: 'month', y: 'year' }
+  // The TBD pill's tooltip says how it is pressed.
+  const touch = useMediaQuery('(pointer: coarse)')
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -264,7 +273,7 @@ export function DateField({
           )}
         </div>
         {/* Beside the label rather than inside the field: two date fields
-            share a row even on a phone, where the segments and the calendar
+            share a row from 400px wide, where the segments and the calendar
             icon already fill the field. Written like NewMark, and padded
             out with a negative margin so that it is easier to tap without
             making the row any taller than the label, which would put this
@@ -301,7 +310,7 @@ export function DateField({
             }}
             className="group/tbd -ml-1 inline-flex items-center gap-1 rounded-[4px] bg-hover px-1.5 py-0.5 text-xs font-medium text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
             aria-label={`${label}: to be determined. Set one`}
-            data-tooltip="To be determined. Click to set a date"
+            data-tooltip={`To be determined. ${touch ? 'Tap' : 'Click'} to set a date`}
           >
             TBD
             <XIcon className="size-3 text-ink-faint transition-colors duration-75 group-hover/tbd:text-ink" />
@@ -339,7 +348,7 @@ export function DateField({
                   onBlur={(event) => handleSegmentBlur(kind, event)}
                   className={[
                     WIDTH[kind],
-                    'bg-transparent text-center text-sm text-ink outline-none placeholder:text-ink-faint disabled:opacity-50',
+                    'bg-transparent text-center text-sm text-ink outline-none placeholder:text-ink-faint disabled:opacity-50 pointer-coarse:text-base',
                   ].join(' ')}
                 />
               )}

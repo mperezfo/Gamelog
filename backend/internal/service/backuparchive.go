@@ -259,12 +259,18 @@ func ReadBackup(r io.ReaderAt, size, maxSize int64) (Backup, error) {
 // stored, it would show under the name of another picture to every account
 // that later uploads that one. The app never writes one; only an archive put
 // together by hand can hold it.
+//
+// An image that cannot be read gives a BackupError: the file is damaged.
 func (b *Backup) StoreImages(dir string) error {
 	kept := b.Images[:0]
 	for _, image := range b.Images {
 		content, err := readZipEntry(image.file)
+		if errors.Is(err, errBackupTooLarge) {
+			return BackupError{err}
+		}
 		if err != nil {
-			return fmt.Errorf("reading %s: %w", image.file.Name, err)
+			slog.Warn("a backup's image could not be read", "name", image.file.Name, "error", err)
+			return BackupError{fmt.Errorf("the backup is damaged: %s cannot be read", image.file.Name)}
 		}
 		ext := filepath.Ext(image.Name)
 		if imagefile.Name(content, ext) != image.Name {
@@ -279,6 +285,13 @@ func (b *Backup) StoreImages(dir string) error {
 	b.Images = kept
 	return nil
 }
+
+// BackupError is a backup that cannot be restored as it is, which whoever
+// sent it can do something about, unlike a full disk.
+type BackupError struct{ err error }
+
+func (e BackupError) Error() string { return e.err.Error() }
+func (e BackupError) Unwrap() error { return e.err }
 
 // RestoreBackup replaces an account's games with a backup's, as a replace
 // import does, and its name, picture and preferences with the backup's

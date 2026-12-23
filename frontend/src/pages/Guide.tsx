@@ -204,13 +204,20 @@ export function Guide() {
           <P>
             <AppLink to="/account/backups">Account → Backups</AppLink> downloads the whole account as one .zip file.
             It holds every game, genre, developer, publisher and platform, the profile, the preferences, and every
-            cover and avatar. Games and other items waiting in Deleted are not included.
+            cover and profile picture. Games and other items waiting in Deleted are not included.
           </P>
           <P>
-            Restoring a backup replaces the games, the profile and the preferences with the ones in the backup. Its
-            genres, developers, publishers and platforms are added to the existing ones. The password does not
-            change. Restoring is meant for moving to another server or recovering from a lost one. It should not be
-            used to merge two libraries.
+            Restoring a backup replaces the games, the genres, developers, publishers and platforms, the profile and
+            the preferences with the ones in the backup. The password, the recovery codes, the API tokens and Deleted
+            stay as they are. A copy of the account is saved first, and listed under Restore as Before the last
+            restore: restoring that copy undoes the restore. Restoring is meant for moving to another server or
+            recovering from a lost one. It should not be used to merge two libraries.
+          </P>
+          <P>
+            If the password is lost, a recovery code gets the account back.{' '}
+            <AppLink to="/account/security">Account → Security</AppLink> generates ten of them. Each one works once.
+            On the sign-in page, Use a recovery code asks for the username, a code and a new password. Without codes,
+            the admin can set a new password.
           </P>
           <ScheduledBackupsText />
         </GuideSection>
@@ -236,7 +243,7 @@ export function Guide() {
               <Key>Esc</Key> closes the game panel, a menu or a popover.
             </li>
             <li>
-              In a game's form, <Keys of={COMMANDS.saveGame} /> saves the game, or creates it, from any field (
+              While a game is open, <Keys of={COMMANDS.saveGame} /> saves it, or creates it, from any field (
               <Key>⌘</Key> <Key>Enter</Key> on a Mac). A plain <Key>Enter</Key> never does.
             </li>
             <li>
@@ -254,7 +261,7 @@ export function Guide() {
             <Keys of={COMMANDS.newGame} />, <Keys of={COMMANDS.search} />, <Keys of={COMMANDS.searchGames} />,{' '}
             <Keys of={COMMANDS.goGames} prefix />) can be turned off in{' '}
             <AppLink to="/account/preferences">Account → Preferences</AppLink>. <Keys of={COMMANDS.palette} onlyFirst />,{' '}
-            <Key>Esc</Key>, the arrow keys and <Key>Enter</Key> still work.
+            <Keys of={COMMANDS.saveGame} />, <Key>Esc</Key>, the arrow keys and <Key>Enter</Key> still work.
           </P>
           <P>
             Right-click a game anywhere to open its menu: on a card, a row, a search result or a calendar day. The

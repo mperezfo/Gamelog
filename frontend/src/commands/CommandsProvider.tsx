@@ -8,8 +8,8 @@ import { eventKey, isModifier, kindOf, type KeyNotation } from './keys'
 import { CommandsContext, PendingKeysContext, commandFor, startsSequence, type CommandRegistry } from './registry'
 
 /** What keeps a single key to itself: anything open over the page, the game
- * panel included. */
-const COVERED_FOR_KEYS = '[data-popover], [role="dialog"]'
+ * panel and the game menu's sheet on a touch screen included. */
+const COVERED_FOR_KEYS = '[data-popover], [role="menu"], [role="dialog"]'
 
 /** What keeps a combination to itself: a menu, a popover, a dialog. Not the
  * game panel, whose commands the palette is for. */

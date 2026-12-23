@@ -7,7 +7,7 @@ interface HomeLinkProps {
   className?: string
   children: ReactNode
   /** Run after a click, like the sidebar's rows (see linkHandlers). */
-  onNavigate: () => void
+  onNavigate: (stays: boolean) => void
 }
 
 /**

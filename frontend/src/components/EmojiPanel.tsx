@@ -51,14 +51,14 @@ export function EmojiPanel({ search, onSearch, onPick }: EmojiPanelProps) {
           // over the grid; tapping the box searches.
           data-autofocus={touch ? undefined : ''}
           autoFocus={!touch}
-          className="h-8 w-full rounded-control bg-field shadow-field px-2.5 text-sm text-ink outline-none placeholder:text-ink-faint focus-visible:ring-2 focus-visible:ring-accent/40"
+          className="h-8 w-full rounded-control bg-field shadow-field px-2.5 text-sm text-ink outline-none placeholder:text-ink-faint pointer-coarse:text-base focus-visible:ring-2 focus-visible:ring-accent/40"
         />
       </PanelSearch>
       {/* The scrollbar's gutter on both sides, so that the grid stays in
           the middle: one only on the right was a margin there the
           left did not have, as wide as each browser's scrollbar. */}
       <EmojiPicker.Viewport className="relative flex-1 outline-none" style={{ scrollbarGutter: 'stable both-edges' }}>
-        <EmojiPicker.Loading className="absolute inset-0 flex items-center justify-center text-xs text-ink-faint">
+        <EmojiPicker.Loading className="appear-late absolute inset-0 flex items-center justify-center text-xs text-ink-faint">
           Loading…
         </EmojiPicker.Loading>
         <EmojiPicker.Empty className="absolute inset-0 flex items-center justify-center text-xs text-ink-faint">

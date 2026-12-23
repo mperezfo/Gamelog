@@ -111,7 +111,7 @@ export function MonthPicker({ month, onChange }: MonthPickerProps) {
             }}
             onBlur={commitYearDraft}
             className={[
-              'h-8 w-20 rounded-control bg-field shadow-field py-0 pl-2 pr-6 text-sm text-ink outline-none',
+              'h-8 w-20 rounded-control bg-field shadow-field py-0 pl-2 pr-6 text-sm text-ink outline-none pointer-coarse:text-base',
               yearInvalid ? 'ring-1 ring-danger' : '',
             ].join(' ')}
           />
@@ -123,7 +123,9 @@ export function MonthPicker({ month, onChange }: MonthPickerProps) {
               disabled={!isValidYear(yearDraft)}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => stepYear(1)}
-              className="flex h-3.5 w-4 items-center justify-center text-ink-faint hover:text-ink disabled:pointer-events-none disabled:opacity-30"
+              // Wider and taller to a finger than it looks, each into its
+              // own half.
+              className="relative flex h-3.5 w-4 items-center justify-center text-ink-faint before:absolute before:-inset-x-2 before:-top-2 before:bottom-0 hover:text-ink disabled:pointer-events-none disabled:opacity-30"
             >
               <ChevronUpIcon className="size-3" />
             </button>
@@ -134,7 +136,7 @@ export function MonthPicker({ month, onChange }: MonthPickerProps) {
               disabled={!isValidYear(yearDraft)}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => stepYear(-1)}
-              className="flex h-3.5 w-4 items-center justify-center text-ink-faint hover:text-ink disabled:pointer-events-none disabled:opacity-30"
+              className="relative flex h-3.5 w-4 items-center justify-center text-ink-faint before:absolute before:-inset-x-2 before:top-0 before:-bottom-2 hover:text-ink disabled:pointer-events-none disabled:opacity-30"
             >
               <ChevronDownIcon className="size-3" />
             </button>

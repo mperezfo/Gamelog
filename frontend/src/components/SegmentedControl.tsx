@@ -1,4 +1,4 @@
-import type { ComponentType, RefObject } from 'react'
+import type { ComponentType, KeyboardEvent, RefObject } from 'react'
 
 import { SlidingThumb } from './SlidingThumb'
 
@@ -27,6 +27,10 @@ interface SegmentedControlProps<T> {
   /** Spreads the options over the whole width, as the Dashboard's status
    * tabs do on a phone (see LibraryTabs). */
   fill?: boolean
+  /** For options that are tabs, each showing a panel: the options are then
+   * `${tabsId}-${index}` and their panels `${tabsId}-panel-${index}`, and
+   * the arrow keys move between them, as in LibraryTabs. */
+  tabsId?: string
 }
 
 /**
@@ -43,11 +47,33 @@ export function SegmentedControl<T>({
   thumbRef,
   optionRef,
   fill = false,
+  tabsId,
 }: SegmentedControlProps<T>) {
+  // As tabs, one stop for Tab, and the arrows, Home and End to move.
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const last = options.length - 1
+    const current = options.findIndex((option) => option.value === value)
+    const next =
+      event.key === 'ArrowRight'
+        ? (current + 1) % options.length
+        : event.key === 'ArrowLeft'
+          ? (current - 1 + options.length) % options.length
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? last
+              : null
+    if (next === null) return
+    event.preventDefault()
+    onChange(options[next].value)
+    document.getElementById(`${tabsId}-${next}`)?.focus()
+  }
+
   return (
     <div
-      role="group"
+      role={tabsId ? 'tablist' : 'group'}
       aria-label={ariaLabel}
+      onKeyDown={tabsId ? handleKeyDown : undefined}
       className={`relative flex items-center gap-0.5 rounded-control bg-sunken p-0.5 ${className}`}
     >
       <SlidingThumb selected={value} thumbRef={thumbRef} />
@@ -61,7 +87,15 @@ export function SegmentedControl<T>({
             type="button"
             aria-label={Icon ? option.label : undefined}
             data-tooltip={option.tooltip ?? (Icon ? option.label : undefined)}
-            aria-pressed={selected}
+            {...(tabsId
+              ? {
+                  id: `${tabsId}-${index}`,
+                  role: 'tab',
+                  'aria-selected': selected,
+                  'aria-controls': `${tabsId}-panel-${index}`,
+                  tabIndex: selected ? 0 : -1,
+                }
+              : { 'aria-pressed': selected })}
             data-selected={selected}
             data-no-tap
             onClick={() => onChange(option.value)}

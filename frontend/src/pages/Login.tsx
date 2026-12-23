@@ -3,11 +3,16 @@ import { useState, type FormEvent } from 'react'
 import { AuthLayout } from '../components/AuthLayout'
 import { Button } from '../components/Button'
 import { Field } from '../components/Field'
-import { ErrorNotice } from '../components/Notice'
+import { ErrorNotice, Notice } from '../components/Notice'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useRecoverAccount } from '../queries/useRecoveryCodes'
+import { usePasswordMinLength } from '../queries/useSetup'
 import { useLogin } from '../queries/useSession'
 import { MAX_PASSWORD } from '../types/auth'
+
+/** The links between the password and a recovery code: small text, with a
+ * pseudo-element that makes them 44px tall to a finger. */
+const MODE_LINK = 'relative text-ink-muted before:absolute before:inset-x-0 before:-inset-y-3.5 hover:text-ink hover:underline'
 
 /**
  * The only door. There is no sign-up link because there is no self
@@ -21,6 +26,11 @@ export function Login() {
   // leaves the account with.
   const [recovering, setRecovering] = useState(false)
   const [code, setCode] = useState('')
+  // Asked twice, as everywhere a password is chosen: a typo here spends
+  // the code and leaves a password nobody knows.
+  const [confirmation, setConfirmation] = useState('')
+  const [mismatch, setMismatch] = useState(false)
+  const minLength = usePasswordMinLength()
 
   const signIn = useLogin()
   const recover = useRecoverAccount()
@@ -28,13 +38,23 @@ export function Login() {
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (recovering) recover.mutate({ username, code, password })
-    else signIn.mutate({ username, password })
+    if (!recovering) {
+      signIn.mutate({ username, password })
+      return
+    }
+    if (password !== confirmation) {
+      setMismatch(true)
+      return
+    }
+    setMismatch(false)
+    recover.mutate({ username, code, password })
   }
 
   function switchMode() {
     setRecovering(!recovering)
     setPassword('')
+    setConfirmation('')
+    setMismatch(false)
     signIn.reset()
     recover.reset()
   }
@@ -75,14 +95,26 @@ export function Login() {
           label={recovering ? 'New password' : 'Password'}
           type="password"
           maxLength={MAX_PASSWORD}
-          minLength={recovering ? 8 : undefined}
+          minLength={recovering ? minLength : undefined}
           autoComplete={recovering ? 'new-password' : 'current-password'}
-          hint={recovering ? 'At least 8 characters. The code can\'t be used again.' : undefined}
+          hint={recovering ? `At least ${minLength} characters. The code can't be used again.` : undefined}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           required
         />
+        {recovering && (
+          <Field
+            label="Repeat the new password"
+            type="password"
+            maxLength={MAX_PASSWORD}
+            autoComplete="new-password"
+            value={confirmation}
+            onChange={(event) => setConfirmation(event.target.value)}
+            required
+          />
+        )}
 
+        {mismatch && <Notice tone="error">The passwords do not match.</Notice>}
         <ErrorNotice error={recovering ? recover.error : signIn.error} />
 
         <Button type="submit" variant="primary" block disabled={pending}>
@@ -91,13 +123,13 @@ export function Login() {
 
         <p className="text-xs leading-relaxed text-ink-faint">
           {recovering ? (
-            <button type="button" onClick={switchMode} className="text-ink-muted hover:text-ink hover:underline">
+            <button type="button" onClick={switchMode} className={MODE_LINK}>
               Use the password
             </button>
           ) : (
             <>
               Forgot the password?{' '}
-              <button type="button" onClick={switchMode} className="text-ink-muted hover:text-ink hover:underline">
+              <button type="button" onClick={switchMode} className={MODE_LINK}>
                 Use a recovery code
               </button>
               , or ask the admin of this server to set a new one.

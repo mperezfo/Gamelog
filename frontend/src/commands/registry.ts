@@ -16,6 +16,9 @@ export interface Binding {
   /** Drawn in the place of the catalogue's, for one that shows how things
    * stand (the account's avatar). */
   icon?: ReactElement
+  /** Said in the place of the catalogue's label where the same command
+   * reads differently: "Create the game" while the game is a new one. */
+  label?: string
   /** For a command written for any kind of record (see Noun). */
   noun?: Noun
 }
@@ -78,9 +81,10 @@ export function usePendingKeys(): KeyNotation | null {
   return use(PendingKeysContext)
 }
 
-function bind({ command, run, listed = true, icon, noun }: CommandBinding): BoundCommand {
+function bind({ command, run, listed = true, icon, label: own, noun }: CommandBinding): BoundCommand {
   let label: string
-  if (typeof command.label === 'string') label = command.label
+  if (own) label = own
+  else if (typeof command.label === 'string') label = command.label
   else if (noun) label = command.label(noun)
   else throw new Error(`${command.id} is written for a kind of record, and needs its noun`)
   const Icon = command.icon
@@ -139,6 +143,7 @@ export function useKeyHint(command: CommandSpec): { 'data-tooltip-kbd'?: string;
   const shortcutsOn = useShortcutsOn()
   const [keys] = alternatives(command.keys)
   if (!keys) return {}
-  const works = shortcutsOn || kindOf(keys) === 'chord'
-  return { 'data-tooltip-kbd': keyCaps(keys).join(' '), 'aria-keyshortcuts': works ? ariaKeys(keys) : undefined }
+  // A combination works with the single keys off, and is named still.
+  if (!shortcutsOn && kindOf(keys) !== 'chord') return {}
+  return { 'data-tooltip-kbd': keyCaps(keys).join(' '), 'aria-keyshortcuts': ariaKeys(keys) }
 }
