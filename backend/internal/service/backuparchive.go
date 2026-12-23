@@ -287,7 +287,8 @@ func (b *Backup) StoreImages(dir string) error {
 func RestoreBackup(ctx context.Context, db *gorm.DB, userID uint64, backup Backup) (*ImportReport, error) {
 	account := backup.Account
 	return NewImporter(db, userID).Import(ctx, backup.Library, ImportOptions{
-		Mode: ImportModeReplace,
+		Mode:           ImportModeReplace,
+		ReplaceRecords: true,
 		Then: func(tx *gorm.DB) error {
 			return repository.NewUserRepository(tx).RestoreAccount(
 				ctx, userID, account.Name, account.AvatarURL, account.Preferences.Normalise())

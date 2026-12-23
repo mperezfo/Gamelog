@@ -666,9 +666,8 @@ func (r *GameRepository) FindByTitle(ctx context.Context, title string) ([]model
 // DeleteAll removes every game of this repository's user, and with it every
 // row of the join tables (ON DELETE CASCADE). Other libraries are untouched.
 //
-// The genres, developers, publishers and platforms stay: they are, at worst,
-// unreferenced entries in this same account's dropdowns afterwards, and
-// deleting one is its own deliberate act through its own repository.
+// The genres, developers, publishers and platforms stay: a backup restore
+// deletes them through their own repository (see LookupRepository.DeleteAll).
 func (r *GameRepository) DeleteAll(ctx context.Context) (int64, error) {
 	result := r.scoped(ctx).Delete(&models.Game{})
 	return result.RowsAffected, translate(result.Error)

@@ -88,7 +88,7 @@ Records are matched by name (by title, for a game), ignoring case and accents, a
 | Query | Default | What it does |
 | --- | --- | --- |
 | `mode=merge` | yes | Writes the document over the library. Everything else stays as it is |
-| `mode=replace` |  | Deletes every game first, as restoring a backup does. Platforms, genres, developers and publishers stay, even if unused |
+| `mode=replace` |  | Deletes every game first. Platforms, genres, developers and publishers stay, even if unused, since a document may carry only games |
 | `dry_run=true` |  | Runs the import, then rolls it back. The answer is the report the import would have produced |
 
 Within a game, a field the document leaves out keeps its current value. A field sent empty (`""`, or `[]` for a relation) is cleared. So a spreadsheet with only titles and new scores updates those two columns, and nothing else.
@@ -153,4 +153,4 @@ curl -s -b cookies.txt -X POST "https://gamelog.example.com/api/import?mode=repl
 
 ## Full backups
 
-The JSON document holds only the library. `GET /api/backup` (the download on the **Account** page) puts that same document in a `.zip`. The `.zip` also holds your profile, your preferences and every cover and avatar the document names. It does not hold your password. `POST /api/backup` restores such a file, replacing your library as `mode=replace` does. The account keeps its current password. A backup is meant for moving to a new deployment or recovering from a lost one. It is not meant for combining two libraries.
+The JSON document holds only the library. `GET /api/backup` (the download on the **Account** page) puts that same document in a `.zip`. The `.zip` also holds your profile, your preferences and every cover and avatar the document names. It does not hold your password. `POST /api/backup` restores such a file. It replaces the games as `mode=replace` does, and the platforms, genres, developers and publishers too, since a backup carries all of them. The account keeps its current password, and Deleted stays as it was. A backup is meant for moving to a new deployment or recovering from a lost one. It is not meant for combining two libraries.

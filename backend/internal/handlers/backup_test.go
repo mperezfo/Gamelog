@@ -384,6 +384,74 @@ func TestImportBackupWithAnUnusableAccountChangesNothing(t *testing.T) {
 	}
 }
 
+// A restore leaves the records as the backup has them: one the account made
+// since is gone, and one the backup holds is back with its icon. A replace
+// import keeps them.
+func TestImportBackupReplacesTheRecords(t *testing.T) {
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+	createLookup(t, handler, "/api/genres", "Metroidvania")
+	createLookup(t, handler, "/api/platforms", "Nintendo Switch")
+
+	var archive bytes.Buffer
+	writer := zip.NewWriter(&archive)
+	entry, err := writer.Create("gamelog.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := json.Marshal(map[string]any{
+		"version": 1,
+		"genres":  []map[string]any{{"name": "Roguelike", "icon": "🎲"}},
+		"games":   []map[string]any{{"title": "Hades", "status": "played", "genres": []string{"Roguelike"}}},
+		"account": map[string]any{"name": "Player"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := entry.Write(document); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	restored := uploadBackup(t, handler, archive.Bytes())
+	expectStatus(t, restored, http.StatusOK, "restoring a backup")
+	var report struct {
+		Deleted struct {
+			Genres    int `json:"genres"`
+			Platforms int `json:"platforms"`
+		} `json:"deleted"`
+	}
+	decode(t, restored, &report)
+	if report.Deleted.Genres != 1 || report.Deleted.Platforms != 1 {
+		t.Errorf("the report deleted %+v, want the genre and the platform made before", report.Deleted)
+	}
+
+	var genres []struct {
+		Name string  `json:"name"`
+		Icon *string `json:"icon"`
+	}
+	decode(t, request(t, handler, http.MethodGet, "/api/genres", nil), &genres)
+	if len(genres) != 1 || genres[0].Name != "Roguelike" || genres[0].Icon == nil || *genres[0].Icon != "🎲" {
+		t.Errorf("the genres are %+v after the restore, want only the backup's", genres)
+	}
+	var platforms []struct{}
+	decode(t, request(t, handler, http.MethodGet, "/api/platforms", nil), &platforms)
+	if len(platforms) != 0 {
+		t.Errorf("%d platforms are left after the restore, want none", len(platforms))
+	}
+
+	createLookup(t, handler, "/api/platforms", "Nintendo Switch")
+	replaced := request(t, handler, http.MethodPost, "/api/import?mode=replace", map[string]any{
+		"version": 1, "games": []map[string]any{{"title": "Celeste", "status": "played"}},
+	})
+	expectStatus(t, replaced, http.StatusOK, "a replace import")
+	decode(t, request(t, handler, http.MethodGet, "/api/platforms", nil), &platforms)
+	if len(platforms) != 1 {
+		t.Errorf("%d platforms are left after a replace import, want the one there was", len(platforms))
+	}
+}
+
 func containsString(items []string, want string) bool {
 	for _, item := range items {
 		if item == want {

@@ -235,6 +235,16 @@ func (r *LookupRepository[T]) Delete(ctx context.Context, id uint64) error {
 	return translate(err)
 }
 
+// DeleteAll deletes every one of the owner's entities, whether or not games
+// use them, and says how many there were. A game keeps the rest of itself:
+// its platform is cleared, and its links to the others go with them (ON
+// DELETE SET NULL and CASCADE, see migration 00001).
+func (r *LookupRepository[T]) DeleteAll(ctx context.Context) (int64, error) {
+	var entity T
+	result := r.scoped(ctx).Delete(&entity)
+	return result.RowsAffected, translate(result.Error)
+}
+
 // FindByName returns the owner's entity with that name, or ErrNotFound.
 //
 // The comparison is the database's, not Go's: the name columns use a case-

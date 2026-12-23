@@ -129,8 +129,9 @@ func registerPortability(
 			"Nothing is written unless the whole document is applied, and `dry_run=true` " +
 			"answers with the report without writing at all. The document can be up to 64 MiB.\n\n" +
 			"`replace` empties your games and nobody else's. The platforms, genres, developers " +
-			"and publishers survive it too: they are, at worst, unused entries in a dropdown " +
-			"afterwards, and deleting one is its own deliberate act.",
+			"and publishers stay: a document made by hand or by another app may carry only " +
+			"games, and replacing the records with it would lose their icons, colours and " +
+			"countries. Restoring a backup (POST /api/backup) replaces them too.",
 		Tags:   []string{portabilityTag},
 		Errors: []int{http.StatusUnauthorized, http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity},
 		// Time enough to send that much over a slow connection.
@@ -211,10 +212,11 @@ func registerPortability(
 		Method:      http.MethodPost,
 		Path:        "/api/backup",
 		Summary:     "Restore a full backup",
-		Description: "Loads a .zip produced by GET /api/backup: replaces your games the same " +
-			"way POST /api/import does in replace mode (the platforms, genres, developers and " +
-			"publishers survive), replaces your name, picture and preferences, and restores every " +
-			"image the archive carries. The password stays as it is: a backup carries none.\n\n" +
+		Description: "Loads a .zip produced by GET /api/backup: replaces your games, platforms, " +
+			"genres, developers and publishers with the backup's, and your name, picture and " +
+			"preferences, and restores every image the archive carries. Nothing that is replaced " +
+			"goes to Deleted, and what is already in Deleted stays. The password stays as it is: " +
+			"a backup carries none.\n\n" +
 			"Not with an API token, since it replaces the whole library: only a signed-in browser " +
 			"can restore a backup.",
 		Tags:     []string{portabilityTag},
