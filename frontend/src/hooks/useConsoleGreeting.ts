@@ -23,7 +23,7 @@ export function useConsoleGreeting(user: User, gameCount?: number) {
     greeted = user.username
 
     info(
-      'Signed in.',
+      'Signed in',
       user.is_admin
         ? { user: user.username, role: 'admin', version: health.version }
         : { user: user.username, games: gameCount ?? 0, version: health.version },

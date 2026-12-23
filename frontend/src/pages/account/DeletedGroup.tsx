@@ -117,7 +117,7 @@ function DeletedRow({ item }: { item: DeletedItem }) {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Button disabled={restore.isPending} onClick={() => restore.mutate(item.id)}>
+          <Button disabled={restore.isPending} onClick={() => restore.mutate(item)}>
             {restore.isPending ? 'Restoring…' : 'Restore'}
           </Button>
           <Button
@@ -152,7 +152,7 @@ function DeletedRow({ item }: { item: DeletedItem }) {
               variant="danger"
               className="border border-danger/30"
               disabled={forget.isPending}
-              onClick={() => forget.mutate(item.id)}
+              onClick={() => forget.mutate(item)}
             >
               {forget.isPending ? 'Deleting…' : 'Delete for good'}
             </Button>

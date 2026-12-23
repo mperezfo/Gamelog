@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { createUser, deleteUser, listUsers, newInviteLink, renameUser, resetUserPassword, unlockUser } from '../api/users'
+import { info } from '../lib/console'
 import { queryKeys } from './queryKeys'
 
 /** How often the list is read again while an account in it is locked, so
@@ -22,7 +23,10 @@ export function useCreateUser() {
   return useMutation({
     mutationFn: ({ username, password }: { username: string; password: string }) =>
       createUser(username, password),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.users }),
+    onSuccess: (_account, { username, password }) => {
+      info('Created an account', { user: username, sign_in: password ? 'password' : 'invite link' })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.users })
+    },
   })
 }
 
@@ -31,7 +35,10 @@ export function useNewInviteLink() {
 
   return useMutation({
     mutationFn: newInviteLink,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.users }),
+    onSuccess: (_invite, id) => {
+      info('Made a new invite link', { account: id })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.users })
+    },
   })
 }
 
@@ -40,7 +47,10 @@ export function useDeleteUser() {
 
   return useMutation({
     mutationFn: deleteUser,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.users }),
+    onSuccess: (_result, id) => {
+      info('Deleted an account', { account: id })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.users })
+    },
   })
 }
 
@@ -49,7 +59,10 @@ export function useRenameUser() {
 
   return useMutation({
     mutationFn: ({ id, username }: { id: number; username: string }) => renameUser(id, username),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.users }),
+    onSuccess: (_user, { id, username }) => {
+      info('Renamed an account', { account: id, user: username })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.users })
+    },
   })
 }
 
@@ -60,7 +73,10 @@ export function useResetUserPassword() {
     mutationFn: ({ id, password }: { id: number; password: string }) =>
       resetUserPassword(id, password),
     // A new password lifts the account's lock too.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.users }),
+    onSuccess: (_result, { id }) => {
+      info("Reset an account's password", { account: id })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.users })
+    },
   })
 }
 
@@ -69,6 +85,9 @@ export function useUnlockUser() {
 
   return useMutation({
     mutationFn: unlockUser,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.users }),
+    onSuccess: (_result, id) => {
+      info('Unlocked an account', { account: id })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.users })
+    },
   })
 }

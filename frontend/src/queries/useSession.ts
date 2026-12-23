@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { changePassword, getCurrentUser, login, logout, updatePreferences, updateProfile } from '../api/auth'
+import { info, type Fields } from '../lib/console'
 import { DEFAULT_PREFERENCES, type Preferences, type User } from '../types/auth'
 import { queryKeys } from './queryKeys'
 
@@ -43,7 +44,10 @@ export function useLogout() {
 
   return useMutation({
     mutationFn: logout,
-    onSuccess: () => queryClient.setQueryData(queryKeys.session, null),
+    onSuccess: () => {
+      info('Signed out')
+      queryClient.setQueryData(queryKeys.session, null)
+    },
   })
 }
 
@@ -81,10 +85,18 @@ export function useUpdatePreferences() {
     onError: (_error, _changes, context) => {
       if (context?.previous) queryClient.setQueryData(queryKeys.session, context.previous)
     },
-    onSuccess: (user) => {
+    onSuccess: (user, changes) => {
+      info('Saved a preference', preferenceFields(changes))
       if (queryClient.isMutating({ mutationKey: preferencesKey }) <= 1) queryClient.setQueryData(queryKeys.session, user)
     },
   })
+}
+
+/** Preferences as key=value for the console: a list as its items, joined. */
+function preferenceFields(changes: Partial<Preferences>): Fields {
+  return Object.fromEntries(
+    Object.entries(changes).map(([key, value]) => [key, Array.isArray(value) ? value.join(',') || '(none)' : String(value)]),
+  )
 }
 
 /** Changes your name and/or profile picture, shown throughout the application. */
@@ -94,7 +106,10 @@ export function useUpdateProfile() {
   return useMutation({
     mutationFn: ({ name, avatarUrl }: { name: string; avatarUrl: string | null }) =>
       updateProfile(name, avatarUrl),
-    onSuccess: (user) => queryClient.setQueryData(queryKeys.session, user),
+    onSuccess: (user) => {
+      info('Saved the profile', { name: user.name || '(none)', picture: user.avatar_url ? 'yes' : 'no' })
+      queryClient.setQueryData(queryKeys.session, user)
+    },
   })
 }
 
@@ -106,6 +121,9 @@ export function useChangePassword() {
     mutationFn: ({ current, next }: { current: string; next: string }) =>
       changePassword(current, next),
     // The answer carries a fresh session, so this browser stays signed in.
-    onSuccess: (user) => queryClient.setQueryData(queryKeys.session, user),
+    onSuccess: (user) => {
+      info('Changed the password and ended the other sessions')
+      queryClient.setQueryData(queryKeys.session, user)
+    },
   })
 }
