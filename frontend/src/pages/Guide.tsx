@@ -166,7 +166,8 @@ export function Guide() {
         <GuideSection id="stats">
           <P>
             Stats only looks at played games. Each one is placed in the month of its logged date, so a played game
-            without a logged date is left out. Pick a specific year to see the whole page for that year only.
+            without a logged date is left out. When there are some, a warning sign next to <B>Played</B> leads to
+            them. Pick a specific year to see the whole page for that year only.
           </P>
           <P>
             Point at a count or a bar to preview its games. Click it to see them on the Games page. On a phone,

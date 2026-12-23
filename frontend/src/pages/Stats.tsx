@@ -1,11 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Link } from 'react-router-dom'
 
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand } from '../commands/registry'
 import { BarList } from '../components/BarList'
 import { Dropdown } from '../components/Dropdown'
 import { Empty } from '../components/Empty'
-import { ChevronLeftIcon, XIcon } from '../components/icons'
+import { ChevronLeftIcon, WarningIcon, XIcon } from '../components/icons'
 import { ErrorNotice } from '../components/Notice'
 import { PlayedChart } from '../components/PlayedChart'
 import { ScoreHistogram } from '../components/ScoreHistogram'
@@ -100,6 +101,11 @@ export function Stats() {
 
   const all = useMemo(() => games.data ?? [], [games.data])
   const played = useMemo(() => playedGames(all), [all])
+  // All time counts every played game, the same as the board's Played
+  // column, even one with no logged date, which the rest of the page leaves
+  // out since it cannot be placed in a year.
+  const playedTotal = useMemo(() => all.filter((game) => game.status === 'played').length, [all])
+  const undated = playedTotal - played.length
   const years = useMemo(() => playedYears(played), [played])
   // A year from an old link that has nothing in it any more reads as "all
   // time" rather than as an empty page.
@@ -175,7 +181,15 @@ export function Stats() {
       {!games.isPending && (
         <>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
-            <Figure label={year ? `Played in ${year}` : 'Played'} value={scoped.length} />
+            <Figure
+              label={year ? `Played in ${year}` : 'Played'}
+              value={
+                <span className="flex items-center gap-1.5">
+                  {year ? scoped.length : playedTotal}
+                  {undated > 0 && <UndatedMark count={undated} />}
+                </span>
+              }
+            />
             <Figure
               label="Average score"
               value={formatScore(average)}
@@ -404,6 +418,32 @@ function useAlignedRows(
   // Left over from the last time the columns sat side by side, and of no
   // use now that they stack.
   return ageRows === 0 ? null : alignment
+}
+
+/** The Games page, showing the played games with no logged date. */
+const UNDATED_HREF = '/games?status=played&missing=logged_date'
+
+function undatedMessage(count: number): string {
+  return count === 1
+    ? "1 played game has no logged date, so it won't appear in the charts."
+    : `${count} played games have no logged date, so they won't appear in the charts.`
+}
+
+/** Points out the played games with no logged date, which the charts
+ * cannot place, and leads to them on the Games page. Quiet, in the faint
+ * ink of the page's other icons, so that it never outweighs the figure. */
+function UndatedMark({ count }: { count: number }) {
+  const message = undatedMessage(count)
+  return (
+    <Link
+      to={UNDATED_HREF}
+      aria-label={message}
+      data-tooltip={message}
+      className="-m-1 rounded-control p-1 text-ink-faint transition-colors duration-75 hover:text-ink"
+    >
+      <WarningIcon className="size-3.5" />
+    </Link>
+  )
 }
 
 function Figure({ label, value, tooltip }: { label: string; value: ReactNode; tooltip?: string }) {
