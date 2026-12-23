@@ -43,7 +43,7 @@ export function RecoveryCodes() {
           onCancel={() => setOpen(false)}
         />
       ) : deleting ? (
-        <div className="flex flex-col gap-3 rounded-control bg-danger-soft px-3 py-3 text-[13px]">
+        <div className="flex max-w-[420px] flex-col gap-3 rounded-control bg-danger-soft px-3 py-3 text-[13px]">
           <p className="text-ink">
             Delete the {count === 1 ? 'code' : `${count} codes`}? {count === 1 ? 'It stops' : 'They stop'} working
             at once.
