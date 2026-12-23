@@ -8,8 +8,10 @@ export function listApiTokens(): Promise<ApiToken[]> {
   return apiFetch<ApiToken[]>('/tokens')
 }
 
-export function createApiToken(name: string, readOnly: boolean): Promise<CreatedApiToken> {
-  return apiSend<CreatedApiToken>('/tokens', 'POST', { name, read_only: readOnly })
+/** Makes a token. It needs the account's password: a token outlives a
+ * password change, so a session alone is not enough to make one. */
+export function createApiToken(name: string, readOnly: boolean, password: string): Promise<CreatedApiToken> {
+  return apiSend<CreatedApiToken>('/tokens', 'POST', { name, read_only: readOnly, password })
 }
 
 export function revokeApiToken(id: number): Promise<void> {

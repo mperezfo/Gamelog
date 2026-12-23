@@ -26,7 +26,7 @@ func (b bearerHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func createAPIToken(t *testing.T, browser http.Handler, name string, readOnly bool) (models.APIToken, string) {
 	t.Helper()
 
-	rec := request(t, browser, http.MethodPost, "/api/tokens", map[string]any{"name": name, "read_only": readOnly})
+	rec := request(t, browser, http.MethodPost, "/api/tokens", map[string]any{"name": name, "read_only": readOnly, "password": testPassword})
 	expectStatus(t, rec, http.StatusCreated, "creating an API token")
 	var created struct {
 		models.APIToken
@@ -123,6 +123,6 @@ func TestOnlyTheirOwnerSeesAndRevokesTokens(t *testing.T) {
 	}
 	expectStatus(t, request(t, other, http.MethodDelete, "/api/tokens/"+itoa(token.ID), nil),
 		http.StatusNotFound, "revoking another account's token")
-	expectStatus(t, request(t, admin, http.MethodPost, "/api/tokens", map[string]any{"name": "Admin"}),
+	expectStatus(t, request(t, admin, http.MethodPost, "/api/tokens", map[string]any{"name": "Admin", "password": testPassword}),
 		http.StatusForbidden, "the admin creating a token")
 }

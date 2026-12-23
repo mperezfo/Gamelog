@@ -184,7 +184,7 @@ func registerPortability(
 		// a browser can show how much of the download is left.
 		archive, err := os.CreateTemp("", "gamelog-backup-*.zip")
 		if err != nil {
-			return nil, fmt.Errorf("creating the backup file: %w", err)
+			return nil, apiError(fmt.Errorf("creating the backup file: %w", err), "")
 		}
 		discard := func() {
 			_ = archive.Close()
@@ -243,7 +243,7 @@ func registerPortability(
 		}
 
 		if err := backup.StoreImages(imagesDir); err != nil {
-			return nil, err
+			return nil, apiError(err, "")
 		}
 
 		report, err := service.RestoreBackup(ctx, db, user.ID, backup)
@@ -258,7 +258,7 @@ func registerPortability(
 		// moves those references along.
 		normalized, err := imagefile.NormalizeStored(ctx, db, budget, imagesDir, backup.ImageNames(), stored.MaxSide, false)
 		if err != nil {
-			return nil, err
+			return nil, apiError(err, "")
 		}
 		for _, failure := range normalized.Failed {
 			slog.Warn("a restored image could not be read", "image", failure.Name, "error", failure.Err)

@@ -130,7 +130,7 @@ func uploadImage(ctx context.Context, images Images, budget *imagefile.Budget, i
 
 	data, err := io.ReadAll(io.LimitReader(file, images.MaxSize+1))
 	if err != nil {
-		return nil, fmt.Errorf("reading the uploaded image: %w", err)
+		return nil, apiError(fmt.Errorf("reading the uploaded image: %w", err), "")
 	}
 	if int64(len(data)) > images.MaxSize {
 		return nil, huma.Error413RequestEntityTooLarge(imageTooLarge(images.MaxSize))
@@ -157,7 +157,7 @@ func storeImage(ctx context.Context, images Images, budget *imagefile.Budget, da
 	// and two uploads of the same cover image collapse onto the same URL.
 	name := imagefile.Name(data, ext)
 	if err := imagefile.Store(filepath.Join(images.Dir, name), data); err != nil {
-		return nil, err
+		return nil, apiError(err, "")
 	}
 
 	out := &uploadImageOutput{}
@@ -177,7 +177,7 @@ func getImage(ctx context.Context, store *imageStore, input *getImageInput) (*ge
 			return nil, huma.Error404NotFound("no image with that name")
 		}
 		if err != nil {
-			return nil, err
+			return nil, apiError(err, "")
 		}
 		path = thumbnail
 	}
@@ -187,7 +187,7 @@ func getImage(ctx context.Context, store *imageStore, input *getImageInput) (*ge
 		if os.IsNotExist(err) {
 			return nil, huma.Error404NotFound("no image with that name")
 		}
-		return nil, fmt.Errorf("reading %s: %w", input.Name, err)
+		return nil, apiError(fmt.Errorf("reading %s: %w", input.Name, err), "")
 	}
 
 	out := &getImageOutput{

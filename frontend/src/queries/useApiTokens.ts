@@ -11,7 +11,8 @@ export function useApiTokens() {
 export function useCreateApiToken() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ name, readOnly }: { name: string; readOnly: boolean }) => createApiToken(name, readOnly),
+    mutationFn: ({ name, readOnly, password }: { name: string; readOnly: boolean; password: string }) =>
+      createApiToken(name, readOnly, password),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.apiTokens }),
   })
 }

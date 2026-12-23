@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
@@ -253,16 +254,29 @@ func ReadBackup(r io.ReaderAt, size, maxSize int64) (Backup, error) {
 // StoreImages writes the backup's images into dir, one at a time. Each name
 // is content-addressed, so a file already on disk under it keeps its bytes,
 // which are already right, as with a duplicate upload.
-func (b Backup) StoreImages(dir string) error {
+//
+// An image whose name is not the hash of its bytes is left out, and logged:
+// stored, it would show under the name of another picture to every account
+// that later uploads that one. The app never writes one; only an archive put
+// together by hand can hold it.
+func (b *Backup) StoreImages(dir string) error {
+	kept := b.Images[:0]
 	for _, image := range b.Images {
 		content, err := readZipEntry(image.file)
 		if err != nil {
 			return fmt.Errorf("reading %s: %w", image.file.Name, err)
 		}
+		ext := filepath.Ext(image.Name)
+		if imagefile.Name(content, ext) != image.Name {
+			slog.Warn("left out a restored image whose name is not the hash of its content", "name", image.Name)
+			continue
+		}
 		if err := imagefile.Store(filepath.Join(dir, image.Name), content); err != nil {
 			return fmt.Errorf("restoring %s: %w", image.Name, err)
 		}
+		kept = append(kept, image)
 	}
+	b.Images = kept
 	return nil
 }
 

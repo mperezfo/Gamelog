@@ -263,6 +263,32 @@ func (s *Service) SetPassword(ctx context.Context, userID uint64, password strin
 	return nil
 }
 
+// ResetPassword is SetPassword for an account whose owner lost control of
+// it: the admin's reset, and -reset-admin-password. Its API tokens are
+// revoked too, since whoever took the account over could have made one. A
+// password change of the owner's own keeps them, so that the scripts using
+// them go on working.
+func (s *Service) ResetPassword(ctx context.Context, userID uint64, password string) error {
+	if err := s.SetPassword(ctx, userID, password); err != nil {
+		return err
+	}
+	_, err := s.tokens.DeleteForUser(ctx, userID)
+	return err
+}
+
+// AccountName is the username of the account a typed username signs in to,
+// or the typed one when there is none. The database finds an account ignoring
+// case, accents and letter widths ("ｍａｒｔｉｎ" is "martin"), and failed
+// attempts are counted against the account, not against each way of writing
+// its name.
+func (s *Service) AccountName(ctx context.Context, username string) string {
+	user, err := s.users.FindByUsername(ctx, username)
+	if err != nil {
+		return username
+	}
+	return user.Username
+}
+
 // Cookie is the Set-Cookie carrying a session.
 //
 // HttpOnly keeps the token out of reach of any script on the page, SameSite

@@ -193,7 +193,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		renamed.Username = username
 		moved, err := backups.RenameAccount(backupDir, old, &renamed)
 		if err != nil {
-			return nil, fmt.Errorf("moving the scheduled backups: %w", err)
+			return nil, apiError(fmt.Errorf("moving the scheduled backups: %w", err), "")
 		}
 		updated, err := users.Rename(ctx, old.ID, username)
 		if err != nil {
@@ -220,8 +220,9 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		Path:        "/api/users/{id}/password",
 		Summary:     "Reset an account's password",
 		Description: "Sets a new password for an account without knowing the old one, ends " +
-			"every session it had, and lifts the lock failed logins put on it, if any. This is " +
-			"the recovery path for somebody who forgot theirs.",
+			"every session it had, revokes its API tokens, and lifts the lock failed logins put " +
+			"on it, if any. This is the recovery path for somebody who forgot theirs, or lost " +
+			"control of the account.",
 		Tags:          []string{usersTag},
 		Metadata:      auth.Require(auth.AccessAdmin),
 		DefaultStatus: http.StatusNoContent,
@@ -232,7 +233,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 			return nil, err
 		}
 
-		if err := service.SetPassword(ctx, input.ID, input.Body.Password); err != nil {
+		if err := service.ResetPassword(ctx, input.ID, input.Body.Password); err != nil {
 			return nil, apiError(err, "no account with that id")
 		}
 		if err := forget(ctx, input.ID); err != nil {

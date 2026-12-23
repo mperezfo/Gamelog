@@ -59,6 +59,12 @@ func New(cfg config.Config, db *gorm.DB, authentication *auth.Service, sources h
 	r.Use(clientAddress)
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
+	// SameSite=Lax keeps the session cookie from other sites, but another
+	// app on the same host under another port is the same site. Refuses any
+	// write a browser says comes from another origin (Sec-Fetch-Site, or
+	// Origin against Host). Scripts, API tokens and the MCP server send
+	// neither header, and go through.
+	r.Use(http.NewCrossOriginProtection().Handler)
 	r.Use(requestTimeout(RequestTimeout))
 
 	// Huma owns the routes below this point: every operation is registered

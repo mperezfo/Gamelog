@@ -98,7 +98,7 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreM
 
 		stored, err := backups.List(scheduled.Dir, user)
 		if err != nil {
-			return nil, fmt.Errorf("listing the scheduled backups: %w", err)
+			return nil, apiError(fmt.Errorf("listing the scheduled backups: %w", err), "")
 		}
 		kept := backups.KeptFor(stored, scheduled.Retention, now())
 		for _, backup := range stored {
@@ -146,7 +146,7 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreM
 			return nil, huma.Error404NotFound("no backup of that day")
 		}
 		if err != nil {
-			return nil, err
+			return nil, apiError(err, "")
 		}
 		file, err := os.Open(backup.Path)
 		if errors.Is(err, os.ErrNotExist) {
@@ -154,7 +154,7 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreM
 			return nil, huma.Error404NotFound("no backup of that day")
 		}
 		if err != nil {
-			return nil, err
+			return nil, apiError(err, "")
 		}
 
 		return &huma.StreamResponse{Body: func(ctx huma.Context) {

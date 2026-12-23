@@ -64,6 +64,13 @@ func (r *APITokenRepository) Touch(ctx context.Context, id uint64, at time.Time)
 		Update("last_used_at", at).Error)
 }
 
+// DeleteForUser revokes every token of one account, and returns how many
+// there were.
+func (r *APITokenRepository) DeleteForUser(ctx context.Context, userID uint64) (int64, error) {
+	result := r.db.WithContext(ctx).Where("user_id = ?", userID).Delete(&models.APIToken{})
+	return result.RowsAffected, translate(result.Error)
+}
+
 // Delete revokes one of an account's tokens, or returns ErrNotFound when it
 // has none with that id.
 func (r *APITokenRepository) Delete(ctx context.Context, userID, id uint64) error {

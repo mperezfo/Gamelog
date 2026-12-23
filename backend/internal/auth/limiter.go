@@ -77,11 +77,7 @@ func (l *LoginLimiter) Wait(username, address string) time.Duration {
 
 	now := l.now()
 	l.sweep(now)
-	entry, ok := l.failures[loginKey(username, address)]
-	if !ok || !now.Before(entry.lockedUntil) {
-		return 0
-	}
-	return entry.lockedUntil.Sub(now)
+	return l.wait(loginKey(username, address), now)
 }
 
 // Failed counts a failed login, and locks the next ones out once the free
@@ -95,7 +91,43 @@ func (l *LoginLimiter) Failed(username, address string) {
 
 	now := l.now()
 	l.sweep(now)
+	l.fail(loginKey(username, address), now)
+}
+
+// Attempt is Wait and Failed at once: it returns how long an attempt has to
+// wait, or, when it may go ahead, counts it as failed before it is even
+// checked. Succeeded takes the count back. Counted first, many attempts sent
+// at once are held back like ones sent one after another: the ones past the
+// free attempts wait, rather than all being checked before the first failure
+// is counted.
+func (l *LoginLimiter) Attempt(username, address string) time.Duration {
+	if l == nil {
+		return 0
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	now := l.now()
+	l.sweep(now)
 	key := loginKey(username, address)
+	if wait := l.wait(key, now); wait > 0 {
+		return wait
+	}
+	l.fail(key, now)
+	return 0
+}
+
+// wait is Wait with the lock held.
+func (l *LoginLimiter) wait(key string, now time.Time) time.Duration {
+	entry, ok := l.failures[key]
+	if !ok || !now.Before(entry.lockedUntil) {
+		return 0
+	}
+	return entry.lockedUntil.Sub(now)
+}
+
+// fail is Failed with the lock held.
+func (l *LoginLimiter) fail(key string, now time.Time) {
 	entry, ok := l.failures[key]
 	if !ok {
 		if len(l.failures) >= maxTracked {

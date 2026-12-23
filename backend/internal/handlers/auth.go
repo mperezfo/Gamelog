@@ -34,22 +34,43 @@ type loginInput struct {
 		Username string `json:"username" minLength:"1" maxLength:"64" doc:"Account name. Compared ignoring case and accents." example:"martin"`
 		Password string `json:"password" minLength:"1" maxLength:"72" doc:"Account password."`
 	}
-	// address is the client's, which failed logins are counted against.
+	clientAddress
+}
+
+// clientAddress is the address of the client, which failed password checks
+// are counted against, for the inputs that check one.
+type clientAddress struct {
 	address string
 }
 
 // Resolve reads the client's address, which Huma only hands to a resolver:
 // the one the router worked out behind the bundled reverse proxy (see
 // router.New), or else the request's own peer.
-func (i *loginInput) Resolve(ctx huma.Context) []error {
+func (c *clientAddress) Resolve(ctx huma.Context) []error {
 	if client := middleware.GetClientIP(ctx.Context()); client != "" {
-		i.address = client
+		c.address = client
 		return nil
 	}
-	i.address = ctx.RemoteAddr()
-	if host, _, err := net.SplitHostPort(i.address); err == nil {
-		i.address = host
+	c.address = ctx.RemoteAddr()
+	if host, _, err := net.SplitHostPort(c.address); err == nil {
+		c.address = host
 	}
+	return nil
+}
+
+// checkPassword reports whether password is the account's own, counted
+// against the same limit as signing in: a stolen session must not be a way
+// to guess the password without one. It fails with 429 while the account is
+// held back from address, and with 401 for a wrong password.
+func checkPassword(service *auth.Service, user *models.User, password, address string) error {
+	limiter := service.Limiter()
+	if wait := limiter.Attempt(user.Username, address); wait > 0 {
+		return tooManyAttempts(wait)
+	}
+	if !service.Verify(user, password) {
+		return huma.Error401Unauthorized("incorrect password")
+	}
+	limiter.Succeeded(user.Username, address)
 	return nil
 }
 
@@ -84,6 +105,7 @@ type changePasswordInput struct {
 		CurrentPassword string `json:"current_password" minLength:"1" maxLength:"72" doc:"The password being replaced."`
 		NewPassword     string `json:"new_password" minLength:"8" maxLength:"72" doc:"The new password. Between 8 and 72 characters."`
 	}
+	clientAddress
 }
 
 type updateProfileInput struct {
@@ -182,19 +204,19 @@ func registerAuth(api huma.API, service *auth.Service) {
 		Errors:   []int{http.StatusUnauthorized, http.StatusTooManyRequests},
 	}, func(ctx context.Context, input *loginInput) (*sessionOutput, error) {
 		limiter := service.Limiter()
-		if wait := limiter.Wait(input.Body.Username, input.address); wait > 0 {
+		username := service.AccountName(ctx, input.Body.Username)
+		if wait := limiter.Attempt(username, input.address); wait > 0 {
 			return nil, tooManyAttempts(wait)
 		}
 
 		user, session, err := service.Login(ctx, input.Body.Username, input.Body.Password)
 		if err != nil {
 			if errors.Is(err, auth.ErrInvalidCredentials) {
-				limiter.Failed(input.Body.Username, input.address)
 				return nil, huma.Error401Unauthorized("invalid username or password")
 			}
 			return nil, apiError(err, "no such account")
 		}
-		limiter.Succeeded(input.Body.Username, input.address)
+		limiter.Succeeded(username, input.address)
 
 		return &sessionOutput{SetCookie: service.Cookie(session), Body: user}, nil
 	})
@@ -240,11 +262,13 @@ func registerAuth(api huma.API, service *auth.Service) {
 		Summary:     "Change your own password",
 		Description: "Replaces your password, which ends every other session the account had. " +
 			"The session making the request is replaced by a fresh one, so the browser doing " +
-			"the change stays logged in and the others do not.\n\n" +
+			"the change stays logged in and the others do not. The API tokens keep working.\n\n" +
+			"Wrong current passwords count against the same limit as failed logins, and past " +
+			"it the change is refused with 429 for a while.\n\n" +
 			"Not with an API token: only a signed-in browser can change the password.",
 		Tags:     []string{authTag},
 		Metadata: auth.RequireSession(auth.AccessAny),
-		Errors:   []int{http.StatusUnauthorized, http.StatusUnprocessableEntity},
+		Errors:   []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusTooManyRequests},
 	}, func(ctx context.Context, input *changePasswordInput) (*sessionOutput, error) {
 		user, err := currentUser(ctx)
 		if err != nil {
@@ -253,8 +277,8 @@ func registerAuth(api huma.API, service *auth.Service) {
 
 		// Knowing the current password is what makes this a password change
 		// rather than a way for an unattended browser to lock its owner out.
-		if !service.Verify(user, input.Body.CurrentPassword) {
-			return nil, huma.Error401Unauthorized("the current password is not right")
+		if err := checkPassword(service, user, input.Body.CurrentPassword, input.address); err != nil {
+			return nil, err
 		}
 
 		if err := service.SetPassword(ctx, user.ID, input.Body.NewPassword); err != nil {

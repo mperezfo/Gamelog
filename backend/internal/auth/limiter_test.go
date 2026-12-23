@@ -2,6 +2,7 @@ package auth
 
 import (
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 )
@@ -164,5 +165,31 @@ func TestLoginLimiterRenameCarriesTheCountOver(t *testing.T) {
 	limiter.Rename("marta", "Márta")
 	if wait := limiter.Wait("marta", "192.0.2.1"); wait != firstLock {
 		t.Errorf("after a change of accent the name waits %v, want %v", wait, firstLock)
+	}
+}
+
+// Attempts sent all at once are counted as they come, not once they have
+// been checked: only the free ones go ahead.
+func TestLoginLimiterCountsAttemptsBeforeTheyAreChecked(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	limiter := NewLoginLimiter(func() time.Time { return now })
+
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	allowed := 0
+	for range 50 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if limiter.Attempt("martin", "192.0.2.1") == 0 {
+				mu.Lock()
+				allowed++
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	if allowed != freeFailures {
+		t.Errorf("%d attempts went ahead at once, want %d", allowed, freeFailures)
 	}
 }
