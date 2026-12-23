@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { pluralize } from '../lib/format'
 import { ChevronDownIcon, ChevronUpIcon } from './icons'
 
 interface GamesStatsData {
@@ -23,7 +24,7 @@ export function GamesStats({ stats }: { stats: GamesStatsData }) {
 
   const summary = (
     <>
-      <span>{stats.count} games</span>
+      <span>{pluralize(stats.count, 'game')}</span>
       {stats.average != null && <span>Average score: {stats.average.toFixed(1)}</span>}
     </>
   )

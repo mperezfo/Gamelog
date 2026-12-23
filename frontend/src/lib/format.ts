@@ -10,12 +10,19 @@ export function formatDayOf(instant: string, format: DateFormat): string {
   return formatDate(dayKey(new Date(instant)), format)
 }
 
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+// In English whatever the browser's language, as the rest of the app is.
+const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+const clock = new Intl.DateTimeFormat('en', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+/** The time of day an instant falls on where the screen is: "14:05". */
+export function formatTime(instant: string | Date): string {
+  return clock.format(new Date(instant))
+}
 
 /** How long ago an instant was, in the largest whole unit: "5 minutes ago",
  * "yesterday". Within `justNowMinutes` of now it is "just now", for a time
  * the server only knows to within a few minutes. */
-export function ago(instant: string, justNowMinutes = 1): string {
+export function ago(instant: string | number, justNowMinutes = 1): string {
   const minutes = Math.round((Date.now() - new Date(instant).getTime()) / 60_000)
   if (minutes < justNowMinutes) return 'just now'
   if (minutes < 60) return relative.format(-minutes, 'minute')
@@ -96,7 +103,8 @@ export function dateRange(dates: (string | null | undefined)[], format: DateForm
   return a === b ? a : `${a} – ${b}`
 }
 
-function pluralize(n: number, word: string): string {
+/** "1 game", "3 games". */
+export function pluralize(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 

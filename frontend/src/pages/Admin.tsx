@@ -19,7 +19,7 @@ import {
   useUnlockUser,
   useUsers,
 } from '../queries/useUsers'
-import { formatDayOf } from '../lib/format'
+import { formatDayOf, formatTime } from '../lib/format'
 import { MAX_PASSWORD, MAX_USERNAME, type Account, type User } from '../types/auth'
 
 /**
@@ -65,7 +65,6 @@ export function Admin({ admin }: { admin: User }) {
 }
 
 /** The time of day a lock ends, which is never more than minutes away. */
-const lockEnd = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
 
 /** One account, with the things that can be done to it. */
 function UserRow({ user, isSelf }: { user: Account; isSelf: boolean }) {
@@ -90,7 +89,7 @@ function UserRow({ user, isSelf }: { user: Account; isSelf: boolean }) {
           </p>
           {user.locked_until && (
             <p className="mt-0.5 text-xs text-danger">
-              Locked until {lockEnd.format(new Date(user.locked_until))} after too many failed sign-ins
+              Locked until {formatTime(user.locked_until)} after too many failed sign-ins
             </p>
           )}
           {unlock.isError && <p className="mt-0.5 text-xs text-danger">{errorMessage(unlock.error)}</p>}

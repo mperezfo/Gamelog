@@ -10,7 +10,7 @@ import { useOffline } from '../queries/useOffline'
 import { foldCase } from '../lib/fuzzy'
 import type { IdentifyCurrent, IdentifyResult } from '../lib/identify'
 import type { CompanyLink, Game, GameInput, GameStatus, NewLookup, NewPlatform, PlatformLink } from '../types/game'
-import { GAME_STATUSES, MAX_TITLE, STATUS_LABELS } from '../types/game'
+import { GAME_STATUSES, MAX_NOTES, MAX_TITLE, STATUS_LABELS } from '../types/game'
 import { Button } from './Button'
 import { ChipMultiSelect } from './ChipMultiSelect'
 import { CoverImageField } from './CoverImageField'
@@ -374,11 +374,11 @@ export function GameForm({
 
   // Enter is easy to hit by accident while typing a title, and this form
   // has no undo, so a save should be a deliberate click on the
-  // button, not a keystroke. Buttons and the notes textarea keep their own
-  // Enter behaviour (activating the focused button, adding a newline).
+  // button, not a keystroke. Only a text field submits a form on Enter:
+  // everything else keeps its own Enter (a button, a link, a new line in
+  // the notes), popovers included, whose events bubble up here too.
   function guardEnter(event: KeyboardEvent<HTMLFormElement>) {
-    const target = event.target as HTMLElement
-    if (event.key === 'Enter' && target.tagName !== 'TEXTAREA' && target.tagName !== 'BUTTON') {
+    if (event.key === 'Enter' && (event.target as HTMLElement).tagName === 'INPUT') {
       event.preventDefault()
     }
   }
@@ -621,6 +621,7 @@ export function GameForm({
         <Textarea
           label="Notes"
           rows={3}
+          maxLength={MAX_NOTES}
           links
           value={notes}
           onChange={(event) => setNotes(event.target.value)}

@@ -1,4 +1,4 @@
-import { formatScore } from '../lib/format'
+import { formatScore, pluralize } from '../lib/format'
 import { previewHandlers, type Highlight, type SetPreview, type ScoreBin } from '../lib/stats'
 
 interface ScoreHistogramProps {
@@ -41,8 +41,8 @@ export function ScoreHistogram({ bins, average, activeKey, pinnedKey, onPreview,
               key={bin.key}
               type="button"
               aria-pressed={bin.key === pinnedKey}
-              aria-label={`${bin.label}: ${bin.count} games`}
-              data-tooltip={`${bin.label}: ${bin.count} game${bin.count === 1 ? '' : 's'}`}
+              aria-label={`${bin.label}: ${pluralize(bin.count, 'game')}`}
+              data-tooltip={`${bin.label}: ${pluralize(bin.count, 'game')}`}
               {...previewHandlers(bin, onPreview)}
               onClick={() => onPin(bin)}
               className="group flex h-full min-w-0 flex-1 items-end px-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"

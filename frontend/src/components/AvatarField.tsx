@@ -9,21 +9,26 @@ import { ErrorNotice } from './Notice'
 interface AvatarFieldProps {
   value: string
   onChange: (url: string) => void
+  /** Told when an upload starts and ends, so that the form does not save
+   * the picture it is about to replace. */
+  onBusyChange?: (busy: boolean) => void
 }
 
 /** A circular profile picture upload: CoverImageField's shape, for a face
  * instead of a box art. */
-export function AvatarField({ value, onChange }: AvatarFieldProps) {
+export function AvatarField({ value, onChange, onBusyChange }: AvatarFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const upload = useUploadImage()
   const uploading = upload.isPending
 
   function handleFile(file: File | undefined) {
     if (!file) return
+    onBusyChange?.(true)
     upload.mutate(file, {
       onSuccess: ({ url }) => onChange(url),
       // So that picking the same file again still counts as a change.
       onSettled: () => {
+        onBusyChange?.(false)
         if (inputRef.current) inputRef.current.value = ''
       },
     })
