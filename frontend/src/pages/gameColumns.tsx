@@ -7,6 +7,7 @@ import { IgdbLink } from '../components/IgdbLink'
 import { Pill } from '../components/Pill'
 import { PlatformBadge } from '../components/PlatformBadge'
 import { WishlistCoverMark } from '../components/WishlistMark'
+import { coverFocalStyle } from '../lib/cover'
 import { formatDate, formatScore } from '../lib/format'
 import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
 import type { DateFormat } from '../types/auth'
@@ -28,6 +29,7 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
             url={game.cover_image_url}
             size="sm"
             className={`h-9 w-7 rounded-[3px] bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
+            style={coverFocalStyle(game)}
             imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
             iconClassName="size-3.5"
           >
