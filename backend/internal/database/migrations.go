@@ -17,31 +17,25 @@ import (
 // is never used. Each migration runs exactly once, in order, tracked by goose
 // in its own table.
 func Migrate(ctx context.Context, db *sql.DB) error {
-	goose.SetBaseFS(migrations.FS)
-	goose.SetLogger(goose.NopLogger())
-
-	if err := goose.SetDialect("mysql"); err != nil {
-		return fmt.Errorf("setting goose dialect: %w", err)
-	}
-
-	before, err := goose.GetDBVersionContext(ctx, db)
+	provider, err := goose.NewProvider(goose.DialectMySQL, db, migrations.FS)
 	if err != nil {
-		return fmt.Errorf("reading schema version: %w", err)
+		return fmt.Errorf("loading migrations: %w", err)
 	}
 
-	if err := goose.UpContext(ctx, db, "."); err != nil {
+	applied, err := provider.Up(ctx)
+	if err != nil {
 		return fmt.Errorf("applying migrations: %w", err)
 	}
 
-	after, err := goose.GetDBVersionContext(ctx, db)
+	version, err := provider.GetDBVersion(ctx)
 	if err != nil {
 		return fmt.Errorf("reading schema version: %w", err)
 	}
 
-	if before == after {
-		slog.Info("schema already up to date", "version", after)
+	if len(applied) == 0 {
+		slog.Info("schema already up to date", "version", version)
 	} else {
-		slog.Info("schema migrated", "from", before, "to", after)
+		slog.Info("schema migrated", "applied", len(applied), "version", version)
 	}
 	return nil
 }

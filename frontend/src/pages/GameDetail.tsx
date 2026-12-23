@@ -2,6 +2,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
 import { GameForm } from '../components/GameForm'
+import { Loading } from '../components/Loading'
 import { Notice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -25,7 +26,7 @@ export function GameDetail() {
   if (game.isPending) {
     return (
       <PageContainer>
-        <p className="text-[13px] text-ink-faint">Loading…</p>
+        <Loading />
       </PageContainer>
     )
   }

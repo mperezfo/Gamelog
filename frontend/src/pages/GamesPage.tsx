@@ -13,6 +13,7 @@ import { GamesStats } from '../components/GamesStats'
 import { GridSortControl } from '../components/GridSortControl'
 import { DownloadIcon, GridIcon, TableIcon } from '../components/icons'
 import { NewGameButton } from '../components/NewGameButton'
+import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { SearchBox } from '../components/SearchBox'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
@@ -284,7 +285,9 @@ export function GamesPage() {
 
   // One sorted order shared by both views: the table renders it through
   // `table` directly, and the grid reads `sortedRows` off the same instance
-  // so the two stay identical when switching between them.
+  // so the two stay identical when switching between them. The app does
+  // not use React Compiler, the only thing the warning is about.
+  // oxlint-disable-next-line react/incompatible-library
   const table = useReactTable({
     data: rows,
     columns,
@@ -387,7 +390,7 @@ export function GamesPage() {
 
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-persistent py-3 pl-(--page-pad) pr-[max(0px,calc(var(--page-pad)-var(--scrollbar,0px)))]">
         {!offline && <ErrorNotice error={games.error} />}
-        {games.isPending && <p className="text-[13px] text-ink-faint">Loading…</p>}
+        {games.isPending && <Loading />}
         {games.data && view === 'table' && (
           <DataTable
             table={table}

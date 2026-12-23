@@ -1,50 +1,12 @@
 import { useRef, useState } from 'react'
 
 import { igdbPage } from '../api/metadata'
-import { useIgdbNames, useMetadataCapabilities } from '../queries/useMetadata'
-import type { Lookup, LookupKind } from '../types/lookup'
-import type { IgdbNamed } from '../types/metadata'
+import { useIgdbLinkNames } from '../hooks/useIgdbLinkNames'
+import { IGDB_NOUN, type IgdbLinkSet } from '../lib/igdbLinks'
+import { useMetadataCapabilities } from '../queries/useMetadata'
 import { ExternalLinkIcon } from './icons'
 import { IgdbLink } from './IgdbLink'
 import { Popover } from './Popover'
-
-/** The IGDB records a developer, publisher or platform is linked to, what
- * kind they are, and the names the server has for them. Genres have none. */
-export function igdbLinksOf(kind: LookupKind, item: Lookup): IgdbLinkSet {
-  const names = item.igdb_names ?? []
-  if (kind === 'platforms') return { kind: 'platforms', ids: item.igdb_platform_ids ?? [], names }
-  if (kind === 'genres') return NO_IGDB_LINKS
-  return { kind: 'companies', ids: item.igdb_company_ids ?? [], names }
-}
-
-type IgdbLinkKind = 'companies' | 'platforms'
-
-export interface IgdbLinkSet {
-  kind: IgdbLinkKind
-  ids: number[]
-  names: IgdbNamed[]
-}
-
-export const NO_IGDB_LINKS: IgdbLinkSet = { kind: 'companies', ids: [], names: [] }
-
-/**
- * What IGDB calls each record of links, by id: the server's copy, which
- * comes with the record and so is there at once, brought up to date by
- * asking IGDB itself once `check` is true (which also updates the copy for
- * next time). Only once per session, and only where IGDB is configured: an
- * answer that never comes, or a failure, leaves the copy as it is.
- */
-export function useIgdbLinkNames(links: IgdbLinkSet, check: boolean): Map<number, string> {
-  const capabilities = useMetadataCapabilities()
-  const fresh = useIgdbNames(links.kind, links.ids, check && links.ids.length > 0 && Boolean(capabilities.data?.identify))
-  return new Map([...links.names, ...(fresh.data ?? [])].map((record) => [record.id, record.name]))
-}
-
-/** One IGDB record of a kind, for the copy around the links. */
-export const IGDB_NOUN: Record<IgdbLinkKind, { one: string; many: string }> = {
-  companies: { one: 'company', many: 'companies' },
-  platforms: { one: 'platform', many: 'platforms' },
-}
 
 /**
  * The IGDB link of a row in the list. It opens a small menu naming the IGDB
