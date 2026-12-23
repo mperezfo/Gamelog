@@ -3,6 +3,7 @@ import { matchPath, NavLink, useLocation, useNavigate } from 'react-router-dom'
 
 import { useHealth, useOffline } from '../queries/useOffline'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
+import { useBackCloses } from '../hooks/useHistoryLayer'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { COMMANDS, type StaticCommand } from '../commands/catalogue'
 import { alternatives, steps } from '../commands/keys'
@@ -146,6 +147,26 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
     // Not on `onOpen` and `onClose`, new on every render of the shell.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showingKeys, isDesktop, open])
+  // The phone's drawer closes like a sheet: Back closes it rather than
+  // leaving the page under it, and so does Escape, from anywhere but a
+  // field, where it has a use of its own.
+  const drawerOpen = open && !isDesktop
+  const drawerHistory = useBackCloses(drawerOpen, onClose)
+  // Closes it on the way to a page, or to the game panel.
+  function closeToGo() {
+    drawerHistory.forget()
+    onClose()
+  }
+  useEffect(() => {
+    if (!drawerOpen) return
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (event.target instanceof HTMLElement && event.target.closest('input, textarea, [data-popover]')) return
+      onClose()
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [drawerOpen, onClose])
   const { asideRef, expanded: railExpanded, railHandlers, onMenuOpenChange: handleMenuOpenChange, collapse } =
     useRailExpansion()
   const expanded = pinned || railExpanded || showingKeys
@@ -215,6 +236,9 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
       <aside
         ref={asideRef}
         {...railHandlers}
+        // A closed drawer is only off screen: out of reach of Tab and of a
+        // screen reader too.
+        inert={!isDesktop && !open}
         className={[
           // An *outset* shadow rather than a real `border-r`, and rather
           // than an inset one: a real border is part of the box model even
@@ -247,7 +271,7 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
               gets narrower than the logo (min-w-6): while the rail widens,
               only the name gives way, and the version tag cannot slide over
               the logo and take the click meant for it. */}
-          <HomeLink className="-m-1 min-w-6 p-1" onNavigate={onClose}>
+          <HomeLink className="-m-1 min-w-6 p-1" onNavigate={closeToGo}>
             <Logo className="size-4 shrink-0" />
             {showFull && <span className="truncate text-sm font-semibold tracking-tight">Gamelog</span>}
           </HomeLink>
@@ -274,13 +298,13 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
               focusRequest={searchFocusRequest}
               onSelect={(game) => {
                 onSelectGame(game)
-                onClose()
+                closeToGo()
               }}
               // The Games page filtered to it, the address its filter bar
               // builds, asking first like the links below when that leaves
               // changes behind.
               onSelectLookup={(kind, item) => {
-                onClose()
+                closeToGo()
                 unsaved.requestLeave(() => navigate(`/games?${LOOKUP_FILTER_PARAM[kind]}=${encodeURIComponent(item.slug)}`))
               }}
             />
@@ -295,7 +319,7 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
         <nav className="scrollbar-persistent flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-2">
           <NavGroup
             items={MAIN_ITEMS}
-            onNavigate={onClose}
+            onNavigate={closeToGo}
             showFull={showFull}
             showKeys={showingKeys}
             onMenuOpenChange={handleMenuOpenChange}
@@ -303,7 +327,7 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
           <NavGroup
             label="Library"
             items={LIBRARY_ITEMS}
-            onNavigate={onClose}
+            onNavigate={closeToGo}
             showFull={showFull}
             showKeys={showingKeys}
             onMenuOpenChange={handleMenuOpenChange}
@@ -317,7 +341,7 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
           showToggle={isDesktop}
           pinned={pinned}
           onTogglePinned={handleTogglePinned}
-          onNavigate={onClose}
+          onNavigate={closeToGo}
           onMenuOpenChange={handleMenuOpenChange}
         />
       </aside>
@@ -509,7 +533,6 @@ function SidebarFooter({
             className="px-2!"
             data-tooltip={pinned ? 'Collapse sidebar' : 'Expand sidebar'}
             aria-label={pinned ? 'Collapse sidebar' : 'Expand sidebar'}
-            aria-pressed={pinned}
             onClick={onTogglePinned}
           >
             <SidebarIcon className="size-4" />

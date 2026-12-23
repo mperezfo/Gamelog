@@ -530,7 +530,10 @@ function SortableGameCard({
   compact?: boolean
   onOpenGame: (game: Game) => void
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+  // Without dnd-kit's attributes (a role of button and a tab stop): with
+  // no keyboard sensor they only added a second stop before the card's
+  // own button, which did nothing.
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: game.id,
     data: { status: game.status },
     disabled: !draggable,
@@ -542,7 +545,6 @@ function SortableGameCard({
       data-board-card={game.id}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={[draggable ? 'touch-none' : '', isDragging ? 'opacity-0' : ''].join(' ')}
-      {...(draggable ? attributes : undefined)}
       {...(draggable ? listeners : undefined)}
     >
       <BoardCard game={game} compact={compact} onOpenGame={onOpenGame} />

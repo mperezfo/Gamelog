@@ -64,6 +64,23 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
   }, [])
   const shown = visible && !closing
 
+  // Focus moves in, as into any dialog (see Dialog): to the panel itself
+  // for a game, which raises no keyboard on a phone, or to the title for a
+  // new one (see GameForm's focusTitle). It goes back to where it was, such
+  // as the card that opened it, as the panel starts to slide out.
+  const panelRef = useRef<HTMLDivElement>(null)
+  // Read as the panel first renders, before any effect moves focus in.
+  const [returnFocus] = useState(() =>
+    document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  )
+  const [opensGame] = useState(Boolean(game))
+  useEffect(() => {
+    if (opensGame) panelRef.current?.focus({ preventScroll: true })
+  }, [opensGame])
+  useEffect(() => {
+    if (closing) returnFocus?.focus({ preventScroll: true })
+  }, [closing, returnFocus])
+
   // Read through a ref, so that a new function from AppShell does not
   // start the wait again.
   const onExitedRef = useRef(onExited)
@@ -176,14 +193,18 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
         />
       )}
       <div
+        ref={panelRef}
         role="dialog"
         data-game-panel=""
         aria-modal="true"
         aria-label={game ? game.title : 'New game'}
+        tabIndex={-1}
         className={[
-          'relative flex h-full w-full flex-col bg-surface',
+          'relative flex h-full w-full flex-col bg-surface outline-none',
           'shadow-panel transition-transform duration-200 ease-out sm:w-[760px]',
-          shown ? 'translate-x-0' : 'translate-x-full',
+          // With reduced motion it fades in place rather than sliding.
+          'motion-reduce:translate-x-0 motion-reduce:transition-opacity',
+          shown ? 'translate-x-0' : 'translate-x-full motion-reduce:opacity-0',
         ].join(' ')}
       >
         <div

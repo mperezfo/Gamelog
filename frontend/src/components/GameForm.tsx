@@ -431,6 +431,7 @@ export function GameForm({
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               placeholder="Untitled"
+              aria-label="Title"
               // Game titles are proper names, which a spellchecker only
               // underlines in red.
               spellCheck={false}
