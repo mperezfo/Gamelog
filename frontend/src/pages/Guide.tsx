@@ -88,6 +88,7 @@ export function Guide() {
             same logged date. The other games stay in date order. On a smaller screen the board becomes tabs, one
             per status. Swipe to move between them. To change a game's status, use its form.
           </P>
+          <P>The Dashboard's calendar shows a month at a time. On a phone, swipe it to change month.</P>
           <P>
             A game that is not out yet has a faded cover with a dashed outline. A wishlist game that is already out
             has a small tag on its cover, as a reminder that it has not been bought yet.
