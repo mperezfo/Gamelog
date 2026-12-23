@@ -16,15 +16,15 @@ interface GameCoverCardProps {
   /** Overrides the fixed width the horizontal galleries use, for a card
    * that instead fills a grid cell. */
   className?: string
-  /** PROTOTYPE (#415), removed before merging: how the text under a narrow
-   * cover reads. */
-  text?: 'line' | 'none' | 'two' | 'small'
+  /** Smaller text under the cover, for the narrow covers of a phone's
+   * four-column grid, where the usual size cut most titles short. */
+  small?: boolean
 }
 
 /** A poster: cover art first, everything else underneath in small text.
  * The gallery unit for "Top rated" and "Best of each genre", and (sized
  * wider) the Games page's grid view. */
-export function GameCoverCard({ game, onClick, caption, className = 'w-32 shrink-0', text = 'line' }: GameCoverCardProps) {
+export function GameCoverCard({ game, onClick, caption, className = 'w-32 shrink-0', small = false }: GameCoverCardProps) {
   const unreleased = isUnreleased(game)
   const triggerProps = useGameMenu(game)
   return (
@@ -51,16 +51,14 @@ export function GameCoverCard({ game, onClick, caption, className = 'w-32 shrink
         <WishlistCoverMark game={game} slot="card" />
       </CoverImage>
 
-      <div className={`flex flex-col ${text === 'small' ? '' : 'gap-0.5'} ${text === 'none' ? 'hidden' : ''}`}>
-        <span
-          className={`font-medium text-ink ${text === 'small' ? 'text-[11px] leading-4' : 'text-[13px]'} ${text === 'two' ? 'line-clamp-2 break-words' : 'truncate'}`}
-        >
+      <div className={`flex flex-col ${small ? '' : 'gap-0.5'}`}>
+        <span className={`truncate font-medium text-ink ${small ? 'text-[11px] leading-4' : 'text-[13px]'}`}>
           <Emoji value={game.title} />
         </span>
-        <span className={`flex items-center gap-1 truncate text-ink-faint ${text === 'small' ? 'text-[10px] leading-3.5' : 'text-xs'}`}>
+        <span className={`flex items-center gap-1 truncate text-ink-faint ${small ? 'text-[10px] leading-3.5' : 'text-xs'}`}>
           {game.score != null && (
             <span className="flex shrink-0 items-center gap-0.5">
-              <StarIcon className={text === 'small' ? 'size-2.5' : 'size-3'} />
+              <StarIcon className={small ? 'size-2.5' : 'size-3'} />
               {formatScore(game.score)}
             </span>
           )}

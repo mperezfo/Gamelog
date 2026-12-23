@@ -24,7 +24,6 @@ import { useGameModal } from '../hooks/useGameModal'
 import { useGames } from '../queries/useGames'
 import { COVER_MIN_WIDTH, PHONE_COVER_COLUMNS, useGridCoverSize } from '../hooks/useGridCoverSize'
 import { useMediaQuery } from '../hooks/useMediaQuery'
-import { useStoredState } from '../hooks/useStoredState'
 import { useLookups } from '../queries/useLookups'
 import { useOffline } from '../queries/useOffline'
 import { useReloadScroll } from '../hooks/useReloadScroll'
@@ -305,8 +304,6 @@ export function GamesPage() {
   const emptyMessage = games.data?.length === 0 ? 'No games yet.' : 'No games match these filters.'
   const [coverSize, setCoverSize] = useGridCoverSize()
   const phone = !useMediaQuery('(min-width: 640px)')
-  // PROTOTYPE (#415), removed before merging.
-  const [smallText, setSmallText] = useStoredState('gamelog.prototype415', ['line', 'none', 'two', 'small'] as const, 'small')
 
   // The toolbar's smaller controls, found by typing in the palette (the
   // sort's, the cover size's and "+ Filter" bind their own): the search
@@ -420,7 +417,7 @@ export function GamesPage() {
                     onClick={() => modal.openGame(game)}
                     caption={gridCaption(game, sortField, dateFormat)}
                     className="w-full"
-                    text={phone && coverSize === 'small' ? smallText : 'line'}
+                    small={phone && coverSize === 'small'}
                   />
                 ))}
               </div>
@@ -430,30 +427,6 @@ export function GamesPage() {
       </div>
 
       <GamesStats stats={stats} />
-
-      {/* PROTOTYPE (#415), removed before merging. */}
-      {phone && view === 'grid' && coverSize === 'small' && (
-        <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 flex items-center gap-1 rounded-control bg-surface p-1 text-xs shadow-dialog">
-          <span className="px-1.5 font-medium text-warn-ink">#415</span>
-          {(
-            [
-              ['small', 'Smaller'],
-              ['line', 'One line'],
-              ['none', 'No title'],
-              ['two', 'Two lines'],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setSmallText(value)}
-              className={`h-8 flex-1 rounded-[4px] ${smallText === value ? 'bg-hover font-medium text-ink' : 'text-ink-muted'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   )
 }
