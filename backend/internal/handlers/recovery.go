@@ -79,7 +79,7 @@ func registerRecovery(api huma.API, service *auth.Service) {
 		Method:        http.MethodDelete,
 		Path:          "/api/auth/recovery-codes",
 		Summary:       "Delete your recovery codes",
-		Description:   "Deletes every recovery code of the account. They stop working at once.\n\nNot with an API token.",
+		Description:   "Deletes every recovery code of the account. They no longer work afterwards.\n\nNot with an API token.",
 		Tags:          []string{authTag},
 		Metadata:      auth.RequireSession(auth.AccessAny),
 		DefaultStatus: http.StatusNoContent,
