@@ -1,3 +1,5 @@
+import { info } from './console'
+
 /** The Cache Storage name src/sw.js keeps stored images under. */
 const IMAGES_CACHE = 'gamelog-images-v2'
 
@@ -14,7 +16,12 @@ export function registerServiceWorker() {
     navigator.serviceWorker.register('/sw.js').catch(() => {})
     // A worker that takes over after the list was sent (the first visit, or
     // the update that brings this very feature) never got it: send it again.
+    // A worker that was there before means a new build took its place; none
+    // means the app is kept on this device for the first time.
+    let updated = navigator.serviceWorker.controller !== null
     navigator.serviceWorker.addEventListener('controllerchange', () => {
+      info(updated ? 'Updated the copy of the app on this device' : 'Kept the app on this device for offline use')
+      updated = true
       navigator.serviceWorker.controller?.postMessage({ type: 'cache-images', urls: imagesToCache })
     })
     // Without this a browser may clear the offline copy under storage
