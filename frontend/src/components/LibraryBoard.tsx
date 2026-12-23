@@ -19,7 +19,6 @@ import { CSS } from '@dnd-kit/utilities'
 import { useEdgeFade } from '../hooks/useEdgeFade'
 import { errorMessage } from '../api/client'
 import { useUpdateGame } from '../queries/useGames'
-import { debug } from '../lib/console'
 import { showNotice } from '../lib/notice'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../queries/useOffline'
@@ -286,9 +285,8 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
     // in the group is then distinct, keeps future drags in it cheap again.
     const hasCollision = new Set(ordered.map((g) => g.position)).size !== ordered.length
     if (hasCollision) {
-      // The console says the drop, and the rest in one line.
-      const renumbered = ordered.filter((g, index) => g.id !== dragged.id && g.position !== index)
-      debug('Renumbered the cards around it', { status: destStatus, games: renumbered.length })
+      // Only the card dropped is said in the console: the rest only make
+      // room for it.
       ordered.forEach((g, index) => {
         if (g.id === dragged.id) saveGame(g, { status: destStatus, position: index })
         else if (g.position !== index) saveGame(g, { position: index }, true)
