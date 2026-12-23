@@ -271,7 +271,7 @@ func (r *importRun) apply(ctx context.Context, document ImportDocument, mode Imp
 			return err
 		}
 	}
-	if err := r.importGames(ctx, document.Games); err != nil {
+	if err := r.importGames(ctx, document.Games, mode); err != nil {
 		return err
 	}
 
@@ -398,7 +398,12 @@ func (r *importRun) linkEntry(ctx context.Context, section section, index int, n
 // platform, genre, developer or publisher a game names and the library does
 // not have yet. That is what makes a document holding nothing but games a
 // complete import.
-func (r *importRun) importGames(ctx context.Context, entries []ImportGame) error {
+//
+// A merge matches each entry to a game by title. A replace has just emptied
+// the library, so every entry is a new game: matching by title there would
+// only find a game this same import created, and two entries whose titles
+// differ in case or accents ("Doom" and "DOOM") would end up as one.
+func (r *importRun) importGames(ctx context.Context, entries []ImportGame, mode ImportMode) error {
 	for index, entry := range entries {
 		title := ""
 		if entry.Title != nil {
@@ -413,9 +418,13 @@ func (r *importRun) importGames(ctx context.Context, entries []ImportGame) error
 			continue
 		}
 
-		matches, err := r.games.FindByTitle(ctx, title)
-		if err != nil {
-			return err
+		var matches []models.Game
+		if mode != ImportModeReplace {
+			found, err := r.games.FindByTitle(ctx, title)
+			if err != nil {
+				return err
+			}
+			matches = found
 		}
 		if len(matches) > 1 {
 			r.skip("games", index, title, fmt.Sprintf(
