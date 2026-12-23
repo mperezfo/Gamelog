@@ -7,9 +7,9 @@ import { RowActions } from '../components/RowActions'
 import { ChangePassword } from '../components/ChangePassword'
 import { CopyField } from '../components/CopyField'
 import { Field } from '../components/Field'
-import { KeyIcon, PencilIcon, TrashIcon, XIcon } from '../components/icons'
+import { InfoIcon, KeyIcon, PencilIcon, TrashIcon, XIcon } from '../components/icons'
 import { Loading } from '../components/Loading'
-import { ErrorNotice, InfoMark } from '../components/Notice'
+import { ErrorNotice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { Section } from '../components/Section'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -379,7 +379,7 @@ function CreateUser({ onInvite }: { onInvite: (id: number, invite: Invite) => vo
         required
         maxLength={MAX_USERNAME}
       />
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-1.5">
         <Field
           label="Initial password"
           type="password"
@@ -390,9 +390,11 @@ function CreateUser({ onInvite }: { onInvite: (id: number, invite: Invite) => vo
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-        <p className="flex gap-1.5 text-[13px] text-ink-muted">
-          <InfoMark />
-          <span>Leave the password empty to get an invite link. The owner opens it and chooses a password.</span>
+        {/* Read as a second line of the hint, in its size and colour. The
+            icon sits in the line, so that both lines start at the same edge. */}
+        <p className="text-xs text-ink-faint">
+          <InfoIcon className="mr-1 inline size-3 align-[-2px] text-ink-muted" />
+          Leave the password empty to get an invite link. The owner opens it and chooses a password.
         </p>
       </div>
 
