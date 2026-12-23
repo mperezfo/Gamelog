@@ -20,6 +20,16 @@ type generateRecoveryCodesInput struct {
 	Body struct {
 		Password string `json:"password" minLength:"1" maxLength:"72" doc:"The account's current password."`
 	}
+	// address is the client's, which a wrong password is counted against.
+	address string
+}
+
+// Resolve reads the client's address, as loginInput does.
+func (i *generateRecoveryCodesInput) Resolve(ctx huma.Context) []error {
+	var login loginInput
+	login.Resolve(ctx)
+	i.address = login.address
+	return nil
 }
 
 type recoveryCodesOutput struct {
@@ -111,8 +121,8 @@ func registerRecovery(api huma.API, service *auth.Service) {
 		if err != nil {
 			return nil, err
 		}
-		if !service.Verify(user, input.Body.Password) {
-			return nil, huma.Error401Unauthorized("incorrect password")
+		if err := checkPassword(service, user, input.Body.Password, input.address); err != nil {
+			return nil, err
 		}
 		codes, err := service.GenerateRecoveryCodes(ctx, user.ID)
 		if err != nil {
@@ -137,19 +147,19 @@ func registerRecovery(api huma.API, service *auth.Service) {
 		Errors:   []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusTooManyRequests},
 	}, func(ctx context.Context, input *recoverInput) (*sessionOutput, error) {
 		limiter := service.Limiter()
-		if wait := limiter.Wait(input.Body.Username, input.address); wait > 0 {
+		username := service.AccountName(ctx, input.Body.Username)
+		if wait := limiter.Attempt(username, input.address); wait > 0 {
 			return nil, tooManyAttempts(wait)
 		}
 
 		user, session, err := service.Recover(ctx, input.Body.Username, input.Body.Code, input.Body.Password)
 		if err != nil {
 			if errors.Is(err, auth.ErrInvalidCredentials) {
-				limiter.Failed(input.Body.Username, input.address)
 				return nil, huma.Error401Unauthorized("incorrect username or recovery code")
 			}
 			return nil, apiError(err, "no such account")
 		}
-		limiter.Succeeded(input.Body.Username, input.address)
+		limiter.Succeeded(username, input.address)
 
 		return &sessionOutput{SetCookie: service.Cookie(session), Body: user}, nil
 	})
