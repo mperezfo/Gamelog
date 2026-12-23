@@ -280,15 +280,22 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
     const insertAt = indicator.beforeId == null ? group.length : group.findIndex((g) => g.id === indicator.beforeId)
     const ordered = [...group.slice(0, insertAt), dragged, ...group.slice(insertAt)]
 
-    // A bulk import (or anything else that leaves every game in a group on
-    // the same position, most commonly 0) breaks the plain midpoint move
-    // below: averaging two equal neighbors' positions reproduces the same
-    // value, so the drag silently fails to change anything. Detecting that
-    // and renumbering the whole group to plain 0..n-1 (the order this very
-    // drag just produced) fixes it in one pass and, since every position
-    // in the group is then distinct, keeps future drags in it cheap again.
-    const hasCollision = new Set(ordered.map((g) => g.position)).size !== ordered.length
-    if (hasCollision) {
+    const droppedAt = ordered.findIndex((g) => g.id === dragged.id)
+    const prev = ordered[droppedAt - 1]
+    const next = ordered[droppedAt + 1]
+    const position =
+      prev && next ? (prev.position + next.position) / 2 : prev ? prev.position + 1 : next ? next.position - 1 : 0
+
+    // The midpoint must land strictly between the two neighbors. It does
+    // not when they share a position (a bulk import leaves every game in a
+    // group on the same one, most commonly 0), since averaging two equal
+    // values gives the same value back, nor when a gap has been halved so
+    // often that no number is left inside it. Then the whole group is
+    // renumbered to plain 0..n-1 (the order this very drop produced), which
+    // also clears every other shared position in it, so later drops there
+    // are a single save again.
+    const fits = (!prev || position > prev.position) && (!next || position < next.position)
+    if (!fits) {
       // Only the card dropped is said in the console: the rest only make
       // room for it.
       ordered.forEach((g, index) => {
@@ -297,12 +304,6 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
       })
       return
     }
-
-    const droppedAt = ordered.findIndex((g) => g.id === dragged.id)
-    const prev = ordered[droppedAt - 1]
-    const next = ordered[droppedAt + 1]
-    const position =
-      prev && next ? (prev.position + next.position) / 2 : prev ? prev.position + 1 : next ? next.position - 1 : 0
 
     saveGame(dragged, { status: destStatus, position })
   }
