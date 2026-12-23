@@ -68,7 +68,7 @@ func checkPassword(service *auth.Service, user *models.User, password, address s
 		return tooManyAttempts(wait)
 	}
 	if !service.Verify(user, password) {
-		return huma.Error401Unauthorized("the password is not right")
+		return huma.Error401Unauthorized("incorrect password")
 	}
 	limiter.Succeeded(user.Username, address)
 	return nil
