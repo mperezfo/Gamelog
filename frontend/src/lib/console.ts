@@ -11,6 +11,7 @@
  * the colour, and the console's own text colour stands in.
  */
 
+import { LOGO_PATH } from './logoPath'
 import { COMMANDS } from '../commands/catalogue'
 import { keyText } from '../commands/keys'
 
@@ -24,17 +25,19 @@ const FAINT = 'light-dark(#8c8984, #83817c)'
  * key=value, the keys faint. Errors and warnings go through the console's
  * own methods, so that they count, and can be filtered, as the console's
  * own do; the message and the values stay in the ordinary ink on their
- * tinted rows. A note goes through console.log rather than console.info,
- * which Firefox marks with an icon. A failure comes last, on a line of its
- * own, for the console to unfold with its stack.
+ * tinted rows. Notes and details go through console.info and
+ * console.debug for the same reason; Chromium's developer tools hide debug
+ * lines until their Verbose level is on. A failure comes last, on a line of
+ * its own, for the console to unfold with its stack.
  *
- * The colours are charmbracelet/log's (ANSI 204, 192 and 86), darker on
+ * The colours are charmbracelet/log's (ANSI 204, 192, 86 and 63), darker on
  * light developer tools to stay readable.
  */
 const LEVELS = {
   ERRO: { method: 'error', colour: 'light-dark(#d1245a, #ff5f87)' },
   WARN: { method: 'warn', colour: 'light-dark(#6a8a00, #d7ff87)' },
-  INFO: { method: 'log', colour: 'light-dark(#008a6c, #5fffd7)' },
+  INFO: { method: 'info', colour: 'light-dark(#008a6c, #5fffd7)' },
+  DEBU: { method: 'debug', colour: 'light-dark(#4545d0, #8787ff)' },
 } as const
 
 /** What a line is about, as key=value after its message. */
@@ -79,6 +82,20 @@ export function info(message: string, fields?: Fields) {
   log('INFO', message, fields)
 }
 
+/** Detail, such as what a page shows: what a change happened on, rather
+ * than a change. */
+export function debug(message: string, fields?: Fields) {
+  log('DEBU', message, fields)
+}
+
+/** Whether the developer tools are Chromium's (Chrome, Edge, Brave...),
+ * which hide debug lines until their Verbose level is on. Firefox's and
+ * Safari's show them. */
+function chromium(): boolean {
+  const brands = (navigator as Navigator & { userAgentData?: { brands: { brand: string }[] } }).userAgentData?.brands
+  return brands ? brands.some(({ brand }) => brand === 'Chromium') : /Chrome\//.test(navigator.userAgent)
+}
+
 /** The address of a page of this deployment, written out in full so that
  * the console makes a link of it. */
 function address(path: string) {
@@ -88,23 +105,37 @@ function address(path: string) {
 /** The logo (see components/Logo.tsx) in half blocks. A character is about
  * 0.6 times as wide as a line is tall, so a square logo takes fewer columns
  * than it takes half lines. */
-const LOGO = [
-  '████████████████',
-  '████████████████',
-  '████▀▀▀▀▀██████▀',
-  '████    █████▀  ',
-  '████    ███▀    ',
-  '████    █▀  ████',
-  '████        ████',
-  '████▄▄▄▄▄▄▄▄████',
-  '████████████████',
-  '████████████████',
-]
+/**
+ * The logo, with the name in large type beside it and a welcome under the
+ * name, drawn as one SVG image behind an empty line: the console keeps
+ * text on lines of its own height, and Chromium's cuts off whatever
+ * spills over them, but an image fills the box it is given. Its colours
+ * follow the developer tools' theme, which the image takes on as its
+ * colour scheme.
+ *
+ * The box is the padding around a character of no size. Chromium makes
+ * each styled part a block of its own, as tall as its line height plus its
+ * padding; Firefox lays it out in the line, which only its line height
+ * makes taller.
+ */
+function printBanner() {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="150" viewBox="0 0 420 150">
+<style>
+.logo { fill: #37352f } .name { fill: #56534d } .tagline { fill: #8c8984 }
+@media (prefers-color-scheme: dark) { .logo { fill: #d6d4cf } .name { fill: #b2b0ab } .tagline { fill: #83817c } }
+text { font-family: system-ui, sans-serif }
+</style>
+<g transform="translate(0,150) scale(0.0146484,-0.0146484)"><path class="logo" d="${LOGO_PATH}"/></g>
+<text class="name" x="160" y="76" font-size="34"><tspan font-weight="700">Game</tspan><tspan font-weight="400">log</tspan></text>
+<text class="tagline" x="161" y="102" font-size="12">Welcome to the Gamelog console.</text>
+</svg>`
+  const image = `url("data:image/svg+xml,${encodeURIComponent(svg)}") no-repeat center / 420px 150px`
+  const height = chromium() ? 'line-height: 0' : 'line-height: 150px'
+  console.log('%c ', `background: ${image}; padding: 75px 210px; font-size: 0; ${height}`)
+}
 
-/** One piece of a line, in its own style. */
 type Part = [text: string, style: string]
 
-/** Writes lines made of pieces in different styles as one message. */
 function printParts(lines: Part[][]) {
   const styles: string[] = []
   const format = lines
@@ -118,28 +149,6 @@ function printParts(lines: Part[][]) {
     )
     .join('\n')
   console.log(format, ...styles)
-}
-
-/**
- * The logo, with the name in large type beside it and a welcome under the
- * name.
- *
- * The logo's lines are exactly as tall as its blocks, which leaves no gap
- * between its rows: the console's own lines are taller than their letters,
- * and would. A shadow either side of each block fills the hairline a
- * browser leaves between two characters. The name and the welcome have a
- * line-height of 0, which keeps them from making their line taller than
- * the logo's: they spill over the line above instead.
- */
-function printBanner() {
-  const blocks = `color: ${STRONG}; font-size: 16px; line-height: 1; text-shadow: 0.5px 0 currentColor, -0.5px 0 currentColor`
-  const name = `color: ${MUTED}; font: 700 34px/0 system-ui, sans-serif`
-  const tagline = `color: ${FAINT}; font: 12px/0 system-ui, sans-serif`
-
-  const lines = LOGO.map((row): Part[] => [[row, blocks]])
-  lines[4].push(['   ', blocks], ['Game', name], ['log', `${name}; font-weight: 400`])
-  lines[6].push(['   ', blocks], ['Welcome to the Gamelog console.', tagline])
-  printParts(lines)
 }
 
 /** Says hello in the console, once, as the app starts: the banner, where to
@@ -156,6 +165,7 @@ export function welcome() {
     link('Commands', keyText(COMMANDS.palette.keys)),
     link('API reference', address('/api/docs')),
     link('Source code', 'https://github.com/mperezfo/Gamelog'),
+    ...(chromium() ? [link('Debug lines', 'Turn on Verbose in the Default levels menu')] : []),
     [['', '']],
     [
       [

@@ -17,6 +17,7 @@ import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { SearchBox } from '../components/SearchBox'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
+import { useConsoleSummary } from '../hooks/useConsoleSummary'
 import { useBackScroll } from '../hooks/useBackScroll'
 import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -280,6 +281,31 @@ export function GamesPage() {
       loggedRange: dateRange(rows.map((g) => g.logged_date), dateFormat),
     }
   }, [rows, dateFormat])
+
+  // The filters in use, as the URL names them, with the search as `search`.
+  const activeFilters = Object.fromEntries(
+    Object.entries({
+      search: debouncedSearch.trim(),
+      exact: debouncedSearch.trim() && exactMatch ? 'yes' : '',
+      status,
+      genre,
+      developer,
+      publisher,
+      developerCountry,
+      publisherCountry,
+      platform,
+      missing,
+      releaseYear,
+      playedYear,
+      playedAfter,
+    }).filter(([, value]) => value),
+  )
+  const anyFilter = Object.keys(activeFilters).length > 0
+  useConsoleSummary(
+    games.data ? JSON.stringify(activeFilters) : null,
+    'Showing games',
+    anyFilter ? { count: rows.length, total: games.data?.length ?? 0, ...activeFilters } : { count: rows.length },
+  )
 
   const columns = useMemo(() => gameColumns(dateFormat), [dateFormat])
 

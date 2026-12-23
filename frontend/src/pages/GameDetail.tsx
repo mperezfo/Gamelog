@@ -5,6 +5,7 @@ import { GameForm } from '../components/GameForm'
 import { Loading } from '../components/Loading'
 import { Notice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
+import { useConsoleSummary } from '../hooks/useConsoleSummary'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGame } from '../queries/useGames'
 import { Emoji } from '../components/Emoji'
@@ -22,6 +23,10 @@ export function GameDetail() {
 
   const game = useGame(params.id)
   useDocumentTitle(game.data?.title)
+  useConsoleSummary(game.data ? String(game.data.id) : null, 'Showing a game', {
+    title: game.data?.title ?? '',
+    status: game.data?.status ?? '',
+  })
 
   if (game.isPending) {
     return (
