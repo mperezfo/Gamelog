@@ -35,7 +35,11 @@ export default defineConfig({
 function apiProxy(): ProxyOptions {
   return {
     target: process.env.GAMELOG_API_URL ?? 'http://127.0.0.1:8080',
-    changeOrigin: true,
+    // The browser's Host passed on as it is, as Caddy does in production:
+    // the backend refuses a write whose Origin is not its Host (see
+    // router.go), and a browser on a plain http:// address other than
+    // localhost (a phone on the LAN) sends nothing else to tell by.
+    changeOrigin: false,
     // With the backend stopped, answer 502 as Caddy does in production
     // rather than Vite's default 500, so that stopping `air` is a faithful
     // way to try the offline mode.
