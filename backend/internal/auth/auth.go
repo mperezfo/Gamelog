@@ -39,7 +39,7 @@ const refreshInterval = time.Hour
 var (
 	// ErrInvalidCredentials is returned for both an unknown username and a
 	// wrong password. Which of the two it was is never disclosed.
-	ErrInvalidCredentials = errors.New("invalid username or password")
+	ErrInvalidCredentials = errors.New("incorrect username or password")
 	// ErrNoSession is returned when a token is unknown, expired or absent.
 	ErrNoSession = errors.New("no session")
 	// ErrAlreadySetUp is returned by Bootstrap once any account exists.

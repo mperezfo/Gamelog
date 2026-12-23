@@ -339,8 +339,8 @@ function LookupRow({
           <Button
             variant="ghost"
             className="px-2"
-            data-tooltip="Rename"
-            aria-label={`Rename ${item.name}`}
+            data-tooltip="Edit"
+            aria-label={`Edit ${item.name}`}
             onClick={onEdit}
             disabled={offline}
           >

@@ -122,8 +122,8 @@ export function GridSortControl<T>({
             <button
               type="button"
               onClick={() => table.setSorting([defaultSort])}
-              aria-label="Back to the default order"
-              data-tooltip="Default order"
+              aria-label="Back to the default sort order"
+              data-tooltip="Default sort order"
               className="mr-0.5 flex size-6 items-center justify-center rounded-full transition-colors duration-75 hover:bg-accent/15"
             >
               <XIcon className="size-3.5" />

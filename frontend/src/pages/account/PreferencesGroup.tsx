@@ -190,7 +190,7 @@ export function PreferencesGroup() {
           onChange={(on) => updatePreferences.mutate({ keyboard_shortcuts: on ? 'on' : 'off' })}
           aria-label="Keyboard shortcuts"
         >
-          {keyboardShortcuts === 'on' ? 'Enabled' : 'Disabled'}
+          {keyboardShortcuts === 'on' ? 'On' : 'Off'}
         </Switch>
       </Section>
     </>

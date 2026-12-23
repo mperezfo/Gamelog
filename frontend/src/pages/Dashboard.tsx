@@ -194,7 +194,7 @@ export function Dashboard() {
 
               From `xl` up each of the four columns is also capped to
               `boardColumnHeight` (the calendar's measured height, minus the
-              "Library" heading), so the board reaches all the way down to
+              "Board" heading), so the board reaches all the way down to
               the calendar's bottom edge and scrolls internally instead of
               stopping short (a gap) or growing to fit every pending game (no
               scrolling at all, just a very tall page). See the comment by
@@ -202,7 +202,7 @@ export function Dashboard() {
               measured pixel value rather than CSS alignment alone. */}
           <div ref={rowRef} className="flex flex-col gap-8 xl:flex-row xl:items-start">
             <div className="min-w-0 xl:min-w-[520px] xl:basis-[720px] xl:shrink-[3] xl:grow">
-              <Section title="Library">
+              <Section title="Board">
                 {isBoardLayout ? (
                   <LibraryBoard
                     ref={gridRef}

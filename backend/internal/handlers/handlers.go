@@ -152,10 +152,9 @@ func apiError(err error, notFound string) error {
 	case errors.Is(err, repository.ErrNotFound):
 		return huma.Error404NotFound(notFound)
 	case errors.Is(err, repository.ErrDuplicate):
-		return huma.Error409Conflict("another record already uses that name")
+		return huma.Error409Conflict("another item already uses that name")
 	case errors.Is(err, repository.ErrInUse):
-		return huma.Error409Conflict(
-			"some game still uses this record, so deleting it would silently change that game")
+		return huma.Error409Conflict("a game still uses it, so it cannot be deleted")
 	case errors.Is(err, repository.ErrInvalidReference):
 		// The driver's message names tables and constraints, so it is logged
 		// rather than returned.
@@ -177,6 +176,6 @@ func apiError(err error, notFound string) error {
 		return huma.Error422UnprocessableEntity(auth.ErrWeakPassword.Error())
 	default:
 		slog.Error("unexpected error while serving a request", "error", err)
-		return huma.Error500InternalServerError("internal error")
+		return huma.Error500InternalServerError("something went wrong on the server")
 	}
 }

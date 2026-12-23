@@ -165,7 +165,7 @@ export function LibraryTabs({ byStatus, onOpenGame }: LibraryTabsProps) {
                     label={`All ${STATUS_LABELS[status]} games`}
                     className="flex h-9 items-center justify-center gap-0.5 rounded-control text-[13px] font-medium text-ink-muted transition-colors duration-75 hover:bg-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   >
-                    Show all ({games.length})
+                    Show all {games.length}
                     <ChevronRightIcon className="size-4" />
                   </MenuLink>
                 )}

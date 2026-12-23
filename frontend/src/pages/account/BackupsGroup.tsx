@@ -8,8 +8,8 @@ export function BackupsGroup() {
     <>
       <ScheduledBackupsSection />
       <Section
-        title="Export"
-        description="The whole account in one .zip file, with every cover and avatar."
+        title="Download"
+        description="The whole account in one .zip file, with every cover and picture."
       >
         <ExportBackup />
       </Section>

@@ -256,7 +256,7 @@ function RenameUser({ user, onDone }: { user: User; onDone: () => void }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 pb-4 sm:max-w-[320px]">
       <Field
-        label={`New account name for ${user.username}`}
+        label={`New username for ${user.username}`}
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
@@ -368,7 +368,7 @@ function CreateUser({ onInvite }: { onInvite: (id: number, invite: Invite) => vo
   if (!open) {
     return (
       <div>
-        <Button onClick={() => setOpen(true)}>Add an account</Button>
+        <Button onClick={() => setOpen(true)}>New account</Button>
       </div>
     )
   }
@@ -376,11 +376,11 @@ function CreateUser({ onInvite }: { onInvite: (id: number, invite: Invite) => vo
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 sm:max-w-[320px]">
       <Field
-        label="Account name"
+        label="Username"
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
-        hint="It must be different from the other account names, ignoring case and accents."
+        hint="It must be different from the other usernames, ignoring case and accents."
         value={username}
         onChange={(event) => setUsername(event.target.value)}
         autoFocus
@@ -410,7 +410,7 @@ function CreateUser({ onInvite }: { onInvite: (id: number, invite: Invite) => vo
 
       <div className="flex gap-2">
         <Button type="submit" variant="primary" disabled={create.isPending || !username.trim()}>
-          {create.isPending ? 'Creating…' : 'Create account'}
+          {create.isPending ? 'Creating…' : 'Create'}
         </Button>
         <Button onClick={() => setOpen(false)}>Cancel</Button>
       </div>

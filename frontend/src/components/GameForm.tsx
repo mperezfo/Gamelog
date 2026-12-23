@@ -664,7 +664,7 @@ export function GameForm({
               data-tooltip={game ? 'Save the game' : 'Create the game'}
               {...saveKey}
             >
-              {saving ? 'Saving…' : coverBusy ? 'Storing cover…' : game ? 'Save' : 'Create game'}
+              {saving ? 'Saving…' : coverBusy ? 'Storing cover…' : game ? 'Save' : 'Create'}
             </Button>
             <Button onClick={onCancel}>Cancel</Button>
           </div>

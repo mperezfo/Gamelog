@@ -103,8 +103,8 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
  * proxy's HTML error page, say) falls back to naming the status, which is at
  * least true.
  */
-async function readError(response: Response, path: string): Promise<ApiError> {
-  let detail = `${path} responded ${response.status}`
+async function readError(response: Response): Promise<ApiError> {
+  let detail = `The server answered with an error (${response.status})`
   try {
     const body = (await response.json()) as {
       detail?: string
@@ -141,7 +141,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit, timeoutMs?: 
   )
 
   if (!response.ok) {
-    throw await readError(response, path)
+    throw await readError(response)
   }
 
   // Logging out and deleting answer 204, which has no body to parse.
@@ -163,7 +163,7 @@ export async function apiBlob(path: string, timeoutMs?: number, onProgress?: Dow
   const response = await send(path, {}, timeoutMs)
 
   if (!response.ok) {
-    throw await readError(response, path)
+    throw await readError(response)
   }
 
   if (!onProgress || !response.body) {
@@ -201,8 +201,13 @@ export function apiSend<T>(path: string, method: string, body: unknown, timeoutM
   )
 }
 
-/** The sentence to show a person for a failed request. */
+/** The sentence to show a person for a failed request. The API writes its
+ * messages in lower case with no full stop, as Go errors are. */
 export function errorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message
+  if (error instanceof Error && error.message) return sentence(error.message)
   return 'Something went wrong.'
+}
+
+function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1) + (/[.!?]$/.test(text) ? '' : '.')
 }

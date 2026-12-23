@@ -192,7 +192,7 @@ export function CoverCropEditor({ src, focalX, focalY, zoom, onSave, onCancel }:
             setDraftZoom(MIN_ZOOM)
           }}
         >
-          Reset to center
+          Reset to centre
         </button>
         <div className="flex gap-2">
           <Button type="button" onClick={onCancel}>

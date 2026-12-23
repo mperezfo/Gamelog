@@ -18,7 +18,7 @@ body = """
 ### {{ group | striptags | trim | upper_first }}
 {% for commit in commits %}
 - {{ commit.message | upper_first }} ({{ commit.id | truncate(length=7, end="") }})\
-{% if commit.breaking %} — **BREAKING CHANGE:** {{ commit.breaking_description }}{% endif %}\
+{% if commit.breaking %}. **BREAKING CHANGE:** {{ commit.breaking_description }}{% endif %}\
 {% endfor %}
 {% endfor %}\
 """

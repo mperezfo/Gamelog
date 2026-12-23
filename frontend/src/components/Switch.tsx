@@ -5,7 +5,7 @@ interface SwitchProps {
   onChange: (checked: boolean) => void
   children: ReactNode
   /** Names the setting for assistive technology when the text beside the
-   * switch only says its state ("Enabled"), the heading above naming it. */
+   * switch only says its state ("On"), the heading above naming it. */
   'aria-label'?: string
 }
 

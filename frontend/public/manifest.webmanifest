@@ -1,7 +1,7 @@
 {
   "name": "Gamelog",
   "short_name": "Gamelog",
-  "description": "A personal log of the games you play.",
+  "description": "A personal log of games played.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

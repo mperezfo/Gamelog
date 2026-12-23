@@ -86,7 +86,7 @@ export function Guide() {
             On a wide screen the Dashboard shows the statuses as a board, with one column each. Drag a game to
             another column to change its status. Within a column, a game can only change places with games of the
             same logged date. The other games stay in date order. On a smaller screen the board becomes tabs, one
-            per status. Swipe to move between them. To change a game's status, use its form.
+            per status. Swipe to move between them. To change a game's status, use its panel.
           </P>
           <P>The Dashboard's calendar shows a month at a time. On a phone, swipe it to change month.</P>
           <P>
@@ -102,8 +102,8 @@ export function Guide() {
             </li>
             <li>
               <B>Logged date</B>: the day that matters for the game, usually the day it was finished. The board shows
-              the most recently logged games first. Stats places each played game in the month of its logged date.
-              The calendar can switch between release dates and logged dates. A played game without a logged date
+              the most recently logged games first. Stats places each played game in the month of its logged date,
+              and the <B>Played year</B> filter on the Games page goes by its year. The calendar can switch between release dates and logged dates. A played game without a logged date
               does not appear in Stats. That is why the field offers a <B>Today</B> button when a game is marked as
               played.
             </li>
@@ -114,7 +114,7 @@ export function Guide() {
             <li>
               <B>Cover</B>: an image file, uploaded or dropped onto the cover.{' '}
               <B>
-                <InlineIcon icon={SearchIcon} /> Search an image
+                <InlineIcon icon={SearchIcon} /> Search for an image
               </B>{' '}
               finds one on IGDB and SteamGridDB. Once picked, the cover can be moved and zoomed so it looks right in the grid.
             </li>
@@ -131,20 +131,20 @@ export function Guide() {
 
         <GuideSection id="identify">
           <P>
-            <B>Identify</B>, in a game's form, looks up the title on IGDB. It fills in the release date, platform,
+            <B>Identify</B>, in a game's panel, looks up the title on IGDB. It fills in the release date, platform,
             developers and publishers. It takes two steps, because a title alone is often ambiguous (an original
             and its remake share one, for example). First pick the game from the results, then choose which fields
             to change.
           </P>
           <P>
-            <B>Apply</B> only fills in the form: nothing is saved until the game is saved. Then the game is linked
+            <B>Apply</B> only fills in the panel: nothing is saved until the game is saved. Then the game is linked
             to its IGDB page. The developers, publishers and platform it brought are linked too, so Identify reuses
             them for the next game.
           </P>
           <P>
             The quickest way to add a game is to type its title, Identify it, and pick a cover with{' '}
             <B>
-              <InlineIcon icon={SearchIcon} /> Search an image
+              <InlineIcon icon={SearchIcon} /> Search for an image
             </B>
             .
           </P>
@@ -293,8 +293,8 @@ function DeletedText() {
   return (
     <>
       <P>
-        Nothing is lost on a delete. When a game or a record is deleted, a notice with <B>Undo</B> shows for a
-        few seconds. Deleted games and records go to <AppLink to="/account/deleted">Account → Deleted</AppLink>,
+        Nothing is lost on a delete. When a game or another item is deleted, a notice with <B>Undo</B> shows for a
+        few seconds. Deleted items go to <AppLink to="/account/deleted">Account → Deleted</AppLink>,
         where they can be restored. They are kept there {kept}. After that, they are deleted for good.
       </P>
       <P>

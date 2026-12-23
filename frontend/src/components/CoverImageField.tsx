@@ -221,12 +221,12 @@ export function CoverImageField({
   const canSearch = Boolean(imageSearch && imageSearch.sources.length > 0 && imageSearch.title)
 
   function searchLabel(): string {
-    if (!imageSearch) return 'Search an image'
+    if (!imageSearch) return 'Search for an image'
     if (imageSearch.sources.length === 0) {
-      return 'Search an image (this server has no IGDB or SteamGridDB credentials)'
+      return 'Search for an image (this server has no IGDB or SteamGridDB credentials)'
     }
-    if (!imageSearch.title) return "Search an image (type the game's title first)"
-    return `Search an image on ${imageSearch.sources.map((source) => SOURCE_NAMES[source]).join(' or ')}`
+    if (!imageSearch.title) return "Search for an image (type the game's title first)"
+    return `Search for an image on ${imageSearch.sources.map((source) => SOURCE_NAMES[source]).join(' or ')}`
   }
 
   /** Makes url the cover. A new image starts uncropped: the old crop was

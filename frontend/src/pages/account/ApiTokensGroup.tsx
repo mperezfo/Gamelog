@@ -139,7 +139,7 @@ function NewToken({ token, onDone }: { token: CreatedApiToken; onDone: () => voi
     <div className="flex flex-col gap-2 rounded-control bg-accent-soft p-3">
       <div className="flex items-start justify-between gap-3">
         <p className="text-[13px] text-ink">
-          <span className="font-medium">{token.name}</span> is ready. Copy it now: it won't be shown again.
+          <span className="font-medium">{token.name}</span> is ready. Copy it now: it will not be shown again.
         </p>
         <button
           type="button"
@@ -187,7 +187,7 @@ function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => voi
   if (!open) {
     return (
       <div>
-        <Button onClick={() => setOpen(true)}>Create a token</Button>
+        <Button onClick={() => setOpen(true)}>New token</Button>
       </div>
     )
   }
@@ -234,7 +234,7 @@ function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => voi
 
       <div className="flex gap-2">
         <Button type="submit" variant="primary" disabled={create.isPending || !name.trim() || !password}>
-          {create.isPending ? 'Creating…' : 'Create token'}
+          {create.isPending ? 'Creating…' : 'Create'}
         </Button>
         <Button onClick={() => setOpen(false)}>Cancel</Button>
       </div>

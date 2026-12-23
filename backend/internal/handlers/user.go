@@ -21,7 +21,7 @@ const usersTag = "Users"
 
 type createUserInput struct {
 	Body struct {
-		Username string `json:"username" minLength:"1" maxLength:"64" pattern:"\\S" patternDescription:"more than blank space" doc:"Account name. Unique, and compared ignoring case and accents." example:"martin"`
+		Username string `json:"username" minLength:"1" maxLength:"64" pattern:"\\S" patternDescription:"more than blank space" doc:"Username. Unique, and compared ignoring case and accents." example:"martin"`
 		Password string `json:"password,omitempty" required:"false" maxLength:"72" doc:"Initial password. Between 8 and 72 characters. The owner can change it afterwards. Without it, the response holds an invite link, and the owner chooses the password with it."`
 	}
 }
@@ -56,7 +56,7 @@ type userIDInput struct {
 type renameUserInput struct {
 	ID   uint64 `path:"id" doc:"Id of the account." example:"2"`
 	Body struct {
-		Username string `json:"username" minLength:"1" maxLength:"64" pattern:"\\S" patternDescription:"more than blank space" doc:"The new account name. Unique, and compared ignoring case and accents." example:"martin"`
+		Username string `json:"username" minLength:"1" maxLength:"64" pattern:"\\S" patternDescription:"more than blank space" doc:"The new username. Unique, and compared ignoring case and accents." example:"martin"`
 	}
 }
 
@@ -157,7 +157,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		user := &models.User{Username: input.Body.Username, PasswordHash: hash}
 		if err := users.Create(ctx, user); err != nil {
 			if errors.Is(err, repository.ErrDuplicate) {
-				return nil, huma.Error409Conflict("that account name is taken")
+				return nil, huma.Error409Conflict("the username is taken")
 			}
 			return nil, apiError(err, "no such account")
 		}
@@ -235,7 +235,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{id}/username",
 		Summary:     "Rename an account",
-		Description: "Changes the account name an account signs in with. Its sessions stay open, its " +
+		Description: "Changes the username an account signs in with. Its sessions stay open, its " +
 			"scheduled backups move to the directory the new name gives, and the failed logins " +
 			"counted against the old name, a lock included, carry over to the new one.\n\n" +
 			"The name it is shown with throughout the application is its own to change, and " +
@@ -275,7 +275,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 				}
 			}
 			if errors.Is(err, repository.ErrDuplicate) {
-				return nil, huma.Error409Conflict("that account name is taken")
+				return nil, huma.Error409Conflict("the username is taken")
 			}
 			return nil, apiError(err, "no account with that id")
 		}
