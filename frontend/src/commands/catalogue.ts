@@ -130,7 +130,7 @@ export const COMMANDS = defineCommands({
   newGame: { where: ['dashboard', 'games'], label: 'New game', icon: PlusIcon, keys: 'N' },
   searchFromDashboard: { where: 'dashboard', label: 'Search the library', keys: '/', palette: 'never' },
   // The calendar's controls, found by typing their name.
-  calendarToday: { where: 'dashboard', label: 'Show this month', icon: CalendarIcon, palette: 'typed' },
+  calendarToday: { where: 'dashboard', label: 'Today', guideLabel: 'Back to this month', icon: CalendarIcon, palette: 'typed' },
   calendarNext: { where: 'dashboard', label: 'Next month', icon: ChevronRightIcon, palette: 'typed' },
   calendarPrevious: { where: 'dashboard', label: 'Previous month', icon: ChevronLeftIcon, palette: 'typed' },
   calendarRelease: { where: 'dashboard', label: 'Show release dates', icon: CalendarIcon, palette: 'typed' },
@@ -151,7 +151,7 @@ export const COMMANDS = defineCommands({
   changeSort: { where: 'games', label: 'Change the sort order', icon: SortIcon, palette: 'typed' },
   reverseSort: { where: 'games', label: 'Reverse the sort order', icon: SortIcon, palette: 'typed' },
   defaultSort: { where: 'games', label: 'Default sort order', icon: XIcon, palette: 'typed' },
-  biggerCovers: { where: 'games', label: 'Bigger covers', icon: GridLargeIcon, palette: 'typed' },
+  biggerCovers: { where: 'games', label: 'Larger covers', icon: GridLargeIcon, palette: 'typed' },
   smallerCovers: { where: 'games', label: 'Smaller covers', icon: GridSmallIcon, palette: 'typed' },
   downloadCsv: { where: 'games', label: 'Download as CSV', icon: DownloadIcon, palette: 'typed' },
 

@@ -31,7 +31,7 @@ type passwordBody struct {
 
 type loginInput struct {
 	Body struct {
-		Username string `json:"username" minLength:"1" maxLength:"64" doc:"Account name. Compared ignoring case and accents." example:"martin"`
+		Username string `json:"username" minLength:"1" maxLength:"64" doc:"Username. Compared ignoring case and accents." example:"martin"`
 		Password string `json:"password" minLength:"1" maxLength:"72" doc:"Account password."`
 	}
 	clientAddress
@@ -212,7 +212,7 @@ func registerAuth(api huma.API, service *auth.Service) {
 		user, session, err := service.Login(ctx, input.Body.Username, input.Body.Password)
 		if err != nil {
 			if errors.Is(err, auth.ErrInvalidCredentials) {
-				return nil, huma.Error401Unauthorized("invalid username or password")
+				return nil, huma.Error401Unauthorized("incorrect username or password")
 			}
 			return nil, apiError(err, "no such account")
 		}
@@ -407,7 +407,7 @@ func currentUser(ctx context.Context) (*models.User, error) {
 	user, ok := auth.UserFrom(ctx)
 	if !ok {
 		slog.Error("a handler that needs an account ran without one")
-		return nil, huma.Error500InternalServerError("internal error")
+		return nil, huma.Error500InternalServerError("something went wrong on the server")
 	}
 	return user, nil
 }

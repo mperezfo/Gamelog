@@ -126,7 +126,7 @@ func authenticate(api huma.API, ctx huma.Context, service *Service) (*models.Use
 	failed := func(err error, what string) {
 		if !errors.Is(err, ErrNoSession) {
 			slog.Error("could not resolve "+what, "error", err)
-			huma.WriteErr(api, ctx, http.StatusInternalServerError, "internal error")
+			huma.WriteErr(api, ctx, http.StatusInternalServerError, "something went wrong on the server")
 			return
 		}
 		unauthorised(api, ctx)

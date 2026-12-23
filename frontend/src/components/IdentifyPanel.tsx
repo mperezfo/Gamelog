@@ -188,7 +188,7 @@ function CandidateRow({ candidate, linked, libraryGame, onPick }: CandidateRowPr
           {linked && <LinkMark title="The game is already linked to this one">linked</LinkMark>}
           {!linked && libraryGame && (
             <span data-tooltip={`In the library as “${libraryGame.title}”`} className="shrink-0 text-xs text-ink-faint">
-              In library
+              In the library
             </span>
           )}
         </span>

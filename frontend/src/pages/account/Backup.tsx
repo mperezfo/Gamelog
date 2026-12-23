@@ -344,7 +344,7 @@ function CopyBeforeRestoreLink() {
  */
 function ExportButton({ progress, onClick }: { progress: ExportProgress | null; onClick: () => void }) {
   const label =
-    progress === null ? 'Export a backup' : progress.phase === 'building' ? 'Preparing…' : 'Downloading…'
+    progress === null ? 'Download a backup' : progress.phase === 'building' ? 'Preparing…' : 'Downloading…'
 
   return (
     <Button

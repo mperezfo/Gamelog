@@ -56,7 +56,7 @@ const THEME_NAMES = { light: 'Light theme', dark: 'Dark theme', system: 'System 
 
 /** How the scheduled backups are doing, in a few words. */
 function backupsSummary(scheduled: ScheduledBackups | undefined): string {
-  if (!scheduled) return 'Export or restore everything'
+  if (!scheduled) return 'Download or restore everything'
   if (!scheduled.enabled) return 'Scheduled backups off'
   const newest = scheduled.backups[0]
   if (!newest) return scheduled.overdue ? 'No backup yet' : 'First backup on its way'

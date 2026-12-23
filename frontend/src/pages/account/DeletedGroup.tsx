@@ -48,11 +48,6 @@ function when(iso: string, dateFormat: DateFormat): string {
   return `${day} at ${formatTime(at)}`
 }
 
-/** An API message, as a sentence. */
-function sentence(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1) + (/[.!?]$/.test(text) ? '' : '.')
-}
-
 /** What was deleted from the library, to restore or delete for good. */
 export function DeletedGroup() {
   const deleted = useDeleted()
@@ -64,8 +59,8 @@ export function DeletedGroup() {
       title="Deleted"
       description={
         days > 0
-          ? `Deleted games and records. They are kept for ${days} ${days === 1 ? 'day' : 'days'}, and can be restored.`
-          : 'Deleted games and records. They can be restored.'
+          ? `Deleted items are kept here for ${days} ${days === 1 ? 'day' : 'days'}. Until then, they can be restored.`
+          : 'Deleted items are kept here. They can be restored.'
       }
     >
       <ErrorNotice error={deleted.error} />
@@ -139,7 +134,7 @@ function DeletedRow({ item }: { item: DeletedItem }) {
 
       {restore.isError && (
         <div className="pb-3">
-          <Notice tone="error">{sentence(errorMessage(restore.error))}</Notice>
+          <Notice tone="error">{errorMessage(restore.error)}</Notice>
         </div>
       )}
 

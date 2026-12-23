@@ -46,7 +46,7 @@ export function Login() {
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
         <Field
-          label="Account"
+          label="Username"
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}

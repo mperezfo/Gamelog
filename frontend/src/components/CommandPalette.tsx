@@ -147,7 +147,7 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
           />
         </div>
         <div id={listId} role="listbox" aria-label="Commands" className="scrollbar-persistent min-h-0 overflow-y-auto p-1">
-          {rows.length === 0 && <p className="px-2 py-2 text-[13px] text-ink-faint">No commands</p>}
+          {rows.length === 0 && <p className="px-2 py-2 text-[13px] text-ink-faint">No commands.</p>}
           {rows.map(({ command, match }, index) => {
             const [keys] = alternatives(command.command.keys)
             const danger = command.command.danger
