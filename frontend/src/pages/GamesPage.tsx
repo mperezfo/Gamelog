@@ -26,6 +26,7 @@ import { COVER_MIN_WIDTH, useGridCoverSize } from '../hooks/useGridCoverSize'
 import { useLookups } from '../queries/useLookups'
 import { useOffline } from '../queries/useOffline'
 import { useReloadScroll } from '../hooks/useReloadScroll'
+import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
 import { useScrollToTop } from '../hooks/useScrollToTop'
 import { useSearchText } from '../hooks/useSearchText'
 import { usePreference } from '../queries/useSession'
@@ -320,6 +321,8 @@ export function GamesPage() {
 
   // The list scrolls in a region of its own, under the filters.
   const listRef = useRef<HTMLDivElement>(null)
+  // The grid's right edge stays in line with the toolbar's.
+  useScrollbarWidth(listRef)
   useReloadScroll(() => listRef.current, games.data != null)
   useBackScroll(() => listRef.current, games.data != null)
   useScrollToTop(() => listRef.current)
@@ -380,7 +383,7 @@ export function GamesPage() {
         <NewGameButton className="order-6 sm:order-none" />
       </div>
 
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-persistent px-4 py-3 sm:px-6">
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-persistent py-3 pl-4 pr-[max(0px,calc(1rem-var(--scrollbar,0px)))] sm:pl-6 sm:pr-[max(0px,calc(1.5rem-var(--scrollbar,0px)))]">
         {!offline && <ErrorNotice error={games.error} />}
         {games.isPending && <p className="text-[13px] text-ink-faint">Loading…</p>}
         {games.data && view === 'table' && (

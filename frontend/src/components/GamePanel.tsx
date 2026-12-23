@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useCommands } from '../commands/registry'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameActions } from '../hooks/useGameActions'
+import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
 import { useOffline } from '../queries/useOffline'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
 import type { Game } from '../types/game'
@@ -80,6 +81,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
   // than a pixel left to scroll, which fractional heights never reach.
   const [actionsEl, setActionsEl] = useState<HTMLDivElement | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  useScrollbarWidth(scrollRef)
   const contentRef = useRef<HTMLDivElement>(null)
   const [covering, setCovering] = useState(false)
 
@@ -186,7 +188,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
       >
         <div
           ref={scrollRef}
-          className="min-h-0 flex-1 overflow-y-auto px-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-5"
+          className="min-h-0 flex-1 overflow-y-auto pt-[calc(1.5rem+env(safe-area-inset-top))] pr-[max(0px,calc(1.5rem-var(--scrollbar,0px)))] pb-5 pl-6"
         >
           <div ref={contentRef}>
             <div className="mb-4 flex items-center justify-between gap-2">

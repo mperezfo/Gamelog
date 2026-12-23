@@ -673,24 +673,30 @@
     }
   }
 
-  ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
+  /* Only for a mouse. A styled scrollbar takes its 10px from the content
+   * even on a phone (Chrome on Android), where the browser's own is drawn
+   * over the content while it scrolls and takes nothing: every page there
+   * sat 10px further from the right edge than from the left. */
+  @media (pointer: fine) {
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
 
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
 
-  ::-webkit-scrollbar-thumb {
-    background-color: var(--gl-thumb);
-    border: 2.5px solid transparent;
-    border-radius: 9999px;
-    background-clip: padding-box;
-  }
+    ::-webkit-scrollbar-thumb {
+      background-color: var(--gl-thumb);
+      border: 2.5px solid transparent;
+      border-radius: 9999px;
+      background-clip: padding-box;
+    }
 
-  ::-webkit-scrollbar-corner {
-    background: transparent;
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
   }
 }
 
