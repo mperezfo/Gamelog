@@ -272,7 +272,7 @@ export function RestoreBackup() {
               Deleted section
             </Link>{' '}
             is replaced with what the backup holds. A copy of the account as it is now is
-            saved first. Restoring that copy undoes this.
+            saved first, so the restore can be undone if needed.
           </p>
           <div className="mt-3 flex gap-2">
             <Button variant="danger" onClick={confirmImport} disabled={importBackup.isPending}>
