@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,6 +101,36 @@ func TestFirstRunCreatesTheAdminOnceOnly(t *testing.T) {
 		"password": "another password entirely",
 	})
 	expectStatus(t, rec, http.StatusConflict, "running setup twice")
+}
+
+// TestPasswordMinLengthApplies: a deployment that asks for longer passwords
+// says so before anybody signs in, and refuses a shorter one with the length
+// it asks for.
+func TestPasswordMinLengthApplies(t *testing.T) {
+	db := testsupport.NewDatabase(t)
+	service := auth.NewService(db, auth.Options{Lifetime: testSessionLifetime, MinPasswordLength: 12})
+	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir()}
+	handler := router.New(cfg, db, service, handlers.Sources{}, "test")
+
+	var status struct {
+		PasswordMinLength int `json:"password_min_length"`
+	}
+	rec := request(t, handler, http.MethodGet, "/api/setup", nil)
+	expectStatus(t, rec, http.StatusOK, "setup status")
+	decode(t, rec, &status)
+	if status.PasswordMinLength != 12 {
+		t.Errorf("password_min_length = %d, want 12", status.PasswordMinLength)
+	}
+
+	rec = request(t, handler, http.MethodPost, "/api/setup", map[string]string{"password": "eleven char"})
+	expectStatus(t, rec, http.StatusUnprocessableEntity, "a password under the minimum")
+	if !strings.Contains(rec.Body.String(), "at least 12 characters") {
+		t.Errorf("the refusal does not give the length asked for: %s", rec.Body.String())
+	}
+
+	// Counted in characters: twelve accented letters are 24 bytes.
+	rec = request(t, handler, http.MethodPost, "/api/setup", map[string]string{"password": "éééééééééééé"})
+	expectStatus(t, rec, http.StatusCreated, "a password of the minimum length")
 }
 
 func TestRequestsWithoutASessionAreRefused(t *testing.T) {

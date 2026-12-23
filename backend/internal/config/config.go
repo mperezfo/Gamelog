@@ -53,6 +53,11 @@ type Config struct {
 	// a password sitting in an environment variable.
 	AdminPassword string
 
+	// PasswordMinLength is the shortest a new password can be, from 8 to 72
+	// (bcrypt's own limit, see auth.MaxPasswordLength). Existing passwords
+	// are not checked against it.
+	PasswordMinLength int
+
 	// RunMigrations applies any pending schema migrations at startup. On by
 	// default so that a fresh deployment needs no extra step; set
 	// GAMELOG_MIGRATE=false to take control of when the schema changes.
@@ -118,6 +123,14 @@ type Retention struct {
 func (r Retention) Enabled() bool {
 	return r.Daily > 0 || r.Weekly > 0 || r.Monthly > 0
 }
+
+// The range GAMELOG_PASSWORD_MIN_LENGTH can take: never below 8, and no
+// longer than bcrypt reads (see auth.MinPasswordLength and
+// auth.MaxPasswordLength).
+const (
+	DefaultPasswordMinLength = 8
+	maxPasswordMinLength     = 72
+)
 
 // maxIGDBSearchLimit is the most games IGDB returns for one query.
 const maxIGDBSearchLimit = 500
@@ -262,6 +275,15 @@ func Load(dotEnvPath string) (Config, error) {
 		return Config{}, fmt.Errorf("GAMELOG_IGDB_SEARCH_LIMIT: %d must be between 1 and %d", igdbSearchLimit, maxIGDBSearchLimit)
 	}
 
+	passwordMinLength, err := src.integer("GAMELOG_PASSWORD_MIN_LENGTH", DefaultPasswordMinLength)
+	if err != nil {
+		return Config{}, err
+	}
+	if passwordMinLength < DefaultPasswordMinLength || passwordMinLength > maxPasswordMinLength {
+		return Config{}, fmt.Errorf("GAMELOG_PASSWORD_MIN_LENGTH: %d must be between %d and %d",
+			passwordMinLength, DefaultPasswordMinLength, maxPasswordMinLength)
+	}
+
 	var retention [3]int
 	for i, key := range []string{"GAMELOG_BACKUP_DAILY", "GAMELOG_BACKUP_WEEKLY", "GAMELOG_BACKUP_MONTHLY"} {
 		retention[i], err = src.integer(key, 0)
@@ -274,22 +296,23 @@ func Load(dotEnvPath string) (Config, error) {
 	}
 
 	return Config{
-		Port:            port,
-		DBHost:          src.text("GAMELOG_DB_HOST", "127.0.0.1"),
-		DBPort:          dbPort,
-		DBUser:          src.text("GAMELOG_DB_USER", "gamelog"),
-		DBPassword:      src.text("GAMELOG_DB_PASSWORD", "gamelog"),
-		DBName:          src.text("GAMELOG_DB_NAME", "gamelog"),
-		DocsEnabled:     docsEnabled,
-		RunMigrations:   runMigrations,
-		SessionLifetime: sessionLifetime,
-		SecureCookie:    secureCookie,
-		AdminPassword:   src.text("GAMELOG_ADMIN_PASSWORD", ""),
-		ShutdownTimeout: 8 * time.Second,
-		ImagesDir:       src.text("GAMELOG_IMAGES_DIR", "./data/images"),
-		ImageMaxSide:    imageMaxSide,
-		ImageMaxSize:    int64(imageMaxSize) << 20,
-		DeletedDays:     deletedDays,
+		Port:              port,
+		DBHost:            src.text("GAMELOG_DB_HOST", "127.0.0.1"),
+		DBPort:            dbPort,
+		DBUser:            src.text("GAMELOG_DB_USER", "gamelog"),
+		DBPassword:        src.text("GAMELOG_DB_PASSWORD", "gamelog"),
+		DBName:            src.text("GAMELOG_DB_NAME", "gamelog"),
+		DocsEnabled:       docsEnabled,
+		RunMigrations:     runMigrations,
+		SessionLifetime:   sessionLifetime,
+		SecureCookie:      secureCookie,
+		AdminPassword:     src.text("GAMELOG_ADMIN_PASSWORD", ""),
+		PasswordMinLength: passwordMinLength,
+		ShutdownTimeout:   8 * time.Second,
+		ImagesDir:         src.text("GAMELOG_IMAGES_DIR", "./data/images"),
+		ImageMaxSide:      imageMaxSide,
+		ImageMaxSize:      int64(imageMaxSize) << 20,
+		DeletedDays:       deletedDays,
 
 		IGDBClientID:     igdbClientID,
 		IGDBClientSecret: igdbClientSecret,

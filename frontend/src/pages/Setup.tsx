@@ -5,7 +5,7 @@ import { Button } from '../components/Button'
 import { Field } from '../components/Field'
 import { ErrorNotice, Notice } from '../components/Notice'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { useRunSetup } from '../queries/useSetup'
+import { usePasswordMinLength, useRunSetup } from '../queries/useSetup'
 import { MAX_PASSWORD } from '../types/auth'
 
 interface SetupProps {
@@ -26,6 +26,7 @@ export function Setup({ adminUsername }: SetupProps) {
   const [mismatch, setMismatch] = useState(false)
 
   const setup = useRunSetup()
+  const minLength = usePasswordMinLength()
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -60,8 +61,8 @@ export function Setup({ adminUsername }: SetupProps) {
           type="password"
           maxLength={MAX_PASSWORD}
           autoComplete="new-password"
-          minLength={8}
-          hint="At least 8 characters. There is no way to recover it from the browser."
+          minLength={minLength}
+          hint={`At least ${minLength} characters. There is no way to recover it from the browser.`}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           autoFocus

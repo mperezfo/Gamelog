@@ -173,7 +173,7 @@ func apiError(err error, notFound string) error {
 	case errors.Is(err, auth.ErrHasPassword):
 		return huma.Error409Conflict(err.Error())
 	case errors.Is(err, auth.ErrWeakPassword):
-		return huma.Error422UnprocessableEntity(auth.ErrWeakPassword.Error())
+		return huma.Error422UnprocessableEntity(err.Error())
 	default:
 		slog.Error("unexpected error while serving a request", "error", err)
 		return huma.Error500InternalServerError("something went wrong on the server")

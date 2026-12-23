@@ -26,7 +26,7 @@ const authTag = "Authentication"
 // bounds are auth's: below the minimum nothing is worth hashing, and past the
 // maximum bcrypt would silently ignore the rest.
 type passwordBody struct {
-	Password string `json:"password" minLength:"8" maxLength:"72" doc:"The new password. Between 8 and 72 characters."`
+	Password string `json:"password" minLength:"8" maxLength:"72" doc:"The new password. At least 8 characters, or the minimum the deployment sets (password_min_length in GET /api/setup), and at most 72."`
 }
 
 type loginInput struct {
@@ -103,7 +103,7 @@ type clearedSessionOutput struct {
 type changePasswordInput struct {
 	Body struct {
 		CurrentPassword string `json:"current_password" minLength:"1" maxLength:"72" doc:"The password being replaced."`
-		NewPassword     string `json:"new_password" minLength:"8" maxLength:"72" doc:"The new password. Between 8 and 72 characters."`
+		NewPassword     string `json:"new_password" minLength:"8" maxLength:"72" doc:"The new password. At least 8 characters, or the minimum the deployment sets (password_min_length in GET /api/setup), and at most 72."`
 	}
 	clientAddress
 }
@@ -157,6 +157,9 @@ type setupStatusOutput struct {
 		// The name is reported rather than chosen, so that the setup screen
 		// can show what the account about to be created is called.
 		AdminUsername string `json:"admin_username" doc:"Name of the admin account." example:"admin"`
+		// Reported here, where no session is needed, because the first-run
+		// screen is shown before there is one.
+		PasswordMinLength int `json:"password_min_length" doc:"The shortest a new password can be, on this deployment. Never below 8." example:"8"`
 	}
 }
 
@@ -367,6 +370,7 @@ func registerSetup(api huma.API, service *auth.Service) {
 		out := &setupStatusOutput{}
 		out.Body.Pending = pending
 		out.Body.AdminUsername = auth.AdminUsername
+		out.Body.PasswordMinLength = service.MinPasswordLength()
 		return out, nil
 	})
 

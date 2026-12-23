@@ -115,7 +115,7 @@ func signedIn(t *testing.T, handler http.Handler, db *gorm.DB, username string, 
 	service := newAuthService(db)
 	ctx := context.Background()
 
-	hash, err := auth.HashPassword(testPassword)
+	hash, err := service.HashPassword(testPassword)
 	if err != nil {
 		t.Fatalf("hashing the test password: %v", err)
 	}

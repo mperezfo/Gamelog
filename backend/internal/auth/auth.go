@@ -69,6 +69,9 @@ type Options struct {
 	// Limiter holds logins back after too many failures (see LoginLimiter).
 	// Nil sets no limit.
 	Limiter *LoginLimiter
+	// MinPasswordLength is the shortest password a new one can be. Below
+	// MinPasswordLength, the package's, it is that one.
+	MinPasswordLength int
 }
 
 // Service is authentication: logging in, resolving a session, and the
@@ -97,6 +100,18 @@ func NewService(db *gorm.DB, options Options) *Service {
 // Limiter is what holds logins back after too many failures. A nil one,
 // for a service built without, limits nothing.
 func (s *Service) Limiter() *LoginLimiter { return s.options.Limiter }
+
+// MinPasswordLength is the shortest a new password can be.
+func (s *Service) MinPasswordLength() int {
+	return max(s.options.MinPasswordLength, MinPasswordLength)
+}
+
+// HashPassword returns the hash to store for a new password, or an error
+// wrapping ErrWeakPassword when it breaks the deployment's rules. Existing
+// passwords are never checked against them: the rules apply when one is set.
+func (s *Service) HashPassword(password string) (string, error) {
+	return HashPassword(password, s.MinPasswordLength())
+}
 
 // Users exposes the account repository, which the admin's management
 // endpoints write through.
@@ -250,7 +265,7 @@ func (s *Service) Pending(ctx context.Context) (bool, error) {
 // Bootstrap creates the admin account on a deployment that has none, and
 // returns ErrAlreadySetUp on one that does.
 func (s *Service) Bootstrap(ctx context.Context, password string) (*models.User, error) {
-	hash, err := HashPassword(password)
+	hash, err := s.HashPassword(password)
 	if err != nil {
 		return nil, err
 	}
@@ -273,7 +288,7 @@ func (s *Service) Bootstrap(ctx context.Context, password string) (*models.User,
 // else is holding open must stop working. The caller reopens its own session
 // afterwards when the account is the one asking.
 func (s *Service) SetPassword(ctx context.Context, userID uint64, password string) error {
-	hash, err := HashPassword(password)
+	hash, err := s.HashPassword(password)
 	if err != nil {
 		return err
 	}

@@ -2,6 +2,10 @@
  * bytes, so a longer one is refused rather than cut short. */
 export const MAX_PASSWORD = 72
 
+/** The shortest password any deployment takes. Its own minimum can be
+ * longer: see `password_min_length` in SetupStatus. */
+export const MIN_PASSWORD = 8
+
 /** The longest account name, and the longest name shown in the application,
  * the API takes. */
 export const MAX_USERNAME = 64
@@ -137,4 +141,7 @@ export interface SetupStatus {
   pending: boolean
   /** What the admin account will be called. */
   admin_username: string
+  /** The shortest a new password can be on this deployment. Missing from a
+   * copy saved by an older version. */
+  password_min_length?: number
 }

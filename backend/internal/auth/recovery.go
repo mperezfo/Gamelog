@@ -107,7 +107,7 @@ func (s *Service) Recover(ctx context.Context, username, code, password string) 
 	// The new password is checked first, so that one that is refused does
 	// not spend the code. Hashing it is the check, the same one every other
 	// password goes through.
-	if _, err := HashPassword(password); err != nil {
+	if _, err := s.HashPassword(password); err != nil {
 		return nil, Session{}, err
 	}
 	user, err := s.users.FindByUsername(ctx, username)
