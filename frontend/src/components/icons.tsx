@@ -484,6 +484,16 @@ export function WarningIcon(props: IconProps) {
   )
 }
 
+/** Something to look at: a quieter warning. */
+export function AlertCircleIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.75v5.5M12 16.25v.01" />
+    </Icon>
+  )
+}
+
 export function InfoIcon(props: IconProps) {
   return (
     <Icon {...props}>

@@ -7,7 +7,7 @@ import { Dropdown } from '../components/Dropdown'
 import { Empty } from '../components/Empty'
 import { Link } from 'react-router-dom'
 
-import { ChevronLeftIcon, WarningIcon, XIcon } from '../components/icons'
+import { AlertCircleIcon, ChevronLeftIcon, WarningIcon, XIcon } from '../components/icons'
 import { ErrorNotice } from '../components/Notice'
 import { PlayedChart } from '../components/PlayedChart'
 import { ScoreHistogram } from '../components/ScoreHistogram'
@@ -111,9 +111,9 @@ export function Stats() {
   // PROTOTYPE (#427), removed before merging: how the played games with no
   // logged date are pointed out.
   const [undatedStyle, setUndatedStyle] = useStoredState(
-    'gamelog.prototype427',
-    ['icon', 'notice', 'pill'] as const,
-    'icon',
+    'gamelog.prototype427b',
+    UNDATED_STYLES.map(([value]) => value),
+    'small',
   )
   const years = useMemo(() => playedYears(played), [played])
   // A year from an old link that has nothing in it any more reads as "all
@@ -172,16 +172,6 @@ export function Stats() {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-(--page-pad) py-5 sm:py-6">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-lg font-semibold tracking-tight text-ink">Stats</h1>
-        {undatedStyle === 'pill' && undated > 0 && (
-          <Link
-            to={UNDATED_HREF}
-            data-tooltip={undatedMessage(undated)}
-            className="mr-auto flex h-7 items-center gap-1.5 rounded-full bg-warn/10 px-2.5 text-xs font-medium text-warn-ink transition-opacity duration-75 hover:opacity-85"
-          >
-            <WarningIcon className="size-3.5" />
-            {undated} without a logged date
-          </Link>
-        )}
         {years.length > 0 && (
           <Dropdown
             ref={periodRef}
@@ -201,19 +191,23 @@ export function Stats() {
         <>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
             <Figure
-              label={year ? `Played in ${year}` : 'Played'}
+              label={
+                undatedStyle === 'label' && undated > 0 ? (
+                  <span className="flex items-center gap-1">
+                    {year ? `Played in ${year}` : 'Played'}
+                    <UndatedMark count={undated} style={undatedStyle} />
+                  </span>
+                ) : year ? (
+                  `Played in ${year}`
+                ) : (
+                  'Played'
+                )
+              }
               value={
-                undatedStyle === 'icon' && undated > 0 ? (
-                  <span className="flex items-center gap-2">
+                undated > 0 && undatedStyle !== 'label' ? (
+                  <span className="flex items-center gap-1.5">
                     {year ? scoped.length : playedTotal}
-                    <Link
-                      to={UNDATED_HREF}
-                      aria-label={undatedMessage(undated)}
-                      data-tooltip={undatedMessage(undated)}
-                      className="-m-1 rounded-control p-1 text-warn transition-opacity duration-75 hover:opacity-75"
-                    >
-                      <WarningIcon className="size-4.5" />
-                    </Link>
+                    <UndatedMark count={undated} style={undatedStyle} />
                   </span>
                 ) : year ? (
                   scoped.length
@@ -221,7 +215,6 @@ export function Stats() {
                   playedTotal
                 )
               }
-              tooltip={undatedStyle !== 'icon' && !year && undated > 0 ? `${undated} without a logged date` : undefined}
             />
             <Figure
               label="Average score"
@@ -235,16 +228,6 @@ export function Stats() {
               tooltip={`${backlog.pending} pending, ${backlog.wishlist} on the wishlist`}
             />
           </dl>
-
-          {undatedStyle === 'notice' && undated > 0 && (
-            <p className="-mt-3 flex items-center gap-2 rounded-control bg-warn/10 px-3 py-2 text-[13px] text-warn-ink">
-              <WarningIcon className="size-4 shrink-0" />
-              <span className="min-w-0 flex-1">{undatedMessage(undated)}</span>
-              <Link to={UNDATED_HREF} className="shrink-0 font-medium hover:underline">
-                Show them
-              </Link>
-            </p>
-          )}
 
           {played.length === 0 ? (
             <Empty>Games marked as played appear here.</Empty>
@@ -375,13 +358,7 @@ export function Stats() {
       {undated > 0 && (
         <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 mx-auto flex max-w-sm items-center gap-1 rounded-control bg-surface p-1 text-xs shadow-dialog">
           <span className="px-1.5 font-medium text-warn-ink">#427</span>
-          {(
-            [
-              ['icon', 'Icon'],
-              ['notice', 'Notice'],
-              ['pill', 'Pill'],
-            ] as const
-          ).map(([value, label]) => (
+          {UNDATED_STYLES.map(([value, label]) => (
             <button
               key={value}
               type="button"
@@ -491,11 +468,61 @@ const UNDATED_HREF = '/games?status=played&missing=logged_date'
 
 function undatedMessage(count: number): string {
   return count === 1
-    ? '1 played game has no logged date. The charts leave it out.'
-    : `${count} played games have no logged date. The charts leave them out.`
+    ? "1 played game has no logged date, so it doesn't appear in the charts."
+    : `${count} played games have no logged date, so they don't appear in the charts.`
 }
 
-function Figure({ label, value, tooltip }: { label: string; value: ReactNode; tooltip?: string }) {
+/** PROTOTYPE (#427), removed before merging: the ways to mark them. */
+const UNDATED_STYLES = [
+  ['icon', 'Now'],
+  ['small', 'Small'],
+  ['grey', 'Grey'],
+  ['circle', 'Circle'],
+  ['dot', 'Dot'],
+  ['label', 'Label'],
+] as const
+
+type UndatedStyle = (typeof UNDATED_STYLES)[number][0]
+
+/** The mark that points out the played games with no logged date, and
+ * leads to them on the Games page. */
+function UndatedMark({ count, style }: { count: number; style: UndatedStyle }) {
+  const message = undatedMessage(count)
+  const glyph =
+    style === 'icon' ? (
+      <WarningIcon className="size-4.5" />
+    ) : style === 'small' ? (
+      <WarningIcon className="size-3.5" />
+    ) : style === 'grey' ? (
+      <WarningIcon className="size-3.5" />
+    ) : style === 'circle' ? (
+      <AlertCircleIcon className="size-3.5" />
+    ) : style === 'dot' ? (
+      <span className="block size-1.5 rounded-full bg-warn" />
+    ) : (
+      <WarningIcon className="size-3" />
+    )
+  const colour =
+    style === 'icon'
+      ? 'text-warn hover:opacity-75'
+      : style === 'grey'
+        ? 'text-ink-faint hover:text-warn'
+        : style === 'dot'
+          ? 'self-start mt-1 hover:opacity-75'
+          : 'text-warn/70 hover:text-warn'
+  return (
+    <Link
+      to={UNDATED_HREF}
+      aria-label={message}
+      data-tooltip={message}
+      className={`-m-1 rounded-control p-1 transition-[color,opacity] duration-75 ${colour}`}
+    >
+      {glyph}
+    </Link>
+  )
+}
+
+function Figure({ label, value, tooltip }: { label: ReactNode; value: ReactNode; tooltip?: string }) {
   return (
     <div className="flex flex-col gap-1" data-tooltip={tooltip}>
       <dt className="text-xs text-ink-faint">{label}</dt>
