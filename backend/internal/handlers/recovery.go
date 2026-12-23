@@ -16,7 +16,7 @@ type recoveryCodesLeftOutput struct {
 	}
 }
 
-type generateRecoveryCodesInput struct {
+type recoveryPasswordInput struct {
 	Body struct {
 		Password string `json:"password" minLength:"1" maxLength:"72" doc:"The account's current password."`
 	}
@@ -25,7 +25,7 @@ type generateRecoveryCodesInput struct {
 }
 
 // Resolve reads the client's address, as loginInput does.
-func (i *generateRecoveryCodesInput) Resolve(ctx huma.Context) []error {
+func (i *recoveryPasswordInput) Resolve(ctx huma.Context) []error {
 	var login loginInput
 	login.Resolve(ctx)
 	i.address = login.address
@@ -85,18 +85,25 @@ func registerRecovery(api huma.API, service *auth.Service) {
 	})
 
 	huma.Register(api, huma.Operation{
-		OperationID:   "delete-recovery-codes",
-		Method:        http.MethodDelete,
-		Path:          "/api/auth/recovery-codes",
-		Summary:       "Delete your recovery codes",
-		Description:   "Deletes every recovery code of the account. They no longer work afterwards.\n\nNot with an API token.",
+		OperationID: "delete-recovery-codes",
+		Method:      http.MethodDelete,
+		Path:        "/api/auth/recovery-codes",
+		Summary:     "Delete your recovery codes",
+		Description: "Deletes every recovery code of the account. They no longer work afterwards. Asks " +
+			"for the password, as making them does: the codes are a way back in without the admin, " +
+			"which a session left open should not be able to take away.\n\nNot with an API token.",
 		Tags:          []string{authTag},
 		Metadata:      auth.RequireSession(auth.AccessAny),
 		DefaultStatus: http.StatusNoContent,
-		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden},
-	}, func(ctx context.Context, _ *struct{}) (*struct{}, error) {
+		Errors: []int{
+			http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity, http.StatusTooManyRequests,
+		},
+	}, func(ctx context.Context, input *recoveryPasswordInput) (*struct{}, error) {
 		user, err := currentUser(ctx)
 		if err != nil {
+			return nil, err
+		}
+		if err := checkPassword(service, user, input.Body.Password, input.address); err != nil {
 			return nil, err
 		}
 		if err := service.DeleteRecoveryCodes(ctx, user.ID); err != nil {
@@ -116,7 +123,7 @@ func registerRecovery(api huma.API, service *auth.Service) {
 		Tags:     []string{authTag},
 		Metadata: auth.RequireSession(auth.AccessAny),
 		Errors:   []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity, http.StatusTooManyRequests},
-	}, func(ctx context.Context, input *generateRecoveryCodesInput) (*recoveryCodesOutput, error) {
+	}, func(ctx context.Context, input *recoveryPasswordInput) (*recoveryCodesOutput, error) {
 		user, err := currentUser(ctx)
 		if err != nil {
 			return nil, err

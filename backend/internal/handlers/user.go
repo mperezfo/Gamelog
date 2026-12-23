@@ -155,21 +155,26 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		}
 
 		user := &models.User{Username: input.Body.Username, PasswordHash: hash}
-		if err := users.Create(ctx, user); err != nil {
+		var invite *inviteBody
+		var err error
+		if hash == "" {
+			// The account and its link in one go: never an account nobody
+			// can sign in to and no link for it.
+			invite = &inviteBody{}
+			invite.Token, invite.ExpiresAt, err = service.CreateInvited(ctx, user)
+		} else {
+			err = users.Create(ctx, user)
+		}
+		if err != nil {
 			if errors.Is(err, repository.ErrDuplicate) {
 				return nil, huma.Error409Conflict("the username is taken")
 			}
 			return nil, apiError(err, "no such account")
 		}
 		output := &createdAccountOutput{Body: createdAccount{User: *user}}
-
-		if hash == "" {
-			token, expiry, err := service.Invite(ctx, user)
-			if err != nil {
-				return nil, apiError(err, "no such account")
-			}
-			output.Body.Invite = &inviteBody{Token: token, ExpiresAt: expiry}
-			output.Body.InviteExpiresAt = &expiry
+		if invite != nil {
+			output.Body.Invite = invite
+			output.Body.InviteExpiresAt = &invite.ExpiresAt
 		}
 
 		slog.Info("account created", "username", user.Username, "id", user.ID, "invited", hash == "")

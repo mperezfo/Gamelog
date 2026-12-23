@@ -107,25 +107,34 @@ func (s *Service) Recover(ctx context.Context, username, code, password string) 
 	// The new password is checked first, so that one that is refused does
 	// not spend the code. Hashing it is the check, the same one every other
 	// password goes through.
-	if _, err := s.HashPassword(password); err != nil {
+	hash, err := s.HashPassword(password)
+	if err != nil {
 		return nil, Session{}, err
 	}
 	user, err := s.users.FindByUsername(ctx, username)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
+			// The same query as a real account's, which matches nothing
+			// (there is no account 0), so that the time the answer takes
+			// does not tell an unknown username from a known one.
+			_, _ = s.recovery.Spend(ctx, 0, hashRecoveryCode(0, code))
 			return nil, Session{}, ErrInvalidCredentials
 		}
 		return nil, Session{}, err
 	}
-	spent, err := s.recovery.Spend(ctx, user.ID, hashRecoveryCode(user.ID, code))
+	// Spent in the same transaction that sets the password: a failure
+	// after it leaves the code as it was.
+	err = s.inTransaction(ctx, func(tx *Service) error {
+		spent, err := tx.recovery.Spend(ctx, user.ID, hashRecoveryCode(user.ID, code))
+		if err != nil {
+			return err
+		}
+		if !spent {
+			return ErrInvalidCredentials
+		}
+		return tx.storePassword(ctx, user.ID, hash)
+	})
 	if err != nil {
-		return nil, Session{}, err
-	}
-	if !spent {
-		return nil, Session{}, ErrInvalidCredentials
-	}
-
-	if err := s.SetPassword(ctx, user.ID, password); err != nil {
 		return nil, Session{}, err
 	}
 	session, err := s.Open(ctx, user.ID)

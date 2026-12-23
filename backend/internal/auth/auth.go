@@ -77,6 +77,7 @@ type Options struct {
 // Service is authentication: logging in, resolving a session, and the
 // first-run bootstrap.
 type Service struct {
+	db       *gorm.DB
 	users    *repository.UserRepository
 	sessions *repository.SessionRepository
 	tokens   *repository.APITokenRepository
@@ -88,6 +89,7 @@ type Service struct {
 // NewService builds the authentication service.
 func NewService(db *gorm.DB, options Options) *Service {
 	return &Service{
+		db:       db,
 		users:    repository.NewUserRepository(db),
 		sessions: repository.NewSessionRepository(db),
 		tokens:   repository.NewAPITokenRepository(db),
@@ -95,6 +97,14 @@ func NewService(db *gorm.DB, options Options) *Service {
 		recovery: repository.NewRecoveryCodeRepository(db),
 		options:  options,
 	}
+}
+
+// inTransaction runs fn with a service whose reads and writes all go in one
+// transaction: either every write is made, or none is.
+func (s *Service) inTransaction(ctx context.Context, fn func(tx *Service) error) error {
+	return s.db.WithContext(ctx).Transaction(func(db *gorm.DB) error {
+		return fn(NewService(db, s.options))
+	})
 }
 
 // Limiter is what holds logins back after too many failures. A nil one,
@@ -298,6 +308,14 @@ func (s *Service) SetPassword(ctx context.Context, userID uint64, password strin
 	if err != nil {
 		return err
 	}
+	return s.inTransaction(ctx, func(tx *Service) error {
+		return tx.storePassword(ctx, userID, hash)
+	})
+}
+
+// storePassword is SetPassword once the password is hashed, for a caller
+// that writes more in the same transaction.
+func (s *Service) storePassword(ctx context.Context, userID uint64, hash string) error {
 	if err := s.users.SetPassword(ctx, userID, hash); err != nil {
 		return err
 	}
@@ -305,10 +323,8 @@ func (s *Service) SetPassword(ctx context.Context, userID uint64, password strin
 	if err := s.invites.Delete(ctx, userID); err != nil {
 		return err
 	}
-	if _, err := s.sessions.DeleteForUser(ctx, userID); err != nil {
-		return err
-	}
-	return nil
+	_, err := s.sessions.DeleteForUser(ctx, userID)
+	return err
 }
 
 // ResetPassword is SetPassword for an account whose owner lost control of
@@ -317,11 +333,17 @@ func (s *Service) SetPassword(ctx context.Context, userID uint64, password strin
 // password change of the owner's own keeps them, so that the scripts using
 // them go on working.
 func (s *Service) ResetPassword(ctx context.Context, userID uint64, password string) error {
-	if err := s.SetPassword(ctx, userID, password); err != nil {
+	hash, err := s.HashPassword(password)
+	if err != nil {
 		return err
 	}
-	_, err := s.tokens.DeleteForUser(ctx, userID)
-	return err
+	return s.inTransaction(ctx, func(tx *Service) error {
+		if err := tx.storePassword(ctx, userID, hash); err != nil {
+			return err
+		}
+		_, err := tx.tokens.DeleteForUser(ctx, userID)
+		return err
+	})
 }
 
 // AccountName is the username of the account a typed username signs in to,
@@ -335,6 +357,22 @@ func (s *Service) AccountName(ctx context.Context, username string) string {
 		return username
 	}
 	return user.Username
+}
+
+// CreateInvited creates an account with no password together with its
+// invite link, in one transaction: there is never one without the other.
+func (s *Service) CreateInvited(ctx context.Context, user *models.User) (string, time.Time, error) {
+	var token string
+	var expiry time.Time
+	err := s.inTransaction(ctx, func(tx *Service) error {
+		if err := tx.users.Create(ctx, user); err != nil {
+			return err
+		}
+		var err error
+		token, expiry, err = tx.Invite(ctx, user)
+		return err
+	})
+	return token, expiry, err
 }
 
 // Invite makes a new invite link for an account with no password yet, in
@@ -379,7 +417,23 @@ func (s *Service) AcceptInvite(ctx context.Context, token, password string) (*mo
 	if err != nil {
 		return nil, Session{}, err
 	}
-	if err := s.SetPassword(ctx, user.ID, password); err != nil {
+	hash, err := s.HashPassword(password)
+	if err != nil {
+		return nil, Session{}, err
+	}
+	// The link is used up in the same transaction that sets the password:
+	// of two requests with it at once, the second finds it gone.
+	err = s.inTransaction(ctx, func(tx *Service) error {
+		spent, err := tx.invites.Spend(ctx, HashToken(token))
+		if err != nil {
+			return err
+		}
+		if !spent {
+			return ErrUnknownInvite
+		}
+		return tx.storePassword(ctx, user.ID, hash)
+	})
+	if err != nil {
 		return nil, Session{}, err
 	}
 	session, err := s.Open(ctx, user.ID)

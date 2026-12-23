@@ -95,6 +95,29 @@ func TestLoginLimiterIsBounded(t *testing.T) {
 	}
 }
 
+// A flood of made-up usernames does not push out a lock in force, which
+// would buy more guesses at the account it holds.
+func TestLoginLimiterKeepsLocksWhenFull(t *testing.T) {
+	c := newClock()
+	limiter := NewLoginLimiter(c.Now)
+
+	for range freeFailures {
+		limiter.Failed("victim", "192.0.2.1")
+	}
+	// Each one newer than the lock, which is then the oldest count of all,
+	// and all within the 30 seconds it lasts.
+	for i := range maxTracked + 10 {
+		c.advance(time.Millisecond)
+		limiter.Failed(fmt.Sprintf("user%d", i), "192.0.2.1")
+	}
+	if wait := limiter.Wait("victim", "192.0.2.1"); wait <= 0 {
+		t.Error("the locked username was dropped to make room, want its lock kept")
+	}
+	if len(limiter.failures) != maxTracked {
+		t.Errorf("%d counts kept, want at most %d", len(limiter.failures), maxTracked)
+	}
+}
+
 func TestLoginLimiterUnlocksAUsername(t *testing.T) {
 	c := newClock()
 	limiter := NewLoginLimiter(c.Now)

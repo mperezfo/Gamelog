@@ -80,7 +80,13 @@ func TestARecoveryCodeGetsAnAccountBackIn(t *testing.T) {
 	}
 	decode(t, rec, &fresh)
 	expectStatus(t, request(t, again, http.MethodDelete, "/api/auth/recovery-codes", nil),
-		http.StatusNoContent, "deleting the codes")
+		http.StatusBadRequest, "deleting the codes without the password")
+	expectStatus(t, request(t, again, http.MethodDelete, "/api/auth/recovery-codes", map[string]string{
+		"password": "not the password",
+	}), http.StatusUnauthorized, "deleting the codes with a wrong password")
+	expectStatus(t, request(t, again, http.MethodDelete, "/api/auth/recovery-codes", map[string]string{
+		"password": newPassword,
+	}), http.StatusNoContent, "deleting the codes")
 	if status := recoverWith(fresh.Codes[0]); status != http.StatusUnauthorized {
 		t.Fatalf("a deleted code: status %d, want 401", status)
 	}
