@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
 
 import { exportBackup, importBackup, listScheduledBackups } from '../api/backup'
+import { info } from '../lib/console'
 import { today } from '../lib/dates'
 import { saveBlob } from '../lib/download'
+import { formatSize } from '../lib/format'
 import { getSimulatedBackups, simulateBackups, subscribeSimulatedBackups } from '../lib/simulatedBackups'
 import type { ScheduledBackups } from '../types/backup'
 import { cachedLibrary } from './useGames'
@@ -72,6 +74,10 @@ export function useExportBackup() {
           )
         })
         saveBlob(blob, `gamelog-backup-${today()}.zip`)
+        info('Downloaded a backup.', {
+          size: formatSize(blob.size),
+          duration: `${((performance.now() - start) / 1000).toFixed(1)}s`,
+        })
       } finally {
         cancelAnimationFrame(frame.current)
         setProgress(null)
@@ -96,11 +102,13 @@ export function useImportBackup() {
 
   return useMutation({
     mutationFn: importBackup,
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: (_result, file) => {
+      info('Restored a backup.', { file: file.name, size: formatSize(file.size) })
+      return Promise.all([
         queryClient.resetQueries({ predicate: (query) => !survivesSignOut(query) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.session }),
-      ]),
+      ])
+    },
   })
 }
 

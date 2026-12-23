@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { createGame, deleteGame, getGame, listGames, updateGame } from '../api/games'
+import { info } from '../lib/console'
 import { showNotice } from '../lib/notice'
 import { queryKeys } from './queryKeys'
 import { restoreAndRefresh } from './useDeleted'
@@ -105,7 +106,10 @@ export function useCreateGame() {
 
   return useMutation({
     mutationFn: (input: GameInput) => createGame(input),
-    onSuccess: (_game, input) => invalidateSavedGame(queryClient, input),
+    onSuccess: (game, input) => {
+      info('Added a game.', { title: game.title, status: game.status })
+      invalidateSavedGame(queryClient, input)
+    },
   })
 }
 
@@ -148,12 +152,26 @@ export function useUpdateGame() {
         games?.map((game) => (game.id === id ? previous : game)),
       )
     },
+    onSuccess: (game, { input }, context) => logSave(game, input, context?.previous),
     onSettled: (_game, _error, { input }) => {
       invalidateCreatedLookups(queryClient, input)
       // This save still counts among the pending ones.
       if (queryClient.isMutating({ mutationKey: updateGameKey }) <= 1) invalidateGames(queryClient)
     },
   })
+}
+
+/** Says a save in the console: a change of status is a move on the
+ * Dashboard's board, or a status picked in the form; a change of position
+ * alone, a card dragged up or down its column. */
+function logSave(game: Game, input: GameInput, previous: Game | undefined) {
+  if (previous && previous.status !== input.status) {
+    info('Moved a game.', { title: game.title, from: previous.status, to: input.status })
+  } else if (previous && previous.position !== input.position) {
+    info('Reordered a game.', { title: game.title, status: input.status })
+  } else {
+    info('Saved a game.', { title: game.title, status: game.status })
+  }
 }
 
 /** Deletes a game, from wherever: the notice it leaves undoes it, from
@@ -166,7 +184,11 @@ export function useDeleteGame() {
     onSuccess: ({ deleted_id }, game) => {
       invalidateGames(queryClient)
       void queryClient.invalidateQueries({ queryKey: queryKeys.deleted })
-      showNotice(`Deleted ${game.title}`, { label: 'Undo', run: () => restoreAndRefresh(queryClient, deleted_id) })
+      info('Deleted a game.', { title: game.title })
+      showNotice(`Deleted ${game.title}`, {
+        label: 'Undo',
+        run: () => restoreAndRefresh(queryClient, { id: deleted_id, kind: 'game', name: game.title }),
+      })
     },
   })
 }

@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 
 import { createLookup, deleteLookup, listLookups, unlinkLookupFromIgdb, updateLookup } from '../api/lookups'
 import type { LookupInput, LookupKind } from '../types/lookup'
+import { info } from '../lib/console'
+import type { DeletedKind } from '../types/deleted'
 import { showNotice } from '../lib/notice'
 import { queryKeys } from './queryKeys'
 import { restoreAndRefresh } from './useDeleted'
@@ -18,12 +20,23 @@ function refresh(queryClient: QueryClient, kind: LookupKind) {
   void queryClient.invalidateQueries({ queryKey: queryKeys.games })
 }
 
+/** One of a kind, for the console: "genre" for genres. */
+const SINGULAR: Record<LookupKind, DeletedKind> = {
+  genres: 'genre',
+  developers: 'developer',
+  publishers: 'publisher',
+  platforms: 'platform',
+}
+
 export function useCreateLookup(kind: LookupKind) {
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: (input: LookupInput) => createLookup(kind, input),
-    onSuccess: () => refresh(queryClient, kind),
+    onSuccess: (_record, input) => {
+      info(`Added a ${SINGULAR[kind]}.`, { name: input.name })
+      refresh(queryClient, kind)
+    },
   })
 }
 
@@ -38,7 +51,10 @@ export function useUpdateLookup(kind: LookupKind) {
       for (const igdbId of unlink) await unlinkLookupFromIgdb(kind, id, igdbId)
       return updated
     },
-    onSuccess: () => refresh(queryClient, kind),
+    onSuccess: (_record, { input }) => {
+      info(`Saved a ${SINGULAR[kind]}.`, { name: input.name })
+      refresh(queryClient, kind)
+    },
   })
 }
 
@@ -52,7 +68,11 @@ export function useDeleteLookup(kind: LookupKind) {
     onSuccess: ({ deleted_id }, record) => {
       refresh(queryClient, kind)
       void queryClient.invalidateQueries({ queryKey: queryKeys.deleted })
-      showNotice(`Deleted ${record.name}`, { label: 'Undo', run: () => restoreAndRefresh(queryClient, deleted_id) })
+      info(`Deleted a ${SINGULAR[kind]}.`, { name: record.name })
+      showNotice(`Deleted ${record.name}`, {
+        label: 'Undo',
+        run: () => restoreAndRefresh(queryClient, { id: deleted_id, kind: SINGULAR[kind], name: record.name }),
+      })
     },
   })
 }

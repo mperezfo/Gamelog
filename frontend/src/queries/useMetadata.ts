@@ -7,6 +7,7 @@ import {
   searchGameImages,
   searchGameMetadata,
 } from '../api/metadata'
+import { info } from '../lib/console'
 import type { ImageSource } from '../types/metadata'
 import { queryKeys } from './queryKeys'
 
@@ -37,7 +38,12 @@ export function useIgdbNames(kind: 'companies' | 'platforms', ids: number[], ena
 export function useGameCandidates(title: string | null) {
   return useQuery({
     queryKey: [...queryKeys.metadata, 'games', title],
-    queryFn: () => searchGameMetadata(title ?? ''),
+    queryFn: async () => {
+      const start = performance.now()
+      const candidates = await searchGameMetadata(title ?? '')
+      info('Searched IGDB.', { title: title ?? '', results: candidates.length, duration: since(start) })
+      return candidates
+    },
     enabled: title !== null,
     // A search reflects the library's links at the time, which a save may
     // change: run it again each time rather than serve an old answer.
@@ -52,7 +58,12 @@ export function useGameCandidates(title: string | null) {
 export function useGameImages(source: ImageSource, title: string | null, gameId: number | null, enabled = true) {
   return useQuery({
     queryKey: [...queryKeys.metadata, 'images', source, title, gameId],
-    queryFn: () => searchGameImages(source, title, gameId),
+    queryFn: async () => {
+      const start = performance.now()
+      const result = await searchGameImages(source, title, gameId)
+      info('Searched images.', { source, title: title ?? '', images: result.images.length, duration: since(start) })
+      return result
+    },
     enabled,
     staleTime: Infinity,
     retry: false,
@@ -60,6 +71,11 @@ export function useGameImages(source: ImageSource, title: string | null, gameId:
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+/** How long since `start`, as "140ms". */
+function since(start: number): string {
+  return `${Math.round(performance.now() - start)}ms`
+}
 
 /** IGDB's current release dates for games, by IGDB id. Asked at most once a
  * day for the same games, even across visits: they move, but not by the

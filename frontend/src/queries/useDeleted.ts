@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { emptyDeleted, forgetDeleted, listDeleted, restoreDeleted } from '../api/deleted'
+import { info } from '../lib/console'
+import type { DeletedItem } from '../types/deleted'
 import { LOOKUP_KINDS } from '../types/lookup'
 import { queryKeys } from './queryKeys'
 
@@ -19,26 +21,41 @@ function refreshAfterRestore(queryClient: QueryClient) {
   }
 }
 
+/** An item in Deleted, as much of it as the console names. */
+type Named = Pick<DeletedItem, 'id' | 'kind' | 'name'>
+
+/** Says a restore in the console, as "Restored a game." */
+function logRestore(item: Named) {
+  info(`Restored a ${item.kind}.`, { [item.kind === 'game' ? 'title' : 'name']: item.name })
+}
+
 export function useRestoreDeleted() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: restoreDeleted,
-    onSuccess: () => refreshAfterRestore(queryClient),
+    mutationFn: (item: Named) => restoreDeleted(item.id),
+    onSuccess: (_result, item) => {
+      logRestore(item)
+      refreshAfterRestore(queryClient)
+    },
   })
 }
 
 /** Restores an item from outside any component that stays mounted, such as
  * a notice's Undo, which outlives the menu it came from. */
-export async function restoreAndRefresh(queryClient: QueryClient, id: number) {
-  await restoreDeleted(id)
+export async function restoreAndRefresh(queryClient: QueryClient, item: Named) {
+  await restoreDeleted(item.id)
+  logRestore(item)
   refreshAfterRestore(queryClient)
 }
 
 export function useForgetDeleted() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: forgetDeleted,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.deleted }),
+    mutationFn: (item: Named) => forgetDeleted(item.id),
+    onSuccess: (_result, item) => {
+      info(`Deleted a ${item.kind} for good.`, { [item.kind === 'game' ? 'title' : 'name']: item.name })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.deleted })
+    },
   })
 }
 
@@ -46,6 +63,9 @@ export function useEmptyDeleted() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: emptyDeleted,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.deleted }),
+    onSuccess: () => {
+      info('Emptied Deleted.')
+      void queryClient.invalidateQueries({ queryKey: queryKeys.deleted })
+    },
   })
 }
