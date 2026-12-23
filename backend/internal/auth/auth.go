@@ -38,7 +38,7 @@ const refreshInterval = time.Hour
 var (
 	// ErrInvalidCredentials is returned for both an unknown username and a
 	// wrong password. Which of the two it was is never disclosed.
-	ErrInvalidCredentials = errors.New("the username or password is wrong")
+	ErrInvalidCredentials = errors.New("incorrect username or password")
 	// ErrNoSession is returned when a token is unknown, expired or absent.
 	ErrNoSession = errors.New("no session")
 	// ErrAlreadySetUp is returned by Bootstrap once any account exists.
@@ -367,12 +367,6 @@ func (s *Service) AcceptInvite(ctx context.Context, token, password string) (*mo
 	}
 	slog.Info("invite accepted", "username", user.Username, "id", user.ID)
 	return user, session, nil
-}
-
-// RestoreAccount writes the profile a backup carries. The password and the
-// sessions stay as they are: a backup carries no password.
-func (s *Service) RestoreAccount(ctx context.Context, userID uint64, name string, avatarURL *string, preferences models.Preferences) error {
-	return s.users.RestoreAccount(ctx, userID, name, avatarURL, preferences)
 }
 
 // Cookie is the Set-Cookie carrying a session.
