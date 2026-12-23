@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { countRecoveryCodes, generateRecoveryCodes, recoverAccount } from '../api/recovery'
+import { countRecoveryCodes, deleteRecoveryCodes, generateRecoveryCodes, recoverAccount } from '../api/recovery'
 import { queryKeys } from './queryKeys'
 
 export function useRecoveryCodesLeft() {
@@ -12,6 +12,15 @@ export function useGenerateRecoveryCodes() {
 
   return useMutation({
     mutationFn: generateRecoveryCodes,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.recoveryCodes }),
+  })
+}
+
+export function useDeleteRecoveryCodes() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: deleteRecoveryCodes,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.recoveryCodes }),
   })
 }

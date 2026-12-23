@@ -33,6 +33,7 @@ GET    /api/auth/me                         the current account, or 401
 PUT    /api/auth/password                   change your own
 GET    /api/auth/recovery-codes             how many recovery codes are left
 POST   /api/auth/recovery-codes             new codes in place of the old ones, shown this once
+DELETE /api/auth/recovery-codes             deletes every recovery code
 POST   /api/auth/recover                    a recovery code and a new password, opens a session
 PUT    /api/auth/profile                    display name and avatar
 PUT    /api/auth/preferences                theme and view settings

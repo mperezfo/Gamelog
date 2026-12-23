@@ -18,11 +18,15 @@ func NewRecoveryCodeRepository(db *gorm.DB) *RecoveryCodeRepository {
 	return &RecoveryCodeRepository{db: db}
 }
 
-// Replace gives an account these codes in place of the ones it had.
+// Replace gives an account these codes in place of the ones it had. No
+// codes leaves it with none.
 func (r *RecoveryCodeRepository) Replace(ctx context.Context, userID uint64, codes []models.RecoveryCode) error {
 	return translate(r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("user_id = ?", userID).Delete(&models.RecoveryCode{}).Error; err != nil {
 			return err
+		}
+		if len(codes) == 0 {
+			return nil
 		}
 		return tx.Create(&codes).Error
 	}))

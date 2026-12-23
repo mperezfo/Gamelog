@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 
 import { copyText } from '../lib/clipboard'
 import { saveBlob } from '../lib/download'
-import { useGenerateRecoveryCodes, useRecoveryCodesLeft } from '../queries/useRecoveryCodes'
+import { useDeleteRecoveryCodes, useGenerateRecoveryCodes, useRecoveryCodesLeft } from '../queries/useRecoveryCodes'
 import { MAX_PASSWORD } from '../types/auth'
 import { Button } from './Button'
 import { Field } from './Field'
@@ -17,6 +17,9 @@ export function RecoveryCodes() {
   const left = useRecoveryCodesLeft()
   const [codes, setCodes] = useState<string[] | null>(null)
   const [open, setOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const remove = useDeleteRecoveryCodes()
+  const count = left.data?.left ?? 0
 
   if (codes) {
     return <NewCodes codes={codes} onDone={() => setCodes(null)} />
@@ -39,9 +42,45 @@ export function RecoveryCodes() {
           }}
           onCancel={() => setOpen(false)}
         />
+      ) : deleting ? (
+        <div className="flex flex-col gap-3 rounded-control bg-danger-soft px-3 py-3 text-[13px]">
+          <p className="text-ink">
+            Delete the {count === 1 ? 'code' : `${count} codes`}? {count === 1 ? 'It stops' : 'They stop'} working
+            at once.
+          </p>
+          <ErrorNotice error={remove.error} />
+          <div className="flex gap-2">
+            <Button
+              variant="danger"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate(undefined, { onSuccess: () => setDeleting(false) })}
+            >
+              {remove.isPending ? 'Deleting…' : 'Delete'}
+            </Button>
+            <Button variant="ghost" disabled={remove.isPending} onClick={() => setDeleting(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
       ) : (
-        <div>
-          <Button onClick={() => setOpen(true)}>{left.data?.left ? 'Generate new codes' : 'Generate codes'}</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() => setOpen(true)}
+            data-tooltip={count > 0 ? 'The current codes stop working.' : undefined}
+          >
+            {count > 0 ? 'Generate new codes' : 'Generate codes'}
+          </Button>
+          {count > 0 && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                remove.reset()
+                setDeleting(true)
+              }}
+            >
+              Delete codes
+            </Button>
+          )}
         </div>
       )}
     </div>

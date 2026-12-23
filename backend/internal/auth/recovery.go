@@ -82,6 +82,16 @@ func (s *Service) GenerateRecoveryCodes(ctx context.Context, userID uint64) ([]s
 	return codes, nil
 }
 
+// DeleteRecoveryCodes leaves an account with no codes: for one that has
+// another way back in, such as the admin's own access to the server.
+func (s *Service) DeleteRecoveryCodes(ctx context.Context, userID uint64) error {
+	if err := s.recovery.Replace(ctx, userID, nil); err != nil {
+		return err
+	}
+	slog.Info("recovery codes deleted", "id", userID)
+	return nil
+}
+
 // RecoveryCodesLeft returns how many unused codes an account has.
 func (s *Service) RecoveryCodesLeft(ctx context.Context, userID uint64) (int64, error) {
 	return s.recovery.Count(ctx, userID)

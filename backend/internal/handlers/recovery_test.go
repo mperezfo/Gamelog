@@ -68,11 +68,26 @@ func TestARecoveryCodeGetsAnAccountBackIn(t *testing.T) {
 	}
 
 	// New codes replace the old ones.
-	expectStatus(t, request(t, again, http.MethodPost, "/api/auth/recovery-codes", map[string]string{
-		"password": newPassword,
-	}), http.StatusOK, "making new codes")
+	rec = request(t, again, http.MethodPost, "/api/auth/recovery-codes", map[string]string{"password": newPassword})
+	expectStatus(t, rec, http.StatusOK, "making new codes")
 	if status := recoverWith(made.Codes[1]); status != http.StatusUnauthorized {
 		t.Fatalf("a replaced code: status %d, want 401", status)
+	}
+
+	// Deleted, none works and none is left.
+	var fresh struct {
+		Codes []string `json:"codes"`
+	}
+	decode(t, rec, &fresh)
+	expectStatus(t, request(t, again, http.MethodDelete, "/api/auth/recovery-codes", nil),
+		http.StatusNoContent, "deleting the codes")
+	if status := recoverWith(fresh.Codes[0]); status != http.StatusUnauthorized {
+		t.Fatalf("a deleted code: status %d, want 401", status)
+	}
+	left.Left = -1
+	decode(t, request(t, again, http.MethodGet, "/api/auth/recovery-codes", nil), &left)
+	if left.Left != 0 {
+		t.Fatalf("%d codes left after deleting them, want 0", left.Left)
 	}
 }
 

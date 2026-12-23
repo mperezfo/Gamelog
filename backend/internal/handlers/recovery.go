@@ -75,6 +75,27 @@ func registerRecovery(api huma.API, service *auth.Service) {
 	})
 
 	huma.Register(api, huma.Operation{
+		OperationID:   "delete-recovery-codes",
+		Method:        http.MethodDelete,
+		Path:          "/api/auth/recovery-codes",
+		Summary:       "Delete your recovery codes",
+		Description:   "Deletes every recovery code of the account. They stop working at once.\n\nNot with an API token.",
+		Tags:          []string{authTag},
+		Metadata:      auth.RequireSession(auth.AccessAny),
+		DefaultStatus: http.StatusNoContent,
+		Errors:        []int{http.StatusUnauthorized},
+	}, func(ctx context.Context, _ *struct{}) (*struct{}, error) {
+		user, err := currentUser(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := service.DeleteRecoveryCodes(ctx, user.ID); err != nil {
+			return nil, apiError(err, "no such account")
+		}
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
 		OperationID: "generate-recovery-codes",
 		Method:      http.MethodPost,
 		Path:        "/api/auth/recovery-codes",
@@ -91,7 +112,7 @@ func registerRecovery(api huma.API, service *auth.Service) {
 			return nil, err
 		}
 		if !service.Verify(user, input.Body.Password) {
-			return nil, huma.Error401Unauthorized("the password is wrong")
+			return nil, huma.Error401Unauthorized("incorrect password")
 		}
 		codes, err := service.GenerateRecoveryCodes(ctx, user.ID)
 		if err != nil {
@@ -124,7 +145,7 @@ func registerRecovery(api huma.API, service *auth.Service) {
 		if err != nil {
 			if errors.Is(err, auth.ErrInvalidCredentials) {
 				limiter.Failed(input.Body.Username, input.address)
-				return nil, huma.Error401Unauthorized("the username or recovery code is wrong")
+				return nil, huma.Error401Unauthorized("incorrect username or recovery code")
 			}
 			return nil, apiError(err, "no such account")
 		}
