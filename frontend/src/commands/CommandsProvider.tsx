@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 
 import { useShortcutsOn } from '../hooks/useShortcutsOn'
+import { debug } from '../lib/console'
 import { isTypingTarget } from '../lib/keyboard'
 import { eventKey, isModifier, kindOf, type KeyNotation } from './keys'
 import { CommandsContext, PendingKeysContext, commandFor, startsSequence, type CommandRegistry } from './registry'
@@ -58,6 +59,7 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
       const bound = commandFor(registry, key)
       if (!bound) return
       event.preventDefault()
+      debug('Ran a command', { command: bound.command.id, keys: key })
       bound.run()
     }
     document.addEventListener('keydown', handleKeyDown)
@@ -81,7 +83,11 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
       event.stopPropagation()
       stop()
       if (event.repeat) return
-      commandFor(registry, `${pending} ${key}`)?.run()
+      const keys = `${pending} ${key}`
+      const bound = commandFor(registry, keys)
+      if (!bound) return
+      debug('Ran a command', { command: bound.command.id, keys })
+      bound.run()
     }
     // Capturing on the window, ahead of every other key listener.
     window.addEventListener('keydown', handleKeyDown, true)

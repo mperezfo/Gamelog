@@ -6,6 +6,7 @@ import { alternatives, keyCaps, matchesKeys } from '../commands/keys'
 import { useCommand, useCommands, useRegisteredCommands, type BoundCommand } from '../commands/registry'
 import { useShortcutsOn } from '../hooks/useShortcutsOn'
 import { useUpdatePreferences } from '../queries/useSession'
+import { debug } from '../lib/console'
 import { fuzzySearch, type FuzzyMatch } from '../lib/fuzzy'
 import { useThemeChoice } from '../theme/themeContext'
 import { HighlightMatch } from './HighlightMatch'
@@ -72,6 +73,7 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
     // Focus goes back first, for a command that moves it (the search) to
     // take it from there.
     hide()
+    debug('Ran a command', { command: command.command.id, from: 'palette' })
     command.run()
   }
 

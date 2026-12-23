@@ -89,6 +89,23 @@ npm run build && npm run preview
 
 Open <http://localhost:4173> and sign in once. Then stop the preview server and reload. Ticking **Offline** in the Network tab of the browser's developer tools works too. The service worker and its caches can be inspected and cleared under **Application** in the developer tools.
 
+### The browser console
+
+The app writes to the browser console as it runs, in development and in production alike, one line per event: `18:26:56 INFO Moved a game title=Celeste from=pending to=playing`. The levels go through the console's own, so its level filter picks what shows:
+
+- `ERRO` and `WARN`: a request the server failed or refused, a slow one, the server or the device going offline, a crash.
+- `INFO`: what an action did (a game saved, a backup restored), and the connection coming back.
+- `DEBU`: detail, such as what a page shows, the copy restored from the device and each command run. Chromium hides these until **Verbose** is on in the **Default levels** menu.
+
+Passwords, tokens, recovery codes and invite links are never written. The lines are written in [`frontend/src/lib/console.ts`](../frontend/src/lib/console.ts).
+
+`gamelog.help()` lists a few helpers:
+
+- `gamelog.clearCache()` deletes the copy on the device and its covers, then reloads, to start as on a first visit.
+- `gamelog.offline()` and `gamelog.offline(false)` do what **Simulate offline** does (development builds only).
+
+Chromium also writes `[Violation]` lines at the Verbose level, such as a handler that took 150 ms. They come from React's development build and from the developer tools themselves, not from a fault in the app. Type `-Violation` in the console's filter to hide them.
+
 ## How it fits together
 
 The backend serves `/api/*` and nothing else, never a static file. The frontend always calls relative `/api/...` paths. In development, the Vite dev server proxies them to the backend on `:8080` (see [`frontend/vite.config.ts`](../frontend/vite.config.ts)). In the published image, Caddy serves the frontend's static build and proxies `/api/*` to the backend, on the same origin. So the backend needs no CORS, and there are no URLs per environment.

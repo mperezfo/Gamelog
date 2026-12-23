@@ -102,9 +102,6 @@ function address(path: string) {
   return `${window.location.origin}${path}`
 }
 
-/** The logo (see components/Logo.tsx) in half blocks. A character is about
- * 0.6 times as wide as a line is tall, so a square logo takes fewer columns
- * than it takes half lines. */
 /**
  * The logo, with the name in large type beside it and a welcome under the
  * name, drawn as one SVG image behind an empty line: the console keeps
@@ -151,21 +148,31 @@ function printParts(lines: Part[][]) {
   console.log(format, ...styles)
 }
 
+/** One row of a two-column table: a muted label and what it stands for. */
+function row(label: string, value: string, width = 15): Part[] {
+  return [
+    [label.padEnd(width), `color: ${MUTED}`],
+    [value, `color: ${STRONG}`],
+  ]
+}
+
+/** Writes a two-column table, as the welcome does. */
+export function printRows(rows: [label: string, value: string][], width?: number) {
+  printParts(rows.map(([label, value]) => row(label, value, width)))
+}
+
 /** Says hello in the console, once, as the app starts: the banner, where to
  * go from here, and a warning against pasting code. */
 export function welcome() {
   printBanner()
 
-  const link = (label: string, target: string): Part[] => [
-    [label.padEnd(15), `color: ${MUTED}`],
-    [target, `color: ${STRONG}`],
-  ]
   printParts([
-    link('Guide', address('/guide')),
-    link('Commands', keyText(COMMANDS.palette.keys)),
-    link('API reference', address('/api/docs')),
-    link('Source code', 'https://github.com/mperezfo/Gamelog'),
-    ...(chromium() ? [link('Debug lines', 'Turn on Verbose in the Default levels menu')] : []),
+    row('Guide', address('/guide')),
+    row('Commands', keyText(COMMANDS.palette.keys)),
+    row('API reference', address('/api/docs')),
+    row('Source code', 'https://github.com/mperezfo/Gamelog'),
+    row('Helpers', 'gamelog.help()'),
+    ...(chromium() ? [row('Debug lines', 'Turn on Verbose in the Default levels menu')] : []),
     [['', '']],
     [
       [
