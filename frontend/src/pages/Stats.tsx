@@ -1,12 +1,11 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Link } from 'react-router-dom'
 
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand } from '../commands/registry'
 import { BarList } from '../components/BarList'
 import { Dropdown } from '../components/Dropdown'
 import { Empty } from '../components/Empty'
-import { Link } from 'react-router-dom'
-
 import { AlertCircleIcon, ChevronLeftIcon, WarningIcon, XIcon } from '../components/icons'
 import { ErrorNotice } from '../components/Notice'
 import { PlayedChart } from '../components/PlayedChart'
