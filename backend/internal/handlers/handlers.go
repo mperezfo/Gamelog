@@ -56,6 +56,7 @@ func Register(api huma.API, deps Deps) {
 	registerHealth(api, db, deps.Version)
 	registerAuth(api, authentication)
 	registerInvites(api, authentication)
+	registerRecovery(api, authentication)
 	registerUsers(api, authentication, deps.ScheduledBackups.Dir)
 	registerAPITokens(api, authentication)
 	registerGames(api, db, deleted)

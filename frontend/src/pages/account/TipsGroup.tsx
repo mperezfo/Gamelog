@@ -129,6 +129,7 @@ const TIPS: Tip[] = [
   },
   { on: 'both', text: 'A played game needs a logged date to count in Stats.', more: 'details' },
   { on: 'both', text: 'Anything deleted can be restored from Account → Deleted for a while.', more: 'deleted' },
+  { on: 'both', text: 'Generate recovery codes in Account → Security, in case the password is lost.' },
   { on: 'both', text: 'Without a connection, the app still opens in read-only mode.', more: 'app' },
 ]
 

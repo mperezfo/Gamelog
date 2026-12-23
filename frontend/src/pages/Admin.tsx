@@ -11,6 +11,7 @@ import { InfoIcon, KeyIcon, PencilIcon, TrashIcon, XIcon } from '../components/i
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
+import { RecoveryCodes } from '../components/RecoveryCodes'
 import { Section } from '../components/Section'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { usePreference } from '../queries/useSession'
@@ -71,6 +72,13 @@ export function Admin({ admin }: { admin: User }) {
           description="Changing it signs this account out of every other browser."
         >
           <ChangePassword />
+        </Section>
+
+        <Section
+          title="Recovery codes"
+          description="If the password is lost, a recovery code sets a new one. Each code works once. A command on the server can also reset it."
+        >
+          <RecoveryCodes />
         </Section>
       </div>
     </PageContainer>
