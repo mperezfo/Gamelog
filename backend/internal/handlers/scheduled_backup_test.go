@@ -3,6 +3,8 @@ package handlers_test
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -193,6 +195,53 @@ func TestRestoreKeepsACopyOfTheAccount(t *testing.T) {
 	expectStatus(t, uploadBackup(t, handler, []byte("not a zip")),
 		http.StatusUnprocessableEntity, "restoring a file that is not a backup")
 	copyHolds(t, handler, 2)
+
+	// A backup whose image is damaged is only found out once the image is
+	// read: still before the copy, which keeps the account as it was before
+	// the last restore that went through.
+	expectStatus(t, uploadBackup(t, handler, damagedBackup(t)),
+		http.StatusUnprocessableEntity, "restoring a backup with a damaged image")
+	copyHolds(t, handler, 2)
+}
+
+// damagedBackup is a backup whose one image fails its checksum.
+func damagedBackup(t *testing.T) []byte {
+	t.Helper()
+	sum := sha256.Sum256(onePixelPNG)
+	name := hex.EncodeToString(sum[:]) + ".png"
+	document, err := json.Marshal(map[string]any{
+		"version": 1,
+		"games":   []map[string]any{{"title": "Hades", "status": "played", "cover_url": "/api/images/" + name}},
+		"account": map[string]any{"name": "Player"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var archive bytes.Buffer
+	writer := zip.NewWriter(&archive)
+	for entry, content := range map[string][]byte{"gamelog.json": document, "images/" + name: onePixelPNG} {
+		// Stored as they are, so that the image's bytes are in the archive
+		// to be changed.
+		w, err := writer.CreateHeader(&zip.FileHeader{Name: entry, Method: zip.Store})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(content); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	damaged := archive.Bytes()
+	at := bytes.Index(damaged, onePixelPNG)
+	if at < 0 {
+		t.Fatal("the image is not in the archive as it is")
+	}
+	damaged[at+len(onePixelPNG)/2] ^= 0xff
+	return damaged
 }
 
 // copyHolds checks that the copy taken before the last restore is listed,

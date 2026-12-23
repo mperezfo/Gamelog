@@ -195,7 +195,7 @@ Everything is configured through environment variables. Each one has a default m
 | `GAMELOG_IMAGES_DIR` | `/data/images` in the image | Where uploaded images are stored. Each file is named by the sha256 of its bytes |
 | `GAMELOG_DELETED_DAYS` | `30` | Days a deleted game, genre, developer, publisher or platform stays in Deleted, on the Account page, before it is deleted for good. `0` keeps it until it is deleted by hand |
 | `GAMELOG_IMAGE_MAX_SIDE` | `3840` | Longest side of a stored image, in pixels. A larger image is scaled down. `0` keeps every image at its own size. Any other value must be at least `1200`. See [Stored images](#stored-images) |
-| `GAMELOG_IMAGE_MAX_SIZE` | `8` | Largest image upload, in MiB |
+| `GAMELOG_IMAGE_MAX_SIZE` | `8` | Largest image upload, in MiB, up to 64 |
 | `GAMELOG_MIGRATE` | `true` | Apply pending migrations at startup. Set to `false` to control when the schema changes yourself |
 | `GAMELOG_DOCS` | `true` | Serve the interactive API documentation at `/api/docs` |
 | `GAMELOG_IGDB_CLIENT_ID` | None | Client ID of a Twitch application, for looking games up on IGDB. See [Game metadata](#game-metadata-igdb) |

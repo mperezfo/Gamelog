@@ -267,7 +267,7 @@ export function RestoreBackup() {
         <div className="rounded-control bg-danger-soft px-3 py-3 text-[13px]">
           <p className="font-medium text-ink">Replace everything with {pendingFile.name}?</p>
           <p className="mt-1 text-ink-muted">
-            Everything but the password and the{' '}
+            Everything but the password, the recovery codes, the API tokens and the{' '}
             <Link to="/account/deleted" className="text-accent hover:underline">
               Deleted section
             </Link>{' '}
@@ -315,7 +315,7 @@ function CopyBeforeRestoreLink() {
       href={offline ? undefined : COPY_BEFORE_RESTORE_URL}
       download
       aria-disabled={offline || undefined}
-      aria-label={`Download the account as it was before the last restore: ${[games, formatSize(copy.size)].filter(Boolean).join(', ')}`}
+      aria-label={`Download the account as it was before the last restore: ${[games, formatSize(copy.size), copy.too_large && 'too large to restore'].filter(Boolean).join(', ')}`}
       className="-mx-2 flex h-9 items-center gap-3 rounded-control px-2 text-sm text-ink transition-colors duration-75 hover:bg-hover aria-disabled:pointer-events-none aria-disabled:opacity-50"
     >
       <span
@@ -326,7 +326,13 @@ function CopyBeforeRestoreLink() {
       </span>
       <span className="shrink-0 text-[13px] text-ink-muted tabular-nums">
         {games && <>{games} · </>}
-        {formatSize(copy.size)}
+        {copy.too_large ? (
+          <span data-tooltip="Too large to restore on this server." className="text-warn-ink">
+            {formatSize(copy.size)}
+          </span>
+        ) : (
+          formatSize(copy.size)
+        )}
       </span>
       <DownloadIcon className="size-4 shrink-0 -translate-y-px text-ink-faint" />
     </a>

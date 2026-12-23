@@ -144,6 +144,29 @@ func write(ctx context.Context, db *gorm.DB, user *models.User, imagesDir, dir, 
 // cleared on the next prune.
 const tempPattern = ".gamelog-backup-*.tmp"
 
+// leftoverAge is how old a file being written has to be to count as left
+// behind by a crash: one younger may still be on its way.
+const leftoverAge = time.Hour
+
+// clearLeftovers deletes what a crash left behind in an account's folder:
+// a backup or a copy cut short while it was being written.
+func clearLeftovers(dir string, now time.Time) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		temp, _ := filepath.Match(tempPattern, entry.Name())
+		pending, _ := filepath.Match(pendingPattern, entry.Name())
+		if !temp && !pending {
+			continue
+		}
+		if info, err := entry.Info(); err == nil && now.Sub(info.ModTime()) > leftoverAge {
+			_ = os.Remove(filepath.Join(dir, entry.Name()))
+		}
+	}
+}
+
 // prune deletes the backups of an account that Keep does not keep. Only
 // files named like a backup are ever touched.
 func (s *Scheduler) prune(dir string) error {
@@ -151,12 +174,9 @@ func (s *Scheduler) prune(dir string) error {
 	if err != nil {
 		return err
 	}
+	clearLeftovers(dir, s.now())
 	var backups []Backup
 	for _, entry := range entries {
-		if matched, _ := filepath.Match(tempPattern, entry.Name()); matched {
-			_ = os.Remove(filepath.Join(dir, entry.Name()))
-			continue
-		}
 		if backup, ok := parseName(entry.Name()); ok && entry.Type().IsRegular() {
 			backups = append(backups, backup)
 		}

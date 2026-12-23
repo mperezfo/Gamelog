@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -17,14 +18,49 @@ import (
 // not scheduled backups are on.
 const beforeRestoreName = "gamelog-before-restore.zip"
 
-// SaveBeforeRestore keeps a copy of the account as it is now, under dir
-// with its scheduled backups.
-func SaveBeforeRestore(ctx context.Context, db *gorm.DB, user *models.User, imagesDir, dir string) error {
+// pendingPattern names the copy taken for a restore still under way. It
+// only takes the place of the last one once the restore has gone through,
+// so that a restore that fails leaves that one as it was.
+const pendingPattern = ".gamelog-before-restore-*.pending"
+
+// PendingCopy is a copy of an account taken for a restore under way.
+type PendingCopy struct {
+	path   string
+	target string
+}
+
+// SaveBeforeRestore takes a copy of the account as it is now, under dir
+// with its scheduled backups. Keep makes it the copy of the last restore
+// once the restore has gone through, and Discard drops it otherwise.
+func SaveBeforeRestore(ctx context.Context, db *gorm.DB, user *models.User, imagesDir, dir string) (*PendingCopy, error) {
 	accountPath := filepath.Join(dir, accountDir(user))
 	if err := os.MkdirAll(accountPath, 0o755); err != nil {
-		return err
+		return nil, err
 	}
-	return write(ctx, db, user, imagesDir, accountPath, filepath.Join(accountPath, beforeRestoreName))
+	// Scheduled backups, which also clear these, may be off.
+	clearLeftovers(accountPath, time.Now())
+	// A name of its own, so that two restores at once do not share it.
+	reserved, err := os.CreateTemp(accountPath, pendingPattern)
+	if err != nil {
+		return nil, err
+	}
+	_ = reserved.Close()
+	if err := write(ctx, db, user, imagesDir, accountPath, reserved.Name()); err != nil {
+		_ = os.Remove(reserved.Name())
+		return nil, err
+	}
+	return &PendingCopy{path: reserved.Name(), target: filepath.Join(accountPath, beforeRestoreName)}, nil
+}
+
+// Keep makes the copy the one GET /api/backup/before-restore downloads, in
+// place of the last one.
+func (c *PendingCopy) Keep() error {
+	return os.Rename(c.path, c.target)
+}
+
+// Discard drops the copy of a restore that did not go through.
+func (c *PendingCopy) Discard() {
+	_ = os.Remove(c.path)
 }
 
 // BeforeRestore returns the copy taken before the account's last restore,

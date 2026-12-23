@@ -124,6 +124,7 @@ func registerImages(api huma.API, images Images, budget *imagefile.Budget, clien
 
 func uploadImage(ctx context.Context, images Images, budget *imagefile.Budget, input *uploadImageInput) (*uploadImageOutput, error) {
 	file := input.RawBody.Data().File
+	defer file.Close()
 	if file.Size > images.MaxSize {
 		return nil, huma.Error413RequestEntityTooLarge(imageTooLarge(images.MaxSize))
 	}
