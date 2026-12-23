@@ -1,6 +1,7 @@
 import { createContext, createElement, use, useLayoutEffect, useRef, type ReactElement } from 'react'
 
 import { useShortcutsOn } from '../hooks/useShortcutsOn'
+import { warn } from '../lib/console'
 import { GROUPS, groupOf, listingOf, type CommandGroup, type CommandSpec, type Noun } from './catalogue'
 import { alternatives, ariaKeys, keyCaps, kindOf, steps, type KeyNotation } from './keys'
 
@@ -60,7 +61,7 @@ export function commandFor(registry: CommandRegistry, keys: KeyNotation): BoundC
     .filter((bound) => alternatives(bound.command.keys).includes(keys))
     .sort(byPlace)
   if (import.meta.env.DEV && matches.length > 1 && matches[0].group === matches[1].group) {
-    console.warn(`${keys} runs both ${matches[0].command.id} and ${matches[1].command.id}`)
+    warn('A key runs two commands', { keys, commands: `${matches[0].command.id} ${matches[1].command.id}` })
   }
   return matches[0]
 }

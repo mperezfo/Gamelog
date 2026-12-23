@@ -15,6 +15,7 @@ import { queryKeys, survivesSignOut, trustedFromDevice } from './queries/queryKe
 import { useSession } from './queries/useSession'
 import { useSetupStatus } from './queries/useSetup'
 import { debug } from './lib/console'
+import { installConsoleHelpers } from './lib/consoleHelpers'
 import { ago } from './lib/format'
 import { clearOfflineCache, persistOptions } from './lib/offlineCache'
 import { clearImageCache } from './lib/serviceWorker'
@@ -45,6 +46,8 @@ const queryClient = new QueryClient({
   },
 })
 
+installConsoleHelpers(queryClient)
+
 /** A data router, for the one thing only it does: holding back the
  * browser's own Back while a form has unsaved changes (see
  * UnsavedChangesProvider). Every address goes to Gate, whose own `<Routes>`
@@ -55,7 +58,12 @@ const router = createBrowserRouter([{ path: '*', element: <Gate />, errorElement
  * old it is: nothing when there was none. A debug line, since it happens on
  * every page load. */
 function logRestoredCopy() {
-  const queries = queryClient.getQueryCache().getAll()
+  // Only those with data: a screen already asking the server for its own
+  // has a query too, with no data yet.
+  const queries = queryClient
+    .getQueryCache()
+    .getAll()
+    .filter((query) => query.state.dataUpdatedAt > 0)
   if (queries.length === 0) return
   const games = queryClient.getQueryData<unknown[]>(queryKeys.library)
   const saved = Math.max(...queries.map((query) => query.state.dataUpdatedAt))
