@@ -86,9 +86,13 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
   // A small activation distance so a plain click still opens the panel: only
   // a real drag (pointer actually moving) starts one.
   const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
-  // Omitted entirely on touch devices (see `isTouchDevice` above) and while
-  // offline, when a drop could not be saved.
-  const sensors = useSensors(isTouchDevice || offline ? undefined : pointerSensor)
+  // Always this one: DndContext watches its sensors in a hook that must get
+  // as many each time, so dragging is turned off on the cards instead (see
+  // `draggable` below).
+  const sensors = useSensors(pointerSensor)
+  // Not on touch devices (see `isTouchDevice` above), nor while offline,
+  // when a drop could not be saved.
+  const draggable = !isTouchDevice && !offline
 
   // The card just dropped, until the board shows it in its new place (see
   // revealCard).
@@ -346,7 +350,7 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
                       )}
                       <SortableGameCard
                         game={game}
-                        draggable={!isTouchDevice}
+                        draggable={draggable}
                         compact={status === 'wishlist' || status === 'pending'}
                         onOpenGame={openGame}
                       />
@@ -513,9 +517,9 @@ function BoardColumn({
 
 /** Wraps GameCard with drag-and-drop: the card itself stays purely visual.
  *
- * `draggable` is false on touch devices (see `isTouchDevice` in LibraryBoard):
- * dragging fights the browser's own touch scrolling there, so cards fall
- * back to being plain, non-draggable list items. `touch-none` is skipped
+ * `draggable` is false on touch devices (see `isTouchDevice` in LibraryBoard),
+ * where dragging fights the browser's own touch scrolling, and while
+ * offline: cards fall back to being plain, non-draggable list items. `touch-none` is skipped
  * along with the drag handlers themselves: it exists only to keep a touch
  * drag from also scrolling the page, and would otherwise block scrolling
  * the column entirely once dragging itself is gone. */
