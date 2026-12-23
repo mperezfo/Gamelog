@@ -13,6 +13,9 @@ export interface StoredBackup {
   /** "YYYY-MM-DD": the last day it is expected to be kept, if a backup is
    * taken every day from now on. */
   kept_until: string
+  /** Whether it is larger than the server restores
+   * (GAMELOG_BACKUP_MAX_SIZE). */
+  too_large: boolean
 }
 
 /** The backups the server takes on its own, and the account's. */

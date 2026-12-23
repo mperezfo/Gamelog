@@ -114,7 +114,7 @@ Deleted is not part of an export or a backup. Restoring a backup leaves it alone
 
 `GET /api/metadata/images` looks a game up on IGDB or SteamGridDB (`source`). It answers with the game's images, grouped by kind: heroes before grids on SteamGridDB, and the cover before the artworks on IGDB. It also lists the other games the title may refer to. `game_id` asks for one game's images by the source's own id, such as a game's `igdb_id`. Without it, the first match for the title is used. `GET /api/metadata/capabilities` lists the configured sources as `image_sources`. A source that is not configured answers `501`.
 
-The images stay on the source. `POST /api/images/import` takes the `url` of one and downloads it, only from IGDB's and SteamGridDB's image hosts. It stores the image as an upload would, at most 3840 pixels on its longer side. The 8 MiB upload cap only applies after the image is reduced. The answer is the URL to use as a game's `cover_image_url`.
+The images stay on the source. `POST /api/images/import` takes the `url` of one and downloads it, only from IGDB's and SteamGridDB's image hosts. It stores the image as an upload would, at most 3840 pixels on its longer side. The upload cap (8 MiB, or `GAMELOG_IMAGE_MAX_SIZE`) only applies after the image is reduced. The answer is the URL to use as a game's `cover_image_url`.
 
 An uploaded image is stored in the format its bytes show, whatever the file was called. `POST /api/images` accepts PNG, JPEG, WebP, GIF and AVIF. It converts AVIF to JPEG (or to PNG, when the image has transparency). So the URL in the answer can end in a different extension from the file sent.
 

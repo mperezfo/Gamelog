@@ -9,8 +9,9 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-// TestRequestTimeoutLeavesLibraryLoadsRunning: restoring a backup and
-// importing a library run for as long as they need, and nothing else does.
+// TestRequestTimeoutLeavesLibraryLoadsRunning: restoring or downloading a
+// backup and importing a library run for as long as they need, and nothing
+// else does.
 func TestRequestTimeoutLeavesLibraryLoadsRunning(t *testing.T) {
 	// Answers once it has worked for longer than the timeout below, unless
 	// its context is cancelled first.
@@ -29,7 +30,9 @@ func TestRequestTimeoutLeavesLibraryLoadsRunning(t *testing.T) {
 	}{
 		{http.MethodPost, "/api/backup", http.StatusOK},
 		{http.MethodPost, "/api/import", http.StatusOK},
-		{http.MethodGet, "/api/backup", http.StatusGatewayTimeout},
+		{http.MethodGet, "/api/backup", http.StatusOK},
+		{http.MethodGet, "/api/backup/scheduled/2026-12-13", http.StatusOK},
+		{http.MethodGet, "/api/backup/scheduled", http.StatusGatewayTimeout},
 		{http.MethodPost, "/api/games", http.StatusGatewayTimeout},
 	} {
 		rec := httptest.NewRecorder()

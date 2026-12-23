@@ -194,6 +194,7 @@ Everything is configured through environment variables. Each one has a default m
 | `GAMELOG_IMAGES_DIR` | `/data/images` in the image | Where uploaded images are stored. Each file is named by the sha256 of its bytes |
 | `GAMELOG_DELETED_DAYS` | `30` | Days a deleted game or record stays in Deleted, on the Account page, before it is deleted for good. `0` keeps it until it is deleted by hand |
 | `GAMELOG_IMAGE_MAX_SIDE` | `3840` | Longest side of a stored image, in pixels. A larger image is scaled down. `0` keeps every image at its own size. Any other value must be at least `1200`. See [Stored images](#stored-images) |
+| `GAMELOG_IMAGE_MAX_SIZE` | `8` | Largest image upload, in MiB |
 | `GAMELOG_MIGRATE` | `true` | Apply pending migrations at startup. Set to `false` to control when the schema changes yourself |
 | `GAMELOG_DOCS` | `true` | Serve the interactive API documentation at `/api/docs` |
 | `GAMELOG_IGDB_CLIENT_ID` | None | Client ID of a Twitch application, for looking games up on IGDB. See [Game metadata](#game-metadata-igdb) |
@@ -202,6 +203,7 @@ Everything is configured through environment variables. Each one has a default m
 | `GAMELOG_STEAMGRIDDB_API_KEY` | None | A SteamGridDB API key, to search cover images there too. See [Cover image search](#cover-image-search) |
 | `GAMELOG_BACKUP_DAILY`, `_WEEKLY`, `_MONTHLY` | `0` | How many scheduled backups of each kind to keep. See [Scheduled backups](#scheduled-backups) |
 | `GAMELOG_BACKUP_DIR` | `/data/backups` in the image | Where scheduled backups are stored, in a directory per account |
+| `GAMELOG_BACKUP_MAX_SIZE` | `4096` | Largest backup a restore takes, in MiB. `0` takes any size. See [Backups](#backups) |
 | `GAMELOG_TRUSTED_PROXIES` | `private_ranges` | The reverse proxies trusted to pass on the client's address in `X-Forwarded-For`, which is used to count failed logins. Addresses or CIDR ranges separated by spaces, or `private_ranges`. See [Accounts](#accounts) |
 | `GAMELOG_PORT` | `8080` | Backend port. Inside the image, only Caddy uses it. The container's public port is always 9999 |
 
@@ -230,7 +232,7 @@ The cover's **Search an image** button looks up the game's title and shows image
 - **IGDB** needs nothing beyond the credentials of [Game metadata](#game-metadata-igdb).
 - **SteamGridDB** needs an API key. Sign in to SteamGridDB with a Steam account, and open the [API page of your preferences](https://www.steamgriddb.com/profile/preferences/api). Generate a key and set it as `GAMELOG_STEAMGRIDDB_API_KEY`. Animated images and images marked NSFW are left out.
 
-The browser loads the thumbnails straight from IGDB and SteamGridDB, only to choose from. The backend downloads the picked image and stores it like an upload. The library keeps its own copy and never depends on either site afterwards. Uploads are capped at 8 MiB, but a picked image can be up to 32 MiB (some SteamGridDB banners are that large). Every image is reduced the same way as an upload (see [Stored images](#stored-images)). For SteamGridDB, the server needs outbound access to `www.steamgriddb.com` and its image CDN, `cdn2.steamgriddb.com`. For IGDB, it needs `images.igdb.com`. Images are only downloaded from those hosts.
+The browser loads the thumbnails straight from IGDB and SteamGridDB, only to choose from. The backend downloads the picked image and stores it like an upload. The library keeps its own copy and never depends on either site afterwards. Uploads are capped at 8 MiB (`GAMELOG_IMAGE_MAX_SIZE`), but a picked image can be up to 32 MiB (some SteamGridDB banners are that large). Every image is reduced the same way as an upload (see [Stored images](#stored-images)). For SteamGridDB, the server needs outbound access to `www.steamgriddb.com` and its image CDN, `cdn2.steamgriddb.com`. For IGDB, it needs `images.igdb.com`. Images are only downloaded from those hosts.
 
 ## Accounts
 
@@ -261,6 +263,8 @@ It reads the new password from stdin. Every session the account had is ended.
 ## Backups
 
 The **Account** page downloads a full backup of your account as a `.zip`. It holds every game, genre, developer, publisher and platform, your profile and preferences, and the covers and avatar they use. It does not hold the password. The same page restores a backup, replacing what is there. The account keeps its current password. A backup covers one account. See [Import and export](import-export.md) for the details.
+
+A restore takes a backup of up to 4 GiB. A library of a few hundred games with their covers makes backups of about 130 MiB. `GAMELOG_BACKUP_MAX_SIZE` changes the limit, in MiB, and `0` removes it. The list of scheduled backups marks the ones over the limit. A reverse proxy in front of Gamelog may have an upload limit of its own: nginx refuses anything over 1 MB unless `client_max_body_size` is raised. The image's own Caddy has no limit.
 
 To back up a whole deployment, back up both volumes. One is the database (`db-data`, or a `mariadb-dump`). The other is `gamelog-data`, which holds the images.
 

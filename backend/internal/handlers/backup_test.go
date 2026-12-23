@@ -8,12 +8,16 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/mperezfo/gamelog/internal/config"
+	"github.com/mperezfo/gamelog/internal/handlers"
 	"github.com/mperezfo/gamelog/internal/models"
+	"github.com/mperezfo/gamelog/internal/router"
 	"github.com/mperezfo/gamelog/internal/testsupport"
 )
 
@@ -279,6 +283,35 @@ func TestImportBackupIgnoresAnOldPasswordHash(t *testing.T) {
 
 // A crafted or truncated upload must not panic the importer or write
 // anything.
+// TestImportBackupRefusesOneOverTheLimit: a backup larger than the server
+// restores (GAMELOG_BACKUP_MAX_SIZE) is refused whole, with a 413, and leaves
+// the library as it was.
+func TestImportBackupRefusesOneOverTheLimit(t *testing.T) {
+	db := testsupport.NewDatabase(t)
+	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir(),
+		ImageMaxSize: config.DefaultImageMaxSizeMiB << 20, BackupMaxSize: 256}
+	handler := signedIn(t, router.New(cfg, db, newAuthService(db), handlers.Sources{}, "test"), db, "player", false)
+
+	created := request(t, handler, http.MethodPost, "/api/games", map[string]any{
+		"title": "Hollow Knight", "status": "played", "position": 1,
+		"notes": strings.Repeat("A long note, so that the backup is over the limit. ", 40),
+	})
+	expectStatus(t, created, http.StatusCreated, "creating a game")
+
+	exported := request(t, handler, http.MethodGet, "/api/backup", nil)
+	expectStatus(t, exported, http.StatusOK, "exporting a backup")
+	archive := exported.Body.Bytes()
+	if len(archive) <= 256 {
+		t.Fatalf("the backup is %d bytes, want it over the 256 a restore takes", len(archive))
+	}
+
+	restored := uploadBackup(t, handler, archive)
+	expectStatus(t, restored, http.StatusRequestEntityTooLarge, "restoring a backup over the limit")
+	if games := listGames(t, handler); len(games) != 1 || games[0].Title != "Hollow Knight" {
+		t.Errorf("the library holds %+v after a refused restore, want it as it was", games)
+	}
+}
+
 func TestImportBackupRejectsAnInvalidArchive(t *testing.T) {
 	handler := newRouter(t, testsupport.NewDatabase(t), false)
 

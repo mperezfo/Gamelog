@@ -41,6 +41,7 @@ type storedBackupBody struct {
 	Games     *int      `json:"games" nullable:"true" doc:"How many games it holds, or null when the file cannot be read as a backup."`
 	KeptFor   string    `json:"kept_for" enum:"day,week,month" doc:"What it is kept as: one of the last days, or the newest backup of one of the last weeks or months. A week or a month counts once it is over, since until then a newer backup takes its place."`
 	KeptUntil string    `json:"kept_until" format:"date" doc:"The last day it is expected to be kept, if a backup is taken every day from now on." example:"2027-10-31"`
+	TooLarge  bool      `json:"too_large" doc:"Whether it is larger than this server restores (GAMELOG_BACKUP_MAX_SIZE)."`
 }
 
 type scheduledBackupsOutput struct {
@@ -66,7 +67,7 @@ func IsBackupDownload(r *http.Request) bool {
 	return r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, backupDownloadPrefix)
 }
 
-func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, now func() time.Time) {
+func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreMaxSize int64, now func() time.Time) {
 	huma.Register(api, huma.Operation{
 		OperationID: "list-scheduled-backups",
 		Method:      http.MethodGet,
@@ -108,6 +109,7 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, now func
 				Games:     backup.Games,
 				KeptFor:   kept[backup.Path].For,
 				KeptUntil: kept[backup.Path].Until.Format(time.DateOnly),
+				TooLarge:  restoreMaxSize > 0 && backup.Size > restoreMaxSize,
 			})
 		}
 		out.Body.Overdue = backups.Overdue(stored, scheduled.Started, now())

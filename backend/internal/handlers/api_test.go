@@ -74,7 +74,8 @@ const testSessionLifetime = time.Hour
 func newBareRouter(db *gorm.DB, docsEnabled bool) http.Handler {
 	// The system temp dir is good enough here: filenames are content-addressed,
 	// so tests sharing it cannot collide on anything that matters.
-	cfg := config.Config{DocsEnabled: docsEnabled, SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir()}
+	cfg := config.Config{DocsEnabled: docsEnabled, SessionLifetime: testSessionLifetime, ImagesDir: os.TempDir(),
+		ImageMaxSize: config.DefaultImageMaxSizeMiB << 20, BackupMaxSize: config.DefaultBackupMaxSizeMiB << 20}
 	return router.New(cfg, db, newAuthService(db), handlers.Sources{}, "test")
 }
 
