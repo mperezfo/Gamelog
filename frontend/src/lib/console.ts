@@ -24,11 +24,10 @@ const FAINT = 'light-dark(#8c8984, #83817c)'
  * key=value, the keys faint. Errors and warnings go through the console's
  * own methods, so that they count, and can be filtered, as the console's
  * own do; the message and the values stay in the ordinary ink on their
- * tinted rows. A note goes through console.log rather than console.info,
- * which Firefox marks with an icon. A detail goes through console.debug,
- * which Chromium's developer tools hide until their Verbose level is on. A
- * failure comes last, on a line of its own, for the console to unfold with
- * its stack.
+ * tinted rows. Notes and details go through console.info and
+ * console.debug for the same reason; Chromium's developer tools hide debug
+ * lines until their Verbose level is on. A failure comes last, on a line of
+ * its own, for the console to unfold with its stack.
  *
  * The colours are charmbracelet/log's (ANSI 204, 192, 86 and 63), darker on
  * light developer tools to stay readable.
@@ -36,7 +35,7 @@ const FAINT = 'light-dark(#8c8984, #83817c)'
 const LEVELS = {
   ERRO: { method: 'error', colour: 'light-dark(#d1245a, #ff5f87)' },
   WARN: { method: 'warn', colour: 'light-dark(#6a8a00, #d7ff87)' },
-  INFO: { method: 'log', colour: 'light-dark(#008a6c, #5fffd7)' },
+  INFO: { method: 'info', colour: 'light-dark(#008a6c, #5fffd7)' },
   DEBU: { method: 'debug', colour: 'light-dark(#4545d0, #8787ff)' },
 } as const
 
@@ -173,7 +172,7 @@ export function welcome() {
     link('Commands', keyText(COMMANDS.palette.keys)),
     link('API reference', address('/api/docs')),
     link('Source code', 'https://github.com/mperezfo/Gamelog'),
-    ...(chromium() ? [link('Debug lines', 'Verbose, in the log levels menu')] : []),
+    ...(chromium() ? [link('Debug lines', 'Turn on Verbose in the Default levels menu')] : []),
     [['', '']],
     [
       [
