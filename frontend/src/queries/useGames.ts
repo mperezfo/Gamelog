@@ -133,7 +133,9 @@ export function useUpdateGame() {
 
   return useMutation({
     mutationKey: updateGameKey,
-    mutationFn: ({ id, input }: { id: number; input: GameInput }) => updateGame(id, input),
+    // `quiet` for a save the console need not mention: one the board makes
+    // only to make room for a card dropped beside it (see LibraryBoard).
+    mutationFn: ({ id, input }: { id: number; input: GameInput; quiet?: boolean }) => updateGame(id, input),
     onMutate: async ({ id, input }) => {
       // Written before `cancelQueries` is awaited, so that it shows as
       // soon as it can. The board does not wait even for that: it shows a
@@ -152,7 +154,9 @@ export function useUpdateGame() {
         games?.map((game) => (game.id === id ? previous : game)),
       )
     },
-    onSuccess: (game, { input }, context) => logSave(game, input, context?.previous),
+    onSuccess: (game, { input, quiet }, context) => {
+      if (!quiet) logSave(game, input, context?.previous)
+    },
     onSettled: (_game, _error, { input }) => {
       invalidateCreatedLookups(queryClient, input)
       // This save still counts among the pending ones.

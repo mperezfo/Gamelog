@@ -119,15 +119,16 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
 
   /** Saves a move. A failed one puts the card back and says why. Through
    * the promise rather than mutate's own onError, which only the last of
-   * several saves in a row would reach. */
-  function saveGame(game: Game, changes: Move) {
+   * several saves in a row would reach. A `quiet` one, which only makes
+   * room for another, is left out of the console. */
+  function saveGame(game: Game, changes: Move, quiet = false) {
     setMoved((current) => {
       const moves = new Map(current?.on === saved ? current.moves : undefined)
       moves.set(game.id, { ...moves.get(game.id), ...changes })
       return { on: saved, moves }
     })
     updateGame
-      .mutateAsync({ id: game.id, input: gameInput(game, changes) })
+      .mutateAsync({ id: game.id, input: gameInput(game, changes), quiet })
       .catch((error: unknown) => showNotice(errorMessage(error)))
   }
 
@@ -288,9 +289,11 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
     // in the group is then distinct, keeps future drags in it cheap again.
     const hasCollision = new Set(ordered.map((g) => g.position)).size !== ordered.length
     if (hasCollision) {
+      // Only the card dropped is said in the console: the rest only make
+      // room for it.
       ordered.forEach((g, index) => {
         if (g.id === dragged.id) saveGame(g, { status: destStatus, position: index })
-        else if (g.position !== index) saveGame(g, { position: index })
+        else if (g.position !== index) saveGame(g, { position: index }, true)
       })
       return
     }
