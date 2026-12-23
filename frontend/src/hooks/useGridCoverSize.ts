@@ -9,6 +9,11 @@ export const COVER_SIZES: readonly CoverSize[] = ['small', 'medium', 'large']
  * of at least this width as there is room for, and shares out the rest. */
 export const COVER_MIN_WIDTH: Record<CoverSize, number> = { small: 112, medium: 150, large: 200 }
 
+/** How many columns each size has on a phone, below `sm`. The widths above
+ * would give small and medium the same two columns there, and large one
+ * cover as wide as the screen. */
+export const PHONE_COVER_COLUMNS: Record<CoverSize, number> = { small: 4, medium: 3, large: 2 }
+
 /** Per browser, like the sidebar's pin (see useSidebarPinned), not an
  * account setting: a large monitor, a tablet and a phone each want their
  * own. */
