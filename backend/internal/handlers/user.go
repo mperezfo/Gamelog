@@ -157,7 +157,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		user := &models.User{Username: input.Body.Username, PasswordHash: hash}
 		if err := users.Create(ctx, user); err != nil {
 			if errors.Is(err, repository.ErrDuplicate) {
-				return nil, huma.Error409Conflict("that username is taken")
+				return nil, huma.Error409Conflict("the username is taken")
 			}
 			return nil, apiError(err, "no such account")
 		}
@@ -276,7 +276,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 				}
 			}
 			if errors.Is(err, repository.ErrDuplicate) {
-				return nil, huma.Error409Conflict("that username is taken")
+				return nil, huma.Error409Conflict("the username is taken")
 			}
 			return nil, apiError(err, "no account with that id")
 		}
