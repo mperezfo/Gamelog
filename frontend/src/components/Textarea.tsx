@@ -168,7 +168,7 @@ export function Textarea({
           id={id}
           className={[
             'peer max-h-64 w-full resize-none rounded-control bg-field shadow-field px-2.5 py-2',
-            'text-sm placeholder:text-ink-faint',
+            'text-sm placeholder:text-ink-faint pointer-coarse:text-base',
             // While the view shows the text, the field under it keeps its
             // place, its box and its height, and takes every press.
             reading ? 'text-transparent' : 'text-ink',

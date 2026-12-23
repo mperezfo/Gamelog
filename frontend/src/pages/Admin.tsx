@@ -233,7 +233,7 @@ function NewInvite({ username, invite, onDone }: { username: string; invite: Inv
           onClick={onDone}
           aria-label="Done"
           data-tooltip="Done"
-          className="-m-1 shrink-0 rounded-control p-1 text-ink-faint transition-colors duration-75 hover:text-ink"
+          className="relative -m-1 shrink-0 rounded-control p-1 text-ink-faint transition-colors duration-75 before:absolute before:-inset-[11px] hover:text-ink"
         >
           <XIcon className="size-3.5" />
         </button>

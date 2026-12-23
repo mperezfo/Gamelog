@@ -209,7 +209,8 @@ export function DateField({
     if (kind === 'y') return
     const raw = event.currentTarget.value
     if (raw.length !== 1) return
-    const padded = raw.padStart(2, '0')
+    // A lone 0 is no day or month: it becomes 01, as 00 typed in full does.
+    const padded = raw === '0' ? '01' : raw.padStart(2, '0')
     SETTERS[kind](padded)
     commit({ d: day, m: month, y: year, [kind]: padded })
   }
@@ -230,7 +231,12 @@ export function DateField({
   }
 
   const PLACEHOLDER: Record<SegmentKind, string> = { d: 'DD', m: 'MM', y: 'YYYY' }
-  const WIDTH: Record<SegmentKind, string> = { d: 'w-6', m: 'w-6', y: 'w-10' }
+  // Wider on a touch screen, where the text is 16px (see Field).
+  const WIDTH: Record<SegmentKind, string> = {
+    d: 'w-6 pointer-coarse:w-7',
+    m: 'w-6 pointer-coarse:w-7',
+    y: 'w-10 pointer-coarse:w-12',
+  }
   // Each part names itself, after the field's label: a screen reader read
   // out only the placeholder ("DD").
   const SEGMENT_NAME: Record<SegmentKind, string> = { d: 'day', m: 'month', y: 'year' }
@@ -339,7 +345,7 @@ export function DateField({
                   onBlur={(event) => handleSegmentBlur(kind, event)}
                   className={[
                     WIDTH[kind],
-                    'bg-transparent text-center text-sm text-ink outline-none placeholder:text-ink-faint disabled:opacity-50',
+                    'bg-transparent text-center text-sm text-ink outline-none placeholder:text-ink-faint disabled:opacity-50 pointer-coarse:text-base',
                   ].join(' ')}
                 />
               )}

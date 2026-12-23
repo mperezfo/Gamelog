@@ -241,7 +241,11 @@ export function Stats() {
           </dl>
 
           {played.length === 0 ? (
-            <Empty>Games marked as played appear here.</Empty>
+            // Played games with no logged date count above, but the charts
+            // cannot place them.
+            <Empty>
+              {undated > 0 ? 'Played games appear here once they have a logged date.' : 'Games marked as played appear here.'}
+            </Empty>
           ) : (
             <>
               <Section

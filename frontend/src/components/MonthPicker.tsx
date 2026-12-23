@@ -111,7 +111,7 @@ export function MonthPicker({ month, onChange }: MonthPickerProps) {
             }}
             onBlur={commitYearDraft}
             className={[
-              'h-8 w-20 rounded-control bg-field shadow-field py-0 pl-2 pr-6 text-sm text-ink outline-none',
+              'h-8 w-20 rounded-control bg-field shadow-field py-0 pl-2 pr-6 text-sm text-ink outline-none pointer-coarse:text-base',
               yearInvalid ? 'ring-1 ring-danger' : '',
             ].join(' ')}
           />

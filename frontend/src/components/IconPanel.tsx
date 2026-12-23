@@ -88,7 +88,7 @@ export function IconPanel({ search, onSearch, onPick, selected, color, onColor }
       <Suspense
         fallback={
           <>
-            <p className="flex flex-1 items-center justify-center text-xs text-ink-faint">Loading…</p>
+            <p className="appear-late flex flex-1 items-center justify-center text-xs text-ink-faint">Loading…</p>
             {sliders}
           </>
         }

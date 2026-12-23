@@ -133,7 +133,7 @@ export function ChipMultiSelect({
             onBlur={add}
             maxLength={MAX_LOOKUP_NAME}
             aria-label={newLabel}
-            className="w-32 rounded-control bg-field px-2 py-1 text-xs font-medium text-ink shadow-field outline-none"
+            className="w-32 rounded-control bg-field px-2 py-1 text-xs font-medium text-ink shadow-field outline-none pointer-coarse:w-40 pointer-coarse:text-base"
           />
         )}
       </div>
