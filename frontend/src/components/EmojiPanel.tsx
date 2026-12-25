@@ -57,7 +57,7 @@ export function EmojiPanel({ search, onSearch, onPick }: EmojiPanelProps) {
       {/* The scrollbar's gutter on both sides, so that the grid stays in
           the middle: one only on the right was a margin there the
           left did not have, as wide as each browser's scrollbar. */}
-      <EmojiPicker.Viewport className="relative flex-1 outline-none" style={{ scrollbarGutter: 'stable both-edges' }}>
+      <EmojiPicker.Viewport className="relative flex-1 overflow-y-auto outline-none" style={{ scrollbarGutter: 'stable both-edges' }}>
         <EmojiPicker.Loading className="appear-late absolute inset-0 flex items-center justify-center text-xs text-ink-faint">
           Loading…
         </EmojiPicker.Loading>
