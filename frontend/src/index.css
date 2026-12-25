@@ -634,7 +634,19 @@
    * a thumb only while it is being scrolled, the way phones draw their
    * own: a tap leaves `:hover` stuck on whatever it touched, which kept a
    * thumb showing until the next tap, and a thumb standing still on a phone
-   * is clutter rather than a hint.
+   * is clutter rather than a hint. Showing so briefly, it also never gets
+   * shorter than 2.25rem, however long the list: Firefox has no minimum
+   * length to set, and Safari on iOS draws its own thumb whatever the page
+   * says.
+   *
+   * Nor can a finger drag it there. Chrome on Android lets it, thumb showing
+   * or not, and does not tell the page, so there is nothing to cancel: the
+   * scroll container is left out of what can be touched instead, its
+   * scrollbar with it, and its content put back in. A finger on the content
+   * scrolls it as ever. So any side padding goes on the content rather than
+   * on the container, where a finger would find nothing to scroll. Not for a
+   * container that floats on its own (`.absolute`): a tap on its edge would
+   * reach what is under it.
    *
    * The colour is one property, --gl-thumb, which is what fades (see its
    * @property). `scrollbar-color` draws it in Firefox and
@@ -689,6 +701,20 @@
     background-clip: padding-box;
   }
 
+  @media (hover: none) {
+    ::-webkit-scrollbar-thumb {
+      min-height: 2.25rem;
+    }
+
+    .overflow-y-auto:not(.absolute) {
+      pointer-events: none;
+    }
+
+    .overflow-y-auto:not(.absolute) > * {
+      pointer-events: auto;
+    }
+  }
+
   ::-webkit-scrollbar-corner {
     background: transparent;
   }
@@ -723,6 +749,28 @@
 @media (width >= 40rem) {
   .page-pad-x {
     padding-inline: calc(1.5rem + var(--gutter, 0px) / 4);
+  }
+}
+
+/*
+ * On a phone, where the scroll container itself cannot be touched (see the
+ * scrollbar rules in the base layer), the room on the left would be a strip
+ * that a finger cannot scroll by. So there it is part of the page, as a
+ * border, and `--gutter` is the scrollbar's side alone: everything stays
+ * where it was.
+ */
+@media (hover: none) and (width < 40rem) {
+  .page-scroll {
+    --page-pad: calc(1rem - var(--gutter, 0px) / 2);
+    scrollbar-gutter: stable;
+  }
+
+  .page-scroll > * {
+    border-left: var(--gutter, 0px) solid transparent;
+  }
+
+  .page-pad-x {
+    padding-inline: calc(1rem + var(--gutter, 0px) / 2);
   }
 }
 

@@ -215,8 +215,7 @@ export function Dropdown<T extends string>({
         onKeyDown={handleListKeyDown}
         className={[
           'max-h-[min(40vh,var(--popover-available-height,40vh))] w-max min-w-(--popover-anchor-width)',
-          'max-w-[min(20rem,80vw)]',
-          onCreate ? 'flex flex-col overflow-hidden' : 'overflow-y-auto p-1',
+          'flex max-w-[min(20rem,80vw)] flex-col overflow-hidden',
         ].join(' ')}
       >
         {onCreate && (
@@ -232,7 +231,7 @@ export function Dropdown<T extends string>({
           role={onCreate ? 'listbox' : undefined}
           id={onCreate ? listId : undefined}
           aria-label={onCreate ? ariaLabel : undefined}
-          className={onCreate ? 'min-h-0 overflow-y-auto p-1' : 'contents'}
+          className="min-h-0 overflow-y-auto p-1"
         >
           {shown.map((option) => (
             <OptionRow

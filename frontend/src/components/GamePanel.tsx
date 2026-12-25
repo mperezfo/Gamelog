@@ -227,9 +227,9 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
       >
         <div
           ref={scrollRef}
-          className="min-h-0 flex-1 overflow-y-auto pt-[calc(1.5rem+env(safe-area-inset-top))] pr-[max(0px,calc(1.5rem-var(--scrollbar,0px)))] pb-5 pl-6"
+          className="min-h-0 flex-1 overflow-y-auto pt-[calc(1.5rem+env(safe-area-inset-top))] pb-5"
         >
-          <div ref={contentRef}>
+          <div ref={contentRef} className="pr-[max(0px,calc(1.5rem-var(--scrollbar,0px)))] pl-6">
             <div className="mb-4 flex items-center justify-between gap-2">
               <div className="flex items-baseline gap-2">
                 <h2 className="text-base font-semibold tracking-tight text-ink">

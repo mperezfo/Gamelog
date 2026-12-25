@@ -414,45 +414,47 @@ export function GamesPage() {
         <NewGameButton className="order-6 sm:order-none" />
       </div>
 
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-persistent py-3 pl-(--page-pad) pr-[max(0px,calc(var(--page-pad)-var(--scrollbar,0px)))]">
-        {!offline && <ErrorNotice error={games.error} />}
-        {games.isPending && <Loading />}
-        {games.data && view === 'table' && (
-          <DataTable
-            table={table}
-            onRowClick={modal.openGame}
-            onRowPointerEnter={(game) => preloadImage(game.cover_image_url)}
-            rowMenu={gameRowMenu}
-            emptyMessage={emptyMessage}
-          />
-        )}
-        {games.data && view === 'grid' && (
-          <>
-            {sortedRows.length === 0 ? (
-              <p className="px-1 py-6 text-[13px] text-ink-faint">{emptyMessage}</p>
-            ) : (
-              <div
-                className="grid gap-x-3 gap-y-5 sm:gap-x-4 sm:gap-y-6"
-                style={{
-                  gridTemplateColumns: phone
-                    ? `repeat(${PHONE_COVER_COLUMNS[coverSize]}, minmax(0, 1fr))`
-                    : `repeat(auto-fill, minmax(${COVER_MIN_WIDTH[coverSize]}px, 1fr))`,
-                }}
-              >
-                {sortedRows.map((game) => (
-                  <GameCoverCard
-                    key={game.id}
-                    game={game}
-                    onClick={() => modal.openGame(game)}
-                    caption={gridCaption(game, sortField, dateFormat)}
-                    className="w-full"
-                    small={phone && coverSize === 'small'}
-                  />
-                ))}
-              </div>
-            )}
-          </>
-        )}
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-persistent py-3">
+        <div className="pl-(--page-pad) pr-[max(0px,calc(var(--page-pad)-var(--scrollbar,0px)))]">
+          {!offline && <ErrorNotice error={games.error} />}
+          {games.isPending && <Loading />}
+          {games.data && view === 'table' && (
+            <DataTable
+              table={table}
+              onRowClick={modal.openGame}
+              onRowPointerEnter={(game) => preloadImage(game.cover_image_url)}
+              rowMenu={gameRowMenu}
+              emptyMessage={emptyMessage}
+            />
+          )}
+          {games.data && view === 'grid' && (
+            <>
+              {sortedRows.length === 0 ? (
+                <p className="px-1 py-6 text-[13px] text-ink-faint">{emptyMessage}</p>
+              ) : (
+                <div
+                  className="grid gap-x-3 gap-y-5 sm:gap-x-4 sm:gap-y-6"
+                  style={{
+                    gridTemplateColumns: phone
+                      ? `repeat(${PHONE_COVER_COLUMNS[coverSize]}, minmax(0, 1fr))`
+                      : `repeat(auto-fill, minmax(${COVER_MIN_WIDTH[coverSize]}px, 1fr))`,
+                  }}
+                >
+                  {sortedRows.map((game) => (
+                    <GameCoverCard
+                      key={game.id}
+                      game={game}
+                      onClick={() => modal.openGame(game)}
+                      caption={gridCaption(game, sortField, dateFormat)}
+                      className="w-full"
+                      small={phone && coverSize === 'small'}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       <GamesStats stats={stats} />
