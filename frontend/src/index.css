@@ -662,6 +662,7 @@
   }
 
   [data-arrows='covers'] > *::before,
+  [data-arrows='list'] > *::before,
   [data-arrows='rows'] > * > :first-child::before {
     content: '';
     position: absolute;
@@ -683,12 +684,19 @@
     border-radius: var(--radius-control);
   }
 
+  /* A list's text starts at the very edge of its rows. */
+  [data-arrows='list'] > *::before {
+    inset: 0 -10px;
+    border-radius: var(--radius-control);
+  }
+
   html[data-input='keyboard'] [data-arrows] > :focus-visible {
     z-index: 1;
     outline: none;
   }
 
   html[data-input='keyboard'] [data-arrows='covers'] > :focus-visible::before,
+  html[data-input='keyboard'] [data-arrows='list'] > :focus-visible::before,
   html[data-input='keyboard'] [data-arrows='rows'] > :focus-visible > :first-child::before {
     opacity: 1;
   }

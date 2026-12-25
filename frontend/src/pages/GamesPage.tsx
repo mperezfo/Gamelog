@@ -360,6 +360,9 @@ export function GamesPage() {
   useScrollToTop(() => listRef.current)
   // The arrow keys move through the grid's covers or the table's rows.
   const itemsRef = useRef<HTMLElement>(null)
+  const setItems = useCallback((node: HTMLElement | null) => {
+    itemsRef.current = node
+  }, [])
   useArrowSelection({
     items: itemsRef,
     scroller: listRef,
@@ -436,9 +439,7 @@ export function GamesPage() {
               onRowClick={modal.openGame}
               onRowPointerEnter={(game) => preloadImage(game.cover_image_url)}
               rowMenu={gameRowMenu}
-              bodyRef={(node) => {
-                itemsRef.current = node
-              }}
+              bodyRef={setItems}
               emptyMessage={emptyMessage}
             />
           )}
@@ -448,9 +449,7 @@ export function GamesPage() {
                 <p className="px-1 py-6 text-[13px] text-ink-faint">{emptyMessage}</p>
               ) : (
                 <div
-                  ref={(node) => {
-                    itemsRef.current = node
-                  }}
+                  ref={setItems}
                   data-arrows="covers"
                   className="grid gap-x-3 gap-y-5 sm:gap-x-4 sm:gap-y-6"
                   style={{

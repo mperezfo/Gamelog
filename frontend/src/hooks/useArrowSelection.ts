@@ -8,7 +8,8 @@ import { COVERING, isPageCovered, isTypingTarget } from '../lib/keyboard'
 const REST_MS = 150
 
 interface ArrowSelection {
-  /** What holds the items: each of its children is one, and takes focus. */
+  /** What holds the items: each of its children is one, but for a row that
+   * has a form open in its place. */
   items: RefObject<HTMLElement | null>
   /** What scrolls them. */
   scroller: RefObject<HTMLElement | null>
@@ -18,7 +19,7 @@ interface ArrowSelection {
   settled: boolean
   /** Called with the place of an item the selection stays on, not of those
    * it only goes past. */
-  onRest: (index: number) => void
+  onRest?: (index: number) => void
   /** Whether the items go one under another, as a table's rows, rather than
    * in a grid. Left and Right are then the browser's, to scroll sideways. */
   isList: boolean
@@ -58,11 +59,9 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
   useEffect(() => {
     if (!settled || !waiting.current) return
     waiting.current = false
-    const first = items.current?.children[0]
+    const [first] = itemsIn(items.current)
     // Unless the box was left in the meantime.
-    if (first && scroller.current && search.current?.contains(document.activeElement)) {
-      select(first as HTMLElement, scroller.current)
-    }
+    if (first && scroller.current && search.current?.contains(document.activeElement)) select(first, scroller.current)
   }, [settled, items, scroller, search])
 
   // On every render, any of which may have taken the selected item away, or
@@ -70,11 +69,12 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
   useEffect(() => {
     const gone = last.current
     if (!gone?.selected || gone.item.isConnected || isPageCovered()) return
+    // Whoever is on the pointer has no selection to keep.
+    if (document.documentElement.dataset.input !== 'keyboard') return
     const focused = document.activeElement
     if (focused && focused !== document.body && !focused.closest('[inert]')) return
-    const list = items.current?.children
-    const next = list?.[Math.min(gone.index, list.length - 1)]
-    if (next) (next as HTMLElement).focus({ preventScroll: true })
+    const list = itemsIn(items.current)
+    if (list.length > 0) focusItem(list[Math.min(gone.index, list.length - 1)])
   })
 
   useEffect(() => {
@@ -82,29 +82,33 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
     function handleFocusIn(event: FocusEvent) {
       clearTimeout(resting)
       const target = event.target as HTMLElement
-      if (target.parentElement !== items.current) {
-        if (last.current && !target.closest(COVERING)) last.current.selected = false
+      const list = itemsIn(items.current)
+      const index = list.findIndex((item) => item.contains(target))
+      if (index < 0) {
+        // Still selected under a form open in its place, or the game panel.
+        const over = items.current?.contains(target) || target.closest(COVERING)
+        if (last.current && !over) last.current.selected = false
         return
       }
-      const list = Array.from(items.current!.children) as HTMLElement[]
-      const index = list.indexOf(target)
       column.current = index % columnsOf(list)
-      last.current = { item: target, index, selected: true }
-      resting = window.setTimeout(() => onRestRef.current(index), REST_MS)
+      last.current = { item: list[index], index, selected: true }
+      resting = window.setTimeout(() => onRestRef.current?.(index), REST_MS)
     }
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
       const view = scroller.current
-      const list = Array.from(items.current?.children ?? []) as HTMLElement[]
+      const list = itemsIn(items.current)
       if (!view || list.length === 0 || isPageCovered()) return
       const focused = document.activeElement
-      const current = list.findIndex((item) => item === focused)
+      const current = list.findIndex((item) => item.contains(focused))
+      // Rather than a link or a button inside it.
+      const onItem = current >= 0 && list[current] === focused
 
       if (event.key === 'Tab') {
         const next = list[current + (event.shiftKey ? -1 : 1)]
         // Past either end it goes on to the rest of the page.
-        if (current < 0 || !next) return
+        if (!onItem || !next) return
         // Nor over a link inside an item, which has a stop of its own.
         if ((event.shiftKey ? next : list[current]).querySelector('a, button')) return
         event.preventDefault()
@@ -114,13 +118,13 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
       if (event.shiftKey) return
 
       if (event.key === 'Escape') {
-        if (current < 0) return
+        if (!onItem) return
         list[current].blur()
         if (last.current) last.current.selected = false
         return
       }
       if (event.key === 'Home' || event.key === 'End') {
-        if (current < 0) return
+        if (!onItem) return
         event.preventDefault()
         const next = event.key === 'Home' ? 0 : list.length - 1
         if (next !== current) select(list[next], view, { previous: list[current], fade: true })
@@ -142,7 +146,7 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
       const top = scrollGoal(view)
       const onScreen = (item: HTMLElement) => {
         const place = placeIn(view, item)
-        return place.bottom > top && place.top < top + view.clientHeight
+        return place.top + place.height > top && place.bottom - place.height < top + view.clientHeight
       }
       const columns = columnsOf(list)
 
@@ -153,14 +157,15 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
         const kept = inLastRow ? Math.min(column.current, columns - 1) : current % columns
         const next = neighbour(list.length, columns, current, kept, event.key)
         if (next === current) {
-          if (!event.repeat) bumpRing(list[current], event.key)
+          if (!onItem) focusItem(list[current])
+          else if (!event.repeat) bumpRing(list[current], event.key)
           return
         }
         select(list[next], view, {
           previous: list[current],
           held: event.repeat,
           // From the end of a row to the start of the next, or back.
-          fade: !vertical && Math.floor(next / columns) !== Math.floor(current / columns),
+          fade: !onItem || (!vertical && Math.floor(next / columns) !== Math.floor(current / columns)),
         })
         if (vertical) column.current = kept
         return
@@ -174,7 +179,7 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
       // Not a row with more than half of it cut off at the top.
       const first = list.findIndex((item) => {
         const place = placeIn(view, item)
-        return (place.top + place.bottom) / 2 > top
+        return place.top + place.height / 2 > top
       })
       if (first >= 0) select(list[Math.min(list.length - 1, first + Math.min(column.current, columns - 1))], view)
     }
@@ -186,6 +191,21 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
       document.removeEventListener('keydown', handleKeyDown)
     }
   }, [items, scroller, search, settled, isList])
+}
+
+function itemsIn(container: HTMLElement | null): HTMLElement[] {
+  const children = Array.from(container?.children ?? []) as HTMLElement[]
+  return children.filter((child) => !child.querySelector('form'))
+}
+
+/** A list's rows take focus only while selected: at all times, a click on
+ * one would focus it too, and leave its actions showing. */
+function focusItem(item: HTMLElement) {
+  if (item instanceof HTMLLIElement && !item.hasAttribute('tabindex')) {
+    item.tabIndex = -1
+    item.addEventListener('blur', () => item.removeAttribute('tabindex'), { once: true })
+  }
+  item.focus({ preventScroll: true })
 }
 
 function columnsOf(list: HTMLElement[]): number {
@@ -217,7 +237,11 @@ function placeIn(scroller: HTMLElement, item: HTMLElement) {
   const offset = scroller.scrollTop - scroller.getBoundingClientRect().top
   const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(item)
   const { top, bottom } = item.getBoundingClientRect()
-  return { top: top + offset - parseFloat(scrollMarginTop), bottom: bottom + offset + parseFloat(scrollMarginBottom) }
+  return {
+    top: top + offset - parseFloat(scrollMarginTop),
+    bottom: bottom + offset + parseFloat(scrollMarginBottom),
+    height: bottom - top,
+  }
 }
 
 /** Selects `item`. Coming from `previous`, the ring slides across, unless
@@ -228,11 +252,15 @@ function select(
   scroller: HTMLElement,
   { previous, held = false, fade = false }: { previous?: HTMLElement; held?: boolean; fade?: boolean } = {},
 ) {
-  const { top, bottom } = placeIn(scroller, item)
+  const place = placeIn(scroller, item)
+  // The first one comes with what is above it, such as a table's header.
+  const top = !item.previousElementSibling && place.bottom <= scroller.clientHeight ? 0 : place.top
   const goal = scrollGoal(scroller)
   ignoreRestingPointer()
   if (previous && !fade) slideRing(previous, item, held)
-  item.focus({ preventScroll: true })
+  focusItem(item)
   if (!previous || top < goal) glideTo(scroller, top, held)
-  else if (bottom > goal + scroller.clientHeight) glideTo(scroller, Math.min(top, bottom - scroller.clientHeight), held)
+  else if (place.bottom > goal + scroller.clientHeight) {
+    glideTo(scroller, Math.min(top, place.bottom - scroller.clientHeight), held)
+  }
 }

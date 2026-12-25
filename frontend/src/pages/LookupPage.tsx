@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 
 import { Button } from '../components/Button'
 import { CountryFlag } from '../components/CountryFlag'
@@ -16,6 +17,7 @@ import { ErrorNotice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { PlatformBadge } from '../components/PlatformBadge'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
+import { useArrowSelection } from '../hooks/useArrowSelection'
 import { useConsoleSummary } from '../hooks/useConsoleSummary'
 import { useSearchText } from '../hooks/useSearchText'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -193,6 +195,23 @@ export function LookupPage({ kind, title }: LookupPageProps) {
   const pageRef = useRef<HTMLHeadingElement>(null)
   useReloadScroll(() => pageRef.current?.closest('main'), list.data != null && games.data != null)
 
+  // The arrow keys move through the list.
+  const listRef = useRef<HTMLElement>(null)
+  const mainRef = useRef<HTMLElement>(null)
+  // The same function every time, or both would be empty for a moment in
+  // each render, such as when a row's form takes focus.
+  const setList = useCallback((node: HTMLElement | null) => {
+    listRef.current = node
+    mainRef.current = node?.closest('main') ?? null
+  }, [])
+  useArrowSelection({
+    items: listRef,
+    scroller: mainRef,
+    search: searchRef,
+    settled: search.text === debouncedSearch,
+    isList: true,
+  })
+
   return (
     <PageContainer>
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -257,7 +276,7 @@ export function LookupPage({ kind, title }: LookupPageProps) {
         </p>
       )}
       {shown.length > 0 && (
-        <ul className="flex flex-col">
+        <ul ref={setList} data-arrows="list" className="flex flex-col">
           {shown.map(({ item, indices }) =>
             formKey(editing) === item.id ? (
               <li key={item.id} className="border-b border-line py-3 last:border-0">
@@ -304,9 +323,18 @@ function LookupRow({
   const remove = useDeleteLookup(kind)
   const offline = useOffline()
   const links = igdbLinksOf(kind, item)
+  const navigate = useNavigate()
+  const gamesPath = `/games?${LOOKUP_FILTER_PARAM[kind]}=${encodeURIComponent(item.slug)}`
 
   return (
-    <li className="group border-b border-line last:border-0">
+    <li
+      // Selected with the arrow keys, Enter opens its games, as the count
+      // does. Clear of the search box pinned over the list.
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && event.target === event.currentTarget && count > 0) navigate(gamesPath)
+      }}
+      className="group scroll-mt-14 scroll-mb-3 border-b border-line last:border-0"
+    >
       <div className="flex items-center justify-between gap-3 py-2.5">
         {/* On the baseline, so that the count and the IGDB mark, smaller
             than the name, line up with its letters rather than its box. A
@@ -334,7 +362,7 @@ function LookupRow({
           )}
           {count > 0 ? (
             <MenuLink
-              to={`/games?${LOOKUP_FILTER_PARAM[kind]}=${encodeURIComponent(item.slug)}`}
+              to={gamesPath}
               label={item.name}
               className="shrink-0 text-xs text-ink-faint underline decoration-line-strong underline-offset-2 hover:text-ink hover:decoration-ink-faint"
             >

@@ -134,7 +134,7 @@ function DataRow<T>({
         }}
         onPointerEnter={onRowPointerEnter ? () => onRowPointerEnter(row.original) : undefined}
         data-tap-target={onRowClick ? '' : undefined}
-        className={['border-b border-line first:scroll-mt-12 last:scroll-mb-3', onRowClick ? 'cursor-pointer hover:bg-hover' : ''].join(' ')}
+        className={['border-b border-line last:scroll-mb-3', onRowClick ? 'cursor-pointer hover:bg-hover' : ''].join(' ')}
       >
         {row.getVisibleCells().map((cell) => (
           <td key={cell.id} className="px-3 py-2 text-ink">
