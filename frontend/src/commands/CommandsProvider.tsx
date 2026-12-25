@@ -3,13 +3,9 @@ import { useLocation } from 'react-router-dom'
 
 import { useShortcutsOn } from '../hooks/useShortcutsOn'
 import { debug } from '../lib/console'
-import { isTypingTarget } from '../lib/keyboard'
+import { isPageCovered, isTypingTarget } from '../lib/keyboard'
 import { eventKey, isModifier, kindOf, type KeyNotation } from './keys'
 import { CommandsContext, PendingKeysContext, commandFor, startsSequence, type CommandRegistry } from './registry'
-
-/** What keeps a single key to itself: anything open over the page, the game
- * panel and the game menu's sheet on a touch screen included. */
-const COVERED_FOR_KEYS = '[data-popover], [role="menu"], [role="dialog"]'
 
 /** What keeps a combination to itself: a menu, a popover, a dialog. Not the
  * game panel, whose commands the palette is for. */
@@ -48,7 +44,7 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
       if (key === null) return
       if (kindOf(key) === 'chord') {
         if (document.querySelector(COVERED_FOR_COMBINATIONS)) return
-      } else if (!shortcutsOn || isTypingTarget(document.activeElement) || document.querySelector(COVERED_FOR_KEYS)) {
+      } else if (!shortcutsOn || isTypingTarget(document.activeElement) || isPageCovered()) {
         return
       }
       if (startsSequence(registry, key)) {

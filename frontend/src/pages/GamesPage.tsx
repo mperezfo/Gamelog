@@ -18,6 +18,7 @@ import { ErrorNotice } from '../components/Notice'
 import { SearchBox } from '../components/SearchBox'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
 import { useConsoleSummary } from '../hooks/useConsoleSummary'
+import { useArrowSelection } from '../hooks/useArrowSelection'
 import { useBackScroll } from '../hooks/useBackScroll'
 import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -357,6 +358,16 @@ export function GamesPage() {
   useReloadScroll(() => listRef.current, games.data != null)
   useBackScroll(() => listRef.current, games.data != null)
   useScrollToTop(() => listRef.current)
+  // The arrow keys move through the grid.
+  const gridRef = useRef<HTMLDivElement>(null)
+  useArrowSelection({
+    items: gridRef,
+    scroller: listRef,
+    search: searchRef,
+    settled: search.text === debouncedSearch,
+    // The panel's cover, as the pointer reaching a card does.
+    onRest: (index) => preloadImage(sortedRows[index]?.cover_image_url),
+  })
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -433,6 +444,8 @@ export function GamesPage() {
                 <p className="px-1 py-6 text-[13px] text-ink-faint">{emptyMessage}</p>
               ) : (
                 <div
+                  ref={gridRef}
+                  data-arrows=""
                   className="grid gap-x-3 gap-y-5 sm:gap-x-4 sm:gap-y-6"
                   style={{
                     gridTemplateColumns: phone
@@ -446,7 +459,7 @@ export function GamesPage() {
                       game={game}
                       onClick={() => modal.openGame(game)}
                       caption={gridCaption(game, sortField, dateFormat)}
-                      className="w-full"
+                      className="w-full scroll-my-3"
                       small={phone && coverSize === 'small'}
                     />
                   ))}

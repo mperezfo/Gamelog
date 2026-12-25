@@ -653,6 +653,38 @@
     --tw-ring-shadow: 0 0 #0000 !important;
   }
 
+  /* The game selected with the keyboard in a grid: a ring with some air
+   * around the cover and its text. Drawn by a pseudo-element rather than as
+   * an outline, so that it can slide from one game to the next (see
+   * slideRing). */
+  [data-arrows] > * {
+    position: relative;
+  }
+
+  [data-arrows] > *::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border: 2px solid color-mix(in srgb, var(--gl-accent) 70%, transparent);
+    border-radius: calc(var(--radius-control) + 8px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms ease-out;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  html[data-input='keyboard'] [data-arrows] > :focus-visible {
+    z-index: 1;
+    outline: none;
+  }
+
+  html[data-input='keyboard'] [data-arrows] > :focus-visible::before {
+    opacity: 1;
+  }
+
   /* Thin, unobtrusive scrollbars everywhere, hidden entirely until they're
    * actually wanted: a container's thumb only shows up while the pointer is
    * over it or it was scrolled a moment ago (the `.gl-scrolling` class,
