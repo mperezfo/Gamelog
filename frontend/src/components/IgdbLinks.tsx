@@ -80,7 +80,7 @@ export function IgdbLinks({ links }: { links: IgdbLinkSet }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => setOpen(false)}
-            className="flex items-center justify-between gap-3 rounded-control px-2 py-1.5 text-sm text-ink-muted transition-colors duration-75 hover:bg-hover hover:text-ink"
+            className="flex items-center justify-between gap-3 rounded-control px-2 py-1.5 text-sm text-ink-muted fade-after hover:bg-hover hover:text-ink"
           >
             <span className="truncate">
               {names.get(id) ?? `${IGDB_NOUN[kind].one} ${id}`}

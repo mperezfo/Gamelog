@@ -167,7 +167,7 @@ function CandidateRow({ candidate, linked, libraryGame, onPick }: CandidateRowPr
     <button
       type="button"
       onClick={onPick}
-      className="flex w-full items-center gap-3 rounded-control px-1 py-1.5 text-left transition-colors duration-75 hover:bg-hover"
+      className="flex w-full items-center gap-3 rounded-control px-1 py-1.5 text-left fade-after hover:bg-hover"
     >
       {/* Shown straight from IGDB rather than through the API: it is only
           there to tell candidates apart, and never stored. */}

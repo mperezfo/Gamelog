@@ -106,7 +106,7 @@ export function MenuItem({ icon, tone, disabled, onSelect, to, children }: MenuI
       onSelect={onSelect}
       to={to}
       disabled={disabled}
-      className={`flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm transition-colors duration-75 focus-visible:outline-none disabled:opacity-50 sm:py-2 ${
+      className={`flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm fade-after focus-visible:outline-none disabled:opacity-50 sm:py-2 ${
         danger
           ? 'text-danger enabled:hover:bg-danger-soft focus-visible:bg-danger-soft'
           : 'text-ink enabled:hover:bg-hover focus-visible:bg-hover'

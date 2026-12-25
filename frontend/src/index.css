@@ -99,6 +99,26 @@
 }
 
 /*
+ * The highlight of a row, for a list the pointer or the arrow keys run
+ * along: it lights up at once and fades out once left. Fading in as well, a
+ * row would not be lit until after the pointer had moved on, and the
+ * highlight would seem to lag behind it. `data-lit` marks one lit by something
+ * other than its own hover, focus or selection.
+ */
+@utility fade-after {
+  transition:
+    color 100ms ease-out,
+    background-color 100ms ease-out;
+
+  &:hover,
+  &:focus-visible,
+  &[aria-selected='true'],
+  &[data-lit] {
+    transition-duration: 0s;
+  }
+}
+
+/*
  * A platform's own colour (see PlatformBadge), set as `--tint` on the element.
  * That colour is whatever someone picked, so it cannot be painted as it is:
  * a pale one vanishes on a light page, and a deep one on a dark page. Only

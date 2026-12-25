@@ -458,7 +458,7 @@ function NavRow({
         aria-label={showFull ? undefined : label}
         className={({ isActive }) =>
           [
-            'flex text-sm transition-colors duration-75',
+            'flex text-sm fade-after',
             NAV_ROW_CLASS,
             isActive ? 'bg-sunken font-medium text-ink' : 'text-ink-muted hover:bg-hover hover:text-ink',
           ].join(' ')

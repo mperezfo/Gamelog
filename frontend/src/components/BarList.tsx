@@ -150,9 +150,7 @@ const BarRow = memo(function BarRow({
   const tint = row.color ? ({ '--tint': row.color } as CSSProperties) : undefined
 
   return (
-    // The row as a whole previews, link included. Its colours change at
-    // once: a pointer moving down the list spends less time on a row than
-    // even a short fade takes, so no row would light up until it stopped.
+    // The row as a whole previews, link included.
     <li
       data-hold={row.href ? row.key : undefined}
       className="group flex items-center py-px"
@@ -162,9 +160,10 @@ const BarRow = memo(function BarRow({
       <button
         type="button"
         aria-pressed={pinned}
+        data-lit={active || undefined}
         onClick={() => onPin(row)}
         className={[
-          'relative flex h-8 min-w-0 flex-1 items-center gap-2 rounded-control px-2 text-left text-[13px]',
+          'relative flex h-8 min-w-0 flex-1 items-center gap-2 rounded-control px-2 text-left text-[13px] fade-after',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-inset',
           // The whole row lights up too: a short bar alone would be
           // too small a mark of which row is picked.
@@ -173,12 +172,16 @@ const BarRow = memo(function BarRow({
       >
         <span
           aria-hidden="true"
-          className={[
-            'absolute inset-y-0 left-0 rounded-control transition-[width] duration-200 ease-out motion-reduce:transition-none',
-            active ? (row.color ? (row.exact ? 'tint-glaze' : 'tint') : 'bg-accent-soft') : 'bg-sunken group-hover:bg-hover',
-          ].join(' ')}
+          className="absolute inset-y-0 left-0 transition-[width] duration-200 ease-out motion-reduce:transition-none"
           style={{ width: `${Math.max((row.count / max) * 100, 1)}%` }}
-        />
+        >
+          <span
+            data-lit={active || undefined}
+            className={`fade-after block size-full rounded-control ${
+              active ? (row.color ? (row.exact ? 'tint-glaze' : 'tint') : 'bg-accent-soft') : 'bg-sunken group-hover:bg-hover'
+            }`}
+          />
+        </span>
         <RowLabel row={row} />
         <span className="relative shrink-0 text-xs tabular-nums text-ink-muted">{row.count}</span>
       </button>
