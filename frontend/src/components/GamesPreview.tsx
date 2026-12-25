@@ -75,7 +75,7 @@ export function GamesPreview({ heading, games, detail, order = byLoggedDate, onO
                 {...triggerProps}
                 type="button"
                 onClick={() => onOpenGame(game)}
-                className="flex w-full items-center gap-2.5 rounded-control px-2 py-1 text-left text-[13px] text-ink transition-colors duration-75 hover:bg-hover"
+                className="flex w-full items-center gap-2.5 rounded-control px-2 py-1 text-left text-[13px] text-ink fade-after hover:bg-hover"
               >
                 <CoverImage
                   url={game.cover_image_url}

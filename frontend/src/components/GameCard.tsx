@@ -40,7 +40,7 @@ export function GameCard({ game, onClick, compact = false }: GameCardProps) {
         type="button"
         onClick={onClick}
         onPointerEnter={preload}
-        className={`flex w-full items-center gap-2 rounded-control bg-raised py-1 pr-2.5 pl-1 shadow-card text-left transition-colors duration-75 hover:bg-hover ${unreleased ? UNRELEASED_RING : ''}`}
+        className={`flex w-full items-center gap-2 rounded-control bg-raised py-1 pr-2.5 pl-1 shadow-card text-left fade-after hover:bg-hover ${unreleased ? UNRELEASED_RING : ''}`}
       >
         <CoverImage
           url={game.cover_image_url}
@@ -61,7 +61,7 @@ export function GameCard({ game, onClick, compact = false }: GameCardProps) {
       type="button"
       onClick={onClick}
       onPointerEnter={preload}
-      className={`flex w-full flex-col gap-2 rounded-control bg-raised p-2 text-left shadow-card transition-colors duration-75 hover:bg-hover ${unreleased ? UNRELEASED_RING : ''}`}
+      className={`flex w-full flex-col gap-2 rounded-control bg-raised p-2 text-left shadow-card fade-after hover:bg-hover ${unreleased ? UNRELEASED_RING : ''}`}
     >
       <CoverImage
         url={game.cover_image_url}

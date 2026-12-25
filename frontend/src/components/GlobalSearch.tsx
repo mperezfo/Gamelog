@@ -184,7 +184,7 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0, onRev
         onMouseEnter={() => setActiveIndex(index)}
         onPointerEnter={() => result.type === 'game' && preloadImage(result.game.cover_image_url)}
         className={[
-          'flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm transition-colors duration-75',
+          'flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm fade-after',
           index === safeIndex ? 'bg-hover text-ink' : 'text-ink-muted',
         ].join(' ')}
       >

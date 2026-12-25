@@ -444,7 +444,7 @@ function CalendarGame({ game, single, onSelect }: { game: Game; single: boolean;
       onClick={onSelect}
       onPointerEnter={() => preloadImage(game.cover_image_url)}
       data-tooltip={game.title}
-      className={`flex w-full items-center truncate overflow-hidden rounded-[3px] text-left font-medium transition-colors duration-75 hover:brightness-95 ${
+      className={`flex w-full items-center truncate overflow-hidden rounded-[3px] text-left font-medium fade-after hover:brightness-95 ${
         single ? 'min-h-0 flex-1 flex-col text-center' : 'gap-1 pr-1 pl-px text-[11px] leading-[14px]'
       } ${game.platform?.color ? 'tint' : 'bg-sunken text-ink hover:bg-hover'} ${unreleased ? DAY_UNRELEASED_RING : ''}`}
       style={game.platform?.color ? ({ '--tint': game.platform.color } as CSSProperties) : undefined}
@@ -502,7 +502,7 @@ function DayRow({ game, onSelect }: { game: Game; onSelect: () => void }) {
       type="button"
       onClick={onSelect}
       onPointerEnter={() => preloadImage(game.cover_image_url)}
-      className={`flex w-full items-center gap-2 rounded-control py-1 pr-2 pl-1 text-left transition-colors duration-75 hover:bg-hover ${isUnreleased(game) ? UNRELEASED_RING : ''}`}
+      className={`flex w-full items-center gap-2 rounded-control py-1 pr-2 pl-1 text-left fade-after hover:bg-hover ${isUnreleased(game) ? UNRELEASED_RING : ''}`}
     >
       <CoverImage
         url={game.cover_image_url}

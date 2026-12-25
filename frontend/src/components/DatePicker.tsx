@@ -67,7 +67,7 @@ export function DatePicker({ value, onPick, undated = false, onUndatedChange }: 
           week: '',
           day: 'size-9 p-0 text-center',
           day_button: [
-            'size-9 rounded-control text-sm transition-colors duration-75',
+            'size-9 rounded-control text-sm fade-after',
             'hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
           ].join(' '),
           // Like GameCalendar's: today's number in the accent colour.

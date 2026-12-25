@@ -140,7 +140,7 @@ export function Account() {
                 aria-current={current ? 'page' : undefined}
                 onClick={(event: MouseEvent<HTMLAnchorElement>) => guardLeave(event, to)}
                 className={[
-                  'flex items-center gap-3 rounded-control px-3 py-3 transition-colors duration-75 hover:bg-hover',
+                  'flex items-center gap-3 rounded-control px-3 py-3 fade-after hover:bg-hover',
                   'sm:h-8 sm:gap-2 sm:px-2 sm:py-0',
                   current ? 'sm:bg-hover sm:text-ink' : 'sm:text-ink-muted sm:hover:text-ink',
                 ].join(' ')}

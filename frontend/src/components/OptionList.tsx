@@ -8,7 +8,7 @@ import { Emoji } from './Emoji'
  * pickers, Identify's choices), so that they all read and feel the same:
  * a search field on top, the rows, and a quiet line when nothing matches. */
 
-const ROW = 'flex w-full items-center rounded-control px-2 py-1.5 text-left text-sm transition-colors duration-75'
+const ROW = 'flex w-full items-center rounded-control px-2 py-1.5 text-left text-sm fade-after'
 
 interface OptionRowProps extends Omit<ComponentProps<'button'>, 'children'> {
   label: string

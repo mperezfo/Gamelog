@@ -100,7 +100,7 @@ export function MenuStepRow({ children, className = '', ...props }: ComponentPro
       {...props}
       className={[
         'flex w-full items-center justify-between gap-2 rounded-control px-2 py-1.5 text-left text-sm text-ink-muted',
-        'transition-colors duration-75 hover:bg-hover hover:text-ink focus-visible:bg-hover focus-visible:text-ink focus-visible:outline-none',
+        'fade-after hover:bg-hover hover:text-ink focus-visible:bg-hover focus-visible:text-ink focus-visible:outline-none',
         className,
       ].join(' ')}
     >

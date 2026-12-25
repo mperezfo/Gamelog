@@ -147,7 +147,7 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
                 key={game.id}
                 game={game}
                 onPointerEnter={() => preloadImage(game.cover_image_url)}
-                className="relative flex items-center gap-2 rounded-control px-1.5 py-1.5 transition-colors duration-75 hover:bg-hover"
+                className="relative flex items-center gap-2 rounded-control px-1.5 py-1.5 fade-after hover:bg-hover"
               >
                 <button
                   type="button"

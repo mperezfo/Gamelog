@@ -187,7 +187,7 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
                   }}
                   onClick={() => run(command)}
                   className={[
-                    'flex h-8 cursor-default items-center gap-2.5 rounded-control px-2 text-sm transition-colors duration-75',
+                    'flex h-8 cursor-pointer items-center gap-2.5 rounded-control px-2 text-sm fade-after',
                     active ? 'bg-hover' : '',
                     danger ? 'text-danger' : active ? 'text-ink' : 'text-ink-muted',
                   ].join(' ')}
