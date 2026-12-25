@@ -65,7 +65,7 @@ export function MenuSteps({ step, renderStep }: MenuStepsProps) {
   return (
     <div
       ref={boxRef}
-      className="relative overflow-hidden transition-[height] duration-150 ease-out motion-reduce:transition-none"
+      className="relative overflow-hidden transition-[height] duration-100 ease-out motion-reduce:transition-none"
     >
       {leaving !== null && (
         <div
