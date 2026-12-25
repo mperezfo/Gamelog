@@ -239,6 +239,7 @@ export function Dashboard() {
                     key={game.id}
                     game={game}
                     onClick={() => modal.openGame(game)}
+                    variant="top"
                     className="w-40 shrink-0"
                   />
                 ))}
@@ -250,7 +251,14 @@ export function Dashboard() {
             <Section title="Best of each genre">
               <Gallery>
                 {bestPerGenre.map(({ name, game }) => (
-                  <GameCoverCard key={name} game={game} onClick={() => modal.openGame(game)} caption={name} />
+                  <GameCoverCard
+                    key={name}
+                    game={game}
+                    onClick={() => modal.openGame(game)}
+                    caption={name}
+                    variant="genre"
+                    className="w-28 shrink-0"
+                  />
                 ))}
               </Gallery>
             </Section>

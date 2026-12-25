@@ -153,24 +153,23 @@ function SourceImages({
         </div>
       )}
 
-      <div
-        ref={resultsRef}
-        className="min-h-0 flex-1 overflow-y-auto py-3 pl-4 pr-[max(0px,calc(1rem-var(--scrollbar,0px)))] sm:pl-5 sm:pr-[max(0px,calc(1.25rem-var(--scrollbar,0px)))]"
-      >
-        {shown.isPending ? (
-          <p className="text-sm text-ink-faint">
-            Searching {SOURCE_NAMES[source]}
-            <Dots />
-          </p>
-        ) : shown.isError ? (
-          <ErrorNotice error={shown.error} />
-        ) : shown.data.game_id === null ? (
-          <p className="text-sm text-ink-faint">No games found on {SOURCE_NAMES[source]}.</p>
-        ) : shown.data.images.length === 0 ? (
-          <p className="text-sm text-ink-faint">{SOURCE_NAMES[source]} has no images of this game.</p>
-        ) : (
-          <ImageGrid images={shown.data.images} onPick={onPick} />
-        )}
+      <div ref={resultsRef} className="min-h-0 flex-1 overflow-y-auto py-3">
+        <div className="pl-4 pr-[max(0px,calc(1rem-var(--scrollbar,0px)))] sm:pl-5 sm:pr-[max(0px,calc(1.25rem-var(--scrollbar,0px)))]">
+          {shown.isPending ? (
+            <p className="text-sm text-ink-faint">
+              Searching {SOURCE_NAMES[source]}
+              <Dots />
+            </p>
+          ) : shown.isError ? (
+            <ErrorNotice error={shown.error} />
+          ) : shown.data.game_id === null ? (
+            <p className="text-sm text-ink-faint">No games found on {SOURCE_NAMES[source]}.</p>
+          ) : shown.data.images.length === 0 ? (
+            <p className="text-sm text-ink-faint">{SOURCE_NAMES[source]} has no images of this game.</p>
+          ) : (
+            <ImageGrid images={shown.data.images} onPick={onPick} />
+          )}
+        </div>
       </div>
     </div>
   )

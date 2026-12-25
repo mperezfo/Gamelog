@@ -285,31 +285,33 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0, onRev
       )}
 
       {open && query.trim() && (
-        <div className="absolute inset-x-0 top-full z-50 mt-1 max-h-[min(30rem,calc(100dvh-6rem))] overflow-y-auto rounded-control border border-line bg-surface shadow-popover">
-          {results.length === 0 ? (
-            <p role="status" className="px-3 py-2 text-[13px] text-ink-faint">
-              Nothing matches &ldquo;{query}&rdquo;.
-            </p>
-          ) : (
-            <div id={listId} role="listbox" aria-label="Results">
-              {results.map((result, index) => (
-                <div
-                  key={result.type === 'game' ? `game-${result.game.id}` : `${result.kind}-${result.item.id}`}
-                  role="none"
-                >
-                  {/* The rest come as a group of their own after the games. */}
-                  {index === firstLookup && index > 0 && <div role="separator" className="mx-3 my-1 border-t border-line" />}
-                  {result.type === 'game' ? (
-                    <GameMenuTrigger game={result.game} keepFocus onLeave={dismiss}>
-                      {(triggerProps) => option(result, index, triggerProps)}
-                    </GameMenuTrigger>
-                  ) : (
-                    option(result, index)
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+        <div className="absolute inset-x-0 top-full z-50 mt-1 flex max-h-[min(30rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-control border border-line bg-surface shadow-popover">
+          <div className="min-h-0 overflow-y-auto">
+            {results.length === 0 ? (
+              <p role="status" className="px-3 py-2 text-[13px] text-ink-faint">
+                Nothing matches &ldquo;{query}&rdquo;.
+              </p>
+            ) : (
+              <div id={listId} role="listbox" aria-label="Results">
+                {results.map((result, index) => (
+                  <div
+                    key={result.type === 'game' ? `game-${result.game.id}` : `${result.kind}-${result.item.id}`}
+                    role="none"
+                  >
+                    {/* The rest come as a group of their own after the games. */}
+                    {index === firstLookup && index > 0 && <div role="separator" className="mx-3 my-1 border-t border-line" />}
+                    {result.type === 'game' ? (
+                      <GameMenuTrigger game={result.game} keepFocus onLeave={dismiss}>
+                        {(triggerProps) => option(result, index, triggerProps)}
+                      </GameMenuTrigger>
+                    ) : (
+                      option(result, index)
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

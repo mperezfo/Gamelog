@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 
 import { COMMANDS, listingOf, PLACES, placesOf, type CommandSpec, type Place } from '../commands/catalogue'
 import { ChevronRightIcon, SearchIcon } from '../components/icons'
@@ -8,6 +8,7 @@ import { PageContainer } from '../components/PageContainer'
 import { useScheduledBackups } from '../queries/useBackup'
 import { useDeleted } from '../queries/useDeleted'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useGlideToHash } from '../hooks/useGlideToHash'
 
 /** The guide's sections, in order, each at its own address (/guide#id),
  * which the rest of the app links to where a short explanation is not
@@ -41,7 +42,7 @@ const SELF_HOSTING_DOCS = 'https://github.com/mperezfo/Gamelog/blob/main/docs/se
  */
 export function Guide() {
   useDocumentTitle('Guide')
-  useScrollToHash()
+  useGlideToHash()
 
   return (
     <PageContainer>
@@ -57,9 +58,9 @@ export function Guide() {
               {SECTIONS.map(({ id, title }, index) => (
                 <li key={id} className="flex gap-2">
                   <span className="w-4 shrink-0 text-right text-ink-faint tabular-nums">{index + 1}</span>
-                  <a href={`#${id}`} className="text-accent hover:underline">
+                  <Link to={`#${id}`} className="text-accent hover:underline">
                     {title}
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ol>
@@ -393,8 +394,13 @@ function EveryCommand() {
 function GuideSection({ id, children }: { id: GuideSectionId; children: ReactNode }) {
   const title = SECTIONS.find((section) => section.id === id)!.title
   return (
-    // Clear of the top of the page when jumped to.
-    <section id={id} className="flex scroll-mt-6 flex-col gap-3">
+    // Clear of the top of the page when a link leads to it, which also
+    // focuses it and points it out (see useGlideToHash).
+    <section
+      id={id}
+      tabIndex={-1}
+      className="relative flex scroll-mt-6 flex-col gap-3 outline-none"
+    >
       <h2 className="text-base font-semibold tracking-tight text-ink">{title}</h2>
       {children}
     </section>
@@ -433,17 +439,4 @@ function AppLink({ to, children }: { to: string; children: ReactNode }) {
       {children}
     </Link>
   )
-}
-
-/**
- * Brings the section an address names into view: on arriving from a link
- * elsewhere in the app, which a client-side navigation does not do by
- * itself, and on following one of the contents.
- */
-function useScrollToHash() {
-  const { hash } = useLocation()
-  useEffect(() => {
-    if (!hash) return
-    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView()
-  }, [hash])
 }

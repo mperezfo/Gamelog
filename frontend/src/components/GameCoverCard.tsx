@@ -4,6 +4,7 @@ import { formatScore } from '../lib/format'
 import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
 import type { Game } from '../types/game'
 import { CoverImage } from './CoverImage'
+import { CoverMark } from './CoverMark'
 import { StarIcon } from './icons'
 import { Emoji } from './Emoji'
 import { WishlistCoverMark } from './WishlistMark'
@@ -11,22 +12,28 @@ import { WishlistCoverMark } from './WishlistMark'
 interface GameCoverCardProps {
   game: Game
   onClick: () => void
-  /** A small line under the title, such as a genre. */
+  /** A small line under the title, such as a platform. */
   caption?: string
-  /** Overrides the fixed width the horizontal galleries use, for a card
-   * that instead fills a grid cell. */
-  className?: string
+  /** How the score and the text are laid out. `grid`: both under the cover.
+   * `top`: the score on the cover, and a title of up to two lines. `genre`:
+   * the score on the cover, smaller, and the caption (the genre) before the
+   * title. */
+  variant?: 'grid' | 'top' | 'genre'
+  /** The card's width. */
+  className: string
   /** Smaller text under the cover, for the narrow covers of a phone's
    * four-column grid, where the usual size cut most titles short. */
   small?: boolean
 }
 
 /** A poster: cover art first, everything else underneath in small text.
- * The gallery unit for "Top rated" and "Best of each genre", and (sized
- * wider) the Games page's grid view. */
-export function GameCoverCard({ game, onClick, caption, className = 'w-32 shrink-0', small = false }: GameCoverCardProps) {
+ * The gallery unit for "Top rated" and "Best of each genre", the first one
+ * larger so that it stands out, and the Games page's grid view. */
+export function GameCoverCard({ game, onClick, caption, variant = 'grid', className, small = false }: GameCoverCardProps) {
   const unreleased = isUnreleased(game)
   const triggerProps = useGameMenu(game)
+  const onCover = variant !== 'grid'
+  const [heading, detail] = variant === 'genre' ? [caption, game.title] : [game.title, caption]
   return (
     <button
       {...triggerProps}
@@ -49,22 +56,48 @@ export function GameCoverCard({ game, onClick, caption, className = 'w-32 shrink
         iconClassName="size-6"
       >
         <WishlistCoverMark game={game} slot="card" />
+        {onCover && game.score != null && (
+          <CoverScore score={game.score} pictured={Boolean(game.cover_image_url)} small={variant === 'genre'} />
+        )}
       </CoverImage>
 
       <div className={`flex flex-col ${small ? '' : 'gap-0.5'}`}>
-        <span className={`truncate font-medium text-ink ${small ? 'text-[11px] leading-4' : 'text-[13px]'}`}>
-          <Emoji value={game.title} />
+        <span className={`${variant === 'top' ? 'line-clamp-2 leading-4.5' : 'truncate'} font-medium text-ink ${small ? 'text-[11px] leading-4' : 'text-[13px]'}`}>
+          <Emoji value={heading ?? ''} />
         </span>
         <span className={`flex items-center gap-1 truncate text-ink-faint ${small ? 'text-[10px] leading-3.5' : 'text-xs'}`}>
-          {game.score != null && (
+          {!onCover && game.score != null && (
             <span className="flex shrink-0 items-center gap-0.5">
               <StarIcon className={small ? 'size-2.5' : 'size-3'} />
               {formatScore(game.score)}
             </span>
           )}
-          {caption && <span className="truncate"><Emoji value={caption} /></span>}
+          {detail && <span className="truncate"><Emoji value={detail} /></span>}
         </span>
       </div>
     </button>
+  )
+}
+
+/** The score, in the bottom left corner of a cover. */
+function CoverScore({ score, pictured, small }: { score: number; pictured: boolean; small: boolean }) {
+  return (
+    <CoverMark
+      corner="bottom-left"
+      pictured={pictured}
+      shade={small ? 'size-18' : 'size-21'}
+      className={[
+        // A layer of its own: the browser moves text to whole pixels and an
+        // icon not, so the two came apart by up to one, depending on where
+        // the page put them. In a layer they move together.
+        'items-center gap-1 font-semibold tabular-nums will-change-transform',
+        small ? 'bottom-1 left-1.5 text-xs leading-4' : 'bottom-[5px] left-[7px] text-sm leading-[18px]',
+        // Small figures need an edge as well as the shade on a white cover.
+        pictured ? 'drop-shadow-[0_0_1.5px_rgb(0_0_0/0.6)]' : 'text-ink-muted',
+      ].join(' ')}
+    >
+      <StarIcon className={small ? 'size-3' : 'size-3.5'} />
+      {formatScore(score)}
+    </CoverMark>
   )
 }

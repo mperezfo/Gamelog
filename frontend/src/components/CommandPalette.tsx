@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 
 import { COMMANDS } from '../commands/catalogue'
@@ -104,6 +104,26 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
   const safeIndex = Math.min(activeIndex, Math.max(rows.length - 1, 0))
   const optionRefs = useRef<(HTMLDivElement | null)[]>([])
 
+  // The box around the list takes the list's height, in pixels, so that it
+  // eases from one to the next as typing changes the list, from wherever it
+  // has got to (see MenuSteps). The list itself has its full height at once,
+  // up to the most the palette takes: only the box is animated, so the list
+  // never shows a scrollbar it does not need while the box catches up.
+  const boxRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    const list = listRef.current
+    if (!open || !box || !list) return
+    const fit = () => {
+      box.style.height = `${list.getBoundingClientRect().height}px`
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [open])
+
   function move(index: number) {
     setActiveIndex(index)
     optionRefs.current[index]?.scrollIntoView({ block: 'nearest' })
@@ -139,7 +159,7 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
         aria-modal="true"
         aria-label="Commands"
         onPointerDown={(event) => event.stopPropagation()}
-        className="absolute top-[12vh] left-1/2 flex max-h-[70vh] w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 animate-[gl-appear_100ms_ease-out] flex-col overflow-hidden rounded-control border border-line bg-surface shadow-popover motion-reduce:animate-none"
+        className="absolute top-[12vh] left-1/2 flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 animate-[gl-appear_100ms_ease-out] flex-col overflow-hidden rounded-control border border-line bg-surface shadow-popover motion-reduce:animate-none"
       >
         <div className="relative shrink-0 border-b border-line">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-ink-faint" />
@@ -163,50 +183,62 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
             className="h-10 w-full bg-transparent pr-3 pl-8 text-sm text-ink outline-none placeholder:text-ink-faint pointer-coarse:text-base"
           />
         </div>
-        <div id={listId} role="listbox" aria-label="Commands" className="scrollbar-persistent min-h-0 overflow-y-auto p-1">
-          {rows.length === 0 && <p className="px-2 py-2 text-[13px] text-ink-faint">No commands.</p>}
-          {rows.map(({ command, match }, index) => {
-            const [keys] = alternatives(command.command.keys)
-            const danger = command.command.danger
-            const active = index === safeIndex
-            // A line where one group gives way to the next, not a heading:
-            // the icons and names say well enough what each is.
-            const apart = !query.trim() && index > 0 && rows[index - 1].command.group !== command.group
-            return (
-              <div key={command.command.id}>
-                {apart && <div role="separator" className="mx-1 my-1 border-t border-line" />}
-                <div
-                  ref={(node) => {
-                    optionRefs.current[index] = node
-                  }}
-                  id={`${listId}-${index}`}
-                  role="option"
-                  aria-selected={active}
-                  onPointerMove={() => {
-                    if (!active) setActiveIndex(index)
-                  }}
-                  onClick={() => run(command)}
-                  className={[
-                    'flex h-8 cursor-pointer items-center gap-2.5 rounded-control px-2 text-sm fade-after',
-                    active ? 'bg-hover' : '',
-                    danger ? 'text-danger' : active ? 'text-ink' : 'text-ink-muted',
-                  ].join(' ')}
-                >
-                  {command.icon && (
-                    <span className={`flex size-4 shrink-0 items-center justify-center ${danger ? '' : active ? 'text-ink' : 'text-ink-faint'}`}>
-                      {command.icon}
+        <div
+          ref={boxRef}
+          className="overflow-clip transition-[height] duration-100 ease-out motion-reduce:transition-none"
+        >
+          {/* 70vh less the search box above it. */}
+          <div
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            aria-label="Commands"
+            className="scrollbar-persistent max-h-[calc(70vh-2.5rem)] overflow-y-auto p-1"
+          >
+            {rows.length === 0 && <p className="px-2 py-2 text-[13px] text-ink-faint">No commands.</p>}
+            {rows.map(({ command, match }, index) => {
+              const [keys] = alternatives(command.command.keys)
+              const danger = command.command.danger
+              const active = index === safeIndex
+              // A line where one group gives way to the next, not a heading:
+              // the icons and names say well enough what each is.
+              const apart = !query.trim() && index > 0 && rows[index - 1].command.group !== command.group
+              return (
+                <div key={command.command.id}>
+                  {apart && <div role="separator" className="mx-1 my-1 border-t border-line" />}
+                  <div
+                    ref={(node) => {
+                      optionRefs.current[index] = node
+                    }}
+                    id={`${listId}-${index}`}
+                    role="option"
+                    aria-selected={active}
+                    onPointerMove={() => {
+                      if (!active) setActiveIndex(index)
+                    }}
+                    onClick={() => run(command)}
+                    className={[
+                      'flex h-8 cursor-pointer items-center gap-2.5 rounded-control px-2 text-sm fade-after',
+                      active ? 'bg-hover' : '',
+                      danger ? 'text-danger' : active ? 'text-ink' : 'text-ink-muted',
+                    ].join(' ')}
+                  >
+                    {command.icon && (
+                      <span className={`flex size-4 shrink-0 items-center justify-center ${danger ? '' : active ? 'text-ink' : 'text-ink-faint'}`}>
+                        {command.icon}
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 truncate">
+                      {match ? <HighlightMatch text={command.label} indices={match.indices} /> : command.label}
                     </span>
-                  )}
-                  <span className="min-w-0 flex-1 truncate">
-                    {match ? <HighlightMatch text={command.label} indices={match.indices} /> : command.label}
-                  </span>
-                  {/* One key for the whole sequence, "G S", rather than one
-                      for each of its keys. */}
-                  {keys && (shortcutsOn || kindOf(keys) === 'chord') && <KeyHint>{keyCaps(keys)}</KeyHint>}
+                    {/* One key for the whole sequence, "G S", rather than one
+                        for each of its keys. */}
+                    {keys && (shortcutsOn || kindOf(keys) === 'chord') && <KeyHint>{keyCaps(keys)}</KeyHint>}
+                  </div>
                 </div>
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
         </div>
       </div>
     </div>,

@@ -107,10 +107,9 @@ export function pluralize(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 
-/** How much time elapsed between two dates ("2 years", "15 years and 3
- * months", "3 months", "6 days"), rounded down to whichever pair of units
- * reads best, the way a human would describe it rather than an exact
- * duration. */
+/** How much time elapsed between two dates ("2y", "15y 3mo", "3mo", "6d"),
+ * rounded down to whichever pair of units reads best, the way a human would
+ * describe it rather than an exact duration. On the same day, its date. */
 function formatDurationSpan(fromIso: string, toIso: string, format: DateFormat = 'long'): string {
   const from = calendarDate(fromIso)
   const to = calendarDate(toIso)
@@ -122,20 +121,13 @@ function formatDurationSpan(fromIso: string, toIso: string, format: DateFormat =
   const years = Math.floor(months / 12)
   const remainingMonths = months % 12
 
-  if (years > 0) {
-    return remainingMonths > 0
-      ? `${pluralize(years, 'year')} and ${pluralize(remainingMonths, 'month')}`
-      : pluralize(years, 'year')
-  }
-
-  if (remainingMonths > 0) return pluralize(remainingMonths, 'month')
-
-  const days = Math.round((to.getTime() - from.getTime()) / 86_400_000)
-  return pluralize(days, 'day')
+  if (years > 0) return remainingMonths > 0 ? `${years}y ${remainingMonths}mo` : `${years}y`
+  if (remainingMonths > 0) return `${remainingMonths}mo`
+  return `${Math.round((to.getTime() - from.getTime()) / 86_400_000)}d`
 }
 
 /** The span from the earliest to the latest of a set of dates, as an elapsed
- * duration ("2 years"), or null when none of them have one set. */
+ * duration ("2y"), or null when none of them have one set. */
 export function dateRangeSpan(dates: (string | null | undefined)[], format: DateFormat = 'long'): string | null {
   const range = earliestAndLatest(dates)
   return range ? formatDurationSpan(range[0], range[1], format) : null
