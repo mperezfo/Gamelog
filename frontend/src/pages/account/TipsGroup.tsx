@@ -79,6 +79,16 @@ const TIPS: Tip[] = [
     on: 'pointer',
     text: (
       <>
+        The arrow keys move through the games on the Games page, and through the lists of genres, developers,
+        publishers and platforms. <Key>Enter</Key> opens the selected one.
+      </>
+    ),
+    more: 'shortcuts',
+  },
+  {
+    on: 'pointer',
+    text: (
+      <>
         <Key>Esc</Key> closes the game panel, a menu or a popover.
       </>
     ),
