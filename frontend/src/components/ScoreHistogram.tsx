@@ -1,5 +1,6 @@
+import { useHighlightPreview } from '../hooks/useHighlightPreview'
 import { formatScore, pluralize } from '../lib/format'
-import { previewHandlers, type Highlight, type SetPreview, type ScoreBin } from '../lib/stats'
+import type { Highlight, SetPreview, ScoreBin } from '../lib/stats'
 
 interface ScoreHistogramProps {
   bins: ScoreBin[]
@@ -16,6 +17,7 @@ interface ScoreHistogramProps {
  * so "which years did I love the most games" is one point away.
  */
 export function ScoreHistogram({ bins, average, activeKey, pinnedKey, onPreview, onPin }: ScoreHistogramProps) {
+  const preview = useHighlightPreview(onPreview)
   if (bins.length === 0) return null
 
   const max = Math.max(1, ...bins.map((bin) => bin.count))
@@ -24,9 +26,8 @@ export function ScoreHistogram({ bins, average, activeKey, pinnedKey, onPreview,
   return (
     <div className="flex flex-col gap-1.5">
       {/* Touching hit areas, like BarList's rows: the gap between bars is
-          each one's own padding, so moving across them never lands on
-          nothing in between. */}
-      <div className="relative flex h-24 items-end border-b border-line">
+          each one's own padding, so that all of it can be pointed at. */}
+      <div className="relative flex h-24 items-end border-b border-line" {...preview.list}>
         {average != null && (
           <span
             className="pointer-events-none absolute inset-y-0 border-l border-dashed border-ink-faint"
@@ -43,7 +44,7 @@ export function ScoreHistogram({ bins, average, activeKey, pinnedKey, onPreview,
               aria-pressed={bin.key === pinnedKey}
               aria-label={`${bin.label}: ${pluralize(bin.count, 'game')}`}
               data-tooltip={`${bin.label}: ${pluralize(bin.count, 'game')}`}
-              {...previewHandlers(bin, onPreview)}
+              {...preview.item(bin)}
               onClick={() => onPin(bin)}
               className="group flex h-full min-w-0 flex-1 items-end px-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >

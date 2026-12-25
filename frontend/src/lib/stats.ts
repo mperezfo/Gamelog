@@ -2,7 +2,7 @@
  * the app already holds, so the page needs nothing from the server that the
  * dashboard does not already load. */
 
-import type { Dispatch, FocusEvent, PointerEvent, SetStateAction } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 
 import type { Game } from '../types/game'
 import type { Lookup } from '../types/lookup'
@@ -349,28 +349,3 @@ export function formatYears(years: number): string {
 /** The setter of the previewed highlight, which takes an update as well as a
  * value. */
 export type SetPreview = Dispatch<SetStateAction<Highlight | null>>
-
-/** What makes an element preview `row` while pointed at or reached with the
- * keyboard. Only a real pointer previews: on a touch screen a tap fires the
- * enter events too, and the preview would then outlast unpinning the row.
- * Focus is the same: only the keyboard's, not the one a click leaves.
- *
- * Leaving or losing focus only ever takes back the element's own preview.
- * Pressing on another row blurs the one clicked before it, and that blur
- * would otherwise wipe the new row's preview while the button is held,
- * flashing the pinned highlight back until the click lands. */
-export function previewHandlers(row: Highlight, onPreview: SetPreview) {
-  const release = () => onPreview((current) => (current?.key === row.key ? null : current))
-  return {
-    onPointerEnter: (event: PointerEvent) => {
-      if (event.pointerType === 'mouse') onPreview(row)
-    },
-    onPointerLeave: (event: PointerEvent) => {
-      if (event.pointerType === 'mouse') release()
-    },
-    onFocus: (event: FocusEvent<HTMLElement>) => {
-      if (event.target.matches(':focus-visible')) onPreview(row)
-    },
-    onBlur: release,
-  }
-}
