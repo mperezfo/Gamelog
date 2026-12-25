@@ -455,7 +455,7 @@ export function GamesPage() {
         )}
       </div>
 
-      <GamesStats stats={stats} />
+      <GamesStats stats={stats} total={games.data?.length ?? 0} dateFormat={dateFormat} />
     </div>
   )
 }
