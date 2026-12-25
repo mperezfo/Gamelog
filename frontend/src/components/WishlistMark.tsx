@@ -1,5 +1,6 @@
 import { isWishlistReleased } from '../lib/upcoming'
 import { STATUS_DOT, type Game } from '../types/game'
+import { CoverMark } from './CoverMark'
 
 /** What the mark means, in its tooltip and for a screen reader. */
 const MEANING = 'On the wishlist, already out'
@@ -13,9 +14,7 @@ type Slot = 'card' | 'thumb'
  * yet): a tag in the top left corner of its cover. A game not out yet has
  * the unreleased look instead, which already says as much.
  *
- * The corner is shaded a little behind it, so that it reads over a light
- * cover as well as a dark one. Without a cover there is nothing to stand out
- * from: no shade, and the tag in the colour of the placeholder's own glyph.
+ * Without a cover, the tag is in the colour of the placeholder's own glyph.
  *
  * Goes inside the cover's slot (see CoverImage's children).
  */
@@ -25,36 +24,30 @@ export function WishlistCoverMark({ game, slot }: { game: Game; slot: Slot }) {
   const pictured = Boolean(game.cover_image_url)
 
   return (
-    <>
-      {pictured && (
-        <span
-          aria-hidden="true"
-          className={`pointer-events-none absolute top-0 left-0 ${card ? 'size-10' : 'size-4'}`}
-          style={{ background: 'radial-gradient(circle at top left, rgb(0 0 0 / 0.35), transparent 70%)' }}
-        />
-      )}
-      <span
-        role="img"
-        aria-label={MEANING}
-        data-tooltip={MEANING}
-        className={`absolute flex ${card ? 'top-1.5 left-1.5' : 'top-0.5 left-0.5'} ${pictured ? 'text-white' : 'text-ink-faint'}`}
+    <CoverMark
+      corner="top-left"
+      pictured={pictured}
+      shade={card ? 'size-10' : 'size-4'}
+      role="img"
+      aria-label={MEANING}
+      data-tooltip={MEANING}
+      className={`${card ? 'top-1.5 left-1.5' : 'top-0.5 left-0.5'} ${pictured ? '' : 'text-ink-faint'}`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        // A touch heavier than TagIcon's, to hold its own over a picture.
+        strokeWidth={card ? 2 : 2.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className={card ? 'size-4' : 'size-3'}
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          // A touch heavier than TagIcon's, to hold its own over a picture.
-          strokeWidth={card ? 2 : 2.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          className={card ? 'size-4' : 'size-3'}
-        >
-          <path d="M12.5 3.5H5.5V10.5L14 19L20 13L12.5 3.5Z" />
-          <circle cx="8.5" cy="7.5" r="1.2" fill="currentColor" stroke="none" />
-        </svg>
-      </span>
-    </>
+        <path d="M12.5 3.5H5.5V10.5L14 19L20 13L12.5 3.5Z" />
+        <circle cx="8.5" cy="7.5" r="1.2" fill="currentColor" stroke="none" />
+      </svg>
+    </CoverMark>
   )
 }
 
