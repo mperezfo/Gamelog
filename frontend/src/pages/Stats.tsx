@@ -1,4 +1,4 @@
-import { startTransition, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 
 import { COMMANDS } from '../commands/catalogue'
@@ -175,9 +175,18 @@ export function Stats() {
     else yearParam.clear()
   }
 
-  function togglePin(highlight: Highlight) {
-    setPinned((current) => (current?.key === highlight.key ? null : highlight))
-  }
+  // These stay the same from one render to the next, so that pointing at a
+  // row draws only the rows that change (see BarList).
+  const togglePin = useCallback(
+    (highlight: Highlight) => setPinned((current) => (current?.key === highlight.key ? null : highlight)),
+    [],
+  )
+  const openGameRef = useRef(modal.openGame)
+  useEffect(() => {
+    openGameRef.current = modal.openGame
+  })
+  const openGame = useCallback((game: Game) => openGameRef.current(game), [])
+  const rowDetail = useMemo(() => loggedMonth(year), [year])
 
   const selection = { activeKey: active?.key ?? null, pinnedKey: pinned?.key ?? null, onPreview: setPreview, onPin: togglePin }
 
@@ -281,7 +290,7 @@ export function Stats() {
                 <PlayedChart
                   buckets={buckets}
                   year={year}
-                  onOpenGame={modal.openGame}
+                  onOpenGame={openGame}
                   highlight={active}
                   onSelect={year ? undefined : pickYear}
                 />
@@ -371,8 +380,8 @@ export function Stats() {
                                       rows={rows.slice(0, shown)}
                                       visibleRows={wide ? (alignment?.rows ?? STACKED_ROWS) : undefined}
                                       games={scoped}
-                                      onOpenGame={modal.openGame}
-                                      previewDetail={loggedMonth(year)}
+                                      onOpenGame={openGame}
+                                      previewDetail={rowDetail}
                                       {...selection}
                                     />
                                   )}
@@ -401,7 +410,7 @@ export function Stats() {
                         <BarList
                           rows={age.bands}
                           games={scoped}
-                          onOpenGame={modal.openGame}
+                          onOpenGame={openGame}
                           previewDetail={timeAfterRelease}
                           previewOrder={byTimeAfterRelease}
                           {...selection}

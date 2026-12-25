@@ -1,8 +1,9 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useState, type CSSProperties, type ReactNode } from 'react'
 
 import { useEdgeFade } from '../hooks/useEdgeFade'
+import { useHighlightPreview } from '../hooks/useHighlightPreview'
 import { useHold } from '../hooks/useHold'
-import { previewHandlers, type Highlight, type SetPreview, type Share } from '../lib/stats'
+import type { Highlight, SetPreview, Share } from '../lib/stats'
 import type { Game } from '../types/game'
 import { CountryFlag } from './CountryFlag'
 import { Emoji } from './Emoji'
@@ -59,6 +60,7 @@ export function BarList({
 }: BarListProps) {
   const max = Math.max(1, ...rows.map((row) => row.count))
   const fadeRef = useEdgeFade('y')
+  const preview = useHighlightPreview(onPreview)
   // A row held on a touch screen, which has no pointer to preview with: its
   // games show under it all the same.
   const [held, setHeld] = useState<{ row: Share; anchor: HTMLElement } | null>(null)
@@ -69,9 +71,7 @@ export function BarList({
 
   return (
     // No gap between rows: the space that separates them is each row's own
-    // padding instead, so the pointer never crosses a sliver of nothing on
-    // its way from one row to the next, which flickered the preview off and
-    // back on.
+    // padding instead, so that all of the list can be pointed at.
     //
     // A long list scrolls inside itself, like a board column on the
     // dashboard, rather than growing the page: the charts above stay where
@@ -82,63 +82,22 @@ export function BarList({
       className={visibleRows != null ? 'overflow-y-auto' : ''}
       style={visibleRows != null ? { maxHeight: visibleRows * ROW_HEIGHT } : undefined}
     >
-      <ul className="flex flex-col" {...hold}>
-        {rows.map((row) => {
-          const active = row.key === activeKey
-          const pinned = row.key === pinnedKey
-          const tint = row.color ? ({ '--tint': row.color } as CSSProperties) : undefined
-
-          return (
-            // The row as a whole previews, link included, for the same reason.
-            <li
-              key={row.key}
-              data-hold={row.href ? row.key : undefined}
-              className="group flex items-center py-px"
-              style={tint}
-              {...previewHandlers(row, onPreview)}
-            >
-              <button
-                type="button"
-                aria-pressed={pinned}
-                onClick={() => onPin(row)}
-                className={[
-                  'relative flex h-8 min-w-0 flex-1 items-center gap-2 rounded-control px-2 text-left text-[13px] transition-colors duration-75',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-inset',
-                  // The whole row lights up too: a short bar alone would be
-                  // too small a mark of which row is picked.
-                  active ? 'bg-hover' : '',
-                ].join(' ')}
-              >
-                <span
-                  aria-hidden="true"
-                  className={[
-                    'absolute inset-y-0 left-0 rounded-control transition-[width,background-color] duration-200 ease-out motion-reduce:transition-none',
-                    active ? (row.color ? (row.exact ? 'tint-glaze' : 'tint') : 'bg-accent-soft') : 'bg-sunken group-hover:bg-hover',
-                  ].join(' ')}
-                  style={{ width: `${Math.max((row.count / max) * 100, 1)}%` }}
-                />
-                <RowLabel row={row} />
-                <span className="relative shrink-0 text-xs tabular-nums text-ink-muted">{row.count}</span>
-              </button>
-              {row.href && (
-                <GamesPreviewLink
-                  to={row.href}
-                  label={row.label}
-                  games={games}
-                  test={row.test}
-                  detail={previewDetail}
-                  order={previewOrder}
-                  onOpenGame={onOpenGame}
-                  tooltip="See these games"
-                  aria-label={`See the games: ${row.label}`}
-                  className={linkClass(pinned)}
-                >
-                  <ChevronRightIcon className="size-4" />
-                </GamesPreviewLink>
-              )}
-            </li>
-          )
-        })}
+      <ul className="flex flex-col" {...hold} {...preview.list}>
+        {rows.map((row) => (
+          <BarRow
+            key={row.key}
+            row={row}
+            max={max}
+            active={row.key === activeKey}
+            pinned={row.key === pinnedKey}
+            previewItem={preview.item}
+            onPin={onPin}
+            games={games}
+            onOpenGame={onOpenGame}
+            previewDetail={previewDetail}
+            previewOrder={previewOrder}
+          />
+        ))}
       </ul>
 
       <HeldGamesPreview
@@ -162,6 +121,86 @@ export function BarList({
     </div>
   )
 }
+
+interface BarRowProps extends Pick<BarListProps, 'onPin' | 'games' | 'onOpenGame' | 'previewDetail' | 'previewOrder'> {
+  row: Share
+  /** The largest count in the list, which fills the whole row. */
+  max: number
+  active: boolean
+  pinned: boolean
+  previewItem: ReturnType<typeof useHighlightPreview>['item']
+}
+
+/** One row, which renders only when something about it changes. Stats
+ * renders on every row the pointer reaches, with the lists of all its tabs,
+ * and drawing every company of a large library each time made the highlight
+ * trail behind the pointer. */
+const BarRow = memo(function BarRow({
+  row,
+  max,
+  active,
+  pinned,
+  previewItem,
+  onPin,
+  games,
+  onOpenGame,
+  previewDetail,
+  previewOrder,
+}: BarRowProps) {
+  const tint = row.color ? ({ '--tint': row.color } as CSSProperties) : undefined
+
+  return (
+    // The row as a whole previews, link included. Its colours change at
+    // once: a pointer moving down the list spends less time on a row than
+    // even a short fade takes, so no row would light up until it stopped.
+    <li
+      data-hold={row.href ? row.key : undefined}
+      className="group flex items-center py-px"
+      style={tint}
+      {...previewItem(row)}
+    >
+      <button
+        type="button"
+        aria-pressed={pinned}
+        onClick={() => onPin(row)}
+        className={[
+          'relative flex h-8 min-w-0 flex-1 items-center gap-2 rounded-control px-2 text-left text-[13px]',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-inset',
+          // The whole row lights up too: a short bar alone would be
+          // too small a mark of which row is picked.
+          active ? 'bg-hover' : '',
+        ].join(' ')}
+      >
+        <span
+          aria-hidden="true"
+          className={[
+            'absolute inset-y-0 left-0 rounded-control transition-[width] duration-200 ease-out motion-reduce:transition-none',
+            active ? (row.color ? (row.exact ? 'tint-glaze' : 'tint') : 'bg-accent-soft') : 'bg-sunken group-hover:bg-hover',
+          ].join(' ')}
+          style={{ width: `${Math.max((row.count / max) * 100, 1)}%` }}
+        />
+        <RowLabel row={row} />
+        <span className="relative shrink-0 text-xs tabular-nums text-ink-muted">{row.count}</span>
+      </button>
+      {row.href && (
+        <GamesPreviewLink
+          to={row.href}
+          label={row.label}
+          games={games}
+          test={row.test}
+          detail={previewDetail}
+          order={previewOrder}
+          onOpenGame={onOpenGame}
+          tooltip="See these games"
+          aria-label={`See the games: ${row.label}`}
+          className={linkClass(pinned)}
+        >
+          <ChevronRightIcon className="size-4" />
+        </GamesPreviewLink>
+      )}
+    </li>
+  )
+})
 
 /** The arrow to a row's games on the Games page. */
 function linkClass(pinned: boolean): string {
