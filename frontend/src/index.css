@@ -100,21 +100,21 @@
 
 /*
  * The highlight of a row, for a list the pointer or the arrow keys run
- * along: it lights up at once and fades out once left. Fading in as well, a
- * row would not be lit until after the pointer had moved on, and the
- * highlight would seem to lag behind it. `data-lit` marks one lit by something
- * other than its own hover, focus or selection.
+ * along: a trace of a fade as it lights up, and a short one once left. Any
+ * longer on the way in, a row would not be lit until after the pointer had
+ * moved on, and the highlight would seem to lag behind it. `data-lit` marks
+ * one lit by something other than its own hover, focus or selection.
  */
 @utility fade-after {
   transition:
-    color 100ms ease-out,
-    background-color 100ms ease-out;
+    color 40ms ease-out,
+    background-color 40ms ease-out;
 
   &:hover,
   &:focus-visible,
   &[aria-selected='true'],
   &[data-lit] {
-    transition-duration: 0s;
+    transition-duration: 10ms;
   }
 }
 
