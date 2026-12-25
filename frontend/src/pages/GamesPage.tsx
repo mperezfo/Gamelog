@@ -429,7 +429,9 @@ export function GamesPage() {
         <NewGameButton className="order-6 sm:order-none" />
       </div>
 
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-persistent py-3">
+      {/* Never sideways: in a narrow window the room for the selection's ring
+          is wider than the page's edge. */}
+      <div ref={listRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-persistent py-3">
         <div className="pl-(--page-pad) pr-[max(0px,calc(var(--page-pad)-var(--scrollbar,0px)))]">
           {!offline && <ErrorNotice error={games.error} />}
           {games.isPending && <Loading />}

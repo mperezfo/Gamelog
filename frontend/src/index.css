@@ -707,6 +707,12 @@
     background-color: transparent !important;
   }
 
+  @media (width >= 40rem) {
+    html[data-pointer='resting'] [data-arrows='list'] > :hover:not(:focus-within) [data-row-actions] {
+      opacity: 0 !important;
+    }
+  }
+
   /* Thin, unobtrusive scrollbars everywhere, hidden entirely until they're
    * actually wanted: a container's thumb only shows up while the pointer is
    * over it or it was scrolled a moment ago (the `.gl-scrolling` class,
