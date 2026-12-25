@@ -72,32 +72,39 @@ export function glideTo(scroller: HTMLElement, top: number, held: boolean) {
  * `[data-arrows]` in index.css). */
 const RING = { id: 'ring', pseudoElement: '::before', easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)' }
 
+/** The element whose pseudo-element draws the ring. In a table it is a row's
+ * first cell: one on the row itself would take up a cell of its own. */
+function ringOf(item: HTMLElement): HTMLElement {
+  return item instanceof HTMLTableRowElement ? item.cells[0] : item
+}
+
 /** Slides the ring from `from` to `to`, about to be focused. On its own the
  * ring fades out of one item and into the other: this holds both fades. */
 export function slideRing(from: HTMLElement, to: HTMLElement, held: boolean) {
   if (reducedMotion()) return
   const start = from.getBoundingClientRect()
   const end = to.getBoundingClientRect()
+  const [left, reached] = [ringOf(from), ringOf(to)]
   // Where the ring is now, which may still be on its way to `from`.
-  const underWay = new DOMMatrix(getComputedStyle(from, '::before').transform)
+  const underWay = new DOMMatrix(getComputedStyle(left, '::before').transform)
   const x = start.left - end.left + underWay.e
   const y = start.top - end.top + underWay.f
 
-  stopRing(from)
-  stopRing(to)
-  from.animate({ opacity: [0, 0] }, { ...RING, duration: FADE_OVER_MS })
-  to.animate({ opacity: [1, 1] }, { ...RING, duration: FADE_OVER_MS })
-  to.animate({ transform: [`translate(${x}px, ${y}px)`, 'none'] }, { ...RING, duration: held ? HELD_MS : MOVE_MS })
+  stopRing(left)
+  stopRing(reached)
+  left.animate({ opacity: [0, 0] }, { ...RING, duration: FADE_OVER_MS })
+  reached.animate({ opacity: [1, 1] }, { ...RING, duration: FADE_OVER_MS })
+  reached.animate({ transform: [`translate(${x}px, ${y}px)`, 'none'] }, { ...RING, duration: held ? HELD_MS : MOVE_MS })
 }
 
 /** Nudges the ring towards where `key` points and back: nothing further
  * that way. */
 export function bumpRing(item: HTMLElement, key: string) {
   if (reducedMotion()) return
-  const [x, y] = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5] }[key] ?? [0, 5]
-  item.animate({ transform: ['none', `translate(${x}px, ${y}px)`, 'none'] }, { ...RING, duration: 200, easing: 'ease-out' })
+  const [x, y] = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4] }[key] ?? [0, 4]
+  ringOf(item).animate({ transform: ['none', `translate(${x}px, ${y}px)`, 'none'] }, { ...RING, duration: 200, easing: 'ease-out' })
 }
 
-function stopRing(item: HTMLElement) {
-  for (const animation of item.getAnimations({ subtree: true })) if (animation.id === RING.id) animation.cancel()
+function stopRing(ring: HTMLElement) {
+  for (const animation of ring.getAnimations({ subtree: true })) if (animation.id === RING.id) animation.cancel()
 }

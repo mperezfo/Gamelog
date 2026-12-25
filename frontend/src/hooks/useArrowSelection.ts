@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react'
 
 import { bumpRing, glideTo, scrollGoal, slideRing } from '../lib/arrowMotion'
+import { ignoreRestingPointer } from '../lib/inputModality'
 import { COVERING, isPageCovered, isTypingTarget } from '../lib/keyboard'
 
 /** How long the selection rests on an item before `onRest`. */
@@ -18,6 +19,9 @@ interface ArrowSelection {
   /** Called with the place of an item the selection stays on, not of those
    * it only goes past. */
   onRest: (index: number) => void
+  /** Whether the items go one under another, as a table's rows, rather than
+   * in a grid. Left and Right are then the browser's, to scroll sideways. */
+  isList: boolean
 }
 
 /** The item selected last. */
@@ -30,17 +34,17 @@ interface Last {
 }
 
 /**
- * Moves a selection through a grid with the arrow keys. The selected item is
- * the focused one, so Enter opens it, and closing the game panel comes back
- * to it. Tab moves it too, and Home and End take it to either end. Escape
- * clears it.
+ * Moves a selection through a grid or a list with the arrow keys. The
+ * selected item is the focused one, so Enter opens it, and closing the game
+ * panel comes back to it. Tab moves it too, and Home and End take it to
+ * either end. Escape clears it.
  *
  * With nothing selected, an arrow goes back to the item selected last if it
  * is on screen, or else to the first row on screen, lined up with the top,
  * in the same column. An item that goes away while selected, such as a game
  * deleted, leaves the selection to the one that takes its place.
  */
-export function useArrowSelection({ items, scroller, search, settled, onRest }: ArrowSelection) {
+export function useArrowSelection({ items, scroller, search, settled, onRest, isList }: ArrowSelection) {
   // Down was pressed in the search box before the results caught up with it.
   const waiting = useRef(false)
   const last = useRef<Last | null>(null)
@@ -101,6 +105,8 @@ export function useArrowSelection({ items, scroller, search, settled, onRest }: 
         const next = list[current + (event.shiftKey ? -1 : 1)]
         // Past either end it goes on to the rest of the page.
         if (current < 0 || !next) return
+        // Nor over a link inside an item, which has a stop of its own.
+        if ((event.shiftKey ? next : list[current]).querySelector('a, button')) return
         event.preventDefault()
         select(next, view, { previous: list[current], held: event.repeat })
         return
@@ -121,6 +127,7 @@ export function useArrowSelection({ items, scroller, search, settled, onRest }: 
         return
       }
       if (!event.key.startsWith('Arrow')) return
+      if (isList && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return
 
       if (focused instanceof HTMLInputElement && search.current?.contains(focused)) {
         if (event.key !== 'ArrowDown') return
@@ -178,7 +185,7 @@ export function useArrowSelection({ items, scroller, search, settled, onRest }: 
       document.removeEventListener('focusin', handleFocusIn)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [items, scroller, search, settled])
+  }, [items, scroller, search, settled, isList])
 }
 
 function columnsOf(list: HTMLElement[]): number {
@@ -208,9 +215,9 @@ function neighbour(count: number, columns: number, index: number, column: number
  * included. */
 function placeIn(scroller: HTMLElement, item: HTMLElement) {
   const offset = scroller.scrollTop - scroller.getBoundingClientRect().top
-  const margin = parseFloat(getComputedStyle(item).scrollMarginTop)
+  const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(item)
   const { top, bottom } = item.getBoundingClientRect()
-  return { top: top + offset - margin, bottom: bottom + offset + margin }
+  return { top: top + offset - parseFloat(scrollMarginTop), bottom: bottom + offset + parseFloat(scrollMarginBottom) }
 }
 
 /** Selects `item`. Coming from `previous`, the ring slides across, unless
@@ -223,6 +230,7 @@ function select(
 ) {
   const { top, bottom } = placeIn(scroller, item)
   const goal = scrollGoal(scroller)
+  ignoreRestingPointer()
   if (previous && !fade) slideRing(previous, item, held)
   item.focus({ preventScroll: true })
   if (!previous || top < goal) glideTo(scroller, top, held)

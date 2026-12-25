@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, Ref } from 'react'
 
 import { flexRender, type Row, type Table } from '@tanstack/react-table'
 
@@ -20,6 +20,9 @@ interface DataTableProps<T> {
     renderRow: (triggerProps: ContextMenuTriggerProps<HTMLTableRowElement>) => ReactElement,
   ) => ReactElement
   emptyMessage?: string
+  /** The body, whose rows the arrow keys move through (see
+   * useArrowSelection). */
+  bodyRef?: Ref<HTMLTableSectionElement>
 }
 
 /**
@@ -42,6 +45,7 @@ export function DataTable<T>({
   onRowPointerEnter,
   rowMenu,
   emptyMessage = 'Nothing here yet.',
+  bodyRef,
 }: DataTableProps<T>) {
   const rows = table.getRowModel().rows
 
@@ -52,7 +56,9 @@ export function DataTable<T>({
   const totalWidth = table.getAllLeafColumns().reduce((sum, column) => sum + column.getSize(), 0)
 
   return (
-    <div className="overflow-x-auto">
+    // Room under the last row, which this would cut off otherwise, for the
+    // selection's ring to bump into (see bumpRing).
+    <div className="-mb-2 overflow-x-auto pb-2">
       <table className="w-full border-collapse text-sm" style={{ tableLayout: 'fixed', minWidth: totalWidth }}>
         <colgroup>
           {table.getAllLeafColumns().map((column) => (
@@ -69,6 +75,7 @@ export function DataTable<T>({
                 return (
                   <th
                     key={header.id}
+                    aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : undefined}
                     className="overflow-hidden border-b border-line-strong px-3 py-2 text-left text-xs font-medium text-ellipsis whitespace-nowrap text-ink-faint select-none"
                   >
                     {header.isPlaceholder ? null : (
@@ -93,7 +100,7 @@ export function DataTable<T>({
             </tr>
           ))}
         </thead>
-        <tbody>
+        <tbody ref={bodyRef} data-arrows="rows">
           {rows.map((row) => (
             <DataRow
               key={row.id}
@@ -119,10 +126,15 @@ function DataRow<T>({
     return (
       <tr
         {...triggerProps}
+        tabIndex={onRowClick ? 0 : undefined}
         onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+        // On the row itself, not on a link inside it.
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && event.target === event.currentTarget) onRowClick?.(row.original)
+        }}
         onPointerEnter={onRowPointerEnter ? () => onRowPointerEnter(row.original) : undefined}
         data-tap-target={onRowClick ? '' : undefined}
-        className={['border-b border-line', onRowClick ? 'cursor-pointer hover:bg-hover' : ''].join(' ')}
+        className={['border-b border-line first:scroll-mt-12 last:scroll-mb-3', onRowClick ? 'cursor-pointer hover:bg-hover' : ''].join(' ')}
       >
         {row.getVisibleCells().map((cell) => (
           <td key={cell.id} className="px-3 py-2 text-ink">

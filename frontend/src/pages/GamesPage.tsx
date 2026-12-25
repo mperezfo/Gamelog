@@ -358,13 +358,14 @@ export function GamesPage() {
   useReloadScroll(() => listRef.current, games.data != null)
   useBackScroll(() => listRef.current, games.data != null)
   useScrollToTop(() => listRef.current)
-  // The arrow keys move through the grid.
-  const gridRef = useRef<HTMLDivElement>(null)
+  // The arrow keys move through the grid's covers or the table's rows.
+  const itemsRef = useRef<HTMLElement>(null)
   useArrowSelection({
-    items: gridRef,
+    items: itemsRef,
     scroller: listRef,
     search: searchRef,
     settled: search.text === debouncedSearch,
+    isList: view === 'table',
     // The panel's cover, as the pointer reaching a card does.
     onRest: (index) => preloadImage(sortedRows[index]?.cover_image_url),
   })
@@ -435,6 +436,9 @@ export function GamesPage() {
               onRowClick={modal.openGame}
               onRowPointerEnter={(game) => preloadImage(game.cover_image_url)}
               rowMenu={gameRowMenu}
+              bodyRef={(node) => {
+                itemsRef.current = node
+              }}
               emptyMessage={emptyMessage}
             />
           )}
@@ -444,8 +448,10 @@ export function GamesPage() {
                 <p className="px-1 py-6 text-[13px] text-ink-faint">{emptyMessage}</p>
               ) : (
                 <div
-                  ref={gridRef}
-                  data-arrows=""
+                  ref={(node) => {
+                    itemsRef.current = node
+                  }}
+                  data-arrows="covers"
                   className="grid gap-x-3 gap-y-5 sm:gap-x-4 sm:gap-y-6"
                   style={{
                     gridTemplateColumns: phone

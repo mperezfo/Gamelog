@@ -653,15 +653,16 @@
     --tw-ring-shadow: 0 0 #0000 !important;
   }
 
-  /* The game selected with the keyboard in a grid: a ring with some air
-   * around the cover and its text. Drawn by a pseudo-element rather than as
-   * an outline, so that it can slide from one game to the next (see
+  /* What the arrow keys have selected (see useArrowSelection): a ring with
+   * some air around a cover and its text. Drawn by a pseudo-element rather
+   * than as an outline, so that it can slide from one to the next (see
    * slideRing). */
   [data-arrows] > * {
     position: relative;
   }
 
-  [data-arrows] > *::before {
+  [data-arrows='covers'] > *::before,
+  [data-arrows='rows'] > * > :first-child::before {
     content: '';
     position: absolute;
     inset: -8px;
@@ -676,13 +677,26 @@
     }
   }
 
+  /* Along the edges of a row, which has no room around it. */
+  [data-arrows='rows'] > * > :first-child::before {
+    inset: 0;
+    border-radius: var(--radius-control);
+  }
+
   html[data-input='keyboard'] [data-arrows] > :focus-visible {
     z-index: 1;
     outline: none;
   }
 
-  html[data-input='keyboard'] [data-arrows] > :focus-visible::before {
+  html[data-input='keyboard'] [data-arrows='covers'] > :focus-visible::before,
+  html[data-input='keyboard'] [data-arrows='rows'] > :focus-visible > :first-child::before {
     opacity: 1;
+  }
+
+  /* Where the pointer was left does not count while the keys move the list
+   * under it. Over Tailwind's own hover. */
+  html[data-pointer='resting'] [data-arrows='rows'] > :hover {
+    background-color: transparent !important;
   }
 
   /* Thin, unobtrusive scrollbars everywhere, hidden entirely until they're
