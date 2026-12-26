@@ -124,6 +124,7 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 		"calendar_view":      "logged",
 		"search_hidden":      []string{"genres"},
 		"keyboard_shortcuts": "off",
+		"vim_keys":           "on",
 	})
 	expectStatus(t, preferences, http.StatusOK, "setting preferences")
 
@@ -177,6 +178,7 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 			CalendarView string   `json:"calendar_view"`
 			SearchHidden []string `json:"search_hidden"`
 			Shortcuts    string   `json:"keyboard_shortcuts"`
+			VimKeys      string   `json:"vim_keys"`
 		} `json:"account"`
 	}
 	documentJSON := readZipEntry(t, archive, "gamelog.json")
@@ -195,9 +197,9 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 	if document.Account.Theme != "dark" || document.Account.DateFormat != "ymd" || document.Account.GamesView != "grid" ||
 		document.Account.GamesSort != "release_date" || document.Account.GamesSortDir != "desc" ||
 		document.Account.CalendarView != "logged" || !reflect.DeepEqual(document.Account.SearchHidden, []string{"genres"}) ||
-		document.Account.Shortcuts != "off" {
+		document.Account.Shortcuts != "off" || document.Account.VimKeys != "on" {
 		t.Errorf("account preferences = %+v, want theme=dark date_format=ymd games_view=grid "+
-			"games_sort=release_date games_sort_dir=desc calendar_view=logged keyboard_shortcuts=off", document.Account)
+			"games_sort=release_date games_sort_dir=desc calendar_view=logged keyboard_shortcuts=off vim_keys=on", document.Account)
 	}
 
 	otherSession := login(t, bare, "player", testPassword)
@@ -237,6 +239,7 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 		CalendarView string   `json:"calendar_view"`
 		SearchHidden []string `json:"search_hidden"`
 		Shortcuts    string   `json:"keyboard_shortcuts"`
+		VimKeys      string   `json:"vim_keys"`
 	}
 	decode(t, me, &account)
 	if account.Name != "Player One" || account.AvatarURL != avatarBody.URL {
@@ -244,9 +247,9 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 	}
 	if account.Theme != "dark" || account.DateFormat != "ymd" || account.GamesView != "grid" || account.CalendarView != "logged" ||
 		account.GamesSort != "release_date" || account.GamesSortDir != "desc" ||
-		!reflect.DeepEqual(account.SearchHidden, []string{"genres"}) || account.Shortcuts != "off" {
+		!reflect.DeepEqual(account.SearchHidden, []string{"genres"}) || account.Shortcuts != "off" || account.VimKeys != "on" {
 		t.Errorf("restored preferences = %+v, want theme=dark date_format=ymd games_view=grid "+
-			"games_sort=release_date games_sort_dir=desc calendar_view=logged keyboard_shortcuts=off", account)
+			"games_sort=release_date games_sort_dir=desc calendar_view=logged keyboard_shortcuts=off vim_keys=on", account)
 	}
 
 	login(t, bare, "player", testPassword)

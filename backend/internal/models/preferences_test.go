@@ -11,6 +11,7 @@ func TestPreferencesNormaliseFillsInDefaultsAndDropsUnknownValues(t *testing.T) 
 	want := Preferences{
 		Theme: "dark", DateFormat: "long", GamesView: "table", GamesSort: "title", GamesSortDir: "asc",
 		CalendarView: "release", SearchHidden: []string{}, KeyboardShortcuts: "on",
+		VimKeys: "off",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Normalise() = %+v, want %+v", got, want)
