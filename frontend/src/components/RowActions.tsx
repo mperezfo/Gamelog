@@ -51,6 +51,7 @@ export function RowActions({ name, disabled = false, children }: RowActionsProps
         <div
           // Choosing one puts them away too.
           onClickCapture={() => setRevealed(false)}
+          data-row-actions=""
           className={[
             // Room for the buttons' focus rings.
             '-m-0.5 flex min-w-0 items-center justify-end gap-0.5 p-0.5',

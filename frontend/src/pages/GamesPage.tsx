@@ -17,6 +17,7 @@ import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { SearchBox } from '../components/SearchBox'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
+import { useArrowSelection } from '../hooks/useArrowSelection'
 import { useConsoleSummary } from '../hooks/useConsoleSummary'
 import { useBackScroll } from '../hooks/useBackScroll'
 import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
@@ -357,6 +358,20 @@ export function GamesPage() {
   useReloadScroll(() => listRef.current, games.data != null)
   useBackScroll(() => listRef.current, games.data != null)
   useScrollToTop(() => listRef.current)
+  // The arrow keys move through the grid's covers or the table's rows.
+  const itemsRef = useRef<HTMLElement>(null)
+  const setItems = useCallback((node: HTMLElement | null) => {
+    itemsRef.current = node
+  }, [])
+  useArrowSelection({
+    items: itemsRef,
+    scroller: listRef,
+    search: searchRef,
+    settled: search.text === debouncedSearch,
+    isList: view === 'table',
+    // The panel's cover, as the pointer reaching a card does.
+    onRest: (index) => preloadImage(sortedRows[index]?.cover_image_url),
+  })
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -414,7 +429,9 @@ export function GamesPage() {
         <NewGameButton className="order-6 sm:order-none" />
       </div>
 
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-persistent py-3">
+      {/* Never sideways: in a narrow window the room for the selection's ring
+          is wider than the page's edge. */}
+      <div ref={listRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-persistent py-3">
         <div className="pl-(--page-pad) pr-[max(0px,calc(var(--page-pad)-var(--scrollbar,0px)))]">
           {!offline && <ErrorNotice error={games.error} />}
           {games.isPending && <Loading />}
@@ -424,6 +441,7 @@ export function GamesPage() {
               onRowClick={modal.openGame}
               onRowPointerEnter={(game) => preloadImage(game.cover_image_url)}
               rowMenu={gameRowMenu}
+              bodyRef={setItems}
               emptyMessage={emptyMessage}
             />
           )}
@@ -433,6 +451,8 @@ export function GamesPage() {
                 <p className="px-1 py-6 text-[13px] text-ink-faint">{emptyMessage}</p>
               ) : (
                 <div
+                  ref={setItems}
+                  data-arrows="covers"
                   className="grid gap-x-3 gap-y-5 sm:gap-x-4 sm:gap-y-6"
                   style={{
                     gridTemplateColumns: phone
@@ -446,7 +466,7 @@ export function GamesPage() {
                       game={game}
                       onClick={() => modal.openGame(game)}
                       caption={gridCaption(game, sortField, dateFormat)}
-                      className="w-full"
+                      className="w-full scroll-my-3"
                       small={phone && coverSize === 'small'}
                     />
                   ))}

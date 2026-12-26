@@ -653,6 +653,72 @@
     --tw-ring-shadow: 0 0 #0000 !important;
   }
 
+  /* What the arrow keys have selected (see useArrowSelection): a ring with
+   * some air around a cover and its text. Drawn by a pseudo-element rather
+   * than as an outline, so that it can slide from one to the next (see
+   * slideRing). */
+  [data-arrows] > * {
+    position: relative;
+  }
+
+  [data-arrows='covers'] > *::before,
+  [data-arrows='list'] > *::before,
+  [data-arrows='rows'] > * > :first-child::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border: 2px solid color-mix(in srgb, var(--gl-accent) 70%, transparent);
+    border-radius: calc(var(--radius-control) + 8px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms ease-out;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  /* Along the edges of a row, which has no room around it. */
+  [data-arrows='rows'] > * > :first-child::before {
+    inset: 0;
+    border-radius: var(--radius-control);
+  }
+
+  /* A list's text starts at the very edge of its rows. */
+  [data-arrows='list'] > *::before {
+    inset: 0 -10px;
+    border-radius: var(--radius-control);
+  }
+
+  html[data-input='keyboard'] [data-arrows] > :focus-visible {
+    z-index: 1;
+    outline: none;
+  }
+
+  html[data-input='keyboard'] [data-arrows='covers'] > :focus-visible::before,
+  html[data-input='keyboard'] [data-arrows='list'] > :focus-visible::before,
+  html[data-input='keyboard'] [data-arrows='rows'] > :focus-visible > :first-child::before {
+    opacity: 1;
+  }
+
+  /* Softer while something inside the row has focus: which row it is in. Not
+   * around the form that takes its place while editing. */
+  html[data-input='keyboard'] [data-arrows='list'] > :focus-within:not(:focus, :has(form))::before {
+    opacity: 0.45;
+  }
+
+  /* Where the pointer was left does not count while the keys move the list
+   * under it. Over Tailwind's own hover. */
+  html[data-pointer='resting'] [data-arrows='rows'] > :hover {
+    background-color: transparent !important;
+  }
+
+  @media (width >= 40rem) {
+    html[data-pointer='resting'] [data-arrows='list'] > :hover:not(:focus-within) [data-row-actions] {
+      opacity: 0 !important;
+    }
+  }
+
   /* Thin, unobtrusive scrollbars everywhere, hidden entirely until they're
    * actually wanted: a container's thumb only shows up while the pointer is
    * over it or it was scrolled a moment ago (the `.gl-scrolling` class,

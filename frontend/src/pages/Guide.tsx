@@ -241,6 +241,16 @@ export function Guide() {
               become muscle memory. Any other key hides them.
             </li>
             <li>
+              On the Games page, and in the lists of genres, developers, publishers and platforms, the arrow keys
+              select a game or an entry. <Key>Enter</Key> opens it. <Key>Home</Key> and <Key>End</Key> go to the
+              first and the last one. <Key>Esc</Key> clears the selection. In the page's search box, <Key>↓</Key>{' '}
+              goes to the first result.
+            </li>
+            <li>
+              In those lists, <Key>←</Key> <Key>→</Key> move between the selected entry and its edit and delete
+              buttons.
+            </li>
+            <li>
               <Key>Esc</Key> closes the game panel, a menu or a popover.
             </li>
             <li>

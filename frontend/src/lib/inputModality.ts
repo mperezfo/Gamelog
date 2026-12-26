@@ -29,3 +29,24 @@ export function installInputModality(): void {
   document.addEventListener('keydown', handleKeyDown, true)
   document.addEventListener('pointerdown', handlePointerDown, true)
 }
+
+/**
+ * Marks `<html>` with `data-pointer="resting"` until the pointer really
+ * moves: as the arrow keys scroll a list under it, the rows that go past are
+ * not to light up as if it were on its way through them (see index.css).
+ */
+export function ignoreRestingPointer(): void {
+  const root = document.documentElement
+  if (root.dataset.pointer) return
+  root.dataset.pointer = 'resting'
+  let at: { x: number; y: number } | undefined
+
+  function handlePointerMove(event: PointerEvent) {
+    // The browser sends one as the page scrolls, too, from the same place.
+    at ??= { x: event.screenX - event.movementX, y: event.screenY - event.movementY }
+    if (event.screenX === at.x && event.screenY === at.y) return
+    delete root.dataset.pointer
+    document.removeEventListener('pointermove', handlePointerMove)
+  }
+  document.addEventListener('pointermove', handlePointerMove)
+}
