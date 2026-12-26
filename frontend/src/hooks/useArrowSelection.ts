@@ -140,7 +140,9 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
         const actions = list[current]?.querySelector('[data-row-actions]')
         if (!actions) return
         event.preventDefault()
-        // The item itself, then each of its actions that can be used.
+        // It may have been scrolled away since.
+        keepInView(list[current], view)
+        // The item itself, then each of its actions the browser lets focus.
         const stops = [list[current], ...actions.querySelectorAll<HTMLElement>('button:enabled')]
         const at = Math.max(0, stops.indexOf(focused as HTMLElement))
         const next = stops[at + (event.key === 'ArrowRight' ? 1 : -1)]
@@ -269,15 +271,25 @@ function select(
   scroller: HTMLElement,
   { previous, held = false, fade = false }: { previous?: HTMLElement; held?: boolean; fade?: boolean } = {},
 ) {
-  const place = placeIn(scroller, item)
-  // The first one comes with what is above it, such as a table's header.
-  const top = !item.previousElementSibling && place.bottom <= scroller.clientHeight ? 0 : place.top
-  const goal = scrollGoal(scroller)
   ignoreRestingPointer()
   if (previous && !fade) slideRing(previous, item, held)
   focusItem(item)
-  if (!previous || top < goal) glideTo(scroller, top, held)
-  else if (place.bottom > goal + scroller.clientHeight) {
-    glideTo(scroller, Math.min(top, place.bottom - scroller.clientHeight), held)
-  }
+  if (previous) keepInView(item, scroller, held)
+  else glideTo(scroller, topOf(scroller, item), held)
+}
+
+/** Scrolls as far as it takes to show `item` whole, if at all. */
+function keepInView(item: HTMLElement, scroller: HTMLElement, held = false) {
+  const top = topOf(scroller, item)
+  const { bottom } = placeIn(scroller, item)
+  const goal = scrollGoal(scroller)
+  if (top < goal) glideTo(scroller, top, held)
+  else if (bottom > goal + scroller.clientHeight) glideTo(scroller, Math.min(top, bottom - scroller.clientHeight), held)
+}
+
+/** Where to scroll to for `item` to be at the top. The first one comes with
+ * what is above it, such as a table's header. */
+function topOf(scroller: HTMLElement, item: HTMLElement): number {
+  const { top, bottom } = placeIn(scroller, item)
+  return !item.previousElementSibling && bottom <= scroller.clientHeight ? 0 : top
 }

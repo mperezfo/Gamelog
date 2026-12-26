@@ -701,8 +701,9 @@
     opacity: 1;
   }
 
-  /* Softer while something inside the row has focus: which row it is in. */
-  html[data-input='keyboard'] [data-arrows='list'] > :focus-within:not(:focus)::before {
+  /* Softer while something inside the row has focus: which row it is in. Not
+   * around the form that takes its place while editing. */
+  html[data-input='keyboard'] [data-arrows='list'] > :focus-within:not(:focus, :has(form))::before {
     opacity: 0.45;
   }
 
