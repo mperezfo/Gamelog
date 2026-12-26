@@ -247,6 +247,10 @@ export function Guide() {
               goes to the first result.
             </li>
             <li>
+              In those lists, <Key>←</Key> <Key>→</Key> move between the selected entry and its edit and delete
+              buttons.
+            </li>
+            <li>
               <Key>Esc</Key> closes the game panel, a menu or a popover.
             </li>
             <li>

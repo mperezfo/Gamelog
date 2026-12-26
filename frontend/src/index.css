@@ -701,6 +701,11 @@
     opacity: 1;
   }
 
+  /* Softer while something inside the row has focus: which row it is in. */
+  html[data-input='keyboard'] [data-arrows='list'] > :focus-within:not(:focus)::before {
+    opacity: 0.45;
+  }
+
   /* Where the pointer was left does not count while the keys move the list
    * under it. Over Tailwind's own hover. */
   html[data-pointer='resting'] [data-arrows='rows'] > :hover {

@@ -21,7 +21,8 @@ interface ArrowSelection {
    * it only goes past. */
   onRest?: (index: number) => void
   /** Whether the items go one under another, as a table's rows, rather than
-   * in a grid. Left and Right are then the browser's, to scroll sideways. */
+   * in a grid. Left and Right then go through a row's actions (see
+   * RowActions), or without any are the browser's, to scroll sideways. */
   isList: boolean
 }
 
@@ -38,7 +39,7 @@ interface Last {
  * Moves a selection through a grid or a list with the arrow keys. The
  * selected item is the focused one, so Enter opens it, and closing the game
  * panel comes back to it. Tab moves it too, and Home and End take it to
- * either end. Escape clears it.
+ * either end. Escape clears it, or goes back to it from inside it.
  *
  * With nothing selected, an arrow goes back to the item selected last if it
  * is on screen, or else to the first row on screen, lined up with the top,
@@ -118,7 +119,11 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
       if (event.shiftKey) return
 
       if (event.key === 'Escape') {
-        if (!onItem) return
+        if (current < 0) return
+        if (!onItem) {
+          focusItem(list[current])
+          return
+        }
         list[current].blur()
         if (last.current) last.current.selected = false
         return
@@ -131,7 +136,19 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
         return
       }
       if (!event.key.startsWith('Arrow')) return
-      if (isList && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return
+      if (isList && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        const actions = list[current]?.querySelector('[data-row-actions]')
+        if (!actions) return
+        event.preventDefault()
+        // The item itself, then each of its actions that can be used.
+        const stops = [list[current], ...actions.querySelectorAll<HTMLElement>('button:enabled')]
+        const at = Math.max(0, stops.indexOf(focused as HTMLElement))
+        const next = stops[at + (event.key === 'ArrowRight' ? 1 : -1)]
+        if (next === list[current] || (!next && !onItem && at === 0)) focusItem(list[current])
+        else if (next) next.focus({ preventScroll: true })
+        else if (!event.repeat) bumpRing(list[current], event.key)
+        return
+      }
 
       if (focused instanceof HTMLInputElement && search.current?.contains(focused)) {
         if (event.key !== 'ArrowDown') return
@@ -165,7 +182,7 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
           previous: list[current],
           held: event.repeat,
           // From the end of a row to the start of the next, or back.
-          fade: !onItem || (!vertical && Math.floor(next / columns) !== Math.floor(current / columns)),
+          fade: !vertical && Math.floor(next / columns) !== Math.floor(current / columns),
         })
         if (vertical) column.current = kept
         return

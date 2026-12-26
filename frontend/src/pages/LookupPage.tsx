@@ -30,6 +30,7 @@ import { COMMANDS } from '../commands/catalogue'
 import { useCommand, useCommands, useKeyHint } from '../commands/registry'
 import { fuzzyMatch } from '../lib/fuzzy'
 import { focusAtEnd } from '../lib/keyboard'
+import { showNotice } from '../lib/notice'
 import type { Game } from '../types/game'
 import { LOOKUP_FILTER_PARAM, type Lookup, type LookupKind } from '../types/lookup'
 import { MenuLink } from '../components/MenuLink'
@@ -323,6 +324,7 @@ function LookupRow({
   const remove = useDeleteLookup(kind)
   const offline = useOffline()
   const links = igdbLinksOf(kind, item)
+  const inUse = count > 0 ? `used by ${count} ${count === 1 ? 'game' : 'games'}` : null
   const navigate = useNavigate()
   const gamesPath = `/games?${LOOKUP_FILTER_PARAM[kind]}=${encodeURIComponent(item.slug)}`
 
@@ -331,7 +333,9 @@ function LookupRow({
       // Selected with the arrow keys, Enter opens its games, as the count
       // does. Clear of the search box pinned over the list.
       onKeyDown={(event) => {
-        if (event.key === 'Enter' && event.target === event.currentTarget && count > 0) navigate(gamesPath)
+        // Not with Enter still held down from the action that led here.
+        if (event.key !== 'Enter' || event.repeat || event.target !== event.currentTarget) return
+        if (count > 0) navigate(gamesPath)
       }}
       className="group scroll-mt-14 scroll-mb-3 border-b border-line last:border-0"
     >
@@ -385,14 +389,16 @@ function LookupRow({
             <PencilIcon />
           </Button>
           {/* At once: the notice it leaves undoes it (see useDeleteLookup).
-              One a game uses cannot go, so it says why rather than fail. */}
+              One a game uses cannot go, and says why, when pressed too: it is
+              not `disabled`, which would keep the keyboard from reaching it. */}
           <Button
             variant="danger"
-            className="px-2"
-            data-tooltip={count > 0 ? `Used by ${count} ${count === 1 ? 'game' : 'games'}` : 'Delete'}
+            className="px-2 aria-disabled:cursor-not-allowed aria-disabled:*:opacity-45 aria-disabled:hover:bg-transparent!"
+            data-tooltip={inUse ? `Can't be deleted: ${inUse}` : 'Delete'}
             aria-label={`Delete ${item.name}`}
-            onClick={() => remove.mutate(item)}
-            disabled={offline || count > 0 || remove.isPending}
+            aria-disabled={inUse !== null || undefined}
+            onClick={() => (inUse ? showNotice(`${item.name} can't be deleted: ${inUse}`) : remove.mutate(item))}
+            disabled={offline || remove.isPending}
           >
             <TrashIcon />
           </Button>
