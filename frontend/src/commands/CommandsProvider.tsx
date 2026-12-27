@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom'
 import { useShortcutsOn } from '../hooks/useShortcutsOn'
 import { useVimKeys } from '../hooks/useVimKeys'
 import { debug } from '../lib/console'
+import { ignoreRestingPointer } from '../lib/inputModality'
 import { isPageCovered, isTypingTarget } from '../lib/keyboard'
 import { eventKey, isModifier, kindOf, type KeyNotation } from './keys'
 import { CommandsContext, PendingKeysContext, commandFor, startsSequence, type CommandRegistry } from './registry'
@@ -85,6 +86,8 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
       const bound = commandFor(registry, keys)
       if (!bound) return
       debug('Ran a command', { command: bound.command.id, keys })
+      // On the way to another page by keyboard, the mouse is not in use.
+      ignoreRestingPointer()
       bound.run()
     }
     // Capturing on the window, ahead of every other key listener.

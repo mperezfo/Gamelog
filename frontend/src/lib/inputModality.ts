@@ -31,22 +31,33 @@ export function installInputModality(): void {
 }
 
 /**
- * Marks `<html>` with `data-pointer="resting"` until the pointer really
- * moves: as the arrow keys scroll a list under it, the rows that go past are
- * not to light up as if it were on its way through them (see index.css).
+ * Marks `<html>` with `data-pointer="resting"` until the pointer is used
+ * again. Moving about with the keyboard changes what is under it: it is not
+ * drawn, nor do the rows that go past light up as if it were on its way
+ * through them (see index.css).
  */
 export function ignoreRestingPointer(): void {
   const root = document.documentElement
   if (root.dataset.pointer) return
   root.dataset.pointer = 'resting'
   let at: { x: number; y: number } | undefined
+  const listeners = new AbortController()
+  const { signal } = listeners
+
+  function handleUse() {
+    delete root.dataset.pointer
+    listeners.abort()
+  }
 
   function handlePointerMove(event: PointerEvent) {
     // The browser sends one as the page scrolls, too, from the same place.
     at ??= { x: event.screenX - event.movementX, y: event.screenY - event.movementY }
-    if (event.screenX === at.x && event.screenY === at.y) return
-    delete root.dataset.pointer
-    document.removeEventListener('pointermove', handlePointerMove)
+    if (event.screenX !== at.x || event.screenY !== at.y) handleUse()
   }
-  document.addEventListener('pointermove', handlePointerMove)
+
+  document.addEventListener('pointermove', handlePointerMove, { signal })
+  document.addEventListener('pointerdown', handleUse, { signal, capture: true })
+  document.addEventListener('wheel', handleUse, { signal, passive: true })
+  // Back in the window, it is where it was left, and may not have moved.
+  window.addEventListener('blur', handleUse, { signal })
 }
