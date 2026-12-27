@@ -4,10 +4,11 @@ import { QueryClient, useQueryClient } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes, useLocation } from 'react-router-dom'
 
-import { errorMessage, UnreachableError } from './api/client'
+import { errorMessage, isNotFound, UnreachableError } from './api/client'
 import { AppShell } from './components/AppShell'
 import { ErrorBoundary, RouteError } from './components/ErrorBoundary'
 import { ContextMenuGuard } from './components/ContextMenuGuard'
+import { NotFound } from './components/NotFound'
 import { Tooltips } from './components/Tooltips'
 import { useReconnect } from './queries/useOffline'
 import { useOfflineSync } from './queries/useOfflineSync'
@@ -41,7 +42,8 @@ const queryClient = new QueryClient({
       staleTime: 30_000,
       // A server that cannot be reached will not be reached a second later
       // either; the app shows what it has and checks back (see useReconnect).
-      retry: (failureCount, error) => !(error instanceof UnreachableError) && failureCount < 3,
+      // Nor will what does not exist.
+      retry: (failureCount, error) => !(error instanceof UnreachableError) && !isNotFound(error) && failureCount < 3,
     },
   },
 })
@@ -218,9 +220,10 @@ function UserRoutes() {
       <Route path="/account" element={<Account />} />
       <Route path="/account/:group" element={<Account />} />
       <Route path="/guide" element={<Guide />} />
-      {/* A mistyped or outdated address lands on the dashboard rather than
-          on an empty page, and so does /login once signed in. */}
-      <Route path="*" element={<Navigate to="/" replace />} />
+      {/* Where signing in, or setting the app up, leaves the address. */}
+      <Route path="/login" element={<Navigate to="/" replace />} />
+      <Route path="/setup" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   )
 }

@@ -141,15 +141,36 @@ func (statusSchema) Schema(huma.Registry) *huma.Schema {
 	}
 }
 
+// ServerError is all a response says about a failure of the server: what
+// went wrong is for the log.
+const ServerError = "something went wrong on the server"
+
+// Huma answers an error that is not one of its own with the error's text,
+// which is written for the log. Any 500 is given ServerError instead, and
+// what it was about is logged. Set once, before any request is served.
+func init() {
+	newError := huma.NewErrorWithContext
+	huma.NewErrorWithContext = func(ctx huma.Context, status int, msg string, errs ...error) huma.StatusError {
+		if status != http.StatusInternalServerError {
+			return newError(ctx, status, msg, errs...)
+		}
+		for _, err := range errs {
+			slog.Error("unexpected error while serving a request", "error", err)
+		}
+		return newError(ctx, status, ServerError)
+	}
+}
+
 // apiError maps the repository's, the services' and authentication's errors
-// onto HTTP responses.
+// onto HTTP responses. notFound is what to say when the row asked for does
+// not exist, or empty where none is asked for.
 //
 // It is the single place that decides which failures are the client's fault:
 // anything unrecognised is logged and reported as a 500 with no detail, so
 // driver and SQL messages never reach the response body.
 func apiError(err error, notFound string) error {
 	switch {
-	case errors.Is(err, repository.ErrNotFound):
+	case errors.Is(err, repository.ErrNotFound) && notFound != "":
 		return huma.Error404NotFound(notFound)
 	case errors.Is(err, repository.ErrDuplicate):
 		return huma.Error409Conflict("another item already uses that name")
@@ -176,6 +197,6 @@ func apiError(err error, notFound string) error {
 		return huma.Error422UnprocessableEntity(err.Error())
 	default:
 		slog.Error("unexpected error while serving a request", "error", err)
-		return huma.Error500InternalServerError("something went wrong on the server")
+		return huma.Error500InternalServerError(ServerError)
 	}
 }

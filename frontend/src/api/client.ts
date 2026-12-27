@@ -33,6 +33,11 @@ export class ApiError extends Error {
   }
 }
 
+/** Whether a request failed because what it asked for does not exist. */
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
+
 /** Error for a request the API never answered: no network, the server
  * down, or the backend behind it down (the proxy then answers 502). */
 export class UnreachableError extends Error {
@@ -134,19 +139,18 @@ function reportFailure(request: string, failure: ApiError, elapsed: number) {
  * The API answers errors as RFC 9457 problem details, whose `detail` is a
  * sentence written for a person. A request the schema refuses only says
  * "validation failed" there, and lists what failed in `errors`: the first of
- * those is said instead, with the field it is about. Anything else (a
- * proxy's HTML error page, say) falls back to naming the status, which is at
- * least true.
+ * those is said instead, with the field it is about. An answer with neither
+ * (a proxy's HTML error page, say) falls back to naming the status, which is
+ * at least true.
  */
 async function readError(response: Response): Promise<ApiError> {
   let detail = `The server answered with an error (${response.status})`
   try {
     const body = (await response.json()) as {
       detail?: string
-      title?: string
       errors?: { message?: string; location?: string }[]
     }
-    detail = validationMessage(body.errors?.[0]) ?? body.detail ?? body.title ?? detail
+    detail = validationMessage(body.errors?.[0]) || body.detail || detail
   } catch {
     // Not JSON. The status is all there is to say.
   }

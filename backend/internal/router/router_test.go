@@ -1,12 +1,17 @@
 package router
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/mperezfo/gamelog/internal/handlers"
 )
 
 // TestRequestTimeoutLeavesLibraryLoadsRunning: restoring or downloading a
@@ -72,5 +77,26 @@ func TestClientAddressTrustsOnlyTheBundledProxy(t *testing.T) {
 		if seen != tc.want {
 			t.Errorf("%s: client address = %q, want %q", tc.name, seen, tc.want)
 		}
+	}
+}
+
+// TestAPanicAnswersWithASentence: a panic answers as any other failure of
+// the server, and says nothing of what it was.
+func TestAPanicAnswersWithASentence(t *testing.T) {
+	handler := recoverPanics(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		panic("index out of range [3]")
+	}))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/games", nil))
+
+	var body huma.ErrorModel
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("the answer is not JSON: %v", err)
+	}
+	if rec.Code != http.StatusInternalServerError || body.Detail != handlers.ServerError {
+		t.Errorf("answered %d %q, want 500 %q", rec.Code, body.Detail, handlers.ServerError)
+	}
+	if strings.Contains(rec.Body.String(), "index") {
+		t.Errorf("the answer says what went wrong: %s", rec.Body)
 	}
 }

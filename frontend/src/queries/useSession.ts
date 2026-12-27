@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { changePassword, getCurrentUser, login, logout, updatePreferences, updateProfile } from '../api/auth'
+import { errorMessage } from '../api/client'
 import { info, warn, type Fields } from '../lib/console'
+import { showFailure } from '../lib/notice'
 import { DEFAULT_PREFERENCES, type Preferences, type User } from '../types/auth'
 import { queryKeys } from './queryKeys'
 
@@ -92,8 +94,11 @@ export function useUpdatePreferences() {
       if (previous) queryClient.setQueryData<User>(queryKeys.session, { ...previous, ...changes })
       return { previous }
     },
-    onError: (_error, _changes, context) => {
+    onError: (error, _changes, context) => {
       if (context?.previous) queryClient.setQueryData(queryKeys.session, context.previous)
+      // Said here, since preferences change from many places, and the palette
+      // is gone by the time the server answers.
+      showFailure(`Not saved. ${errorMessage(error)}`)
     },
     onSuccess: (user, changes) => {
       info('Saved a preference', preferenceFields(changes))

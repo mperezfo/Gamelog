@@ -411,7 +411,7 @@ func currentUser(ctx context.Context) (*models.User, error) {
 	user, ok := auth.UserFrom(ctx)
 	if !ok {
 		slog.Error("a handler that needs an account ran without one")
-		return nil, huma.Error500InternalServerError("something went wrong on the server")
+		return nil, huma.Error500InternalServerError(ServerError)
 	}
 	return user, nil
 }

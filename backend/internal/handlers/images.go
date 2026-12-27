@@ -147,7 +147,7 @@ func storeImage(ctx context.Context, images Images, budget *imagefile.Budget, da
 		return nil, huma.Error413RequestEntityTooLarge("this image has too many pixels to be stored: at most 100 million")
 	}
 	if ctx.Err() != nil {
-		return nil, ctx.Err()
+		return nil, apiError(ctx.Err(), "")
 	}
 	if err != nil {
 		return nil, huma.Error422UnprocessableEntity(

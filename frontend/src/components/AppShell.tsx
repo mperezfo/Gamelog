@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 
+import { errorMessage } from '../api/client'
 import { CommandsProvider } from '../commands/CommandsProvider'
 import { useConsoleGreeting } from '../hooks/useConsoleGreeting'
-import { useGameModal } from '../hooks/useGameModal'
+import { GAME_PARAM, useGameModal } from '../hooks/useGameModal'
 import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
 import { useScrollToTop } from '../hooks/useScrollToTop'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
@@ -11,6 +12,7 @@ import { useGames } from '../queries/useGames'
 import { useOffline } from '../queries/useOffline'
 import { useSidebarPinned } from '../hooks/useSidebarPinned'
 import { useLogout } from '../queries/useSession'
+import { showFailure } from '../lib/notice'
 import { recalledScroll, rememberScroll, restoreScroll } from '../lib/scrollMemory'
 import { useThemeChoice } from '../theme/themeContext'
 import type { User } from '../types/auth'
@@ -160,6 +162,22 @@ function LibraryShell({ user, children }: AppShellProps) {
     )
   }, [focusSearch, setSearchParams])
 
+  // A `?modal=` for a game that is not there, such as an old link's. Not one
+  // whose panel is on its way out: saving a new title changes the game's
+  // address a moment before the panel is out of it.
+  const gameMissing = modal.missing && !shownPanel
+  useEffect(() => {
+    if (!gameMissing) return
+    showFailure('Game not found. It may have been deleted or renamed.')
+    setSearchParams(
+      (params) => {
+        params.delete(GAME_PARAM)
+        return params
+      },
+      { replace: true },
+    )
+  }, [gameMissing, setSearchParams])
+
   return (
     <div className="h-dvh overflow-hidden">
       {/* Out of reach while the game panel covers it, so that Tab stays in
@@ -257,7 +275,11 @@ function AdminShell({ user, children }: AppShellProps) {
 
           <div className="flex items-center gap-1.5">
             <ThemeSwitch theme={theme} onChange={setTheme} />
-            <Button variant="ghost" onClick={() => signOut.mutate()} disabled={signOut.isPending || offline}>
+            <Button
+              variant="ghost"
+              onClick={() => signOut.mutate(undefined, { onError: (error) => showFailure(errorMessage(error)) })}
+              disabled={signOut.isPending || offline}
+            >
               Sign out
             </Button>
           </div>
@@ -267,6 +289,8 @@ function AdminShell({ user, children }: AppShellProps) {
       <OfflineBanner />
 
       <main ref={mainRef} className="pad-bottom-safe min-h-0 min-w-0 flex-1 overflow-y-auto page-scroll scrollbar-persistent [scrollbar-gutter:stable_both-edges]">{children}</main>
+
+      <NoticeBar />
     </div>
   )
 }

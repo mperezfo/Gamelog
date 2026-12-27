@@ -54,6 +54,7 @@
 
   --color-tooltip: var(--gl-tooltip);
   --color-tooltip-ink: var(--gl-tooltip-ink);
+  --color-failure: var(--gl-failure);
 
   /* Depth is a role too: what lifts a card or sets a field into the page is
      a hairline on a light page and nothing at all on a dark one, where the
@@ -317,6 +318,8 @@
      that they read as a note laid over it rather than as part of it. */
   --gl-tooltip: #37352f;
   --gl-tooltip-ink: #ffffff;
+  /* A notice of something gone wrong. */
+  --gl-failure: #f2dddc;
 
   --gl-shadow-card: 0 0 0 1px rgb(15 15 15 / 0.08), 0 1px 3px rgb(15 15 15 / 0.06);
   --gl-shadow-field: inset 0 0 0 1px rgb(15 15 15 / 0.1);
@@ -369,6 +372,7 @@
      page would glare. */
   --gl-tooltip: #373737;
   --gl-tooltip-ink: #e6e6e6;
+  --gl-failure: #4c2d2b;
 
   --gl-shadow-card: 0 0 #0000;
   --gl-shadow-field: 0 0 #0000;
@@ -439,6 +443,18 @@
   from {
     opacity: 0;
     translate: 0 8px;
+  }
+}
+
+/* The small shake of a notice of something gone wrong (see NoticeBar). */
+@keyframes gl-nudge {
+  20%,
+  60% {
+    translate: -4px 0;
+  }
+  40%,
+  80% {
+    translate: 4px 0;
   }
 }
 

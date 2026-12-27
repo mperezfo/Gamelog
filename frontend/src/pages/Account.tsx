@@ -1,6 +1,7 @@
 import type { ComponentType, MouseEvent } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 
+import { NotFound } from '../components/NotFound'
 import { PageContainer } from '../components/PageContainer'
 import { Section } from '../components/Section'
 import {
@@ -111,13 +112,13 @@ function useSummaries(user: User | null | undefined): Record<GroupId, string> {
 export function Account() {
   const { group: param } = useParams()
   const group = GROUPS.find(({ id }) => id === param)
-  useDocumentTitle(group ? `Account · ${group.label}` : 'Account')
+  useDocumentTitle(group ? `Account · ${group.label}` : param ? 'Page not found' : 'Account')
   const session = useSession()
   const offline = useOffline()
   const summaries = useSummaries(session.data)
   const { guardLeave } = useSectionLink()
 
-  if (param && !group) return <Navigate to="/account" replace />
+  if (param && !group) return <NotFound />
   if (!session.data) return null
   const user = session.data
   const shown = group ?? GROUPS[0]

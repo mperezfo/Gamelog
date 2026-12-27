@@ -5,10 +5,17 @@ import { COMMANDS } from '../commands/catalogue'
 import { keyText } from '../commands/keys'
 import { useCommand } from '../commands/registry'
 import { useVimKeysOn } from '../hooks/useVimKeys'
-import { dismissNotice, showNotice, useNotice, type Notice } from '../lib/notice'
+import { dismissNotice, showFailure, useNotice, type Notice } from '../lib/notice'
 
 /** How long a notice stays, unless pointed at. */
 const SHOWN_MS = 6000
+
+/** How a notice comes: what went wrong also shakes a little once in its
+ * place, so that it is not missed. */
+const COMING = {
+  usual: 'animate-[gl-notice-in_180ms_ease-out]',
+  failed: 'animate-[gl-notice-in_180ms_ease-out,gl-nudge_360ms_ease-in-out_200ms]',
+}
 
 /** How a notice goes: back the way it came once its time is up or it is
  * dismissed, or with a quick fade once its action is done, as what it
@@ -47,7 +54,7 @@ function NoticeBox({ notice }: { notice: Notice }) {
   const [busy, setBusy] = useState(false)
   const [leaving, setLeaving] = useState<keyof typeof LEAVING | null>(null)
   const swipe = useSwipeAway(() => dismissNotice(notice.id), setHeld)
-  const { action } = notice
+  const { action, failed } = notice
   const vimKeysOn = useVimKeysOn()
   // Its key always works, but is only drawn for whoever was on the keyboard
   // as the notice came up: on the mouse, the button is right there.
@@ -66,7 +73,7 @@ function NoticeBox({ notice }: { notice: Notice }) {
       .run()
       .then(
         () => leave('done'),
-        (error: unknown) => showNotice(errorMessage(error)),
+        (error: unknown) => showFailure(errorMessage(error)),
       )
       .finally(() => setBusy(false))
   }
@@ -100,9 +107,9 @@ function NoticeBox({ notice }: { notice: Notice }) {
       onAnimationEnd={(event) => {
         if (leaving && event.target === event.currentTarget) dismissNotice(notice.id)
       }}
-      className={`flex max-w-full touch-pan-y items-center gap-3 rounded-control bg-tooltip py-1.5 pr-1.5 pl-3 text-[13px] text-tooltip-ink shadow-tooltip ${
-        leaving ? `pointer-events-none ${LEAVING[leaving]}` : 'pointer-events-auto animate-[gl-notice-in_180ms_ease-out]'
-      } motion-reduce:animate-none`}
+      className={`flex max-w-full touch-pan-y items-center gap-3 rounded-control py-1.5 pl-3 text-[13px] shadow-tooltip ${action ? 'pr-1.5' : 'pr-3'} ${
+        failed ? 'bg-failure text-ink' : 'bg-tooltip text-tooltip-ink'
+      } ${leaving ? `pointer-events-none ${LEAVING[leaving]}` : `pointer-events-auto ${failed ? COMING.failed : COMING.usual}`} motion-reduce:animate-none`}
     >
       {/* A pixel down, here and in the button: the app font's letters sit
           high in their line, and in a box this snug that shows. */}

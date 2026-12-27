@@ -30,7 +30,7 @@ import { COMMANDS } from '../commands/catalogue'
 import { useCommand, useCommands, useKeyHint } from '../commands/registry'
 import { fuzzyMatch } from '../lib/fuzzy'
 import { focusAtEnd } from '../lib/keyboard'
-import { showNotice } from '../lib/notice'
+import { showFailure } from '../lib/notice'
 import type { Game } from '../types/game'
 import { LOOKUP_FILTER_PARAM, type Lookup, type LookupKind } from '../types/lookup'
 import { MenuLink } from '../components/MenuLink'
@@ -397,7 +397,7 @@ function LookupRow({
             data-tooltip={inUse ? `Can't be deleted: ${inUse}` : 'Delete'}
             aria-label={`Delete ${item.name}`}
             aria-disabled={inUse !== null || undefined}
-            onClick={() => (inUse ? showNotice(`${item.name} can't be deleted: ${inUse}`) : remove.mutate(item))}
+            onClick={() => (inUse ? showFailure(`${item.name} can't be deleted: ${inUse}`) : remove.mutate(item))}
             disabled={offline || remove.isPending}
           >
             <TrashIcon />
