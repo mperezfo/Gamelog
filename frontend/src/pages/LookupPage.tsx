@@ -257,7 +257,7 @@ export function LookupPage({ kind, title }: LookupPageProps) {
       {list.isPending && <Loading />}
 
       {editing === 'new' && (
-        <div className="mb-4 rounded-control border border-line bg-raised p-4">
+        <div className="form-card mb-4 rounded-control border border-line p-4">
           <LookupForm
             kind={kind}
             onDone={() => setEditing(null)}

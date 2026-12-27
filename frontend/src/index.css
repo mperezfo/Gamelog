@@ -188,6 +188,19 @@
 }
 
 /*
+ * A card that holds a form. In the dark theme a field has the colour of a
+ * card, and would not show on one: here, fields and buttons go a step lighter.
+ */
+@utility form-card {
+  background-color: var(--gl-raised);
+
+  @variant dark {
+    --gl-field: #313131;
+    --gl-sunken: #313131;
+  }
+}
+
+/*
  * The lettering of the covers the app draws (see GeneratedCover), and how
  * coverTitle.ts measures it. The weight is that of Noto, for a script Young
  * Serif lacks: Young Serif has a single one, and is not thickened to match.
