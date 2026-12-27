@@ -1,8 +1,9 @@
 import { useNavigate, useParams } from 'react-router-dom'
 
-import { errorMessage } from '../api/client'
+import { errorMessage, isNotFound } from '../api/client'
 import { GameForm } from '../components/GameForm'
 import { Loading } from '../components/Loading'
+import { GameNotFound } from '../components/NotFound'
 import { Notice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { useConsoleSummary } from '../hooks/useConsoleSummary'
@@ -39,11 +40,10 @@ export function GameDetail() {
   // A failed refresh still leaves the copy it had to show, which is the
   // whole point while offline.
   if (!game.data) {
+    if (isNotFound(game.error)) return <GameNotFound />
     return (
       <PageContainer>
-        <Notice tone="error">
-          {game.error ? errorMessage(game.error) : 'No game with that id.'}
-        </Notice>
+        <Notice tone="error">{errorMessage(game.error)}</Notice>
       </PageContainer>
     )
   }

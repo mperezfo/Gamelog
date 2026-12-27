@@ -2,6 +2,7 @@
 package router
 
 import (
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -58,7 +59,7 @@ func New(cfg config.Config, db *gorm.DB, authentication *auth.Service, sources h
 	// directly is taken at its word, never at its headers.
 	r.Use(clientAddress)
 	r.Use(middleware.Logger)
-	r.Use(middleware.Recoverer)
+	r.Use(recoverPanics)
 	// SameSite=Lax keeps the session cookie from other sites, but another
 	// app on the same host under another port is the same site. Refuses any
 	// write a browser says comes from another origin (Sec-Fetch-Site, or
@@ -99,6 +100,28 @@ func New(cfg config.Config, db *gorm.DB, authentication *auth.Service, sources h
 	r.Handle(mcpserver.Path, mcpserver.Handler(db, authentication, version))
 
 	return r
+}
+
+// recoverPanics logs a panic with its stack, as chi's Recoverer does, and
+// answers as any other failure of the server, where chi's answer is empty.
+func recoverPanics(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			failure := recover()
+			if failure == nil {
+				return
+			}
+			// Not a failure: how a handler cuts the connection on purpose.
+			if failure == http.ErrAbortHandler {
+				panic(failure)
+			}
+			middleware.PrintPrettyStack(failure)
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusInternalServerError)
+			_ = json.NewEncoder(w).Encode(huma.Error500InternalServerError(handlers.ServerError))
+		}()
+		next.ServeHTTP(w, r)
+	})
 }
 
 // RequestTimeout is how long a request may take before its context is

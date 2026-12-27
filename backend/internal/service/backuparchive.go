@@ -220,14 +220,14 @@ func ReadBackup(r io.ReaderAt, size, maxSize int64) (Backup, error) {
 
 	var library ImportDocument
 	if err := json.Unmarshal(body, &library); err != nil {
-		return empty, fmt.Errorf("reading the library: %w", err)
+		return empty, damagedDocument(err)
 	}
 
 	var wrapper struct {
 		Account AccountEntry `json:"account"`
 	}
 	if err := json.Unmarshal(body, &wrapper); err != nil {
-		return empty, fmt.Errorf("reading the account: %w", err)
+		return empty, damagedDocument(err)
 	}
 	if err := wrapper.Account.Validate(); err != nil {
 		return empty, err
@@ -249,6 +249,13 @@ func ReadBackup(r io.ReaderAt, size, maxSize int64) (Backup, error) {
 	}
 
 	return Backup{Library: library, Account: wrapper.Account, Images: images}, nil
+}
+
+// damagedDocument is what to say of a backup whose gamelog.json is not what
+// the app writes. The decoder's own words are only logged.
+func damagedDocument(err error) error {
+	slog.Warn("a backup's document could not be read", "error", err)
+	return fmt.Errorf("the backup is damaged: %s cannot be read", BackupDocumentName)
 }
 
 // StoreImages writes the backup's images into dir, one at a time. Each name

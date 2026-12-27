@@ -3,6 +3,7 @@ package models
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Preferences are the display settings that travel with an account rather
@@ -164,24 +165,25 @@ func (p Preferences) Normalise() Preferences {
 // list) is not set at all: an update changes only the ones it carries.
 func (p Preferences) Validate() error {
 	for _, preference := range preferences {
+		name := strings.ReplaceAll(preference.Key, "_", " ")
 		if preference.List {
 			list := *preference.list(&p)
 			for i, value := range list {
 				if !slices.Contains(preference.Values, value) {
-					return fmt.Errorf("%s cannot hold %q", preference.Key, value)
+					return fmt.Errorf("the %s cannot hold %q", name, value)
 				}
 				if slices.Contains(list[:i], value) {
-					return fmt.Errorf("%s holds %q twice", preference.Key, value)
+					return fmt.Errorf("the %s holds %q twice", name, value)
 				}
 			}
 			if len(list) > preference.MaxItems {
-				return fmt.Errorf("%s holds at most %d values", preference.Key, preference.MaxItems)
+				return fmt.Errorf("the %s holds at most %d values", name, preference.MaxItems)
 			}
 			continue
 		}
 		value := *preference.field(&p)
 		if value != "" && !slices.Contains(preference.Values, value) {
-			return fmt.Errorf("%s cannot be %q", preference.Key, value)
+			return fmt.Errorf("the %s cannot be %q", name, value)
 		}
 	}
 	return nil

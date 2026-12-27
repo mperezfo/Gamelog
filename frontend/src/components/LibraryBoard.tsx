@@ -19,7 +19,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { useEdgeFade } from '../hooks/useEdgeFade'
 import { errorMessage } from '../api/client'
 import { useUpdateGame } from '../queries/useGames'
-import { showNotice } from '../lib/notice'
+import { showFailure } from '../lib/notice'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../queries/useOffline'
 import { gameInput } from '../lib/gameInput'
@@ -129,7 +129,7 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
     })
     updateGame
       .mutateAsync({ id: game.id, input: gameInput(game, changes), quiet })
-      .catch((error: unknown) => showNotice(errorMessage(error)))
+      .catch((error: unknown) => showFailure(errorMessage(error)))
   }
 
   function handleDragStart(event: DragStartEvent) {
