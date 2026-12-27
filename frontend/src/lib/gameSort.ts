@@ -1,5 +1,25 @@
 import type { Game } from '../types/game'
 
+/** Shared: making one for each comparison is slow. */
+const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+
+/** U+FFFF sorts after every other character: before each of a name's numbers
+ * and symbols, spaces included, it puts them after the letters. */
+function sortKey(name: string): string {
+  return name.replace(/\p{N}+|[^\p{L}\p{M}]/gu, '\uFFFF$&')
+}
+
+/**
+ * The order of names and titles, wherever the app lists them: letters first,
+ * then symbols and numbers, all along the name, so that "Absolum" comes
+ * before "A Little to the Left", and both before "13 Sentinels". Accents and
+ * capitals make no difference, and "Final Fantasy 2" comes before "Final
+ * Fantasy 10".
+ */
+export function compareNames(a: string, b: string): number {
+  return collator.compare(sortKey(a), sortKey(b))
+}
+
 /**
  * The dashboard board's order within a status column: logged date
  * descending (undated last), and `position` only as a tiebreaker among games

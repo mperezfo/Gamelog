@@ -2,6 +2,7 @@ import { useId, useMemo, useRef, useState } from 'react'
 
 import { COUNTRY_CODES, countryName } from '../lib/countries'
 import { foldCase } from '../lib/fuzzy'
+import { compareNames } from '../lib/gameSort'
 import { CountryFlag } from './CountryFlag'
 import { EasedHeight } from './EasedHeight'
 import { NoMatches, OptionRow, OptionSearch } from './OptionList'
@@ -28,7 +29,7 @@ export function CountryField({ label, value, onChange }: CountryFieldProps) {
   // By name, which is how they are looked for, rather than by code.
   const countries = useMemo(
     () =>
-      COUNTRY_CODES.map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name)),
+      COUNTRY_CODES.map((code) => ({ code, name: countryName(code) })).sort((a, b) => compareNames(a.name, b.name)),
     [],
   )
   const folded = foldCase(query.trim())

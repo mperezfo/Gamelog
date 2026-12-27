@@ -6,6 +6,7 @@ import type { Lookup } from '../types/lookup'
 import { UNKNOWN_COUNTRY, countryName, countryOrUnknown } from './countries'
 import { yearOf } from './format'
 import { foldCase, fuzzyMatch } from './fuzzy'
+import { compareNames } from './gameSort'
 import { parseRange } from './range'
 import { inAgeRange } from './releaseAge'
 
@@ -47,7 +48,7 @@ export function countryOptions(companies: Lookup[]): FilterOption[] {
   const countries = new Set(companies.map(countryOrUnknown))
   const unknown = countries.delete(UNKNOWN_COUNTRY)
   const options = Array.from(countries, (code) => ({ value: code, label: countryName(code) })).sort((a, b) =>
-    a.label.localeCompare(b.label),
+    compareNames(a.label, b.label),
   )
   return unknown ? [...options, { value: UNKNOWN_COUNTRY, label: 'Unknown' }] : options
 }

@@ -16,7 +16,7 @@ import { useGameModal } from '../hooks/useGameModal'
 import { useGames } from '../queries/useGames'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../queries/useOffline'
-import { compareForBoard } from '../lib/gameSort'
+import { compareForBoard, compareNames } from '../lib/gameSort'
 import { upcomingGames } from '../lib/upcoming'
 import { GAME_STATUSES, type Game, type GameStatus } from '../types/game'
 
@@ -113,7 +113,7 @@ export function Dashboard() {
         }
       }
     }
-    return Array.from(best.values()).sort((a, b) => a.name.localeCompare(b.name))
+    return Array.from(best.values()).sort((a, b) => compareNames(a.name, b.name))
   }, [all])
 
   const byStatus = useMemo(() => {

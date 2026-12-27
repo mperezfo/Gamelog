@@ -5,6 +5,7 @@
 
 import type { Game } from '../types/game'
 import { dateOnly, daysBetween, today } from './dates'
+import { compareNames } from './gameSort'
 
 /** A game counts as upcoming when its release date is later than today, or
  * when it has not been dated yet. String comparison is enough since both
@@ -45,7 +46,7 @@ export function upcomingGames(games: Game[]): Game[] {
     .filter((game) => isUnreleased(game) || isOutToday(game))
     .sort((a, b) => {
       const [aDate, bDate] = [key(a), key(b)]
-      return aDate < bDate ? -1 : aDate > bDate ? 1 : a.title.localeCompare(b.title)
+      return aDate < bDate ? -1 : aDate > bDate ? 1 : compareNames(a.title, b.title)
     })
 }
 

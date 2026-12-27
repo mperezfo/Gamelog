@@ -8,6 +8,7 @@ import type { Game } from '../types/game'
 import type { Lookup } from '../types/lookup'
 import { UNKNOWN_COUNTRY, countryName, countryOrUnknown } from './countries'
 import { MONTH_ABBREVIATIONS, yearOf } from './format'
+import { compareNames } from './gameSort'
 import { genreColor } from './genreIcons'
 import { formatRange } from './range'
 import { AGE_BANDS, YEAR_DAYS, daysAfterRelease, inAgeRange } from './releaseAge'
@@ -160,7 +161,7 @@ export function breakdown(played: Game[], kind: BreakdownKind, year: string): Sh
   }
 
   const rows: Share[] = Array.from(counts.values())
-    .sort((a, b) => b.count - a.count || a.lookup.name.localeCompare(b.lookup.name))
+    .sort((a, b) => b.count - a.count || compareNames(a.lookup.name, b.lookup.name))
     .map(({ lookup, count }) => ({
       key: `${kind}:${lookup.id}`,
       label: lookup.name,
@@ -225,7 +226,7 @@ export function countryBreakdown(played: Game[], kind: CompanyKind, year: string
   })
 
   const rows = Array.from(counts, ([country, count]) => share(country, count)).sort(
-    (a, b) => b.count - a.count || a.label.localeCompare(b.label),
+    (a, b) => b.count - a.count || compareNames(a.label, b.label),
   )
   if (unknown > 0) rows.push(share(UNKNOWN_COUNTRY, unknown))
   if (none > 0) {
