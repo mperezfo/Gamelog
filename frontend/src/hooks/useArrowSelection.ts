@@ -119,7 +119,7 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
         // Past either end it goes on to the rest of the page.
         if (!onItem || !next) return
         // Nor over a link inside an item, which has a stop of its own.
-        if ((event.shiftKey ? next : list[current]).querySelector('a, button')) return
+        if ((event.shiftKey ? next : list[current]).querySelector(':is(a, button):not([tabindex="-1"])')) return
         event.preventDefault()
         select(next, view, { previous: list[current], held: event.repeat })
         return

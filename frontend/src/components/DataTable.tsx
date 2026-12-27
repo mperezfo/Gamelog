@@ -1,6 +1,6 @@
-import type { ReactElement, Ref } from 'react'
+import { memo, useEffect, useRef, type ReactElement, type Ref, type RefObject } from 'react'
 
-import { flexRender, type Row, type Table } from '@tanstack/react-table'
+import { flexRender, type ColumnDef, type Row, type Table } from '@tanstack/react-table'
 
 import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 
@@ -46,6 +46,12 @@ export function DataTable<T>({
   bodyRef,
 }: DataTableProps<T>) {
   const rows = table.getRowModel().rows
+
+  // What the rows call, always the latest, without drawing them again.
+  const handlers = useRef<RowHandlers<T>>({ onRowClick, onRowPointerEnter })
+  useEffect(() => {
+    handlers.current = { onRowClick, onRowPointerEnter }
+  })
 
   const totalWidth = table.getAllLeafColumns().reduce((sum, column) => sum + column.getSize(), 0)
 
@@ -99,8 +105,9 @@ export function DataTable<T>({
             <DataRow
               key={row.id}
               row={row}
-              onRowClick={onRowClick}
-              onRowPointerEnter={onRowPointerEnter}
+              columns={table.options.columns}
+              handlers={handlers}
+              clickable={onRowClick !== undefined}
               rowMenu={rowMenu}
             />
           ))}
@@ -110,25 +117,41 @@ export function DataTable<T>({
   )
 }
 
-function DataRow<T>({
-  row,
-  onRowClick,
-  onRowPointerEnter,
-  rowMenu,
-}: { row: Row<T> } & Pick<DataTableProps<T>, 'onRowClick' | 'onRowPointerEnter' | 'rowMenu'>) {
+type RowHandlers<T> = Pick<DataTableProps<T>, 'onRowClick' | 'onRowPointerEnter'>
+
+interface DataRowProps<T> {
+  row: Row<T>
+  /** The table's, which are what draws the row. */
+  columns: ColumnDef<T, unknown>[]
+  handlers: RefObject<RowHandlers<T>>
+  clickable: boolean
+  rowMenu: DataTableProps<T>['rowMenu']
+}
+
+/** Drawn again only for another record or other columns: sorting or filtering
+ * a few hundred rows then only moves them, though the table makes new Row
+ * objects each time. */
+const DataRow = memo(PlainDataRow, (before, after) =>
+  before.row.original === after.row.original &&
+  before.columns === after.columns &&
+  before.rowMenu === after.rowMenu &&
+  before.clickable === after.clickable,
+) as typeof PlainDataRow
+
+function PlainDataRow<T>({ row, handlers, clickable, rowMenu }: DataRowProps<T>) {
   function renderRow(triggerProps?: ContextMenuTriggerProps<HTMLTableRowElement>) {
     return (
       <tr
         {...triggerProps}
-        tabIndex={onRowClick ? 0 : undefined}
-        onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+        tabIndex={clickable ? 0 : undefined}
+        onClick={() => handlers.current.onRowClick?.(row.original)}
         // On the row itself, not on a link inside it.
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && event.target === event.currentTarget) onRowClick?.(row.original)
+          if (event.key === 'Enter' && event.target === event.currentTarget) handlers.current.onRowClick?.(row.original)
         }}
-        onPointerEnter={onRowPointerEnter ? () => onRowPointerEnter(row.original) : undefined}
-        data-tap-target={onRowClick ? '' : undefined}
-        className={['border-b border-line last:scroll-mb-3', onRowClick ? 'cursor-pointer hover:bg-hover' : ''].join(' ')}
+        onPointerEnter={() => handlers.current.onRowPointerEnter?.(row.original)}
+        data-tap-target={clickable ? '' : undefined}
+        className={['border-b border-line last:scroll-mb-3', clickable ? 'cursor-pointer hover:bg-hover' : ''].join(' ')}
       >
         {row.getVisibleCells().map((cell) => (
           <td key={cell.id} className="px-3 py-2 text-ink">

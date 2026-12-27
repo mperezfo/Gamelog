@@ -8,6 +8,7 @@ import { CoverSizeButton } from '../components/CoverSizeButton'
 import { DataTable } from '../components/DataTable'
 import { Empty } from '../components/Empty'
 import { FilterBar, type FilterField } from '../components/FilterBar'
+import { FilterLinks } from '../components/FilterLinks'
 import { GameMenuTrigger } from '../components/GameContextMenu'
 import { GameCoverCard } from '../components/GameCoverCard'
 import { GamesStats } from '../components/GamesStats'
@@ -355,7 +356,7 @@ export function GamesPage() {
   // The grid's right edge stays in line with the toolbar's.
   useScrollbarWidth(listRef)
   useReloadScroll(() => listRef.current, games.data != null)
-  useBackScroll(() => listRef.current, games.data != null)
+  useBackScroll(() => listRef.current, games.data != null, JSON.stringify(filters))
   useScrollToTop(() => listRef.current)
   // The arrow keys move through the grid's covers or the table's rows.
   const itemsRef = useRef<HTMLElement>(null)
@@ -439,13 +440,15 @@ export function GamesPage() {
             <Empty search centred>{games.data.length === 0 ? 'No games yet.' : 'No games match these filters.'}</Empty>
           )}
           {sortedRows.length > 0 && view === 'table' && (
-            <DataTable
-              table={table}
-              onRowClick={modal.openGame}
-              onRowPointerEnter={(game) => preloadImage(game.cover_image_url)}
-              rowMenu={gameRowMenu}
-              bodyRef={setItems}
-            />
+            <FilterLinks>
+              <DataTable
+                table={table}
+                onRowClick={modal.openGame}
+                onRowPointerEnter={(game) => preloadImage(game.cover_image_url)}
+                rowMenu={gameRowMenu}
+                bodyRef={setItems}
+              />
+            </FilterLinks>
           )}
           {sortedRows.length > 0 && view === 'grid' && (
             <div
