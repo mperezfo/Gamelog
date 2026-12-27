@@ -18,6 +18,7 @@ import type { Lookup, LookupKind } from '../types/lookup'
 import { CountryFlag } from './CountryFlag'
 import { EasedHeight } from './EasedHeight'
 import { Empty } from './Empty'
+import { Fade } from './Fade'
 import { HighlightMatch } from './HighlightMatch'
 import { SearchIcon, XIcon } from './icons'
 import { LookupIcon } from './LookupIcon'
@@ -271,21 +272,23 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0, onRev
         </kbd>
       )}
 
-      {query && (
-        <button
-          type="button"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            setQuery('')
-            inputRef.current?.focus()
-          }}
-          aria-label="Clear search"
-          // The pseudo-element stretches it to a 44px touch target.
-          className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-full text-ink-faint transition-colors duration-75 before:absolute before:-inset-3 hover:bg-hover hover:text-ink"
-        >
-          <XIcon className="size-3.5" />
-        </button>
-      )}
+      <Fade className="absolute top-1/2 right-1.5 -translate-y-1/2">
+        {query && (
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              setQuery('')
+              inputRef.current?.focus()
+            }}
+            aria-label="Clear search"
+            // The pseudo-element stretches it to a 44px touch target.
+            className="relative flex size-5 items-center justify-center rounded-full text-ink-faint transition-colors duration-75 before:absolute before:-inset-3 hover:bg-hover hover:text-ink"
+          >
+            <XIcon className="size-3.5" />
+          </button>
+        )}
+      </Fade>
 
       <ResultsBox open={open && query.trim() !== ''}>
         {results.length === 0 ? (

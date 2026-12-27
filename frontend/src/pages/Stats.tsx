@@ -6,6 +6,7 @@ import { useCommand } from '../commands/registry'
 import { BarList } from '../components/BarList'
 import { Dropdown } from '../components/Dropdown'
 import { Empty } from '../components/Empty'
+import { Fade } from '../components/Fade'
 import { ChevronDownIcon, ChevronLeftIcon, WarningIcon, XIcon } from '../components/icons'
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
@@ -263,27 +264,31 @@ export function Stats() {
                 title={year ? `Played in ${year}` : 'Played per year'}
                 aside={
                   <div className="flex min-w-0 items-center gap-1">
-                    {pinned && (
-                      <button
-                        type="button"
-                        onClick={() => setPinned(null)}
-                        aria-label={`Stop showing ${pinned.label}`}
-                        className="flex h-7 min-w-0 items-center gap-1 rounded-control bg-sunken px-2 text-xs text-ink-muted transition-colors duration-75 hover:text-ink"
-                      >
-                        <span className="truncate">{pinned.label}</span>
-                        <XIcon className="size-3.5 shrink-0" />
-                      </button>
-                    )}
-                    {year && (
-                      <button
-                        type="button"
-                        onClick={yearParam.clear}
-                        className="flex h-7 shrink-0 items-center gap-1 rounded-control px-1.5 text-xs text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink"
-                      >
-                        <ChevronLeftIcon className="size-3.5" />
-                        All years
-                      </button>
-                    )}
+                    <Fade className="min-w-0">
+                      {pinned && (
+                        <button
+                          type="button"
+                          onClick={() => setPinned(null)}
+                          aria-label={`Stop showing ${pinned.label}`}
+                          className="flex h-7 max-w-full items-center gap-1 rounded-control bg-sunken px-2 text-xs text-ink-muted transition-colors duration-75 hover:text-ink"
+                        >
+                          <span className="truncate">{pinned.label}</span>
+                          <XIcon className="size-3.5 shrink-0" />
+                        </button>
+                      )}
+                    </Fade>
+                    <Fade className="shrink-0">
+                      {year && (
+                        <button
+                          type="button"
+                          onClick={yearParam.clear}
+                          className="flex h-7 items-center gap-1 rounded-control px-1.5 text-xs text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink"
+                        >
+                          <ChevronLeftIcon className="size-3.5" />
+                          All years
+                        </button>
+                      )}
+                    </Fade>
                   </div>
                 }
               >

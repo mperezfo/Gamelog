@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react'
 
+import { Fade } from './Fade'
 import { Field } from './Field'
 import { SearchIcon, XIcon } from './icons'
 
@@ -52,16 +53,18 @@ export function SearchBox({
       />
       <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-0.5">
         {extra}
-        {value && (
-          <button
-            type="button"
-            onClick={() => onChange('')}
-            aria-label="Clear search"
-            className="relative flex size-5 items-center justify-center rounded-full text-ink-faint transition-colors duration-75 before:absolute before:-inset-3 hover:bg-hover hover:text-ink"
-          >
-            <XIcon className="size-3.5" />
-          </button>
-        )}
+        <Fade>
+          {value && (
+            <button
+              type="button"
+              onClick={() => onChange('')}
+              aria-label="Clear search"
+              className="relative flex size-5 items-center justify-center rounded-full text-ink-faint transition-colors duration-75 before:absolute before:-inset-3 hover:bg-hover hover:text-ink"
+            >
+              <XIcon className="size-3.5" />
+            </button>
+          )}
+        </Fade>
       </div>
     </div>
   )
