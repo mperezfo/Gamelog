@@ -1,4 +1,4 @@
-import type { ColumnDef } from '@tanstack/react-table'
+import type { ColumnDef, SortingFn } from '@tanstack/react-table'
 
 import { CoverImage } from '../components/CoverImage'
 import { Emoji } from '../components/Emoji'
@@ -13,6 +13,13 @@ import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming
 import type { DateFormat } from '../types/auth'
 import { STATUS_LABELS, type Game } from '../types/game'
 
+/** Shared by every row: making one for each comparison is slow. */
+const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+
+/** The order of a column of text: accents and capitals make no difference,
+ * and "Final Fantasy 2" comes before "Final Fantasy 10". */
+const byText: SortingFn<Game> = (a, b, column) => collator.compare(a.getValue(column), b.getValue(column))
+
 /** The Games page's table columns, which its grid sorts by too. */
 export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] {
   return [
@@ -20,6 +27,7 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
     accessorKey: 'title',
     header: 'Title',
     size: 260,
+    sortingFn: byText,
     cell: (info) => {
       const game = info.row.original
       const unreleased = isUnreleased(game)
@@ -74,6 +82,7 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
     header: 'Platform',
     size: 130,
     accessorFn: (game) => game.platform?.name || undefined,
+    sortingFn: byText,
     cell: (info) => <PlatformBadge platform={info.row.original.platform} />,
   },
   {
@@ -81,6 +90,7 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
     header: 'Genres',
     size: 220,
     accessorFn: (game) => (game.genres ?? []).map((g) => g.name).join(', ') || undefined,
+    sortingFn: byText,
     cell: (info) => {
       const genres = info.row.original.genres ?? []
       if (genres.length === 0) return null
@@ -98,6 +108,7 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
     header: 'Developers',
     size: 200,
     accessorFn: (game) => (game.developers ?? []).map((d) => d.name).join(', ') || undefined,
+    sortingFn: byText,
     cell: (info) => {
       const developers = info.row.original.developers ?? []
       if (developers.length === 0) return null
@@ -117,6 +128,7 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
     header: 'Publisher',
     size: 200,
     accessorFn: (game) => (game.publishers ?? []).map((p) => p.name).join(', ') || undefined,
+    sortingFn: byText,
     cell: (info) => {
       const publishers = info.row.original.publishers ?? []
       if (publishers.length === 0) return null
