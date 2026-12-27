@@ -186,8 +186,8 @@ export function LookupForm({
       <div ref={actionsRef} className="scroll-mt-16">
         {prompt || (
           <div className="flex gap-2">
-            <Button type="submit" variant="primary" disabled={saving || offline || !name.trim()}>
-              {saving ? 'Saving…' : item ? 'Save' : 'Create'}
+            <Button type="submit" variant="primary" pending={saving} disabled={offline || !name.trim()}>
+              {item ? 'Save' : 'Create'}
             </Button>
             <Button onClick={onCancel}>Cancel</Button>
           </div>

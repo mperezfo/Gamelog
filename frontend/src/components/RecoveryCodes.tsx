@@ -126,8 +126,8 @@ function Delete({ count, onClose }: { count: number; onClose: (deleted: boolean)
       />
       <ErrorNotice error={remove.error} />
       <div className="flex gap-2">
-        <Button type="submit" variant="danger" disabled={remove.isPending}>
-          {remove.isPending ? 'Deleting…' : 'Delete'}
+        <Button type="submit" variant="danger" pending={remove.isPending}>
+          Delete
         </Button>
         <Button variant="ghost" disabled={remove.isPending} onClick={() => onClose(false)}>
           Cancel
@@ -170,8 +170,8 @@ function Generate({
       />
       <ErrorNotice error={generate.error} />
       <div className="flex gap-2">
-        <Button type="submit" variant="primary" disabled={generate.isPending}>
-          {generate.isPending ? 'Generating…' : 'Generate'}
+        <Button type="submit" variant="primary" pending={generate.isPending}>
+          Generate
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
       </div>

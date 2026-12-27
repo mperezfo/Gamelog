@@ -275,8 +275,8 @@ export function RestoreBackup() {
             saved first, so the restore can be undone if needed.
           </p>
           <div className="mt-3 flex gap-2">
-            <Button variant="danger" onClick={confirmImport} disabled={importBackup.isPending}>
-              {importBackup.isPending ? 'Restoring…' : 'Replace everything'}
+            <Button variant="danger" onClick={confirmImport} pending={importBackup.isPending}>
+              Replace everything
             </Button>
             <Button
               variant="ghost"

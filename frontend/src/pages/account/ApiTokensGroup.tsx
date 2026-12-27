@@ -119,12 +119,12 @@ function TokenRow({ token, onRevoked }: { token: ApiToken; onRevoked: () => void
             <Button
               variant="danger"
               className="border border-danger/30"
-              disabled={revoke.isPending}
+              pending={revoke.isPending}
               // A promise rather than onSuccess: the row is gone from the
               // refetched list by then, and an unmounted row's callbacks never run.
               onClick={() => revoke.mutateAsync(token.id).then(onRevoked, () => {})}
             >
-              {revoke.isPending ? 'Revoking…' : `Revoke ${token.name}`}
+              Revoke {token.name}
             </Button>
             <Button onClick={() => setConfirming(false)}>Cancel</Button>
           </div>
@@ -235,8 +235,8 @@ function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => voi
       <ErrorNotice error={create.error} />
 
       <div className="flex gap-2">
-        <Button type="submit" variant="primary" disabled={create.isPending || !name.trim() || !password}>
-          {create.isPending ? 'Creating…' : 'Create'}
+        <Button type="submit" variant="primary" pending={create.isPending} disabled={!name.trim() || !password}>
+          Create
         </Button>
         <Button onClick={() => setOpen(false)}>Cancel</Button>
       </div>

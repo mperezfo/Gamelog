@@ -149,8 +149,8 @@ function UserRow({ user, isSelf, invite, onInvite }: UserRowProps) {
             locked from another address while signed in here.
           */}
           {user.locked_until && (
-            <Button disabled={unlock.isPending} onClick={() => unlock.mutate(user.id)}>
-              {unlock.isPending ? 'Unlocking…' : 'Unlock'}
+            <Button pending={unlock.isPending} onClick={() => unlock.mutate(user.id)}>
+              Unlock
             </Button>
           )}
 
@@ -164,16 +164,16 @@ function UserRow({ user, isSelf, invite, onInvite }: UserRowProps) {
               deletes it without asking. */}
           {user.invite_expires_at && (
             <>
-              <Button disabled={newLink.isPending} onClick={() => newLink.mutate(user.id, { onSuccess: onInvite })}>
-                {newLink.isPending ? 'Creating…' : 'New link'}
+              <Button pending={newLink.isPending} onClick={() => newLink.mutate(user.id, { onSuccess: onInvite })}>
+                New link
               </Button>
               <Button
-                disabled={cancel.isPending}
+                pending={cancel.isPending}
                 data-tooltip="Delete the account"
                 aria-label={`Cancel the invite for ${user.username}`}
                 onClick={() => cancel.mutate(user.id)}
               >
-                {cancel.isPending ? 'Cancelling…' : 'Cancel invite'}
+                Cancel invite
               </Button>
             </>
           )}
@@ -277,8 +277,8 @@ function RenameUser({ user, onDone }: { user: User; onDone: () => void }) {
       />
       <ErrorNotice error={rename.error} />
       <div className="flex gap-2">
-        <Button type="submit" variant="primary" disabled={rename.isPending || !username.trim()}>
-          {rename.isPending ? 'Renaming…' : 'Rename'}
+        <Button type="submit" variant="primary" pending={rename.isPending} disabled={!username.trim()}>
+          Rename
         </Button>
         <Button onClick={onDone}>Cancel</Button>
       </div>
@@ -313,8 +313,8 @@ function ResetPassword({ user, onDone }: { user: User; onDone: () => void }) {
       />
       <ErrorNotice error={reset.error} />
       <div className="flex gap-2">
-        <Button type="submit" variant="primary" disabled={reset.isPending}>
-          {reset.isPending ? 'Setting…' : 'Set password'}
+        <Button type="submit" variant="primary" pending={reset.isPending}>
+          Set password
         </Button>
         <Button onClick={onDone}>Cancel</Button>
       </div>
@@ -337,10 +337,10 @@ function DeleteUser({ user, onCancel }: { user: User; onCancel: () => void }) {
         <Button
           variant="danger"
           className="border border-danger/30"
-          disabled={remove.isPending}
+          pending={remove.isPending}
           onClick={() => remove.mutate(user.id, { onSuccess: onCancel })}
         >
-          {remove.isPending ? 'Deleting…' : `Delete ${user.username}`}
+          Delete {user.username}
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
       </div>
@@ -418,8 +418,8 @@ function CreateUser({ onInvite }: { onInvite: (id: number, invite: Invite) => vo
       <ErrorNotice error={create.error} />
 
       <div className="flex gap-2">
-        <Button type="submit" variant="primary" disabled={create.isPending || !username.trim()}>
-          {create.isPending ? 'Creating…' : 'Create'}
+        <Button type="submit" variant="primary" pending={create.isPending} disabled={!username.trim()}>
+          Create
         </Button>
         <Button onClick={() => setOpen(false)}>Cancel</Button>
       </div>

@@ -101,8 +101,8 @@ export function AcceptInvite() {
         {mismatch && <Notice tone="error">The passwords do not match.</Notice>}
         <ErrorNotice error={accept.error} />
 
-        <Button type="submit" variant="primary" block disabled={accept.isPending}>
-          {accept.isPending ? 'Saving…' : 'Save and sign in'}
+        <Button type="submit" variant="primary" block pending={accept.isPending}>
+          Save and sign in
         </Button>
       </form>
     </AuthLayout>
