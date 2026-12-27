@@ -3,6 +3,9 @@
  *
  * Inline rather than from a library: three glyphs do not justify a dependency,
  * and drawn at the same size and stroke they sit together properly.
+ *
+ * The drawing does not fill its square. Before the words of a button, a small
+ * negative margin makes up for it, or the button looks wider on that side.
  */
 
 import type { ReactNode } from 'react'

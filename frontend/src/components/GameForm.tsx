@@ -485,7 +485,7 @@ export function GameForm({
                 disabled={!capabilities.data.identify || !title.trim()}
                 onClick={openIdentify}
               >
-                <SearchIcon />
+                <SearchIcon className="-ml-0.5 size-4" />
                 Identify
               </Button>
             )}

@@ -24,7 +24,7 @@ export function NewGameButton({ className, short = false }: { className?: string
       data-tooltip="Create a game"
       {...key}
     >
-      <PlusIcon className="size-4" />
+      <PlusIcon className="-ml-0.75 size-4" />
       <span>
         New<span className={short ? 'max-sm:sr-only' : undefined}> game</span>
       </span>

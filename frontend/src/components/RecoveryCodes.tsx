@@ -207,7 +207,7 @@ function NewCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
       </ul>
       <div className="flex gap-2">
         <Button data-copy onClick={() => void copyText(text).then(() => setCopied(true))}>
-          {copied ? <CheckIcon /> : <CopyIcon />}
+          {copied ? <CheckIcon className="-ml-0.5 size-4" /> : <CopyIcon className="-ml-0.5 size-4" />}
           {copied ? 'Copied' : 'Copy'}
         </Button>
         <Button onClick={() => saveBlob(new Blob([text], { type: 'text/plain' }), 'gamelog-recovery-codes.txt')}>
