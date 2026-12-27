@@ -49,6 +49,9 @@ function NoticeBox({ notice }: { notice: Notice }) {
   const swipe = useSwipeAway(() => dismissNotice(notice.id), setHeld)
   const { action } = notice
   const vimKeysOn = useVimKeysOn()
+  // Its key always works, but is only drawn for whoever was on the keyboard
+  // as the notice came up: on the mouse, the button is right there.
+  const [onKeyboard] = useState(() => document.documentElement.dataset.input === 'keyboard')
 
   function leave(how: keyof typeof LEAVING) {
     // With no animation to wait for, it goes at once.
@@ -116,7 +119,7 @@ function NoticeBox({ notice }: { notice: Notice }) {
         >
           <span className="relative top-px">{action.label}</span>
           {/* Drawn as a tooltip draws one (see Tooltips). */}
-          {vimKeysOn && (
+          {vimKeysOn && onKeyboard && (
             <kbd
               aria-hidden="true"
               className="inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-control border border-current/30 px-1 font-sans text-[10.5px] leading-none font-normal opacity-80 pointer-coarse:hidden"
