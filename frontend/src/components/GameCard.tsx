@@ -1,3 +1,4 @@
+import { useCoverFit } from '../hooks/useCoverFit'
 import { useGameMenu } from '../hooks/useGameMenu'
 import { coverFocalStyle, preloadImage } from '../lib/cover'
 import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
@@ -32,6 +33,7 @@ export function GameCard({ game, onClick, compact = false }: GameCardProps) {
   // the pointer (or a finger) reaches the card rather than on the click.
   const preload = () => preloadImage(game.cover_image_url)
   const triggerProps = useGameMenu(game)
+  const fit = useCoverFit(game)
 
   if (compact) {
     return (
@@ -72,6 +74,7 @@ export function GameCard({ game, onClick, compact = false }: GameCardProps) {
         imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
         iconClassName="size-6"
         titled
+        {...fit}
       />
 
       <div className="flex min-w-0 flex-col gap-0.5 px-0.5 pb-0.5">
