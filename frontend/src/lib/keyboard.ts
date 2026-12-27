@@ -16,6 +16,11 @@ export function isPageCovered(): boolean {
   return Array.from(document.querySelectorAll(COVERING)).some((element) => !element.closest('[inert]'))
 }
 
+/** Keys of our own, that no keyboard has: useVimKeys presses them, and
+ * useArrowSelection answers to them with something selected. */
+export const HALF_PAGE_UP = 'HalfPageUp'
+export const HALF_PAGE_DOWN = 'HalfPageDown'
+
 /** Puts the cursor at the end of a text field, after what is written in it,
  * as a keyboard shortcut that jumps to a search box does. */
 export function focusAtEnd(input: HTMLInputElement | null | undefined) {

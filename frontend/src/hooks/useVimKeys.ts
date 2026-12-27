@@ -1,11 +1,13 @@
 import { useEffect } from 'react'
 
 import { glideTo, scrollGoal } from '../lib/arrowMotion'
-import { COVERING, isTypingTarget } from '../lib/keyboard'
+import { COVERING, HALF_PAGE_DOWN, HALF_PAGE_UP, isTypingTarget } from '../lib/keyboard'
 import { usePreference } from '../queries/useSession'
 import { useShortcutsOn } from './useShortcutsOn'
 
 const ARROWS: Record<string, string> = { h: 'ArrowLeft', j: 'ArrowDown', k: 'ArrowUp', l: 'ArrowRight' }
+
+const HALF_PAGES: Record<string, string> = { d: HALF_PAGE_DOWN, u: HALF_PAGE_UP }
 
 /** How far an arrow scrolls what has nothing to select, about as far as
  * browsers do. */
@@ -20,6 +22,8 @@ const LINE_PX = 50
  * them. Ctrl+J and Ctrl+K are Down and Up for a text field that moves
  * through a list, where the letters type.
  *
+ * Ctrl+D and Ctrl+U go half a screen down and up, with what is selected.
+ *
  * `active` is false while a sequence, such as `G H`, waits for its next key.
  */
 export function useVimKeys(active: boolean) {
@@ -30,9 +34,15 @@ export function useVimKeys(active: boolean) {
     if (!on) return
     function handleKeyDown(event: KeyboardEvent) {
       if (event.altKey || event.metaKey || event.shiftKey || event.isComposing) return
+      if (!(event.target instanceof Element)) return
       const key = event.key.toLowerCase()
+      if (event.ctrlKey && HALF_PAGES[key]) {
+        take(event)
+        if (!press(event.target, HALF_PAGES[key], event.repeat)) scrollHalfPage(event.target, key === 'd' ? 1 : -1, event.repeat)
+        return
+      }
       const arrow = ARROWS[key]
-      if (!arrow || !(event.target instanceof Element)) return
+      if (!arrow) return
       if (event.ctrlKey) {
         if (key === 'j' || key === 'k') moveFromField(event, event.target, arrow)
       } else if (!isTypingTarget(event.target)) {
@@ -78,8 +88,18 @@ function scroll(target: Element, arrow: string, held: boolean) {
     })
     return
   }
-  const scroller = closestScroller(target, 'y') ?? mainScroller(target)
+  const scroller = verticalScroller(target)
   if (scroller) glideTo(scroller, scrollGoal(scroller) + (arrow === 'ArrowUp' ? -LINE_PX : LINE_PX), held)
+}
+
+function scrollHalfPage(target: Element, direction: 1 | -1, held: boolean) {
+  const scroller = verticalScroller(target)
+  if (scroller) glideTo(scroller, scrollGoal(scroller) + (direction * scroller.clientHeight) / 2, held)
+}
+
+/** What scrolls up and down around `target`, or else the page. */
+function verticalScroller(target: Element): HTMLElement | null | undefined {
+  return closestScroller(target, 'y') ?? mainScroller(target)
 }
 
 function closestScroller(target: Element, axis: 'x' | 'y'): HTMLElement | null {
