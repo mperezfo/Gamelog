@@ -45,13 +45,16 @@ process.exit()
 /** Another address for the app, which writes down in `sources` where each
  * cover picked from the search comes from. The app itself forgets. */
 async function openDoor(url, sources) {
+  const { hostname, port } = new URL(url)
   const server = createServer(async (incoming, outgoing) => {
     const body = Buffer.concat(await incoming.toArray())
-    const onwards = request(url + incoming.url, { method: incoming.method, headers: incoming.headers }, async (answer) => {
+    // In parts, so that nothing in what was asked for can lead to another server.
+    const { url: path, method, headers } = incoming
+    const onwards = request({ hostname, port, path, method, headers }, async (answer) => {
       outgoing.writeHead(answer.statusCode, answer.headers)
       const content = Buffer.concat(await answer.toArray())
       outgoing.end(content)
-      if (incoming.url === '/api/images/import' && answer.statusCode < 300) {
+      if (path === '/api/images/import' && answer.statusCode < 300) {
         sources.set(JSON.parse(content).url, JSON.parse(body).url)
       }
     })
