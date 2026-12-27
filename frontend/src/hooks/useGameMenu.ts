@@ -2,6 +2,7 @@ import { useContext, useId, type MouseEvent } from 'react'
 
 import { isInstalled } from '../lib/display'
 import { closeGameMenu, gamePath, openGameMenu, useGameMenuOpenFor } from '../lib/gameMenu'
+import { openInNewTab } from '../lib/newTab'
 import type { Game } from '../types/game'
 import { useContextMenu } from './useContextMenu'
 import { NestedPanels } from './useNestedPanel'
@@ -60,7 +61,7 @@ export function useGameMenu<T extends HTMLElement = HTMLButtonElement>(
       // Taken already by a game's element inside this one.
       if (event.button !== 1 || !game || event.defaultPrevented) return
       event.preventDefault()
-      window.open(gamePath(game), '_blank', 'noopener')
+      openInNewTab(gamePath(game), event)
     },
   }
 }

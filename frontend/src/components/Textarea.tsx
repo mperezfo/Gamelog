@@ -11,6 +11,7 @@ import {
 
 import type { ContextMenuState } from '../hooks/useContextMenu'
 import { hasLinks, splitLinks, type TextPart } from '../lib/links'
+import { openInNewTab } from '../lib/newTab'
 import { Emoji } from './Emoji'
 import { LinkMenu } from './LinkMenu'
 
@@ -142,7 +143,8 @@ export function Textarea({
     const link = pressedRef.current
     pressedRef.current = null
     if (!link || linkAt(event.clientX, event.clientY)?.index !== link.index) return
-    window.open(link.href, '_blank', 'noopener')
+    if (event.button === 1) openInNewTab(link.href, event)
+    else window.open(link.href, '_blank', 'noopener')
   }
 
   function handleContextMenu(event: MouseEvent<HTMLTextAreaElement>) {
