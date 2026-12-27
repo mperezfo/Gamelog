@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-import { glideTo, reducedMotion, scrollGoal } from '../lib/arrowMotion'
+import { glideTo, scrollGoal, type Axis } from '../lib/arrowMotion'
 import { COVERING, HALF_PAGE_DOWN, HALF_PAGE_UP, ROW_END, ROW_START, isTypingTarget } from '../lib/keyboard'
 import { usePreference } from '../queries/useSession'
 import { useShortcutsOn } from './useShortcutsOn'
@@ -59,7 +59,7 @@ export function useVimKeys(active: boolean) {
         if (key === 'j' || key === 'k') moveFromField(event, event.target, arrow)
       } else if (!isTypingTarget(event.target)) {
         take(event)
-        if (!press(event.target, arrow, event.repeat)) scroll(event.target, arrow, event.repeat)
+        if (!press(event.target, arrow, event.repeat)) scroll(event.target, arrow)
       }
     }
     // Capturing on the window, ahead of every other key listener.
@@ -90,22 +90,18 @@ function press(target: Element, key: string, repeat: boolean): boolean {
 }
 
 /** Scrolls as the browser does with an arrow key nothing made use of, which
- * it only does for a real one. */
-function scroll(target: Element, arrow: string, held: boolean) {
-  if (arrow === 'ArrowLeft' || arrow === 'ArrowRight') {
-    closestScroller(target, 'x')?.scrollBy({
-      left: arrow === 'ArrowLeft' ? -LINE_PX : LINE_PX,
-      behavior: held || reducedMotion() ? 'auto' : 'smooth',
-    })
-    return
-  }
-  const scroller = verticalScroller(target)
-  if (scroller) glideTo(scroller, scrollGoal(scroller) + (arrow === 'ArrowUp' ? -LINE_PX : LINE_PX), held)
+ * it only does for a real one. At the same pace with the key held down:
+ * there is no selection to keep up with, and it runs smoother. */
+function scroll(target: Element, arrow: string) {
+  const axis = arrow === 'ArrowLeft' || arrow === 'ArrowRight' ? 'x' : 'y'
+  const scroller = axis === 'x' ? closestScroller(target, 'x') : verticalScroller(target)
+  const step = arrow === 'ArrowLeft' || arrow === 'ArrowUp' ? -LINE_PX : LINE_PX
+  if (scroller) glideTo(scroller, scrollGoal(scroller, axis) + step, false, axis)
 }
 
 function scrollToRowEnd(target: Element, end: string) {
   const scroller = closestScroller(target, 'x')
-  scroller?.scrollTo({ left: end === ROW_START ? 0 : scroller.scrollWidth, behavior: reducedMotion() ? 'auto' : 'smooth' })
+  if (scroller) glideTo(scroller, end === ROW_START ? 0 : scroller.scrollWidth, false, 'x')
 }
 
 function scrollHalfPage(target: Element, direction: 1 | -1, held: boolean) {
@@ -118,7 +114,7 @@ function verticalScroller(target: Element): HTMLElement | null | undefined {
   return closestScroller(target, 'y') ?? mainScroller(target)
 }
 
-function closestScroller(target: Element, axis: 'x' | 'y'): HTMLElement | null {
+function closestScroller(target: Element, axis: Axis): HTMLElement | null {
   for (let element: Element | null = target; element; element = element.parentElement) {
     if (element instanceof HTMLElement && scrolls(element, axis)) return element
   }
@@ -132,7 +128,7 @@ function mainScroller(target: Element): HTMLElement | undefined {
   return root ? [root, ...root.querySelectorAll<HTMLElement>('*')].find((element) => scrolls(element, 'y')) : undefined
 }
 
-function scrolls(element: HTMLElement, axis: 'x' | 'y'): boolean {
+function scrolls(element: HTMLElement, axis: Axis): boolean {
   const [size, room] =
     axis === 'x' ? [element.scrollWidth, element.clientWidth] : [element.scrollHeight, element.clientHeight]
   if (size <= room) return false
