@@ -129,6 +129,8 @@ export function Guide() {
           <P>
             Genres, developers, publishers and the platform can be picked from the existing ones or typed in. A name
             that does not exist yet shows a small <B>new</B> tag. It is only created when the game is saved.
+            Right-click one of them (touch and hold on a phone) to see its games. <Key>Ctrl</Key>+click goes straight to
+            them.
           </P>
           <P>On a phone, swipe a game's panel to the right to close it.</P>
         </GuideSection>

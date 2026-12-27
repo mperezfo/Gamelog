@@ -7,6 +7,7 @@ import { LibraryTabs } from '../components/LibraryTabs'
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { GameCalendar } from '../components/GameCalendar'
+import { MenuLink } from '../components/MenuLink'
 import { UpcomingRelease } from '../components/UpcomingRelease'
 import { Welcome } from '../components/Welcome'
 import { NewGameButton } from '../components/NewGameButton'
@@ -232,7 +233,7 @@ export function Dashboard() {
           </div>
 
           {topRated.length > 0 && (
-            <Section title="Top rated">
+            <Section title="Top rated" link={{ to: '/games?sort=score&sortDir=desc', tooltip: 'See all games by score' }}>
               <Gallery>
                 {topRated.map((game) => (
                   <GameCoverCard
@@ -270,10 +271,27 @@ export function Dashboard() {
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  link,
+  children,
+}: {
+  title: string
+  /** Where the title leads, for one that does, and what its tooltip says. */
+  link?: { to: string; tooltip: string }
+  children: ReactNode
+}) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-semibold tracking-tight text-ink">{title}</h2>
+      <h2 className="text-sm font-semibold tracking-tight text-ink">
+        {link ? (
+          <MenuLink to={link.to} label={title} data-tooltip={link.tooltip} className="underline-offset-2 hover:underline">
+            {title}
+          </MenuLink>
+        ) : (
+          title
+        )}
+      </h2>
       {children}
     </section>
   )

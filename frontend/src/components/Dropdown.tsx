@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 
 import { useFocusReturn } from '../hooks/useFocusReturn'
 import { foldCase } from '../lib/fuzzy'
@@ -38,6 +38,8 @@ interface DropdownProps<T extends string> {
    * ignoring case and accents (a platform the library does not have yet).
    * What the new option is, and when it is created, is the caller's. */
   onCreate?: (name: string) => void
+  /** More for the trigger button, such as a menu (see useGamesLink). */
+  triggerProps?: HTMLAttributes<HTMLButtonElement>
   ref?: Ref<HTMLButtonElement>
 }
 
@@ -69,6 +71,7 @@ export function Dropdown<T extends string>({
   align = 'left',
   chevron = true,
   onCreate,
+  triggerProps,
   ref,
 }: DropdownProps<T>) {
   const [open, setOpen] = useState(false)
@@ -171,6 +174,7 @@ export function Dropdown<T extends string>({
   return (
     <>
       <button
+        {...triggerProps}
         id={id}
         ref={(node) => {
           triggerRef.current = node

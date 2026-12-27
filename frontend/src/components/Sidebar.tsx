@@ -14,7 +14,7 @@ import { useLinkMenu } from '../hooks/useLinkMenu'
 import { useLogout } from '../queries/useSession'
 import type { User } from '../types/auth'
 import type { Game } from '../types/game'
-import { LOOKUP_FILTER_PARAM } from '../types/lookup'
+import { lookupGamesPath } from '../types/lookup'
 import { Avatar } from './Avatar'
 import { Button } from './Button'
 import { GlobalSearch } from './GlobalSearch'
@@ -308,7 +308,7 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
               // changes behind.
               onSelectLookup={(kind, item) => {
                 closeToGo()
-                unsaved.requestLeave(() => navigate(`/games?${LOOKUP_FILTER_PARAM[kind]}=${encodeURIComponent(item.slug)}`))
+                unsaved.requestLeave(() => navigate(lookupGamesPath(kind, item)))
               }}
             />
           </div>

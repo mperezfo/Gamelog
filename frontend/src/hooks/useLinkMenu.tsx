@@ -8,8 +8,9 @@ import { LinkMenu } from '../components/LinkMenu'
  * The menu of one of the app's own links (see LinkMenu). Spread
  * `triggerProps` on the link and render `menu` beside it.
  *
- * The installed app has no tabs, so there a link has no menu: its
- * `triggerProps` are then empty, and `menu` is nothing.
+ * The installed app has no tabs. There a link only has a menu when the menu
+ * is the way to follow it (see LinkMenu's `inPlace`). Without one,
+ * `triggerProps` is empty and `menu` is nothing.
  */
 export function useLinkMenu<T extends HTMLElement = HTMLAnchorElement>(
   /** The app's address the link goes to. */
@@ -20,6 +21,7 @@ export function useLinkMenu<T extends HTMLElement = HTMLAnchorElement>(
     ref,
     onOpenChange,
     keepFocus,
+    inPlace = false,
   }: {
     /** Another ref for the link, for one that needs it too. */
     ref?: (node: T | null) => void
@@ -28,10 +30,12 @@ export function useLinkMenu<T extends HTMLElement = HTMLAnchorElement>(
     onOpenChange?: (open: boolean) => void
     /** See ContextMenu's `keepFocus`. */
     keepFocus?: boolean
+    /** See LinkMenu's `inPlace`. */
+    inPlace?: boolean
   } = {},
 ) {
   const { triggerProps, menu } = useContextMenu<T>(ref)
-  const enabled = !isInstalled()
+  const enabled = inPlace || !isInstalled()
 
   useEffect(() => {
     if (!onOpenChange || !menu.open) return
@@ -40,7 +44,7 @@ export function useLinkMenu<T extends HTMLElement = HTMLAnchorElement>(
   }, [menu.open, onOpenChange])
 
   return {
-    triggerProps: enabled ? triggerProps : {},
-    menu: enabled ? <LinkMenu to={to} label={label} menu={menu} keepFocus={keepFocus} /> : null,
+    triggerProps: enabled ? triggerProps : ({} as Partial<typeof triggerProps>),
+    menu: enabled ? <LinkMenu to={to} label={label} menu={menu} keepFocus={keepFocus} inPlace={inPlace} /> : null,
   }
 }

@@ -8,6 +8,7 @@ import { NestedPanels } from '../hooks/useNestedPanel'
 import { coverFocalStyle } from '../lib/cover'
 import { closeGameMenu, useGameMenuStore } from '../lib/gameMenu'
 import type { Game } from '../types/game'
+import { lookupGamesPath, seeGamesOf } from '../types/lookup'
 import { ContextMenu, MenuAction, MenuItem, MenuSeparator } from './ContextMenu'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
@@ -108,8 +109,8 @@ function GameContextMenu({
             {game.platform && (
               <MenuAction
                 onSelect={onLeave}
-                to={`/games?platform=${encodeURIComponent(game.platform.slug)}`}
-                tooltip={`All ${game.platform.name} games`}
+                to={lookupGamesPath('platforms', game.platform)}
+                tooltip={seeGamesOf('platforms', game.platform.name)}
                 className="-m-1 flex max-w-full rounded-[6px] p-1 transition-[filter] duration-75 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <PlatformBadge platform={game.platform} />

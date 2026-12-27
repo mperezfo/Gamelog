@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type HTMLAttributes } from 'react'
 
 import { Dropdown, type DropdownOption } from './Dropdown'
 
@@ -13,6 +13,8 @@ interface SelectProps<T extends string> {
   align?: 'left' | 'right'
   /** See Dropdown. */
   onCreate?: (name: string) => void
+  /** See Dropdown. */
+  triggerProps?: HTMLAttributes<HTMLButtonElement> & { ref?: (node: HTMLButtonElement | null) => void }
 }
 
 /** A labelled dropdown, styled to match Field. See Dropdown for why this is
@@ -25,6 +27,7 @@ export function Select<T extends string>({
   className = '',
   align,
   onCreate,
+  triggerProps,
 }: SelectProps<T>) {
   const id = useId()
 
@@ -41,6 +44,8 @@ export function Select<T extends string>({
           options={options}
           align={align}
           onCreate={onCreate}
+          triggerProps={triggerProps}
+          ref={triggerProps?.ref}
           className="h-9 w-full rounded-control bg-field shadow-field px-2.5 text-sm text-ink transition-colors duration-75"
         />
       </div>

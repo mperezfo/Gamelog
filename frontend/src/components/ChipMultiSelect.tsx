@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from 'react'
 
 import { foldCase } from '../lib/fuzzy'
+import { useGamesLink } from '../hooks/useGamesLink'
 import type { NewLookup } from '../types/game'
 import { MAX_LOOKUP_NAME, type Lookup } from '../types/lookup'
 import { Emoji } from './Emoji'
@@ -83,20 +84,14 @@ export function ChipMultiSelect({
     <div className="flex flex-col gap-1.5">
       <span className="text-[13px] font-medium text-ink-muted">{label}</span>
       <div className="flex flex-wrap gap-1.5">
-        {options.map((option) => {
-          const active = selectedIds.includes(option.id)
-          return (
-            <button
-              key={option.id}
-              type="button"
-              onClick={() => toggle(option.id)}
-              className={[CHIP, active ? CHIP_ON : CHIP_OFF].join(' ')}
-            >
-              {option.icon && <span aria-hidden="true"><LookupIcon value={option.icon} color={active ? null : option.color} /></span>}
-              <Emoji value={option.name} />
-            </button>
-          )
-        })}
+        {options.map((option) => (
+          <Chip
+            key={option.id}
+            genre={option}
+            active={selectedIds.includes(option.id)}
+            onClick={() => toggle(option.id)}
+          />
+        ))}
 
         {pending.map((item) => (
           <button
@@ -138,5 +133,25 @@ export function ChipMultiSelect({
         )}
       </div>
     </div>
+  )
+}
+
+/** One genre to turn on or off, and the way to its games (see
+ * useGamesLink). */
+function Chip({ genre, active, onClick }: { genre: Lookup; active: boolean; onClick: () => void }) {
+  const { triggerProps, menu } = useGamesLink('genres', genre)
+  return (
+    <>
+      <button
+        {...triggerProps}
+        type="button"
+        onClick={onClick}
+        className={[CHIP, active ? CHIP_ON : CHIP_OFF].join(' ')}
+      >
+        {genre.icon && <span aria-hidden="true"><LookupIcon value={genre.icon} color={active ? null : genre.color} /></span>}
+        <Emoji value={genre.name} />
+      </button>
+      {menu}
+    </>
   )
 }

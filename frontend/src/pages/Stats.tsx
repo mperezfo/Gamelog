@@ -30,7 +30,6 @@ import {
   formatAfterRelease,
   formatYears,
   inYear,
-  isCompanyKind,
   monthLabel,
   monthBuckets,
   playedGames,
@@ -42,6 +41,7 @@ import {
   type Highlight,
 } from '../lib/stats'
 import type { Game } from '../types/game'
+import { isCompanyKind } from '../types/lookup'
 
 /** Rows of the breakdown before it scrolls, below `lg`, where it sits on its
  * own above Scores rather than beside it. From `lg` up the column beside it
