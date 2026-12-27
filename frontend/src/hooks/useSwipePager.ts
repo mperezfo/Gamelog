@@ -15,7 +15,8 @@ interface PagerLayout {
 }
 
 /** How long a slide takes when nothing sets its pace: a tap on a tab, or a
- * swipe let go of at rest. A quick release shortens it (see glide). */
+ * swipe let go of at rest. A quick release shortens it (see glide). Longer
+ * than the app's other moves, as it goes the width of the page. */
 const SLIDE_MS = 300
 
 /** A tap's slide and the viewport's height: fast off the mark, then easing

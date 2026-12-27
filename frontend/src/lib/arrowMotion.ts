@@ -1,4 +1,5 @@
-/** How long the ring and the page take to get to the next item. */
+/** How long the ring and the page take to get to the next item: a little
+ * less than the app's other moves, as one often follows another. */
 const MOVE_MS = 160
 
 /** While a key is held down: quick enough for the page and the ring to keep
@@ -79,7 +80,8 @@ export function glideTo(scroller: HTMLElement, goal: number, held: boolean, axis
 }
 
 /** The ring's animations, on the pseudo-element that draws it (see
- * `[data-arrows]` in index.css). */
+ * `[data-arrows]` in index.css). It goes with the page as glideTo scrolls
+ * it, so its curve is the same as there. */
 const RING = { id: 'ring', pseudoElement: '::before', easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)' }
 
 /** The element whose pseudo-element draws the ring. In a table it is a row's

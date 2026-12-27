@@ -5,6 +5,7 @@ import { COMMANDS } from '../commands/catalogue'
 import { keyText } from '../commands/keys'
 import { useCommand } from '../commands/registry'
 import { useVimKeysOn } from '../hooks/useVimKeys'
+import { EASE_MOVE, MOVE_MS } from '../lib/motion'
 import { dismissNotice, showFailure, useNotice, type Notice } from '../lib/notice'
 
 /** How long a notice stays, unless pointed at. */
@@ -13,16 +14,16 @@ const SHOWN_MS = 6000
 /** How a notice comes: what went wrong also shakes a little once in its
  * place, so that it is not missed. */
 const COMING = {
-  usual: 'animate-[gl-notice-in_180ms_ease-out]',
-  failed: 'animate-[gl-notice-in_180ms_ease-out,gl-nudge_360ms_ease-in-out_200ms]',
+  usual: 'animate-notice-in',
+  failed: 'animate-notice-failed',
 }
 
 /** How a notice goes: back the way it came once its time is up or it is
  * dismissed, or with a quick fade once its action is done, as what it
  * reported is undone. */
 const LEAVING = {
-  expired: 'animate-[gl-notice-out_180ms_ease-in_forwards]',
-  done: 'animate-[gl-disappear_90ms_ease-out_forwards]',
+  expired: 'animate-notice-out',
+  done: 'animate-disappear',
 }
 
 /**
@@ -242,12 +243,13 @@ function useSwipeAway(onGone: () => void, hold: (held: boolean) => void) {
       // Out at about the speed it was let go at, never slower than a brisk
       // 140 ms for what is left of the way.
       const rest = width + 24 - Math.abs(current.x)
-      const duration = Math.min(220, Math.max(140, rest / Math.max(Math.abs(current.speed), 0.01)))
+      const duration = Math.min(MOVE_MS, Math.max(140, rest / Math.max(Math.abs(current.speed), 0.01)))
       node?.addEventListener('transitionend', onGone, { once: true })
-      place(direction * (width + 24), `transform ${duration}ms cubic-bezier(0.2, 0.8, 0.4, 1), opacity ${duration}ms linear`)
+      place(direction * (width + 24), `transform ${duration}ms ${EASE_MOVE}, opacity ${duration}ms linear`)
       return
     }
-    place(0, 'transform 220ms cubic-bezier(0.3, 1.3, 0.5, 1), opacity 180ms ease-out')
+    // Back a little past its place, and into it: it was let go of.
+    place(0, `transform ${MOVE_MS}ms cubic-bezier(0.3, 1.3, 0.5, 1), opacity ${MOVE_MS}ms ease-out`)
   }
 
   return {

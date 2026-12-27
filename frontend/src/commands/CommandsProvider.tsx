@@ -5,13 +5,9 @@ import { useShortcutsOn } from '../hooks/useShortcutsOn'
 import { useVimKeys } from '../hooks/useVimKeys'
 import { debug } from '../lib/console'
 import { ignoreRestingPointer } from '../lib/inputModality'
-import { isPageCovered, isTypingTarget } from '../lib/keyboard'
+import { isPageCovered, isTypingTarget, openOverPage } from '../lib/keyboard'
 import { eventKey, isModifier, kindOf, type KeyNotation } from './keys'
 import { CommandsContext, PendingKeysContext, commandFor, startsSequence, type CommandRegistry } from './registry'
-
-/** What keeps a combination to itself: a menu, a popover, a dialog. Not the
- * game panel, whose commands the palette is for. */
-const COVERED_FOR_COMBINATIONS = '[data-popover], [role="menu"], [role="dialog"]:not([data-game-panel])'
 
 /**
  * Where the commands on screen are kept, and the one listener for every key
@@ -46,7 +42,8 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
       const key = eventKey(event)
       if (key === null) return
       if (kindOf(key) === 'chord') {
-        if (document.querySelector(COVERED_FOR_COMBINATIONS)) return
+        // Not the game panel, whose commands the palette is for.
+        if (openOverPage().some((element) => !element.matches('[data-game-panel]'))) return
       } else if (!shortcutsOn || isTypingTarget(document.activeElement) || isPageCovered()) {
         return
       }

@@ -339,7 +339,7 @@ function InlineSection({ label, toggle, current, next }: InlineSectionProps) {
           rather than swapping it in a single frame. */}
       <span
         key={replacing ? 'replacing' : 'keeping'}
-        className="inline-flex max-w-full min-w-0 animate-[gl-appear_150ms_ease-out] items-baseline gap-2 align-baseline text-sm motion-reduce:animate-none"
+        className="inline-flex max-w-full min-w-0 animate-appear items-baseline gap-2 align-baseline text-sm"
       >
         {value}
       </span>

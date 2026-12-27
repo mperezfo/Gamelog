@@ -65,8 +65,8 @@ interface PopoverProps {
 
 /** How the panel looks: fading in as it opens, and out as it closes. */
 const BOX = 'z-[70] rounded-control border border-line bg-surface shadow-popover outline-none'
-const OPENING = 'animate-[gl-appear_100ms_ease-out] motion-reduce:animate-none'
-const CLOSING = 'pointer-events-none animate-[gl-disappear_100ms_ease-in_forwards]'
+const OPENING = 'animate-appear'
+const CLOSING = 'pointer-events-none animate-disappear'
 
 /** Between the panel and its anchor. */
 const GAP = 4

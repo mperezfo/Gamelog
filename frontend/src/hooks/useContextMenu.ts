@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject, type TouchEvent } from 'react'
 
 import { LONG_PRESS_MS, PRESS_SLOP, swallowNextClick } from '../lib/longPress'
+import { LAYER_MS } from '../lib/motion'
 
 /** How long a finger rests on something before it starts to change, as a
  * hint that holding it opens something: long enough that a plain tap ends
@@ -94,7 +95,7 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
     settleHint()
     hintRef.current = element.animate(HINT_KEYFRAMES, {
       duration: LONG_PRESS_MS - HINT_DELAY_MS,
-      easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
+      easing: 'ease',
       fill: 'forwards',
     })
   }
@@ -112,7 +113,7 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
     const from = element ? getComputedStyle(element).scale : 'none'
     animation.cancel()
     if (!element || from === 'none') return
-    element.animate([{ scale: from }, { scale: '1' }], { duration: 150, easing: 'ease-out' })
+    element.animate([{ scale: from }, { scale: '1' }], { duration: LAYER_MS, easing: 'ease-out' })
   }
 
   function endPress() {

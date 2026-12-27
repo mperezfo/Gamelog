@@ -1,9 +1,10 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 
 import { COMMANDS } from '../commands/catalogue'
 import { alternatives, keyCaps, kindOf, matchesKeys } from '../commands/keys'
 import { useCommand, useCommands, useRegisteredCommands, type BoundCommand } from '../commands/registry'
+import { useClosing } from '../hooks/useClosing'
 import { useShortcutsOn } from '../hooks/useShortcutsOn'
 import { useUpdatePreferences } from '../queries/useSession'
 import { debug } from '../lib/console'
@@ -47,9 +48,11 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
   const registered = useRegisteredCommands()
   const shortcutsOn = useShortcutsOn()
   const [open, setOpen] = useState(false)
+  const [closing, closed] = useClosing(open)
   const [commands, setCommands] = useState<BoundCommand[]>([])
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
+  const inputRef = useRef<HTMLInputElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const listId = useId()
 
@@ -70,6 +73,11 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
     returnFocus.current?.focus({ preventScroll: true })
     returnFocus.current = null
   }
+
+  // Rather than autoFocus, which misses it opened again as it fades out.
+  useLayoutEffect(() => {
+    if (open) inputRef.current?.focus()
+  }, [open])
 
   // Esc and Ctrl+K close it even once a click has taken the focus out of
   // its box: caught before anything under it, the game panel included,
@@ -132,21 +140,27 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
     }
   }
 
-  if (!open) return null
+  if (!open && !closing) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-[70]" onPointerDown={hide}>
+    // Out of reach while it fades out, so that a press goes to the page.
+    <div className="fixed inset-0 z-[70]" inert={closing} onPointerDown={hide}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Commands"
         onPointerDown={(event) => event.stopPropagation()}
-        className="absolute top-[12vh] left-1/2 flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 animate-[gl-appear_100ms_ease-out] flex-col overflow-hidden rounded-control border border-line bg-surface shadow-popover motion-reduce:animate-none"
+        onAnimationEnd={(event) => {
+          if (event.target === event.currentTarget && closing) closed()
+        }}
+        className={`absolute top-[12vh] left-1/2 flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-control border border-line bg-surface shadow-popover ${
+          closing ? 'animate-disappear' : 'animate-appear'
+        }`}
       >
         <div className="relative shrink-0 border-b border-line">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-ink-faint" />
           <input
-            autoFocus
+            ref={inputRef}
             autoComplete="off"
             spellCheck={false}
             type="text"

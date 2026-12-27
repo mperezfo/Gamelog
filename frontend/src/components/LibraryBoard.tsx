@@ -19,6 +19,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { useEdgeFade } from '../hooks/useEdgeFade'
 import { errorMessage } from '../api/client'
 import { useUpdateGame } from '../queries/useGames'
+import { EASE_MOVE, MOVE_MS } from '../lib/motion'
 import { showFailure } from '../lib/notice'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../queries/useOffline'
@@ -368,7 +369,7 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
         ))}
       </div>
 
-      <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2, 0, 0, 1)' }}>
+      <DragOverlay dropAnimation={{ duration: MOVE_MS, easing: EASE_MOVE }}>
         {activeGame && (
           <div className="w-64 rotate-2 scale-105 opacity-95 shadow-drag">
             <GameCard game={activeGame} onClick={() => {}} />

@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
+import { MOVE_MS } from '../lib/motion'
+
 interface RevealProps {
   open: boolean
   children: ReactNode
@@ -7,9 +9,6 @@ interface RevealProps {
    * unmount what was inside. */
   onClosed?: () => void
 }
-
-/** The length of every move, the same as the slide-over panel's. */
-const DURATION_MS = 200
 
 /** What a Reveal offers the Reveals nested inside it. */
 interface RevealParent {
@@ -81,7 +80,7 @@ export function Reveal({ open, children, onClosed }: RevealProps) {
     const timer = setTimeout(() => {
       setMoving(false)
       if (!open) onClosedRef.current?.()
-    }, DURATION_MS + 20)
+    }, MOVE_MS + 20)
     return () => clearTimeout(timer)
   }, [moving, lastTarget, open])
 
@@ -102,7 +101,7 @@ export function Reveal({ open, children, onClosed }: RevealProps) {
     <div
       // Held, plain auto follows the content within the same frame, where a
       // measured height would always be a frame behind it.
-      style={{ height: holds > 0 ? 'auto' : target, transitionDuration: `${DURATION_MS}ms` }}
+      style={{ height: holds > 0 ? 'auto' : target, transitionDuration: `${MOVE_MS}ms` }}
       className={[
         'transition-[height,opacity] ease-out motion-reduce:transition-none',
         expanded ? 'opacity-100' : 'opacity-0',

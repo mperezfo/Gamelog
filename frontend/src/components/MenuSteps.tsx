@@ -74,7 +74,7 @@ export function MenuSteps({ step, renderStep }: MenuStepsProps) {
           onAnimationEnd={(event) => {
             if (event.target === event.currentTarget) setLeaving(null)
           }}
-          className="absolute inset-x-0 top-0 animate-[gl-step-out_50ms_ease-in_forwards]"
+          className="absolute inset-x-0 top-0 animate-step-out"
         >
           {renderStep(leaving)}
         </div>
@@ -83,7 +83,7 @@ export function MenuSteps({ step, renderStep }: MenuStepsProps) {
         key={current.step}
         ref={currentRef}
         tabIndex={-1}
-        className={['outline-none', current.animated ? 'animate-[gl-step-in_90ms_ease-out_50ms_both]' : ''].join(' ')}
+        className={['outline-none', current.animated ? 'animate-step-in' : ''].join(' ')}
       >
         {renderStep(current.step)}
       </div>

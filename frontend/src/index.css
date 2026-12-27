@@ -88,6 +88,45 @@
 }
 
 /*
+ * Motion. Three lengths, each with a class of Tailwind's: 100 ms for a fade
+ * in place (a menu, a tooltip), 150 for a layer over the page (a dialog, the
+ * drawer) and 200 for what moves or makes room (a panel, a sheet, a notice).
+ * A hover's colour takes 75. lib/motion.ts has them for what is animated
+ * from code. Anything else says why where it is.
+ */
+@theme {
+  --ease-move: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --animate-appear: gl-appear 100ms ease-out;
+  --animate-disappear: gl-disappear 100ms ease-in forwards;
+  --animate-layer-in: gl-appear 150ms ease-out;
+  --animate-layer-out: gl-disappear 150ms ease-in forwards;
+  --animate-sheet-in: gl-sheet-in 200ms var(--ease-move);
+  --animate-sheet-out: gl-sheet-out 150ms ease-in forwards;
+  --animate-notice-in: gl-notice-in 200ms ease-out;
+  --animate-notice-failed: gl-notice-in 200ms ease-out, gl-nudge 360ms ease-in-out 200ms;
+  --animate-notice-out: gl-notice-out 200ms ease-in forwards;
+  /* One after the other, so the first takes half (see MenuSteps). */
+  --animate-step-out: gl-step-out 50ms ease-in forwards;
+  --animate-step-in: gl-step-in 100ms ease-out 50ms both;
+}
+
+/* With reduced motion everything is in its place at once, and a sheet, which
+ * covers most of a phone, fades in. Nothing closes with an animation then
+ * (see useClosing). */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --animate-appear: none;
+    --animate-layer-in: none;
+    --animate-sheet-in: gl-appear 150ms ease-out;
+    --animate-notice-in: none;
+    --animate-notice-failed: none;
+    --animate-notice-out: none;
+    --animate-step-in: none;
+  }
+}
+
+/*
  * Room for the system bars. The page is drawn edge to edge (see
  * `viewport-fit=cover` in index.html), so on a phone it runs underneath the
  * status bar and the gesture bar; these keep what has to stay tappable or
@@ -587,7 +626,7 @@
      long enough to notice, so a fast load (restoring the copy on the
      device, an image from the cache) never flashes it at all. */
   .appear-late {
-    animation: gl-appear 150ms ease-out 300ms both;
+    animation: gl-appear 100ms ease-out 300ms both;
   }
 
   /* A button's label giving way to dots while its request is under way (see
@@ -601,6 +640,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .appear-late,
     .pending-label,
     .pending-dots {
       animation-duration: 0s;

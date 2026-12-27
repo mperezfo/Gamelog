@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { genreArt } from '../lib/coverArt'
 import { GeneratedCover, type CoverSubject } from './GeneratedCover'
 
-const FADE_IN = 'animate-[gl-appear_100ms_ease-out] motion-reduce:animate-none'
-const FADE_OUT = 'animate-[gl-disappear_100ms_ease-out_forwards] motion-reduce:hidden'
+const FADE_IN = 'animate-appear'
+const FADE_OUT = 'animate-disappear motion-reduce:hidden'
 
 /**
  * The cover drawn for the game being edited, which follows the form: the
