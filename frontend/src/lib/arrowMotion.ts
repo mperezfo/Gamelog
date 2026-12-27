@@ -13,37 +13,47 @@ const FADE_OVER_MS = 200
  * and a finger do. */
 const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End'])
 
-/** The scroll under way: what it scrolls, and where it is going. */
-let glide: { scroller: HTMLElement; to: number; stop: () => void } | null = null
+/** Which way something scrolls: across or down. */
+export type Axis = 'x' | 'y'
+
+/** The scroll under way: what it scrolls, where it is going, and when it
+ * last moved. */
+let glide: { scroller: HTMLElement; axis: Axis; to: number; movedAt: number; stop: () => void } | null = null
 
 function reducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 /** Where `scroller` is, or will be once the glide under way is over. */
-export function scrollGoal(scroller: HTMLElement): number {
-  return glide?.scroller === scroller ? glide.to : scroller.scrollTop
+export function scrollGoal(scroller: HTMLElement, axis: Axis = 'y'): number {
+  if (glide?.scroller === scroller && glide.axis === axis) return glide.to
+  return axis === 'x' ? scroller.scrollLeft : scroller.scrollTop
 }
 
-/** Scrolls `scroller` to `top`, from wherever a glide under way has it. Ends
+/** Scrolls `scroller` to `goal`, from wherever a glide under way has it. Ends
  * as soon as the page is scrolled some other way. */
-export function glideTo(scroller: HTMLElement, top: number, held: boolean) {
-  const to = Math.max(0, Math.min(top, scroller.scrollHeight - scroller.clientHeight))
-  if (to === scrollGoal(scroller)) return
+export function glideTo(scroller: HTMLElement, goal: number, held: boolean, axis: Axis = 'y') {
+  const side = axis === 'x' ? 'scrollLeft' : 'scrollTop'
+  const furthest = axis === 'x' ? scroller.scrollWidth - scroller.clientWidth : scroller.scrollHeight - scroller.clientHeight
+  const to = Math.max(0, Math.min(goal, furthest))
+  if (to === scrollGoal(scroller, axis)) return
+  // Going on from one under way, since its last frame: from now, the next
+  // frame would barely move, and a key held down would stutter.
+  const start = glide?.scroller === scroller && glide.axis === axis ? glide.movedAt : performance.now()
   glide?.stop()
   if (reducedMotion()) {
-    scroller.scrollTop = to
+    scroller[side] = to
     return
   }
 
   const duration = held ? HELD_MS : MOVE_MS
-  const from = scroller.scrollTop
-  const start = performance.now()
+  const from = scroller[side]
   let frame = requestAnimationFrame(step)
 
   function step(now: number) {
     const progress = Math.max(0, Math.min((now - start) / duration, 1))
-    scroller.scrollTop = from + (to - from) * (1 - (1 - progress) ** 3)
+    scroller[side] = from + (to - from) * (1 - (1 - progress) ** 3)
+    if (glide) glide.movedAt = now
     if (progress < 1) frame = requestAnimationFrame(step)
     else stop()
   }
@@ -65,7 +75,7 @@ export function glideTo(scroller: HTMLElement, top: number, held: boolean) {
   window.addEventListener('touchstart', stop, { passive: true })
   window.addEventListener('pointerdown', stop)
   window.addEventListener('keydown', handleKeyDown, true)
-  glide = { scroller, to, stop }
+  glide = { scroller, axis, to, movedAt: start, stop }
 }
 
 /** The ring's animations, on the pseudo-element that draws it (see

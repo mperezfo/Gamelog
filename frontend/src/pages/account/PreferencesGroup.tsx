@@ -119,6 +119,7 @@ export function PreferencesGroup() {
   const calendarView = usePreference('calendar_view')
   const searchHidden = usePreference('search_hidden')
   const keyboardShortcuts = usePreference('keyboard_shortcuts')
+  const vimKeys = usePreference('vim_keys')
 
   return (
     <>
@@ -193,6 +194,15 @@ export function PreferencesGroup() {
         >
           {keyboardShortcuts === 'on' ? 'On' : 'Off'}
         </Switch>
+        {/* Single keys too, so they come and go with the rest. */}
+        {keyboardShortcuts === 'on' && (
+          <div className="mt-4 flex flex-col gap-1">
+            <Switch checked={vimKeys === 'on'} onChange={(on) => updatePreferences.mutate({ vim_keys: on ? 'on' : 'off' })}>
+              Vim-like keys
+            </Switch>
+            <p className="text-xs text-ink-faint">H, J, K and L work as the arrow keys. The guide lists the rest.</p>
+          </div>
+        )}
       </Section>
     </>
   )

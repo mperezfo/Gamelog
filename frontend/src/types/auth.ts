@@ -84,6 +84,9 @@ export interface Preferences {
   search_hidden: SearchKind[]
   /** Whether the single-key shortcuts (N, F, /...) work, and are shown. */
   keyboard_shortcuts: 'on' | 'off'
+  /** Whether keys borrowed from Vim work next to the arrow keys (see
+   * useVimKeys), while the single-key shortcuts do. */
+  vim_keys: 'on' | 'off'
 }
 
 /** What an account starts with, and what is shown while it loads, the same
@@ -97,6 +100,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   calendar_view: 'release',
   search_hidden: [],
   keyboard_shortcuts: 'on',
+  vim_keys: 'off',
 }
 
 /** An account, as every endpoint that returns one describes it. */

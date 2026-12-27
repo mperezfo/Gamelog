@@ -2,7 +2,15 @@ import { useEffect, useRef, type RefObject } from 'react'
 
 import { bumpRing, glideTo, scrollGoal, slideRing } from '../lib/arrowMotion'
 import { ignoreRestingPointer } from '../lib/inputModality'
-import { COVERING, isPageCovered, isTypingTarget } from '../lib/keyboard'
+import { COVERING, HALF_PAGE_DOWN, HALF_PAGE_UP, ROW_END, ROW_START, isPageCovered, isTypingTarget } from '../lib/keyboard'
+
+/** The room kept past the selection on the side it moves towards, so that
+ * what comes next shows, as a share of the screen. */
+const MARGIN = 0.2
+
+/** How far from the middle of the screen half a page may leave the selection
+ * without the page moving, as a share of the screen too. */
+const NEAR_MIDDLE = 0.2
 
 /** How long the selection rests on an item before `onRest`. */
 const REST_MS = 150
@@ -135,6 +143,26 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
         if (next !== current) select(list[next], view, { previous: list[current], fade: true })
         return
       }
+      if (event.key === HALF_PAGE_UP || event.key === HALF_PAGE_DOWN) {
+        // With nothing selected on screen, only the page moves.
+        if (current < 0 || !isOnScreen(view, list[current])) return
+        event.preventDefault()
+        const next = halfPageFrom(view, list, current, event.key === HALF_PAGE_DOWN ? 1 : -1)
+        if (next !== current) select(list[next], view, { previous: list[current], held: event.repeat, toMiddle: true })
+        else if (!event.repeat) bumpRing(list[current], event.key === HALF_PAGE_DOWN ? 'ArrowDown' : 'ArrowUp')
+        return
+      }
+      if (event.key === ROW_START || event.key === ROW_END) {
+        // A list has no rows to go along.
+        if (isList || current < 0 || !isOnScreen(view, list[current])) return
+        event.preventDefault()
+        const columns = columnsOf(list)
+        const start = current - (current % columns)
+        const next = event.key === ROW_START ? start : Math.min(list.length - 1, start + columns - 1)
+        if (next !== current) select(list[next], view, { previous: list[current] })
+        else if (!event.repeat) bumpRing(list[current], event.key === ROW_START ? 'ArrowLeft' : 'ArrowRight')
+        return
+      }
       if (!event.key.startsWith('Arrow')) return
       if (isList && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
         const actions = list[current]?.querySelector('[data-row-actions]')
@@ -163,13 +191,9 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
 
       event.preventDefault()
       const top = scrollGoal(view)
-      const onScreen = (item: HTMLElement) => {
-        const place = placeIn(view, item)
-        return place.top + place.height > top && place.bottom - place.height < top + view.clientHeight
-      }
       const columns = columnsOf(list)
 
-      if (current >= 0 && onScreen(list[current])) {
+      if (current >= 0 && isOnScreen(view, list[current])) {
         const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown'
         // Only a shorter last row puts it in another column than its own.
         const inLastRow = Math.floor(current / columns) === Math.floor((list.length - 1) / columns)
@@ -191,7 +215,7 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
       }
 
       const recent = last.current?.item
-      if (current < 0 && recent && list.includes(recent) && onScreen(recent)) {
+      if (current < 0 && recent && list.includes(recent) && isOnScreen(view, recent)) {
         select(recent, view, { previous: recent, fade: true })
         return
       }
@@ -250,6 +274,24 @@ function neighbour(count: number, columns: number, index: number, column: number
   }
 }
 
+/** The item half a screen of rows away from the one at `index`, one row at
+ * least, in the same column. */
+function halfPageFrom(scroller: HTMLElement, list: HTMLElement[], index: number, direction: 1 | -1): number {
+  const columns = columnsOf(list)
+  const last = list.length - 1
+  const lastRow = Math.floor(last / columns)
+  const rowHeight = lastRow > 0 ? list[columns].offsetTop - list[0].offsetTop : list[0].offsetHeight
+  const rows = Math.max(1, Math.round(scroller.clientHeight / 2 / rowHeight))
+  const row = Math.max(0, Math.min(lastRow, Math.floor(index / columns) + direction * rows))
+  return Math.min(last, row * columns + (index % columns))
+}
+
+function isOnScreen(scroller: HTMLElement, item: HTMLElement): boolean {
+  const top = scrollGoal(scroller)
+  const place = placeIn(scroller, item)
+  return place.top + place.height > top && place.bottom - place.height < top + scroller.clientHeight
+}
+
 /** Where `item` is along what `scroller` scrolls, its scroll margin
  * included. */
 function placeIn(scroller: HTMLElement, item: HTMLElement) {
@@ -265,23 +307,40 @@ function placeIn(scroller: HTMLElement, item: HTMLElement) {
 
 /** Selects `item`. Coming from `previous`, the ring slides across, unless
  * told to `fade`, and the page scrolls as far as it takes to show the item
- * whole; otherwise the item goes to the top. */
+ * whole. With `toMiddle` it leaves the item in the middle of the screen,
+ * and stays still if that is where it nearly is. With no `previous` the
+ * item goes to the top. */
 function select(
   item: HTMLElement,
   scroller: HTMLElement,
-  { previous, held = false, fade = false }: { previous?: HTMLElement; held?: boolean; fade?: boolean } = {},
+  {
+    previous,
+    held = false,
+    fade = false,
+    toMiddle = false,
+  }: { previous?: HTMLElement; held?: boolean; fade?: boolean; toMiddle?: boolean } = {},
 ) {
   ignoreRestingPointer()
   if (previous && !fade) slideRing(previous, item, held)
   focusItem(item)
-  if (previous) keepInView(item, scroller, held)
+  if (toMiddle) {
+    const { top, bottom } = placeIn(scroller, item)
+    const middle = (top + bottom - scroller.clientHeight) / 2
+    if (Math.abs(middle - scrollGoal(scroller)) > scroller.clientHeight * NEAR_MIDDLE) glideTo(scroller, middle, held)
+    keepInView(item, scroller, held)
+  } else if (previous) keepInView(item, scroller, held, item.offsetTop - previous.offsetTop)
   else glideTo(scroller, topOf(scroller, item), held)
 }
 
-/** Scrolls as far as it takes to show `item` whole, if at all. */
-function keepInView(item: HTMLElement, scroller: HTMLElement, held = false) {
-  const top = topOf(scroller, item)
-  const { bottom } = placeIn(scroller, item)
+/** Scrolls as far as it takes to show `item` whole, if at all. Moving down
+ * (`towards` above 0) or up (below 0), with some room past it that way. */
+function keepInView(item: HTMLElement, scroller: HTMLElement, held = false, towards = 0) {
+  const place = placeIn(scroller, item)
+  // No more than leaves the item in the middle.
+  const most = (scroller.clientHeight - (place.bottom - place.top)) / 2
+  const room = Math.max(0, Math.min(scroller.clientHeight * MARGIN, most))
+  const top = topOf(scroller, item) - (towards < 0 ? room : 0)
+  const bottom = place.bottom + (towards > 0 ? room : 0)
   const goal = scrollGoal(scroller)
   if (top < goal) glideTo(scroller, top, held)
   else if (bottom > goal + scroller.clientHeight) glideTo(scroller, Math.min(top, bottom - scroller.clientHeight), held)

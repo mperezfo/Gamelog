@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 
 import { useShortcutsOn } from '../hooks/useShortcutsOn'
+import { useVimKeys } from '../hooks/useVimKeys'
 import { debug } from '../lib/console'
 import { isPageCovered, isTypingTarget } from '../lib/keyboard'
 import { eventKey, isModifier, kindOf, type KeyNotation } from './keys'
@@ -28,6 +29,7 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
   const [registry] = useState<CommandRegistry>(() => new Map())
   const [pending, setPending] = useState<KeyNotation | null>(null)
   const shortcutsOn = useShortcutsOn()
+  useVimKeys(pending === null)
 
   const { pathname } = useLocation()
   const [pendingOn, setPendingOn] = useState(pathname)

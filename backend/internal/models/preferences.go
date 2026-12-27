@@ -34,6 +34,10 @@ type Preferences struct {
 	// KeyboardShortcuts is whether the single-key shortcuts work: N, F, /
 	// and the rest, pressed outside a text field.
 	KeyboardShortcuts string `gorm:"column:keyboard_shortcuts" json:"keyboard_shortcuts" doc:"Whether the single-key keyboard shortcuts work: on or off."`
+	// VimKeys is whether keys borrowed from Vim, such as H, J, K and L, work
+	// next to the arrow keys. They are single-key shortcuts too, so they do
+	// nothing while those are off.
+	VimKeys string `gorm:"column:vim_keys" json:"vim_keys" doc:"Whether keys borrowed from Vim (H, J, K, L) work as the arrow keys do: on or off. They need keyboard_shortcuts on."`
 }
 
 // Preference describes one field of Preferences: one that holds a single
@@ -109,6 +113,12 @@ var preferences = []Preference{
 		Values:  []string{"on", "off"},
 		Default: "on",
 		field:   func(p *Preferences) *string { return &p.KeyboardShortcuts },
+	},
+	{
+		Key:     "vim_keys",
+		Values:  []string{"on", "off"},
+		Default: "off",
+		field:   func(p *Preferences) *string { return &p.VimKeys },
 	},
 }
 

@@ -275,6 +275,30 @@ export function Guide() {
             <Keys of={COMMANDS.saveGame} />, <Key>Esc</Key>, the arrow keys and <Key>Enter</Key> still work.
           </P>
           <P>
+            For anyone used to Vim, <AppLink to="/account/preferences">Account → Preferences</AppLink> has a switch for
+            Vim-like keys. It is off by default, and needs the single-key shortcuts on. It adds these keys:
+          </P>
+          <List>
+            <li>
+              <Key>H</Key> <Key>J</Key> <Key>K</Key> <Key>L</Key> work as <Key>←</Key> <Key>↓</Key> <Key>↑</Key>{' '}
+              <Key>→</Key>, except in text fields.
+            </li>
+            <li>
+              <Key>Ctrl</Key> <Key>J</Key> and <Key>Ctrl</Key> <Key>K</Key> move down and up a list while typing in its
+              search box. That includes the command palette, which closes with <Key>Esc</Key>.
+            </li>
+            <li>
+              <Key>Ctrl</Key> <Key>D</Key> and <Key>Ctrl</Key> <Key>U</Key> go down and up half a screen.
+            </li>
+            <li>
+              <Key>0</Key> (or <Key>_</Key>) and <Key>$</Key> go to the start and the end of a row in the Games grid. In
+              the table, they scroll all the way to the left and to the right.
+            </li>
+            <li>
+              <Keys of={COMMANDS.undo} /> undoes a delete while its notice shows.
+            </li>
+          </List>
+          <P>
             Right-click a game anywhere to open its menu: on a card, a row, a search result or a calendar day. The
             menu can open the game's full page or a new tab, copy its title or link, save its cover, or delete the
             game. Right-click a link inside the app to open it in a new tab or copy it. On a phone, touch and hold
