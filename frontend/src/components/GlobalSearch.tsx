@@ -1,6 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 
+import { useClosing } from '../hooks/useClosing'
 import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
 import { useGames } from '../queries/useGames'
 import { useLookups } from '../queries/useLookups'
@@ -15,6 +16,7 @@ import type { SearchKind } from '../types/auth'
 import { STATUS_DOT, STATUS_LABELS, type Game } from '../types/game'
 import type { Lookup, LookupKind } from '../types/lookup'
 import { CountryFlag } from './CountryFlag'
+import { EasedHeight } from './EasedHeight'
 import { HighlightMatch } from './HighlightMatch'
 import { SearchIcon, XIcon } from './icons'
 import { LookupIcon } from './LookupIcon'
@@ -284,36 +286,59 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0, onRev
         </button>
       )}
 
-      {open && query.trim() && (
-        <div className="absolute inset-x-0 top-full z-50 mt-1 flex max-h-[min(30rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-control border border-line bg-surface shadow-popover">
-          <div className="min-h-0 overflow-y-auto">
-            {results.length === 0 ? (
-              <p role="status" className="px-3 py-2 text-[13px] text-ink-faint">
-                Nothing matches &ldquo;{query}&rdquo;.
-              </p>
-            ) : (
-              <div id={listId} role="listbox" aria-label="Results">
-                {results.map((result, index) => (
-                  <div
-                    key={result.type === 'game' ? `game-${result.game.id}` : `${result.kind}-${result.item.id}`}
-                    role="none"
-                  >
-                    {/* The rest come as a group of their own after the games. */}
-                    {index === firstLookup && index > 0 && <div role="separator" className="mx-3 my-1 border-t border-line" />}
-                    {result.type === 'game' ? (
-                      <GameMenuTrigger game={result.game} keepFocus onLeave={dismiss}>
-                        {(triggerProps) => option(result, index, triggerProps)}
-                      </GameMenuTrigger>
-                    ) : (
-                      option(result, index)
-                    )}
-                  </div>
-                ))}
+      <ResultsBox open={open && query.trim() !== ''}>
+        {results.length === 0 ? (
+          <p role="status" className="px-3 py-2 text-[13px] text-ink-faint">
+            Nothing matches &ldquo;{query}&rdquo;.
+          </p>
+        ) : (
+          <div id={listId} role="listbox" aria-label="Results">
+            {results.map((result, index) => (
+              <div
+                key={result.type === 'game' ? `game-${result.game.id}` : `${result.kind}-${result.item.id}`}
+                role="none"
+              >
+                {/* The rest come as a group of their own after the games. */}
+                {index === firstLookup && index > 0 && <div role="separator" className="mx-3 my-1 border-t border-line" />}
+                {result.type === 'game' ? (
+                  <GameMenuTrigger game={result.game} keepFocus onLeave={dismiss}>
+                    {(triggerProps) => option(result, index, triggerProps)}
+                  </GameMenuTrigger>
+                ) : (
+                  option(result, index)
+                )}
               </div>
-            )}
+            ))}
           </div>
-        </div>
-      )}
+        )}
+      </ResultsBox>
+    </div>
+  )
+}
+
+/** What the results drop down in. It fades in and out as every popover does,
+ * and as it goes it shows what it showed last (see Popover). With a
+ * transition rather than an animation, so that typing again while it goes
+ * brings it back from there, without a blink. */
+function ResultsBox({ open, children }: { open: boolean; children: ReactNode }) {
+  const [closing, closed] = useClosing(open)
+  const [shown, setShown] = useState(children)
+  if (open && shown !== children) setShown(children)
+  if (!open && !closing) return null
+
+  return (
+    <div
+      inert={closing}
+      onTransitionEnd={(event) => {
+        if (closing && event.target === event.currentTarget) closed()
+      }}
+      className={`absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-control border border-line bg-surface shadow-popover transition-opacity duration-100 motion-reduce:transition-none starting:opacity-0 ${
+        closing ? 'opacity-0 ease-[ease-in]' : 'ease-[ease-out]'
+      }`}
+    >
+      <EasedHeight>
+        <div className="max-h-[min(30rem,calc(100dvh-6rem))] overflow-y-auto">{shown}</div>
+      </EasedHeight>
     </div>
   )
 }

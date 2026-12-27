@@ -3,6 +3,7 @@ import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type Reac
 import { useFocusReturn } from '../hooks/useFocusReturn'
 import { foldCase } from '../lib/fuzzy'
 import { MAX_LOOKUP_NAME } from '../types/lookup'
+import { EasedHeight } from './EasedHeight'
 import { ChevronDownIcon } from './icons'
 import { CreateRow, NoMatches, OptionRow, OptionSearch } from './OptionList'
 import { Popover } from './Popover'
@@ -213,53 +214,55 @@ export function Dropdown<T extends string>({
         id={onCreate ? undefined : listId}
         aria-label={ariaLabel}
         onKeyDown={handleListKeyDown}
-        className={[
-          'max-h-[min(40vh,var(--popover-available-height,40vh))] w-max min-w-(--popover-anchor-width)',
-          'flex max-w-[min(20rem,80vw)] flex-col overflow-hidden',
-        ].join(' ')}
+        className="w-max max-w-[min(20rem,80vw)] min-w-(--popover-anchor-width) overflow-hidden"
       >
-        {onCreate && (
-          <OptionSearch
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={handleSearchKeyDown}
-            // What is typed here may become a new record's name.
-            maxLength={MAX_LOOKUP_NAME}
-          />
-        )}
-        <div
-          role={onCreate ? 'listbox' : undefined}
-          id={onCreate ? listId : undefined}
-          aria-label={onCreate ? ariaLabel : undefined}
-          className="min-h-0 overflow-y-auto p-1"
-        >
-          {shown.map((option) => (
-            <OptionRow
-              key={option.value}
-              role="option"
-              aria-selected={option.value === value}
-              // Out of the Tab order: the arrow keys move through the list,
-              // and Tab leaves it (see Popover).
-              tabIndex={-1}
-              data-autofocus={!onCreate && option.value === initial ? '' : undefined}
-              label={option.label}
-              marker={option.marker}
-              active={option.value === value}
-              // A keyboard "click" has no pointer position, which is how a
-              // pick by Enter or Space is told from a tap.
-              onClick={(event) => pick(option.value, event.detail === 0)}
-            />
-          ))}
-          {onCreate && shown.length === 0 && !canCreate && <NoMatches />}
-          {canCreate && (
-            <CreateRow
-              name={trimmedQuery}
-              tabIndex={-1}
-              data-create=""
-              onClick={(event) => create(event.detail === 0)}
-            />
-          )}
-        </div>
+        <EasedHeight>
+          {/* The height is the popover's, less its border. */}
+          <div className="flex max-h-[calc(min(40vh,var(--popover-available-height,40vh))-2px)] flex-col">
+            {onCreate && (
+              <OptionSearch
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={handleSearchKeyDown}
+                // What is typed here may become a new record's name.
+                maxLength={MAX_LOOKUP_NAME}
+              />
+            )}
+            <div
+              role={onCreate ? 'listbox' : undefined}
+              id={onCreate ? listId : undefined}
+              aria-label={onCreate ? ariaLabel : undefined}
+              className="min-h-0 overflow-y-auto p-1"
+            >
+              {shown.map((option) => (
+                <OptionRow
+                  key={option.value}
+                  role="option"
+                  aria-selected={option.value === value}
+                  // Out of the Tab order: the arrow keys move through the list,
+                  // and Tab leaves it (see Popover).
+                  tabIndex={-1}
+                  data-autofocus={!onCreate && option.value === initial ? '' : undefined}
+                  label={option.label}
+                  marker={option.marker}
+                  active={option.value === value}
+                  // A keyboard "click" has no pointer position, which is how a
+                  // pick by Enter or Space is told from a tap.
+                  onClick={(event) => pick(option.value, event.detail === 0)}
+                />
+              ))}
+              {onCreate && shown.length === 0 && !canCreate && <NoMatches />}
+              {canCreate && (
+                <CreateRow
+                  name={trimmedQuery}
+                  tabIndex={-1}
+                  data-create=""
+                  onClick={(event) => create(event.detail === 0)}
+                />
+              )}
+            </div>
+          </div>
+        </EasedHeight>
       </Popover>
     </>
   )

@@ -132,9 +132,19 @@ export function Popover({
   )
   useNestedPanel(open, contains)
 
-  const { refs, floatingStyles } = useFloating({
+  // It stays on the side it opened on while it fits there: a list above its
+  // anchor would otherwise move below it as typing makes it shorter.
+  const [side, setSide] = useState<Placement | null>(null)
+  if (side && !open && !closing) setSide(null)
+
+  const {
+    refs,
+    floatingStyles,
+    isPositioned,
+    placement: placedOn,
+  } = useFloating({
     open: open || closing,
-    placement,
+    placement: side ?? placement,
     strategy: 'fixed',
     middleware: [
       offset(hover ? 0 : GAP),
@@ -150,6 +160,7 @@ export function Popover({
     ],
     whileElementsMounted: autoUpdate,
   })
+  if (open && isPositioned && !side) setSide(placedOn)
 
   // Stable, rather than an inline callback: React detaches a ref that
   // changes and attaches the new one after the panel's children, so an

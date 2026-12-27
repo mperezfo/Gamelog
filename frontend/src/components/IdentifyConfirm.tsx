@@ -24,6 +24,7 @@ import type { CompanyMatch, GameCandidate, MatchTarget, PlatformMatch } from '..
 import { Button } from './Button'
 import { CountryFlag } from './CountryFlag'
 import { Dropdown } from './Dropdown'
+import { EasedHeight } from './EasedHeight'
 import { Emoji } from './Emoji'
 import { ChevronDownIcon, PlusIcon } from './icons'
 import { InfoMark } from './Notice'
@@ -627,26 +628,28 @@ function RecordChoice({
         className="w-56 overflow-hidden"
       >
         <OptionSearch value={query} onChange={(event) => setQuery(event.target.value)} />
-        <div className="max-h-52 overflow-y-auto p-1">
-          <OptionRow
-            label={`Create “${createName}”`}
-            icon={<PlusIcon className="size-3.5 shrink-0 text-accent" />}
-            active={isSelected({ kind: 'create' })}
-            onClick={() => pick({ kind: 'create' })}
-          />
-          {skippable && (
-            <OptionRow label="Skip" active={isSelected({ kind: 'skip' })} onClick={() => pick({ kind: 'skip' })} />
-          )}
-          {filtered.length > 0 && <div className="mx-1 my-1 border-t border-line" />}
-          {filtered.map((record) => (
+        <EasedHeight>
+          <div className="max-h-52 overflow-y-auto p-1">
             <OptionRow
-              key={record.id}
-              label={record.name}
-              active={isSelected({ kind: 'existing', id: record.id })}
-              onClick={() => pick({ kind: 'existing', id: record.id })}
+              label={`Create “${createName}”`}
+              icon={<PlusIcon className="size-3.5 shrink-0 text-accent" />}
+              active={isSelected({ kind: 'create' })}
+              onClick={() => pick({ kind: 'create' })}
             />
-          ))}
-        </div>
+            {skippable && (
+              <OptionRow label="Skip" active={isSelected({ kind: 'skip' })} onClick={() => pick({ kind: 'skip' })} />
+            )}
+            {filtered.length > 0 && <div className="mx-1 my-1 border-t border-line" />}
+            {filtered.map((record) => (
+              <OptionRow
+                key={record.id}
+                label={record.name}
+                active={isSelected({ kind: 'existing', id: record.id })}
+                onClick={() => pick({ kind: 'existing', id: record.id })}
+              />
+            ))}
+          </div>
+        </EasedHeight>
       </Popover>
     </div>
   )
