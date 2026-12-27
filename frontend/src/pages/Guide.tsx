@@ -163,7 +163,8 @@ export function Guide() {
             Picking a game opens it. Picking anything else opens the Games page with the games that have it.
           </P>
           <P>
-            The Games page lists the whole library, as a table or as a grid of covers. Its own search narrows the
+            The Games page lists the whole library: as a table, as a grid of covers, or as covers in sections that
+            follow the order (one per letter, score, year and so on). Its own search narrows the
             list, and <B>Aa</B> matches the exact words. <B>Filter</B> keeps only the games with a given status,
             platform, genre, developer, publisher, country or year. It can also filter by how long after its
             release a game was played, or keep only the games where a given field is empty. <B>Sort</B> changes the order. In the table, click a column header to sort by it, and

@@ -92,15 +92,15 @@ export function GridSortControl<T>({
 
   return (
     <>
-      {/* The cover size button to its right keeps its room in the table, 40px
-          with the gap, which this moves into: the toolbar breaks into lines
-          the same way in both views, so nothing else moves. With this hidden
-          too, neither takes any room. */}
+      {/* The cover size button to its right keeps its room in the table, 34px
+          with the gap or 40 from `sm` up, which this moves into: the toolbar
+          breaks into lines the same way in both views, so nothing else moves.
+          With this hidden too, neither takes any room. */}
       <div
         inert={hidden}
         className={[
           last.animated ? 'transition-[opacity,translate] duration-100 ease-out motion-reduce:transition-none' : '',
-          hidden ? '-ml-20 opacity-0' : inTable ? 'translate-x-10' : '',
+          hidden ? '-ml-17 opacity-0 sm:-ml-20' : inTable ? 'translate-x-8.5 sm:translate-x-10' : '',
         ].join(' ')}
       >
         <div

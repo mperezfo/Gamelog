@@ -55,6 +55,7 @@ import {
   MoonIcon,
   PlusIcon,
   SearchIcon,
+  SectionsIcon,
   SidebarIcon,
   SignOutIcon,
   SortIcon,
@@ -145,6 +146,7 @@ export const COMMANDS = defineCommands({
   searchGames: { where: 'games', label: 'Search the games', icon: SearchIcon, keys: '/' },
   showAsGrid: { where: 'games', label: 'Show as grid', icon: GridIcon },
   showAsTable: { where: 'games', label: 'Show as table', icon: TableIcon },
+  showAsSections: { where: 'games', label: 'Show in sections', icon: SectionsIcon },
   // The toolbar's other controls, found by typing their name.
   addFilter: { where: 'games', label: 'Add a filter', icon: FilterIcon, palette: 'typed' },
   clearFilters: { where: 'games', label: 'Clear the filters', icon: XIcon, palette: 'typed' },

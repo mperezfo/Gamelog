@@ -21,7 +21,7 @@ export type DateFormat = 'long' | 'ymd' | 'dmy' | 'mdy'
 
 /** Which layout the Games page opens in when its URL carries no `view` of
  * its own. */
-export type GamesView = 'table' | 'grid'
+export type GamesView = 'table' | 'grid' | 'sections'
 
 /** A field the Games page sorts by: the id of its table column. */
 export type GamesSort =

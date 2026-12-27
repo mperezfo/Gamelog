@@ -13,9 +13,21 @@ import { formatDate, formatScore } from '../lib/format'
 import { compareNames } from '../lib/gameSort'
 import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
 import type { DateFormat } from '../types/auth'
-import { STATUS_LABELS, type Game } from '../types/game'
+import { GAME_STATUSES, STATUS_LABELS, type Game } from '../types/game'
+import type { Lookup } from '../types/lookup'
 
 const byName: SortingFn<Game> = (a, b, column) => compareNames(a.getValue(column), b.getValue(column))
+
+/** The order of the board's columns. */
+const byStatus: SortingFn<Game> = (a, b) =>
+  GAME_STATUSES.indexOf(a.original.status) - GAME_STATUSES.indexOf(b.original.status)
+
+/** What a column of several names sorts by: the first, then the second, and
+ * so on. A tab goes before anything else, so "Action, Puzzle" comes before
+ * "Action RPG". */
+function namesOf(items: Lookup[] | undefined): string | undefined {
+  return items?.map((item) => item.name).join('\t') || undefined
+}
 
 /** The Games page's table columns, which its grid sorts by too. */
 export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] {
@@ -64,6 +76,7 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
     accessorKey: 'status',
     header: 'Status',
     size: 110,
+    sortingFn: byStatus,
     cell: (info) => STATUS_LABELS[info.getValue() as Game['status']],
   },
   {
@@ -94,7 +107,7 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
     id: 'genres',
     header: 'Genres',
     size: 220,
-    accessorFn: (game) => (game.genres ?? []).map((g) => g.name).join(', ') || undefined,
+    accessorFn: (game) => namesOf(game.genres),
     sortingFn: byName,
     cell: (info) => {
       const genres = info.row.original.genres ?? []
@@ -114,7 +127,7 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
     id: 'developers',
     header: 'Developers',
     size: 200,
-    accessorFn: (game) => (game.developers ?? []).map((d) => d.name).join(', ') || undefined,
+    accessorFn: (game) => namesOf(game.developers),
     sortingFn: byName,
     cell: (info) => {
       const developers = info.row.original.developers ?? []
@@ -134,7 +147,7 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
     id: 'publishers',
     header: 'Publishers',
     size: 200,
-    accessorFn: (game) => (game.publishers ?? []).map((p) => p.name).join(', ') || undefined,
+    accessorFn: (game) => namesOf(game.publishers),
     sortingFn: byName,
     cell: (info) => {
       const publishers = info.row.original.publishers ?? []

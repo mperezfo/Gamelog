@@ -16,8 +16,9 @@ const NEAR_MIDDLE = 0.2
 const REST_MS = 150
 
 interface ArrowSelection {
-  /** What holds the items: each of its children is one, but for a row that
-   * has a form open in its place. */
+  /** What holds the items: a `[data-arrows]` list, or several one after
+   * another. Each child of one is an item, but for a row that has a form
+   * open in its place. */
   items: RefObject<HTMLElement | null>
   /** What scrolls them. */
   scroller: RefObject<HTMLElement | null>
@@ -58,7 +59,7 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
   // Down was pressed in the search box before the results caught up with it.
   const waiting = useRef(false)
   const last = useRef<Last | null>(null)
-  // The column Up and Down keep to, through a shorter last row.
+  // The column Up and Down keep to, through shorter rows.
   const column = useRef(0)
   const onRestRef = useRef(onRest)
   useEffect(() => {
@@ -99,7 +100,7 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
         if (last.current && !over) last.current.selected = false
         return
       }
-      column.current = index % columnsOf(list)
+      column.current = placeOf(rowsOf(list), list[index]).column
       last.current = { item: list[index], index, selected: true }
       resting = window.setTimeout(() => onRestRef.current?.(index), REST_MS)
     }
@@ -147,19 +148,23 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
         // With nothing selected on screen, only the page moves.
         if (current < 0 || !isOnScreen(view, list[current])) return
         event.preventDefault()
-        const next = halfPageFrom(view, list, current, event.key === HALF_PAGE_DOWN ? 1 : -1)
-        if (next !== current) select(list[next], view, { previous: list[current], held: event.repeat, toMiddle: true })
+        const rows = rowsOf(list)
+        const kept = keptColumn(rows, list[current], column.current)
+        const row = halfPageFrom(view, rows, placeOf(rows, list[current]).row, event.key === HALF_PAGE_DOWN ? 1 : -1)
+        const next = itemAt(rows, row, kept)
+        if (next !== list[current]) select(next, view, { previous: list[current], held: event.repeat, toMiddle: true })
         else if (!event.repeat) bumpRing(list[current], event.key === HALF_PAGE_DOWN ? 'ArrowDown' : 'ArrowUp')
+        column.current = kept
         return
       }
       if (event.key === ROW_START || event.key === ROW_END) {
         // A list has no rows to go along.
         if (isList || current < 0 || !isOnScreen(view, list[current])) return
         event.preventDefault()
-        const columns = columnsOf(list)
-        const start = current - (current % columns)
-        const next = event.key === ROW_START ? start : Math.min(list.length - 1, start + columns - 1)
-        if (next !== current) select(list[next], view, { previous: list[current] })
+        const rows = rowsOf(list)
+        const row = rows[placeOf(rows, list[current]).row]
+        const next = event.key === ROW_START ? row[0] : row[row.length - 1]
+        if (next !== list[current]) select(next, view, { previous: list[current] })
         else if (!event.repeat) bumpRing(list[current], event.key === ROW_START ? 'ArrowLeft' : 'ArrowRight')
         return
       }
@@ -191,24 +196,25 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
 
       event.preventDefault()
       const top = scrollGoal(view)
-      const columns = columnsOf(list)
+      const rows = rowsOf(list)
 
       if (current >= 0 && isOnScreen(view, list[current])) {
         const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown'
-        // Only a shorter last row puts it in another column than its own.
-        const inLastRow = Math.floor(current / columns) === Math.floor((list.length - 1) / columns)
-        const kept = inLastRow ? Math.min(column.current, columns - 1) : current % columns
-        const next = neighbour(list.length, columns, current, kept, event.key)
-        if (next === current) {
+        const step = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1
+        const { row } = placeOf(rows, list[current])
+        const kept = keptColumn(rows, list[current], column.current)
+        // Left and Right run on from one row to the next.
+        const next = vertical ? rows[row + step] && itemAt(rows, row + step, kept) : list[current + step]
+        if (!next) {
           if (!onItem) focusItem(list[current])
           else if (!event.repeat) bumpRing(list[current], event.key)
           return
         }
-        select(list[next], view, {
+        select(next, view, {
           previous: list[current],
           held: event.repeat,
           // From the end of a row to the start of the next, or back.
-          fade: !vertical && Math.floor(next / columns) !== Math.floor(current / columns),
+          fade: !vertical && !rows[row].includes(next),
         })
         if (vertical) column.current = kept
         return
@@ -220,11 +226,11 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
         return
       }
       // Not a row with more than half of it cut off at the top.
-      const first = list.findIndex((item) => {
+      const first = rows.findIndex(([item]) => {
         const place = placeIn(view, item)
         return place.top + place.height / 2 > top
       })
-      if (first >= 0) select(list[Math.min(list.length - 1, first + Math.min(column.current, columns - 1))], view)
+      if (first >= 0) select(itemAt(rows, first, column.current), view)
     }
     document.addEventListener('focusin', handleFocusIn)
     document.addEventListener('keydown', handleKeyDown)
@@ -237,7 +243,8 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
 }
 
 function itemsIn(container: HTMLElement | null): HTMLElement[] {
-  const children = Array.from(container?.children ?? []) as HTMLElement[]
+  const lists = container?.matches('[data-arrows]') ? [container] : container?.querySelectorAll('[data-arrows]')
+  const children = Array.from(lists ?? []).flatMap((list) => Array.from(list.children) as HTMLElement[])
   return children.filter((child) => !child.querySelector('form'))
 }
 
@@ -251,39 +258,44 @@ function focusItem(item: HTMLElement) {
   item.focus({ preventScroll: true })
 }
 
-function columnsOf(list: HTMLElement[]): number {
-  const wrap = list.findIndex((item) => item.offsetTop > list[0].offsetTop)
-  return wrap === -1 ? list.length : wrap
-}
-
-/** The item an arrow goes to from the one at `index`, of `count`. Left and
- * Right run on from one row to the next. Up and Down keep to `column`, or
- * the last one of a shorter last row. */
-function neighbour(count: number, columns: number, index: number, column: number, key: string): number {
-  const last = count - 1
-  const row = Math.floor(index / columns)
-  switch (key) {
-    case 'ArrowLeft':
-      return Math.max(0, index - 1)
-    case 'ArrowRight':
-      return Math.min(last, index + 1)
-    case 'ArrowUp':
-      return row > 0 ? (row - 1) * columns + column : index
-    default:
-      return row < Math.floor(last / columns) ? Math.min(last, (row + 1) * columns + column) : index
+/** The items as the screen shows them, row by row. The last row of a grid
+ * may be shorter than the others, and so may that of each section. */
+function rowsOf(list: HTMLElement[]): HTMLElement[][] {
+  const rows: HTMLElement[][] = []
+  let top = -Infinity
+  for (const item of list) {
+    if (item.offsetTop > top) rows.push([])
+    rows[rows.length - 1].push(item)
+    top = item.offsetTop
   }
+  return rows
 }
 
-/** The item half a screen of rows away from the one at `index`, one row at
- * least, in the same column. */
-function halfPageFrom(scroller: HTMLElement, list: HTMLElement[], index: number, direction: 1 | -1): number {
-  const columns = columnsOf(list)
-  const last = list.length - 1
-  const lastRow = Math.floor(last / columns)
-  const rowHeight = lastRow > 0 ? list[columns].offsetTop - list[0].offsetTop : list[0].offsetHeight
-  const rows = Math.max(1, Math.round(scroller.clientHeight / 2 / rowHeight))
-  const row = Math.max(0, Math.min(lastRow, Math.floor(index / columns) + direction * rows))
-  return Math.min(last, row * columns + (index % columns))
+function placeOf(rows: HTMLElement[][], item: HTMLElement) {
+  const row = rows.findIndex((items) => items.includes(item))
+  return { row, column: rows[row].indexOf(item) }
+}
+
+/** The one in `column`, or the last of a shorter row. */
+function itemAt(rows: HTMLElement[][], row: number, column: number): HTMLElement {
+  return rows[row][Math.min(column, rows[row].length - 1)]
+}
+
+/** The column `item` is in, or the one it came from (`last`) if its row is
+ * too short for it. */
+function keptColumn(rows: HTMLElement[][], item: HTMLElement, last: number): number {
+  const { row, column } = placeOf(rows, item)
+  const columns = Math.max(...rows.map((items) => items.length))
+  return column === rows[row].length - 1 ? Math.max(column, Math.min(last, columns - 1)) : column
+}
+
+/** The row nearest to half a screen away from `row`, one away at least. */
+function halfPageFrom(scroller: HTMLElement, rows: HTMLElement[][], row: number, direction: 1 | -1): number {
+  const goal = rows[row][0].offsetTop + (direction * scroller.clientHeight) / 2
+  const away = (index: number) => Math.abs(rows[index][0].offsetTop - goal)
+  let next = row + direction
+  while (rows[next + direction] && away(next + direction) <= away(next)) next += direction
+  return rows[next] ? next : row
 }
 
 function isOnScreen(scroller: HTMLElement, item: HTMLElement): boolean {
