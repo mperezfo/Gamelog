@@ -14,6 +14,9 @@ import { UnsavedChangesContext } from '../hooks/unsavedChanges'
 export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const [holds, setHolds] = useState(0)
   const [pending, setPending] = useState<(() => void) | null>(null)
+  // A form saved or closed while the question was up leaves nothing to ask
+  // about any more, nor to ask about once the next one has changes.
+  if (pending !== null && holds === 0) setPending(null)
 
   const hold = useCallback(() => {
     setHolds((count) => count + 1)
@@ -65,8 +68,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   }, [])
   const blocked = blocker.state === 'blocked'
 
-  // A form saved or closed while the question was up leaves nothing to ask
-  // about: stay where the Back was held back.
+  // The same for a Back that was held back: stay where it was.
   useEffect(() => {
     if (blocker.state === 'blocked' && holds === 0) blocker.reset()
   }, [blocker, holds])
@@ -89,9 +91,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
       hold,
       requestLeave,
       leaveUnasked,
-      // A form saved or closed while the question was up leaves nothing to
-      // ask about any more.
-      leaving: (pending !== null || blocked) && dirty,
+      leaving: pending !== null || (blocked && dirty),
       discard,
       keep,
     }),
