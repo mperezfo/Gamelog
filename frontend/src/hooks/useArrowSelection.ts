@@ -4,6 +4,14 @@ import { bumpRing, glideTo, scrollGoal, slideRing } from '../lib/arrowMotion'
 import { ignoreRestingPointer } from '../lib/inputModality'
 import { COVERING, HALF_PAGE_DOWN, HALF_PAGE_UP, isPageCovered, isTypingTarget } from '../lib/keyboard'
 
+/** The room kept past the selection on the side it moves towards, so that
+ * what comes next shows, as a share of the screen. */
+const MARGIN = 0.2
+
+/** How far from the middle of the screen half a page may leave the selection
+ * without the page moving, as a share of the screen too. */
+const NEAR_MIDDLE = 0.2
+
 /** How long the selection rests on an item before `onRest`. */
 const REST_MS = 150
 
@@ -140,7 +148,7 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
         if (current < 0 || !isOnScreen(view, list[current])) return
         event.preventDefault()
         const next = halfPageFrom(view, list, current, event.key === HALF_PAGE_DOWN ? 1 : -1)
-        if (next !== current) select(list[next], view, { previous: list[current], held: event.repeat, keepPlace: true })
+        if (next !== current) select(list[next], view, { previous: list[current], held: event.repeat, toMiddle: true })
         else if (!event.repeat) bumpRing(list[current], event.key === HALF_PAGE_DOWN ? 'ArrowDown' : 'ArrowUp')
         return
       }
@@ -288,8 +296,9 @@ function placeIn(scroller: HTMLElement, item: HTMLElement) {
 
 /** Selects `item`. Coming from `previous`, the ring slides across, unless
  * told to `fade`, and the page scrolls as far as it takes to show the item
- * whole, or with `keepPlace`, as far as the item is from `previous`;
- * otherwise the item goes to the top. */
+ * whole. With `toMiddle` it leaves the item in the middle of the screen,
+ * and stays still if that is where it nearly is. With no `previous` the
+ * item goes to the top. */
 function select(
   item: HTMLElement,
   scroller: HTMLElement,
@@ -297,23 +306,30 @@ function select(
     previous,
     held = false,
     fade = false,
-    keepPlace = false,
-  }: { previous?: HTMLElement; held?: boolean; fade?: boolean; keepPlace?: boolean } = {},
+    toMiddle = false,
+  }: { previous?: HTMLElement; held?: boolean; fade?: boolean; toMiddle?: boolean } = {},
 ) {
   ignoreRestingPointer()
   if (previous && !fade) slideRing(previous, item, held)
   focusItem(item)
-  if (previous && keepPlace) {
-    glideTo(scroller, scrollGoal(scroller) + placeIn(scroller, item).top - placeIn(scroller, previous).top, held)
-  }
-  if (previous) keepInView(item, scroller, held)
+  if (toMiddle) {
+    const { top, bottom } = placeIn(scroller, item)
+    const middle = (top + bottom - scroller.clientHeight) / 2
+    if (Math.abs(middle - scrollGoal(scroller)) > scroller.clientHeight * NEAR_MIDDLE) glideTo(scroller, middle, held)
+    keepInView(item, scroller, held)
+  } else if (previous) keepInView(item, scroller, held, item.offsetTop - previous.offsetTop)
   else glideTo(scroller, topOf(scroller, item), held)
 }
 
-/** Scrolls as far as it takes to show `item` whole, if at all. */
-function keepInView(item: HTMLElement, scroller: HTMLElement, held = false) {
-  const top = topOf(scroller, item)
-  const { bottom } = placeIn(scroller, item)
+/** Scrolls as far as it takes to show `item` whole, if at all. Moving down
+ * (`towards` above 0) or up (below 0), with some room past it that way. */
+function keepInView(item: HTMLElement, scroller: HTMLElement, held = false, towards = 0) {
+  const place = placeIn(scroller, item)
+  // No more than leaves the item in the middle.
+  const most = (scroller.clientHeight - (place.bottom - place.top)) / 2
+  const room = Math.max(0, Math.min(scroller.clientHeight * MARGIN, most))
+  const top = topOf(scroller, item) - (towards < 0 ? room : 0)
+  const bottom = place.bottom + (towards > 0 ? room : 0)
   const goal = scrollGoal(scroller)
   if (top < goal) glideTo(scroller, top, held)
   else if (bottom > goal + scroller.clientHeight) glideTo(scroller, Math.min(top, bottom - scroller.clientHeight), held)
