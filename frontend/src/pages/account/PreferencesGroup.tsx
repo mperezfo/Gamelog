@@ -200,7 +200,7 @@ export function PreferencesGroup() {
             <Switch checked={vimKeys === 'on'} onChange={(on) => updatePreferences.mutate({ vim_keys: on ? 'on' : 'off' })}>
               Vim-like keys
             </Switch>
-            <p className="text-xs text-ink-faint">H, J, K and L work as the arrow keys.</p>
+            <p className="text-xs text-ink-faint">H, J, K and L work as the arrow keys. The guide lists the rest.</p>
           </div>
         )}
       </Section>

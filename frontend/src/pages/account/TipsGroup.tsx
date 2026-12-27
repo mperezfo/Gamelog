@@ -89,6 +89,17 @@ const TIPS: Tip[] = [
     on: 'pointer',
     text: (
       <>
+        With Vim-like keys on in Account → Preferences, <Key>H</Key> <Key>J</Key> <Key>K</Key> <Key>L</Key> work as
+        the arrow keys.
+      </>
+    ),
+    more: 'shortcuts',
+    shortcut: true,
+  },
+  {
+    on: 'pointer',
+    text: (
+      <>
         <Key>Esc</Key> closes the game panel, a menu or a popover.
       </>
     ),
