@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand, useKeyHint } from '../commands/registry'
 import { useGameModal } from '../hooks/useGameModal'
+import { useGamesLink } from '../hooks/useGamesLink'
 import { useUnsavedChanges } from '../hooks/unsavedChanges'
 import { useCreateGame, useDeleteGame, useGames, useUpdateGame } from '../queries/useGames'
 import { useLookups } from '../queries/useLookups'
@@ -392,6 +393,11 @@ export function GameForm({
     }
   }
 
+  const platformGames = useGamesLink(
+    'platforms',
+    platforms.data?.find((platform) => String(platform.id) === platformId),
+  )
+
   // Ctrl+Enter does what the button does, from any field, and nothing while
   // the button is off. With it off, a Ctrl+Enter in a field does not submit
   // either: a form whose submit button is disabled is not submitted by a
@@ -578,6 +584,7 @@ export function GameForm({
               if (value !== PENDING_PLATFORM) setPendingPlatform(null)
             }}
             align="right"
+            triggerProps={platformGames.triggerProps}
             onCreate={(name) => {
               setPendingPlatform({ name })
               setPlatformId(PENDING_PLATFORM)
@@ -591,6 +598,7 @@ export function GameForm({
               ...(pendingPlatform ? [{ value: PENDING_PLATFORM, label: pendingPlatform.name, marker: <NewMark raised /> }] : []),
             ]}
           />
+          {platformGames.menu}
         </div>
 
         {/* One above the other below 400px, where side by side the calendar
@@ -628,6 +636,7 @@ export function GameForm({
             newLabel="New genre"
           />
           <MultiSelectDropdown
+            kind="developers"
             label="Developers"
             options={developers.data ?? []}
             selectedIds={developerIds}
@@ -638,6 +647,7 @@ export function GameForm({
             links={developerLinks}
           />
           <MultiSelectDropdown
+            kind="publishers"
             label="Publishers"
             options={publishers.data ?? []}
             selectedIds={publisherIds}

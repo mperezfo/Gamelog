@@ -5,7 +5,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 
 import type { Game } from '../types/game'
-import type { Lookup } from '../types/lookup'
+import { COUNTRY_FILTER_PARAM, type CompanyKind, type Lookup } from '../types/lookup'
 import { UNKNOWN_COUNTRY, countryName, countryOrUnknown } from './countries'
 import { MONTH_ABBREVIATIONS, yearOf } from './format'
 import { compareNames } from './gameSort'
@@ -53,13 +53,6 @@ export interface Share extends Highlight {
 }
 
 export type BreakdownKind = 'platforms' | 'genres' | 'developers' | 'publishers'
-
-/** The kinds that are companies, with a country each. */
-type CompanyKind = 'developers' | 'publishers'
-
-export function isCompanyKind(kind: BreakdownKind): kind is CompanyKind {
-  return kind === 'developers' || kind === 'publishers'
-}
 
 /** The month (0 for January) out of a date-only ISO string. Read from the
  * string rather than a Date, for the reason calendarDate gives. */
@@ -188,12 +181,6 @@ export function breakdown(played: Game[], kind: BreakdownKind, year: string): Sh
   return rows
 }
 
-/** The Games page's filter for the country of each kind of company. */
-const COUNTRY_FILTER_KEY: Record<CompanyKind, string> = {
-  developers: 'developerCountry',
-  publishers: 'publisherCountry',
-}
-
 /** How many of `played` the developers or publishers of each country
  * account for, most first. A game whose companies come from two countries
  * counts once for each, the way breakdown counts a game with two of them.
@@ -222,7 +209,7 @@ export function countryBreakdown(played: Game[], kind: CompanyKind, year: string
     none: country === UNKNOWN_COUNTRY,
     color: null,
     test: (game) => countriesOf(game).includes(country),
-    href: gamesHref(year, { [COUNTRY_FILTER_KEY[kind]]: country }),
+    href: gamesHref(year, { [COUNTRY_FILTER_PARAM[kind]]: country }),
   })
 
   const rows = Array.from(counts, ([country, count]) => share(country, count)).sort(

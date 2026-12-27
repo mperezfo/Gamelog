@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
 
 import { foldCase } from '../lib/fuzzy'
+import { useGamesLink } from '../hooks/useGamesLink'
 import type { CompanyLink, NewLookup } from '../types/game'
-import { MAX_LOOKUP_NAME, type Lookup } from '../types/lookup'
+import { MAX_LOOKUP_NAME, type CompanyKind, type Lookup } from '../types/lookup'
 import { XIcon } from './icons'
 import { CountryFlag } from './CountryFlag'
 import { EasedHeight } from './EasedHeight'
@@ -12,6 +13,7 @@ import { CreateRow, NoMatches, OptionRow, OptionSearch } from './OptionList'
 import { Popover } from './Popover'
 
 interface MultiSelectDropdownProps {
+  kind: CompanyKind
   label: string
   options: Lookup[]
   selectedIds: number[]
@@ -39,6 +41,7 @@ interface MultiSelectDropdownProps {
  * few dozen of those at most, short enough to scan in one go.
  */
 export function MultiSelectDropdown({
+  kind,
   label,
   options,
   selectedIds,
@@ -100,30 +103,16 @@ export function MultiSelectDropdown({
         {selected.length === 0 && pending.length === 0 && (
           <span className="px-0.5 text-sm text-ink-faint">{placeholder}</span>
         )}
-        {selected.map((option) => {
-          // The record's own country always wins: saving never replaces it.
-          const country = option.country || links.find((link) => link.id === option.id)?.country
-          return (
-            <span
-              key={option.id}
-              className="inline-flex items-center gap-1 rounded-[4px] bg-hover px-1.5 py-0.5 text-xs font-medium text-ink"
-            >
-              {country && <CountryFlag code={country} />}
-              <Emoji value={option.name} />
-              <span
-                role="button"
-                tabIndex={-1}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  remove(option.id)
-                }}
-                className="text-ink-faint hover:text-ink"
-              >
-                <XIcon className="size-3" />
-              </span>
-            </span>
-          )
-        })}
+        {selected.map((option) => (
+          <Company
+            key={option.id}
+            kind={kind}
+            company={option}
+            // The record's own country always wins: saving never replaces it.
+            country={option.country || links.find((link) => link.id === option.id)?.country}
+            onRemove={() => remove(option.id)}
+          />
+        ))}
         {pending.map((item) => (
           <span
             key={`new-${item.name}`}
@@ -183,5 +172,47 @@ export function MultiSelectDropdown({
         </EasedHeight>
       </Popover>
     </div>
+  )
+}
+
+/** One of the companies picked, with what takes it out again, and the way to
+ * its games (see useGamesLink). */
+function Company({
+  kind,
+  company,
+  country,
+  onRemove,
+}: {
+  kind: CompanyKind
+  company: Lookup
+  country: string | null | undefined
+  onRemove: () => void
+}) {
+  const { triggerProps, menu } = useGamesLink<HTMLSpanElement>(kind, company)
+  return (
+    <>
+      <span
+        {...triggerProps}
+        className="inline-flex items-center gap-1 rounded-[4px] bg-hover px-1.5 py-0.5 text-xs font-medium text-ink"
+      >
+        {country && <CountryFlag code={country} />}
+        <Emoji value={company.name} />
+        <span
+          role="button"
+          tabIndex={-1}
+          onClick={(event) => {
+            event.stopPropagation()
+            onRemove()
+          }}
+          className="text-ink-faint hover:text-ink"
+        >
+          <XIcon className="size-3" />
+        </span>
+      </span>
+      {/* A click in the menu is not one on the field it is drawn in. */}
+      <span className="contents" onClick={(event) => event.stopPropagation()}>
+        {menu}
+      </span>
+    </>
   )
 }

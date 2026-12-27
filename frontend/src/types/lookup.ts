@@ -51,3 +51,36 @@ export const LOOKUP_FILTER_PARAM: Record<LookupKind, string> = {
   publishers: 'publisher',
   platforms: 'platform',
 }
+
+/** The kinds that are companies, which have a country. */
+export type CompanyKind = 'developers' | 'publishers'
+
+export function isCompanyKind(kind: LookupKind): kind is CompanyKind {
+  return kind === 'developers' || kind === 'publishers'
+}
+
+/** The Games page's filter param for the country of each. */
+export const COUNTRY_FILTER_PARAM: Record<CompanyKind, string> = {
+  developers: 'developerCountry',
+  publishers: 'publisherCountry',
+}
+
+/** The Games page with only a record's games. */
+export function lookupGamesPath(kind: LookupKind, item: Pick<Lookup, 'slug'>): string {
+  return `/games?${LOOKUP_FILTER_PARAM[kind]}=${encodeURIComponent(item.slug)}`
+}
+
+/** What a link to a record's games says it leads to, in its tooltip: beside
+ * a name alone, it could be a page about the record itself. */
+export function seeGamesOf(kind: LookupKind, name: string): string {
+  switch (kind) {
+    case 'genres':
+      return `See ${name} games`
+    case 'developers':
+      return `See games developed by ${name}`
+    case 'publishers':
+      return `See games published by ${name}`
+    case 'platforms':
+      return `See games on ${name}`
+  }
+}

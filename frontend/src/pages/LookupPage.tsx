@@ -29,12 +29,13 @@ import { useOffline } from '../queries/useOffline'
 import { useReloadScroll } from '../hooks/useReloadScroll'
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand, useCommands, useKeyHint } from '../commands/registry'
+import { countryName } from '../lib/countries'
 import { fuzzyMatch } from '../lib/fuzzy'
 import { compareNames } from '../lib/gameSort'
 import { focusAtEnd } from '../lib/keyboard'
 import { showFailure } from '../lib/notice'
 import type { Game } from '../types/game'
-import { LOOKUP_FILTER_PARAM, type Lookup, type LookupKind } from '../types/lookup'
+import { COUNTRY_FILTER_PARAM, isCompanyKind, lookupGamesPath, seeGamesOf, type Lookup, type LookupKind } from '../types/lookup'
 import { MenuLink } from '../components/MenuLink'
 
 /** One record of a kind, for the copy around it. */
@@ -326,7 +327,7 @@ function LookupRow({
   const links = igdbLinksOf(kind, item)
   const inUse = count > 0 ? `used by ${count} ${count === 1 ? 'game' : 'games'}` : null
   const navigate = useNavigate()
-  const gamesPath = `/games?${LOOKUP_FILTER_PARAM[kind]}=${encodeURIComponent(item.slug)}`
+  const gamesPath = lookupGamesPath(kind, item)
 
   return (
     <li
@@ -352,7 +353,21 @@ function LookupRow({
           ) : (
             <span className="flex min-w-0 items-center gap-2 text-sm text-ink">
               {item.icon && <span aria-hidden="true"><LookupIcon value={item.icon} color={item.color} /></span>}
-              {item.country && <CountryFlag code={item.country} />}
+              {isCompanyKind(kind) && item.country && count > 0 ? (
+                // Not a stop for the Tab key, which would have two in each row.
+                <MenuLink
+                  to={`/games?${COUNTRY_FILTER_PARAM[kind]}=${item.country}`}
+                  label={countryName(item.country)}
+                  aria-label={countryName(item.country)}
+                  data-tooltip={`See games by ${kind} from ${countryName(item.country)}`}
+                  tabIndex={-1}
+                  className="shrink-0"
+                >
+                  <CountryFlag code={item.country} decorative />
+                </MenuLink>
+              ) : (
+                item.country && <CountryFlag code={item.country} />
+              )}
               {/* The link to IGDB hangs off the name itself, the way an
                   external link is usually marked, rather than trailing the
                   count. */}
@@ -368,6 +383,7 @@ function LookupRow({
             <MenuLink
               to={gamesPath}
               label={item.name}
+              data-tooltip={seeGamesOf(kind, item.name)}
               className="shrink-0 text-xs text-ink-faint underline decoration-line-strong underline-offset-2 hover:text-ink hover:decoration-ink-faint"
             >
               {count}

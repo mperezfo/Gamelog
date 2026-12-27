@@ -2,7 +2,7 @@ import { createContext, use, useCallback, useMemo, useRef, useState, type MouseE
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { isInstalled } from '../lib/display'
-import { LOOKUP_FILTER_PARAM, type Lookup, type LookupKind } from '../types/lookup'
+import { LOOKUP_FILTER_PARAM, seeGamesOf, type Lookup, type LookupKind } from '../types/lookup'
 import { LinkMenu } from './LinkMenu'
 
 /** What stays as it is with a click: how the games are shown, where the
@@ -10,9 +10,9 @@ import { LinkMenu } from './LinkMenu'
 const KEPT_PARAMS = ['view', 'sort', 'sortDir']
 
 interface Links {
-  /** The address of the page with only a record's games, or, there already,
-   * with all of them. */
-  addressFor: (kind: LookupKind, item: Lookup) => string
+  /** The page with only a record's games, or, there already, with all of
+   * them: its address, and what a tooltip says of it. */
+  linkFor: (kind: LookupKind, item: Lookup) => { to: string; tooltip: string }
   follow: (event: MouseEvent<HTMLAnchorElement>, to: string) => void
   openMenu: (event: MouseEvent<HTMLAnchorElement>, to: string, label: string) => void
 }
@@ -28,13 +28,16 @@ export function FilterLinks({ children }: { children: ReactNode }) {
   const anchorRef = useRef<HTMLAnchorElement>(null)
   const [menu, setMenu] = useState({ open: false, to: '', label: '', point: { x: 0, y: 0 } })
 
-  const addressFor = useMemo(() => {
+  const linkFor = useMemo(() => {
     const kept = [...params].filter(([key]) => KEPT_PARAMS.includes(key))
     const single = [...params].length === kept.length + 1
     return (kind: LookupKind, item: Lookup) => {
       const key = LOOKUP_FILTER_PARAM[kind]
       const isOn = single && params.get(key) === item.slug
-      return `/games?${new URLSearchParams(isOn ? kept : [[key, item.slug], ...kept])}`
+      return {
+        to: `/games?${new URLSearchParams(isOn ? kept : [[key, item.slug], ...kept])}`,
+        tooltip: isOn ? 'See all games' : seeGamesOf(kind, item.name),
+      }
     }
   }, [params])
   const follow = useCallback(
@@ -56,7 +59,7 @@ export function FilterLinks({ children }: { children: ReactNode }) {
     anchorRef.current = event.currentTarget
     setMenu({ open: true, to, label, point: { x: event.clientX, y: event.clientY } })
   }, [])
-  const links = useMemo(() => ({ addressFor, follow, openMenu }), [addressFor, follow, openMenu])
+  const links = useMemo(() => ({ linkFor, follow, openMenu }), [linkFor, follow, openMenu])
 
   return (
     <LinksContext value={links}>
@@ -80,10 +83,11 @@ export function FilterLinks({ children }: { children: ReactNode }) {
 export function FilterLink({ kind, item, children }: { kind: LookupKind; item: Lookup; children: ReactNode }) {
   const links = use(LinksContext)
   if (!links) return children
-  const to = links.addressFor(kind, item)
+  const { to, tooltip } = links.linkFor(kind, item)
   return (
     <a
       href={to}
+      data-tooltip={tooltip}
       tabIndex={-1}
       onClick={(event) => links.follow(event, to)}
       onAuxClick={(event) => event.stopPropagation()}

@@ -116,6 +116,16 @@ const TIPS: Tip[] = [
     on: 'pointer',
     text: 'Right-click a game anywhere to open its menu. Right-click a link to open it in a new tab or copy it.',
   },
+  {
+    on: 'pointer',
+    text: (
+      <>
+        In a game's panel, <Key>Ctrl</Key>+click a genre, a developer, a publisher or the platform to see its
+        games. Right-click it to open them in a new tab.
+      </>
+    ),
+    more: 'details',
+  },
   { on: 'pointer', text: 'In a date field, the numbers can be typed in one go (the field moves to the next part by itself).', more: 'shortcuts' },
   { on: 'pointer', text: 'On the board, drag a game to another column to change its status.', more: 'statuses' },
   { on: 'pointer', text: 'On Stats, point at a count, a bar or a row to preview its games.' },
@@ -124,6 +134,10 @@ const TIPS: Tip[] = [
   { on: 'pointer', text: 'Right-click the notice after a delete to dismiss it.' },
 
   { on: 'touch', text: 'Touch and hold a game anywhere to open its menu.' },
+  {
+    on: 'touch',
+    text: "In a game's panel, touch and hold a genre, a developer, a publisher or the platform to show its games.",
+  },
   { on: 'touch', text: 'Touch and hold anything with a tooltip to see the tooltip.' },
   { on: 'touch', text: "Swipe a game's panel to the right to close it." },
   { on: 'touch', text: 'On the Dashboard, swipe the board to move between the status tabs.' },
