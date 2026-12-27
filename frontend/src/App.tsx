@@ -160,18 +160,42 @@ function Gate() {
   }
 
   if (setup.data?.pending) {
-    return <Setup adminUsername={setup.data.admin_username} />
+    return (
+      <OnlyAt path="/setup">
+        <Setup adminUsername={setup.data.admin_username} />
+      </OnlyAt>
+    )
   }
 
   if (!session.data) {
-    return <Login />
+    return (
+      <OnlyAt path="/login">
+        <Login />
+      </OnlyAt>
+    )
   }
 
   return (
     <AppShell user={session.data}>
-      <ErrorBoundary>{session.data.is_admin ? <Admin admin={session.data} /> : <UserRoutes />}</ErrorBoundary>
+      <ErrorBoundary>
+        {session.data.is_admin ? (
+          <OnlyAt path="/">
+            <Admin admin={session.data} />
+          </OnlyAt>
+        ) : (
+          <UserRoutes />
+        )}
+      </ErrorBoundary>
     </AppShell>
   )
+}
+
+/** A screen with an address of its own, which any other address goes to
+ * while it is the one to show. The address replaces the one opened, so that
+ * Back does not lead to it again. */
+function OnlyAt({ path, children }: { path: string; children: ReactNode }) {
+  const { pathname } = useLocation()
+  return pathname === path ? children : <Navigate to={path} replace />
 }
 
 /** The routes a regular account can reach: its library, its stats, and its own account. */
@@ -195,7 +219,7 @@ function UserRoutes() {
       <Route path="/account/:group" element={<Account />} />
       <Route path="/guide" element={<Guide />} />
       {/* A mistyped or outdated address lands on the dashboard rather than
-          on an empty page. */}
+          on an empty page, and so does /login once signed in. */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

@@ -112,7 +112,7 @@ export function AcceptInvite() {
 /** The way out of a link that cannot be used: the sign-in page. */
 function SignInLink() {
   return (
-    <a href="/" className="text-[13px] font-medium text-accent hover:underline">
+    <a href="/login" className="text-[13px] font-medium text-accent hover:underline">
       Go to sign in
     </a>
   )
