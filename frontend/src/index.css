@@ -801,7 +801,13 @@
   }
 
   /* Where the pointer was left does not count while the keys move the list
-   * under it. Over Tailwind's own hover. */
+   * under it: it is not drawn, whatever cursor the element under it sets,
+   * and lights nothing up. Over Tailwind's own utilities. */
+  html[data-pointer='resting'],
+  html[data-pointer='resting'] * {
+    cursor: none !important;
+  }
+
   html[data-pointer='resting'] [data-arrows='rows'] > :hover {
     background-color: transparent !important;
   }

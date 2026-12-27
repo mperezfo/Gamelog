@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 
 import { glideTo, scrollGoal, type Axis } from '../lib/arrowMotion'
+import { ignoreRestingPointer } from '../lib/inputModality'
 import { COVERING, HALF_PAGE_DOWN, HALF_PAGE_UP, ROW_END, ROW_START, isTypingTarget, openOverPage } from '../lib/keyboard'
 import { usePreference } from '../queries/useSession'
 import { useShortcutsOn } from './useShortcutsOn'
@@ -58,6 +59,7 @@ export function useVimKeys(active: boolean) {
       event.preventDefault()
       event.stopPropagation()
       if (event.repeat) return
+      ignoreRestingPointer()
       const menuOpen = document.querySelector(NOT_IN_HISTORY) !== null
       if (menuOpen && event.target instanceof Element) press(event.target, 'Escape', false)
       if (key === 'i') window.history.forward()
@@ -83,6 +85,7 @@ export function useVimKeys(active: boolean) {
       const key = event.key.toLowerCase()
       if (event.ctrlKey && HALF_PAGES[key]) {
         take(event)
+        ignoreRestingPointer()
         if (!press(event.target, HALF_PAGES[key], event.repeat)) scrollHalfPage(event.target, key === 'd' ? 1 : -1, event.repeat)
         return
       }
