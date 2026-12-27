@@ -285,8 +285,7 @@ export function Guide() {
             </li>
             <li>
               <Key>Ctrl</Key> <Key>J</Key> and <Key>Ctrl</Key> <Key>K</Key> move down and up a list while typing in its
-              search box. In the command palette, <Key>Ctrl</Key> <Key>K</Key> then moves up, and <Key>Esc</Key> closes
-              it.
+              search box. That includes the command palette, which closes with <Key>Esc</Key>.
             </li>
             <li>
               <Key>Ctrl</Key> <Key>D</Key> and <Key>Ctrl</Key> <Key>U</Key> go down and up half a screen.

@@ -10,10 +10,15 @@ export function isTypingTarget(element: Element | null): boolean {
  * a touch screen included. */
 export const COVERING = '[data-popover], [role="menu"], [role="dialog"]'
 
-/** Whether something open over the page keeps its keys to itself. Not the
- * game panel once it is sliding out, when it is inert. */
+/** What is open over the page now. Not the game panel once it is sliding
+ * out, when it is inert. */
+export function openOverPage(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>(COVERING)).filter((element) => !element.closest('[inert]'))
+}
+
+/** Whether something open over the page keeps its keys to itself. */
 export function isPageCovered(): boolean {
-  return Array.from(document.querySelectorAll(COVERING)).some((element) => !element.closest('[inert]'))
+  return openOverPage().length > 0
 }
 
 /** Keys of our own, that no keyboard has: useVimKeys presses them, and

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
 import { glideTo, scrollGoal, type Axis } from '../lib/arrowMotion'
-import { COVERING, HALF_PAGE_DOWN, HALF_PAGE_UP, ROW_END, ROW_START, isTypingTarget } from '../lib/keyboard'
+import { COVERING, HALF_PAGE_DOWN, HALF_PAGE_UP, ROW_END, ROW_START, isTypingTarget, openOverPage } from '../lib/keyboard'
 import { usePreference } from '../queries/useSession'
 import { useShortcutsOn } from './useShortcutsOn'
 
@@ -128,8 +128,7 @@ function closestScroller(target: Element, axis: Axis): HTMLElement | null {
 
 /** What scrolls the page, or whatever is open over it. */
 function mainScroller(target: Element): HTMLElement | undefined {
-  const open = Array.from(document.querySelectorAll<HTMLElement>(COVERING)).filter((element) => !element.closest('[inert]'))
-  const root = target.closest<HTMLElement>(COVERING) ?? open.at(-1) ?? document.querySelector('main')
+  const root = target.closest<HTMLElement>(COVERING) ?? openOverPage().at(-1) ?? document.querySelector('main')
   return root ? [root, ...root.querySelectorAll<HTMLElement>('*')].find((element) => scrolls(element, 'y')) : undefined
 }
 
