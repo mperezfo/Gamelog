@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from 'react'
 
 import { CheckIcon, PlusIcon } from './icons'
 import { Emoji } from './Emoji'
+import { Empty } from './Empty'
 
 /** The pieces every pick-one-or-several list in the app is made of (the
  * Dropdown, the filter popovers, the developer, publisher and country
@@ -65,7 +66,11 @@ export function OptionSearch({ placeholder = 'Search…', ...props }: ComponentP
 
 /** In place of the rows, when the search leaves none. */
 export function NoMatches() {
-  return <p className="px-2 py-2 text-xs text-ink-faint">No matches.</p>
+  return (
+    <div className="px-2">
+      <Empty search>No matches.</Empty>
+    </div>
+  )
 }
 
 /** The row that makes what was typed a new option. */

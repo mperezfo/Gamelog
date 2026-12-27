@@ -9,6 +9,7 @@ import type { Game } from '../types/game'
 import type { GameCandidate } from '../types/metadata'
 import { Dots } from './Dots'
 import { Emoji } from './Emoji'
+import { Empty } from './Empty'
 import { IdentifyConfirm, LinkMark } from './IdentifyConfirm'
 import { ChevronLeftIcon, XIcon } from './icons'
 import { ErrorNotice } from './Notice'
@@ -122,14 +123,14 @@ export function IdentifyPanel({ title, current, gameId, onApply, onClose }: Iden
             onCancel={onClose}
           />
         ) : candidates.isPending ? (
-          <p className="text-sm text-ink-faint">
+          <Empty search>
             Searching IGDB
             <Dots />
-          </p>
+          </Empty>
         ) : candidates.isError ? (
           <ErrorNotice error={candidates.error} />
         ) : ordered.length === 0 ? (
-          <p className="text-sm text-ink-faint">No games found on IGDB.</p>
+          <Empty search>No games found on IGDB.</Empty>
         ) : (
           <ul className="-mx-1 flex max-h-80 flex-col overflow-y-auto">
             {ordered.map((candidate) => (

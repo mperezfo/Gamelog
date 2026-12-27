@@ -12,6 +12,7 @@ import { useThemeChoice } from '../theme/themeContext'
 import { EasedHeight } from './EasedHeight'
 import { HighlightMatch } from './HighlightMatch'
 import { SearchIcon } from './icons'
+import { NoMatches } from './OptionList'
 import { KeyHint } from './KeyHint'
 
 /** One row of the list: a command, and what of its label matched. */
@@ -172,7 +173,7 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
             aria-label="Commands"
             className="scrollbar-persistent max-h-[calc(70vh-2.5rem)] overflow-y-auto p-1"
           >
-            {rows.length === 0 && <p className="px-2 py-2 text-[13px] text-ink-faint">No commands.</p>}
+            {rows.length === 0 && <NoMatches />}
             {rows.map(({ command, match }, index) => {
               const [keys] = alternatives(command.command.keys)
               const danger = command.command.danger

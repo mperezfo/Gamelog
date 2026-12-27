@@ -4,6 +4,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery'
 import { iconLabel, iconName } from '../lib/genreIcons'
 import { COLUMN_WIDTH, COLUMNS } from '../lib/pickerGrid'
 import { ColorSliders } from './ColorSliders'
+import { NoMatches } from './OptionList'
 import { PanelSearch } from './PickerParts'
 
 type IconEntry = (typeof import('virtual:genre-icons'))['default'][number]
@@ -193,9 +194,7 @@ function IconGrid({
         className="relative flex-1 overflow-y-auto pt-1 pb-1.5 outline-none select-none"
         style={{ scrollbarGutter: 'stable both-edges' }}
       >
-        {rows.length === 0 && (
-          <p className="absolute inset-0 flex items-center justify-center text-xs text-ink-faint">No icon found.</p>
-        )}
+        {rows.length === 0 && <NoMatches />}
         {rows.map((row, rowIndex) => (
           <div key={rowIndex} role="row">
             <div className={`${COLUMN_WIDTH} flex scroll-my-1.5`}>
