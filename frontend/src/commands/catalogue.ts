@@ -101,6 +101,8 @@ export const COMMANDS = defineCommands({
   shortcutsOff: { where: 'everywhere', label: 'Turn keyboard shortcuts off', icon: KeyIcon },
   shortcutsOn: { where: 'everywhere', label: 'Turn keyboard shortcuts on', icon: KeyIcon },
   signOut: { where: 'everywhere', label: 'Sign out', icon: SignOutIcon },
+  // A notice's (see NoticeBar), one of the Vim-like keys (see useVimKeys).
+  undo: { where: 'everywhere', label: 'Undo', keys: 'U', palette: 'never' },
 
   // The sections, by `G` and a key of their own that stays the same, so
   // that it can be pressed without looking once learnt. Where two start

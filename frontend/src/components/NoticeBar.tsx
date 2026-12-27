@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 
 import { errorMessage } from '../api/client'
+import { COMMANDS } from '../commands/catalogue'
+import { keyText } from '../commands/keys'
+import { useCommand } from '../commands/registry'
+import { useVimKeysOn } from '../hooks/useVimKeys'
 import { dismissNotice, showNotice, useNotice, type Notice } from '../lib/notice'
 
 /** How long a notice stays, unless pointed at. */
@@ -44,12 +48,27 @@ function NoticeBox({ notice }: { notice: Notice }) {
   const [leaving, setLeaving] = useState<keyof typeof LEAVING | null>(null)
   const swipe = useSwipeAway(() => dismissNotice(notice.id), setHeld)
   const { action } = notice
+  const vimKeysOn = useVimKeysOn()
 
   function leave(how: keyof typeof LEAVING) {
     // With no animation to wait for, it goes at once.
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) dismissNotice(notice.id)
     else setLeaving(how)
   }
+
+  function act() {
+    if (!action) return
+    setBusy(true)
+    action
+      .run()
+      .then(
+        () => leave('done'),
+        (error: unknown) => showNotice(errorMessage(error)),
+      )
+      .finally(() => setBusy(false))
+  }
+
+  useCommand(COMMANDS.undo, { run: act, enabled: vimKeysOn && Boolean(action) && !busy && !leaving })
 
   useEffect(() => {
     if (held || busy || leaving) return
@@ -89,21 +108,22 @@ function NoticeBox({ notice }: { notice: Notice }) {
         <button
           type="button"
           disabled={busy}
-          onClick={() => {
-            setBusy(true)
-            action
-              .run()
-              .then(
-                () => leave('done'),
-                (error: unknown) => showNotice(errorMessage(error)),
-              )
-              .finally(() => setBusy(false))
-          }}
+          onClick={act}
+          aria-keyshortcuts={vimKeysOn ? 'u' : undefined}
           // While it runs, only dimmed: a label that changed would change
           // the button's width just before the notice goes.
-          className="shrink-0 rounded-[4px] px-2 py-1 font-medium transition-[background-color,opacity] duration-75 hover:bg-white/15 disabled:opacity-60"
+          className="flex shrink-0 items-center gap-1.5 rounded-[4px] px-2 py-1 font-medium transition-[background-color,opacity] duration-75 hover:bg-white/15 disabled:opacity-60"
         >
           <span className="relative top-px">{action.label}</span>
+          {/* Drawn as a tooltip draws one (see Tooltips). */}
+          {vimKeysOn && (
+            <kbd
+              aria-hidden="true"
+              className="inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-control border border-current/30 px-1 font-sans text-[10.5px] leading-none font-normal opacity-80 pointer-coarse:hidden"
+            >
+              {keyText(COMMANDS.undo.keys)}
+            </kbd>
+          )}
         </button>
       )}
     </div>

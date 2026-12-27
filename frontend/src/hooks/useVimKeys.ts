@@ -15,9 +15,15 @@ const ROW_ENDS: Record<string, string> = { '0': ROW_START, _: ROW_START, $: ROW_
  * browsers do. */
 const LINE_PX = 50
 
+/** Whether the account has the Vim-like keys on (see Preferences), which
+ * takes the single-key shortcuts being on too. */
+export function useVimKeysOn(): boolean {
+  const shortcutsOn = useShortcutsOn()
+  return usePreference('vim_keys') === 'on' && shortcutsOn
+}
+
 /**
- * The keys borrowed from Vim, for an account that has them on (see
- * Preferences), which takes the single-key shortcuts being on too.
+ * The keys borrowed from Vim, for an account that has them on.
  *
  * H, J, K and L are turned into the arrow keys before anything else sees
  * them, so they work wherever the arrows do and nothing has to know about
@@ -31,8 +37,7 @@ const LINE_PX = 50
  * `active` is false while a sequence, such as `G H`, waits for its next key.
  */
 export function useVimKeys(active: boolean) {
-  const shortcutsOn = useShortcutsOn()
-  const on = usePreference('vim_keys') === 'on' && shortcutsOn && active
+  const on = useVimKeysOn() && active
 
   useEffect(() => {
     if (!on) return
