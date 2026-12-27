@@ -7,7 +7,8 @@ const CORNERS = {
 
 interface CoverMarkProps extends ComponentProps<'span'> {
   corner: keyof typeof CORNERS
-  /** Whether there is a cover under it. */
+  /** Whether what is under it is a picture or a strong colour (see
+   * isPictured). */
   pictured: boolean
   /** The shade's size, as a class: enough to be behind all of the mark. */
   shade: string
@@ -17,8 +18,9 @@ interface CoverMarkProps extends ComponentProps<'span'> {
  * Something drawn in a corner of a cover: a game's score, the Wishlist tag.
  *
  * The corner is shaded a little behind it, so that it reads over a light
- * cover as well as a dark one. Without a cover there is nothing to stand out
- * from: no shade, and the colour is the one in `className` rather than white.
+ * cover as well as a dark one. On a pale cover drawn by the app there is
+ * nothing to stand out from: no shade, and the colour is the one in
+ * `className` rather than white.
  *
  * Goes inside the cover's slot (see CoverImage's children).
  */

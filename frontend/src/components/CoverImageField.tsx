@@ -9,6 +9,7 @@ import {
 
 import { IMAGE_ACCEPT } from '../api/images'
 import { coverFitStyle, imageUrl } from '../lib/cover'
+import { genreArt } from '../lib/coverArt'
 import { SOURCE_NAMES } from '../lib/imageSources'
 import { useContextMenu } from '../hooks/useContextMenu'
 import { useHistoryLayer } from '../hooks/useHistoryLayer'
@@ -21,6 +22,8 @@ import type { GameImage, ImageSource } from '../types/metadata'
 import { CoverCropEditor } from './CoverCropEditor'
 import { CoverImage } from './CoverImage'
 import { Dots } from './Dots'
+import { DraftCover } from './DraftCover'
+import type { CoverSubject } from './GeneratedCover'
 import { CropIcon, DownloadIcon, ExternalLinkIcon, ImageIcon, SearchIcon, TrashIcon, UploadIcon } from './icons'
 import { ImageSearch } from './ImageSearch'
 import { ErrorNotice } from './Notice'
@@ -54,6 +57,9 @@ interface CoverImageFieldProps {
   onBusyChange?: (busy: boolean) => void
   /** What a saved copy of the cover is called: the game's title. */
   fileName?: string
+  /** The game as the form has it, which a cover is drawn for while it has a
+   * genre and no image. */
+  game: CoverSubject
 }
 
 /** How long a picked image's blurred preview takes to clear off the cover:
@@ -80,7 +86,9 @@ function CoverButton({ label, ...props }: ComponentProps<typeof Button> & { labe
  * uploads it once and the game keeps its own copy from then on.
  *
  * Shown as a banner rather than a thumbnail next to a button: it is the one
- * thing on this form worth looking at rather than reading.
+ * thing on this form worth looking at rather than reading. Without an image it
+ * shows the cover the app draws for the game, once it has a genre to draw it
+ * from (see DraftCover).
  */
 export function CoverImageField({
   value,
@@ -94,6 +102,7 @@ export function CoverImageField({
   imageSearch,
   onBusyChange,
   fileName = 'cover',
+  game,
 }: CoverImageFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const coverBoxRef = useRef<HTMLDivElement>(null)
@@ -302,6 +311,10 @@ export function CoverImageField({
     setCropping(true)
   }
 
+  // With nothing to cover, the buttons are what the box is for: they only
+  // wait for the pointer over a cover, an image or a drawn one.
+  const covered = Boolean(value) || genreArt(game.genres) !== null
+
   // The same four in the same places with or without a cover, so that each
   // is always where it was: getting a picture on top, then what to do with
   // the one there is. Delete goes last, away from the main action.
@@ -381,7 +394,7 @@ export function CoverImageField({
           {...(value ? coverMenuProps : undefined)}
           ref={setCoverMenuAnchor}
           className="group relative h-96 w-full overflow-hidden rounded-control bg-sunken"
-          onClick={() => value && !readOnly && setShowOverlay((shown) => !shown)}
+          onClick={() => covered && !readOnly && setShowOverlay((shown) => !shown)}
           onMouseEnter={() => setSizeWanted(true)}
           onMouseLeave={() => setShowOverlay(false)}
           // Without these the box is simply not a drop target.
@@ -439,22 +452,24 @@ export function CoverImageField({
                   {coverNatural.w} × {coverNatural.h}
                 </span>
               )}
-              {!readOnly && (
-                <div
-                  className={[
-                    'absolute inset-0 flex items-center justify-center bg-black/45 transition-opacity duration-75',
-                    showOverlay
-                      ? 'pointer-events-auto opacity-100'
-                      : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100',
-                  ].join(' ')}
-                >
-                  {actions}
-                </div>
-              )}
             </>
           ) : (
-            <div className="flex size-full items-center justify-center">
-              {readOnly ? <ImageIcon className="size-5 text-ink-faint" /> : actions}
+            <DraftCover game={game} />
+          )}
+
+          {readOnly ? (
+            !covered && <ImageIcon className="absolute inset-0 m-auto size-5 text-ink-faint" />
+          ) : (
+            <div
+              className={[
+                'absolute inset-0 flex items-center justify-center transition-[opacity,background-color] duration-75',
+                covered ? 'bg-black/45' : '',
+                covered && !showOverlay
+                  ? 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100'
+                  : '',
+              ].join(' ')}
+            >
+              {actions}
             </div>
           )}
 

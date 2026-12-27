@@ -108,15 +108,26 @@ function serviceWorkerPlugin(): Plugin {
   }
 }
 
+const readJson = async <T,>(path: string) => JSON.parse(await readFile(path, 'utf8')) as T
+
 /** Where the emoji images are served from, by the dev server and the build. */
 const EMOJI_PATH = '/emoji/'
 
+/** In the name of an emoji's image, one of the five skin tones. */
+const SKIN_TONE = /1f3f[b-f]/
+
 /**
  * Serves Google's Noto emoji as images under /emoji/, one PNG per emoji named
- * after its code points (see src/components/Emoji.tsx), so that an icon
- * looks the same on every system instead of in whichever emoji font it
- * ships. A font was tried first, but the only self-hostable Noto colour font
- * is drawn with SVG glyphs, which Chromium does not render.
+ * after its code points (see src/lib/emoji.ts), so that an icon looks the
+ * same on every system instead of in whichever emoji font it ships. A font
+ * was tried first, but the only self-hostable Noto colour font is drawn with
+ * SVG glyphs, which Chromium does not render.
+ *
+ * Next to each PNG, which is 64 pixels wide, goes the same emoji as an SVG,
+ * for where it is shown larger (see emojiArt in src/lib/coverArt.ts). Not all
+ * have one: Iconify's set leaves out the flags, and the skin tones, which the
+ * picker does not offer, are left out here for taking up twice as much as all
+ * the others.
  *
  * Also provides `virtual:emoji-aliases`: the few hundred emoji commonly typed
  * without their U+FE0F (a bare heart, say), mapped to the image of the full
@@ -128,6 +139,26 @@ function emojiPlugin(): Plugin {
   const imagesDir = join(packageDir, 'img/google/64')
   const aliasesId = 'virtual:emoji-aliases'
   let outDir = ''
+  // Every emoji's SVG, by the name of its image.
+  let drawings: Promise<Map<string, string>> | undefined
+
+  const emojiFile = (body: string) =>
+    '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ' +
+    `width="128" height="128" viewBox="0 0 128 128">${body}</svg>`
+  const readDrawings = () =>
+    (drawings ??= Promise.all([
+      readdir(imagesDir),
+      readJson<IconifySet>(require.resolve('@iconify-json/noto/icons.json')),
+      readJson<Record<string, string>>(require.resolve('@iconify-json/noto/chars.json')),
+    ]).then(([images, { icons }, names]) => {
+      const drawn = images
+        .map((image) => image.replace('.png', ''))
+        .filter((name) => !SKIN_TONE.test(name))
+        // Named there without U+FE0F, which only asks for an emoji.
+        .map((name) => [name, icons[names[name.replaceAll('-fe0f', '')]]] as const)
+        .filter(([, icon]) => icon)
+      return new Map(drawn.map(([name, icon]) => [name, emojiFile(icon.body)]))
+    }))
 
   return {
     name: 'gamelog-emoji',
@@ -148,8 +179,13 @@ function emojiPlugin(): Plugin {
       return `export default ${JSON.stringify(aliases)}`
     },
     configureServer(server) {
-      server.middlewares.use(EMOJI_PATH, (request, response, next) => {
+      server.middlewares.use(EMOJI_PATH, async (request, response, next) => {
         const name = (request.url ?? '').split('?')[0].slice(1)
+        const drawing = name.endsWith('.svg') && (await readDrawings()).get(name.slice(0, -4))
+        if (drawing) {
+          response.setHeader('Content-Type', 'image/svg+xml')
+          return response.end(drawing)
+        }
         if (!/^[0-9a-f-]+\.png$/.test(name)) return next()
         const stream = createReadStream(join(imagesDir, name))
         stream.on('error', () => next())
@@ -160,7 +196,9 @@ function emojiPlugin(): Plugin {
       })
     },
     async writeBundle() {
-      await cp(imagesDir, join(outDir, EMOJI_PATH), { recursive: true })
+      const dir = join(outDir, EMOJI_PATH)
+      await cp(imagesDir, dir, { recursive: true })
+      await Promise.all(Array.from(await readDrawings(), ([name, file]) => writeFile(join(dir, `${name}.svg`), file)))
     },
   }
 }
@@ -175,8 +213,9 @@ type IconNode = [tag: string, attributes: Record<string, string>]
 /** Where each library's icons are served, under GENRE_ICONS_PATH. */
 const LIBRARY_DIRS: Record<IconLibrary, string> = { tabler: '', lucide: 'lucide/', uix: 'uix/' }
 
-/** UIX's icons, in @iconify-json/uix's icons.json, as far as it is read
- * here: each the inside of a 24 by 24 SVG, stroked 1.5 wide. */
+/** An icons.json of Iconify's, as far as it is read here: each icon is the
+ * inside of an SVG, 24 by 24 and stroked 1.5 wide in @iconify-json/uix, and
+ * 128 by 128 in @iconify-json/noto. */
 interface IconifySet {
   icons: Record<string, { body: string }>
 }
@@ -207,7 +246,6 @@ function genreIconsPlugin(): Plugin {
   // Every icon's drawing (the inside of a 24 by 24 SVG), by library and name.
   let drawings: Promise<Record<IconLibrary, Record<string, string>>> | undefined
 
-  const readJson = async <T,>(path: string) => JSON.parse(await readFile(path, 'utf8')) as T
   // UIX sets its own stroke width on every icon: without it, the file's
   // applies, as it does to Tabler's and Lucide's.
   const uixDrawing = (body: string) => body.replaceAll(' stroke-width="1.5"', '')

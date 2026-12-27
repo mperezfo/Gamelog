@@ -429,6 +429,9 @@ export function GameForm({
           }
           onBusyChange={setCoverBusy}
           fileName={title.trim() || undefined}
+          // The game's own genres until the list is in, for its cover to be
+          // there from the start.
+          game={{ title, genres: (genres.data ?? game?.genres)?.filter((genre) => genreIds.includes(genre.id)) }}
         />
 
         <div className="flex flex-col gap-1">

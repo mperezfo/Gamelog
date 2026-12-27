@@ -79,6 +79,7 @@ export function GamesPreview({ heading, games, detail, order = byLoggedDate, onO
               >
                 <CoverImage
                   url={game.cover_image_url}
+                  game={game}
                   size="sm"
                   className="h-9 w-7 rounded-[3px] bg-sunken"
                   style={coverFocalStyle(game)}

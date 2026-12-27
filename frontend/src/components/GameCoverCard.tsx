@@ -1,5 +1,6 @@
 import { useGameMenu } from '../hooks/useGameMenu'
 import { coverFocalStyle, preloadImage } from '../lib/cover'
+import { isPictured } from '../lib/coverArt'
 import { formatScore } from '../lib/format'
 import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
 import type { Game } from '../types/game'
@@ -49,6 +50,7 @@ export function GameCoverCard({ game, onClick, caption, variant = 'grid', classN
     >
       <CoverImage
         url={game.cover_image_url}
+        game={game}
         size="md"
         className={`aspect-[3/4] w-full rounded-control bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
         imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
@@ -57,7 +59,7 @@ export function GameCoverCard({ game, onClick, caption, variant = 'grid', classN
       >
         <WishlistCoverMark game={game} slot="card" />
         {onCover && game.score != null && (
-          <CoverScore score={game.score} pictured={Boolean(game.cover_image_url)} small={variant === 'genre'} />
+          <CoverScore score={game.score} pictured={isPictured(game)} small={variant === 'genre'} />
         )}
       </CoverImage>
 

@@ -113,4 +113,4 @@ If you want it to work differently, please fork it! You are free to modify your 
 
 [MIT](LICENSE)
 
-The interface bundles the [Figtree](https://github.com/erikdkennedy/figtree) typeface. For other scripts, it bundles Google's [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) and [Noto Sans CJK](https://github.com/notofonts/noto-cjk). These fonts are under the SIL Open Font License. It also bundles Google's [Noto Emoji](https://github.com/googlefonts/noto-emoji) images, under the Apache License 2.0.
+The interface bundles the [Figtree](https://github.com/erikdkennedy/figtree) typeface, and [Young Serif](https://github.com/noirblancrouge/YoungSerif) for the covers it draws. For other scripts, it bundles Google's [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) and [Noto Sans CJK](https://github.com/notofonts/noto-cjk). These fonts are under the SIL Open Font License. It also bundles Google's [Noto Emoji](https://github.com/googlefonts/noto-emoji) images, under the Apache License 2.0.

@@ -1,3 +1,4 @@
+import { isPictured } from '../lib/coverArt'
 import { isWishlistReleased } from '../lib/upcoming'
 import { STATUS_DOT, type Game } from '../types/game'
 import { CoverMark } from './CoverMark'
@@ -14,14 +15,14 @@ type Slot = 'card' | 'thumb'
  * yet): a tag in the top left corner of its cover. A game not out yet has
  * the unreleased look instead, which already says as much.
  *
- * Without a cover, the tag is in the colour of the placeholder's own glyph.
+ * On the pale cover of a game with no image and no genre, it is a grey.
  *
  * Goes inside the cover's slot (see CoverImage's children).
  */
 export function WishlistCoverMark({ game, slot }: { game: Game; slot: Slot }) {
   if (!isWishlistReleased(game)) return null
   const card = slot === 'card'
-  const pictured = Boolean(game.cover_image_url)
+  const pictured = isPictured(game)
 
   return (
     <CoverMark
@@ -31,7 +32,7 @@ export function WishlistCoverMark({ game, slot }: { game: Game; slot: Slot }) {
       role="img"
       aria-label={MEANING}
       data-tooltip={MEANING}
-      className={`${card ? 'top-1.5 left-1.5' : 'top-0.5 left-0.5'} ${pictured ? '' : 'text-ink-faint'}`}
+      className={`${card ? 'top-1.5 left-1.5' : 'top-0.5 left-0.5'} ${pictured ? '' : 'text-ink-muted'}`}
     >
       <svg
         viewBox="0 0 24 24"

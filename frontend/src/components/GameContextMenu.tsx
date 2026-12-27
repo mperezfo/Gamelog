@@ -94,6 +94,7 @@ function GameContextMenu({
         <div className="flex items-center gap-3">
           <CoverImage
             url={game.cover_image_url}
+            game={game}
             size="sm"
             className="aspect-[3/4] w-10 shrink-0 rounded-[3px] bg-well"
             style={coverFocalStyle(game)}

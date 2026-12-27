@@ -323,6 +323,7 @@ function GameResult({ game, match }: { game: Game; match: FuzzyMatch }) {
     <>
       <CoverImage
         url={game.cover_image_url}
+        game={game}
         size="sm"
         className="h-8 w-6 rounded-[3px] bg-sunken"
         style={coverFocalStyle(game)}
