@@ -2,16 +2,23 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 
 import { imageUrl, type ImageSize } from '../lib/cover'
 import { CoverOverlay } from './CoverOverlay'
+import { GeneratedCover, type CoverSubject } from './GeneratedCover'
 import { ImageIcon } from './icons'
 
 interface CoverImageProps {
   /** The stored path (or any other URL), or nothing for a game without a
    * cover. */
   url: string | null | undefined
+  /** The game it is the cover of, to draw one while there is no image. */
+  game?: CoverSubject
   size: ImageSize
+  /** For a slot with the title right below it: a cover drawn with nothing
+   * else to show has the title's initial instead of the title again. */
+  titled?: boolean
   /** The slot itself: its size, radius and background. */
   className?: string
-  /** Added to the image alone, such as UNRELEASED_IMAGE. */
+  /** Added to the image, or to the cover drawn in its place, such as
+   * UNRELEASED_IMAGE. */
   imageClassName?: string
   /** The image's crop, from coverFocalStyle. */
   style?: CSSProperties
@@ -50,10 +57,11 @@ function observeView(slot: Element): () => void {
 /**
  * A slot for a game's cover art, filled by the image once it has loaded.
  *
- * Until then (still loading, a game with no cover, or an image that failed:
- * offline and never kept on this device, say) the slot shows a picture glyph
- * instead of an empty box, so it reads as an image that is missing rather
- * than as a gap in the layout.
+ * With no image to show (a game with no cover, or an image that failed:
+ * offline and never kept on this device, say) the app draws a cover of its
+ * own for the game (see GeneratedCover). While an image is on its way, the
+ * slot shows a picture glyph instead of an empty box, so it reads as an image
+ * that is missing rather than as a gap in the layout.
  *
  * The image is drawn a pixel larger than the slot on every side, which the
  * slot clips. Some cover files carry a thin light frame of their own, and at
@@ -70,7 +78,9 @@ function observeView(slot: Element): () => void {
  */
 export function CoverImage({
   url,
+  game,
   size,
+  titled = false,
   className = '',
   imageClassName = '',
   style,
@@ -94,6 +104,7 @@ export function CoverImage({
   }, [])
   const slotRef = useRef<HTMLSpanElement>(null)
   const waiting = Boolean(src) && !loaded && !failed
+  const drawn = !src || failed ? game : undefined
   useEffect(() => {
     const slot = slotRef.current
     if (!waiting || !slot) return
@@ -113,7 +124,8 @@ export function CoverImage({
     <span ref={slotRef} className={`relative flex shrink-0 items-center justify-center overflow-hidden text-ink-faint ${className}`}>
       {/* While the image is on its way the glyph only fades in late, so a
           cover coming from the cache does not flash it on every load. */}
-      {!loaded && <ImageIcon className={`${iconClassName} ${src && !failed ? 'appear-late' : ''}`} />}
+      {!loaded && !drawn && <ImageIcon className={`${iconClassName} ${waiting ? 'appear-late' : ''}`} />}
+      {drawn && <GeneratedCover game={drawn} small={size === 'sm'} titled={titled} className={imageClassName} />}
       {src && !failed && (
         <img
           key={src}

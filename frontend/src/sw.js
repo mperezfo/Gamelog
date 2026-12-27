@@ -32,10 +32,11 @@ const FONTS_CACHE = 'gamelog-fonts-v1'
 const IMAGES_CACHE = 'gamelog-images-v2'
 
 // The emoji images (see emojiPlugin in vite.config.ts), kept as each is first
-// shown rather than precached with the shell: there are close to four
-// thousand. Bumped along with the emoji-datasource-google package, whose
-// images keep their names when they are redrawn.
-const EMOJI_CACHE = 'gamelog-emoji-v16'
+// shown rather than precached with the shell: there are over five thousand.
+// Bumped along with the emoji-datasource-google and @iconify-json/noto
+// packages (their versions, in that order), whose images keep their names
+// when they are redrawn.
+const EMOJI_CACHE = 'gamelog-emoji-v16-1.2.10'
 
 // The genre icons (see genreIconsPlugin in vite.config.ts), kept the same
 // way: there are over seven thousand. Bumped along with the @tabler/icons,

@@ -343,6 +343,7 @@ function CoverDay({
         >
           <CoverImage
             url={first.cover_image_url}
+            game={first}
             size="sm"
             className="size-full rounded-[3px] bg-black/10 text-ink-faint"
             style={coverFocalStyle(first)}
@@ -451,6 +452,7 @@ function CalendarGame({ game, single, onSelect }: { game: Game; single: boolean;
     >
       <CoverImage
         url={game.cover_image_url}
+        game={game}
         size="sm"
         className={single ? 'w-full grow basis-0 bg-black/10' : 'size-3 shrink-0 rounded-[2px] bg-black/10'}
         style={single ? fit.style : coverFocalStyle(game)}
@@ -506,6 +508,7 @@ function DayRow({ game, onSelect }: { game: Game; onSelect: () => void }) {
     >
       <CoverImage
         url={game.cover_image_url}
+        game={game}
         size="sm"
         className="size-9 rounded-[3px] bg-well"
         style={coverFocalStyle(game)}

@@ -27,6 +27,7 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
         <span className="flex min-w-0 items-center gap-2.5">
           <CoverImage
             url={game.cover_image_url}
+            game={game}
             size="sm"
             className={`h-9 w-7 rounded-[3px] bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
             style={coverFocalStyle(game)}

@@ -170,6 +170,7 @@ function Thumbnail({ item }: { item: DeletedItem }) {
     return (
       <CoverImage
         url={item.game.cover_image_url}
+        game={item.game}
         size="sm"
         className="h-9 w-7 shrink-0 rounded-[3px] bg-sunken"
         style={coverFocalStyle(item.game)}

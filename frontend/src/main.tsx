@@ -16,6 +16,9 @@ import { installTapFeedback } from './lib/tapFeedback'
 // Greek and Vietnamese (see --font-sans in index.css).
 import '@fontsource-variable/figtree'
 import '@fontsource-variable/noto-sans/wght.css'
+// The one for the titles of the covers the app draws (see cover-type in
+// index.css).
+import '@fontsource/young-serif'
 import './index.css'
 
 // The Chinese, Japanese and Korean fonts. Their stylesheets alone, a few

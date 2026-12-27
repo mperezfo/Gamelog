@@ -18,8 +18,8 @@ interface GameCardProps {
 /**
  * The dashboard's Library unit: the cover is the main event, with the title
  * and the first genre underneath it. A game without one keeps the same
- * shape, its slot showing that the cover is missing, so every card in a
- * column reads the same way.
+ * shape, with a cover drawn by the app, so every card in a column reads the
+ * same way.
  *
  * Purely presentational: the board wraps it with drag-and-drop (see
  * SortableGameCard in Dashboard.tsx), which is what moves a game between
@@ -44,6 +44,7 @@ export function GameCard({ game, onClick, compact = false }: GameCardProps) {
       >
         <CoverImage
           url={game.cover_image_url}
+          game={game}
           size="sm"
           className="aspect-square size-7 rounded-[3px] bg-well"
           imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
@@ -65,10 +66,12 @@ export function GameCard({ game, onClick, compact = false }: GameCardProps) {
     >
       <CoverImage
         url={game.cover_image_url}
+        game={game}
         size="md"
         className="aspect-video w-full rounded-control bg-well"
         imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
         iconClassName="size-6"
+        titled
       />
 
       <div className="flex min-w-0 flex-col gap-0.5 px-0.5 pb-0.5">

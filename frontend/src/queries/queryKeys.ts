@@ -26,6 +26,9 @@ export const queryKeys = {
   releaseDates: ['igdbReleaseDates'],
   /** A stored image's original size, which never changes. */
   imageSize: (url: string) => ['imageSize', url],
+  /** What the covers the app draws take from its own icons and emoji. */
+  fineIcon: (file: string | null) => ['fineIcon', file],
+  emojiArt: (src: string | null) => ['emojiArt', src],
   /** Whom an invite link is for, by its token. */
   invite: (token: string) => ['invite', token],
 } as const

@@ -103,6 +103,7 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
         />
         <CoverImage
           url={next.cover_image_url}
+          game={next}
           size="md"
           className="aspect-[3/4] w-20 rounded-control bg-well sm:w-28"
           style={coverFocalStyle(next)}
@@ -157,6 +158,7 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
                 />
                 <CoverImage
                   url={game.cover_image_url}
+                  game={game}
                   size="sm"
                   className="size-8 rounded-[3px] bg-well"
                   style={coverFocalStyle(game)}
