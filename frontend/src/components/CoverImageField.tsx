@@ -68,6 +68,16 @@ interface CoverImageFieldProps {
  * the duration-500 of its transitions. */
 const REVEAL_MS = 500
 
+/** How close to the cover's buttons the pointer is on its way to them, in
+ * pixels. */
+const NEAR = 32
+
+function isNear({ clientX, clientY }: PointerEvent, element: HTMLElement | null): boolean {
+  const box = element?.getBoundingClientRect()
+  if (!box) return false
+  return clientX > box.left - NEAR && clientX < box.right + NEAR && clientY > box.top - NEAR && clientY < box.bottom + NEAR
+}
+
 /**
  * One of the cover's icon buttons. On a solid square of its own: a button's
  * hover is a faint tint, which straight over a picture would all but clear
@@ -129,6 +139,10 @@ export function CoverImageField({
   // sliding in, a dialog over it closing), and should be seen first.
   const [pointed, setPointed] = useState(false)
   const pointerAt = useRef<{ x: number; y: number } | null>(null)
+  // Done with the crop, they wait for the pointer to go near them, or to
+  // leave the cover and come back: they would come up on its way out.
+  const doneHere = useRef(false)
+  const actionsRef = useRef<HTMLDivElement>(null)
 
   // A toggle rather than pure hover must also close itself: without this, a
   // tap that opens it on a touch screen (or a click on desktop) leaves it
@@ -192,14 +206,13 @@ export function CoverImageField({
     setCoverAspect({ url: value, aspect: image.naturalWidth / image.naturalHeight })
   }
 
-  // Rerun on leaving the crop editor, which unmounts the banner.
   useEffect(() => {
     const box = coverBoxRef.current
     if (!box) return
     const observer = new ResizeObserver(() => setBoxAspect(box.clientWidth / box.clientHeight))
     observer.observe(box)
     return () => observer.disconnect()
-  }, [cropping])
+  }, [])
 
   // Without a header to tell, the original itself, once wanted.
   const sizeUnknown = headerSize.data === null
@@ -289,6 +302,7 @@ export function CoverImageField({
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
     if (pointed || event.pointerType === 'touch') return
+    if (doneHere.current && !isNear(event, actionsRef.current)) return
     // The browser sends one as the cover moves under the pointer, too, from
     // the same place (see ignoreRestingPointer).
     const at = (pointerAt.current ??= {
@@ -338,7 +352,7 @@ export function CoverImageField({
 
   function startCropping() {
     setShowOverlay(false)
-    // The banner goes without the pointer having left it.
+    // The editor covers the banner without the pointer having left it.
     forgetPointer()
     setCropping(true)
   }
@@ -353,7 +367,7 @@ export function CoverImageField({
   const actions = (
     // Clicks stop here: one in a gap between the buttons would otherwise
     // toggle the overlay they sit in.
-    <div className="grid grid-cols-2 gap-2" onClick={(event) => event.stopPropagation()}>
+    <div ref={actionsRef} className="grid grid-cols-2 gap-2" onClick={(event) => event.stopPropagation()}>
       <CoverButton
         variant="ghost"
         label="Upload an image"
@@ -377,7 +391,7 @@ export function CoverImageField({
       <CoverButton
         variant="ghost"
         label="Set the portrait crop"
-        disabled={busy || !value}
+        disabled={busy || !value || coverAspect?.url !== value}
         onClick={startCropping}
       >
         <CropIcon />
@@ -408,23 +422,11 @@ export function CoverImageField({
         onChange={(event) => void handleFile(event.target.files?.[0])}
       />
 
-      {cropping ? (
-        <CoverCropEditor
-          src={value}
-          focalX={focalX}
-          focalY={focalY}
-          zoom={zoom}
-          onSave={(x, y, nextZoom) => {
-            onFocalChange(x, y)
-            onZoomChange(nextZoom)
-            setCropping(false)
-          }}
-          onCancel={() => setCropping(false)}
-        />
-      ) : (
+      <div className="relative" onPointerEnter={() => (doneHere.current = false)}>
         <div
           {...(value ? coverMenuProps : undefined)}
           ref={setCoverMenuAnchor}
+          inert={cropping}
           className="group relative h-96 w-full overflow-hidden rounded-control bg-sunken"
           onClick={handleClick}
           onPointerMove={handlePointerMove}
@@ -555,7 +557,24 @@ export function CoverImageField({
             <div className="pointer-events-none absolute inset-0 rounded-control border-2 border-dashed border-accent" />
           )}
         </div>
-      )}
+
+        {/* Over the banner, whose image it starts from and goes back to. */}
+        {cropping && coverAspect && (
+          <CoverCropEditor
+            src={value}
+            aspect={coverAspect.aspect}
+            crop={{ focalX, focalY, zoom }}
+            onSave={(crop) => {
+              onFocalChange(crop.focalX, crop.focalY)
+              onZoomChange(crop.zoom)
+            }}
+            onClosed={() => {
+              doneHere.current = true
+              setCropping(false)
+            }}
+          />
+        )}
+      </div>
 
       <ErrorNotice error={upload.error ?? importer.error} />
 

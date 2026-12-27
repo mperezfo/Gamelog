@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useMemo, useRef, useState, type CSSProperties } from 'react'
 
 import { COMMANDS } from '../commands/catalogue'
 import { useCommands } from '../commands/registry'
+import { useCoverFit } from '../hooks/useCoverFit'
 import { useGameMenu } from '../hooks/useGameMenu'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useSwipePager } from '../hooks/useSwipePager'
 import { useToday } from '../hooks/useToday'
 import { usePreference } from '../queries/useSession'
 import { monthGrid, WEEKDAY_LABELS } from '../lib/calendar'
-import { coverFitStyle, coverFocalStyle, preloadImage } from '../lib/cover'
+import { coverFocalStyle, preloadImage } from '../lib/cover'
 import { formatDate } from '../lib/format'
 import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
 import type { CalendarView } from '../types/auth'
@@ -455,8 +456,8 @@ function CalendarGame({ game, single, onSelect }: { game: Game; single: boolean;
         game={game}
         size="sm"
         className={single ? 'w-full grow basis-0 bg-black/10' : 'size-3 shrink-0 rounded-[2px] bg-black/10'}
-        style={single ? fit.style : coverFocalStyle(game)}
-        onLoad={single ? fit.onLoad : undefined}
+        // A day's only game takes whatever shape the day leaves it.
+        {...(single ? fit : { style: coverFocalStyle(game) })}
         imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
         iconClassName={single ? 'size-3.5' : 'size-2.5'}
         overlay={single}
@@ -470,29 +471,6 @@ function CalendarGame({ game, single, onSelect }: { game: Game; single: boolean;
       </span>
     </button>
   )
-}
-
-/** The crop of a cover in a box of any shape (see coverFitStyle): a day's
- * only game takes whatever shape the day leaves it, wide on a large screen.
- * The portrait crop's zoom would stretch a thumbnail past its resolution
- * there, so the box is only slid to centre on the crop. Measured once the
- * image is in, and again whenever the box changes shape. */
-function useCoverFit(game: Game) {
-  const [image, setImage] = useState<HTMLImageElement | null>(null)
-  const [boxAspect, setBoxAspect] = useState<number | null>(null)
-
-  useEffect(() => {
-    if (!image) return
-    const observer = new ResizeObserver(() => setBoxAspect(image.clientWidth / image.clientHeight))
-    observer.observe(image)
-    return () => observer.disconnect()
-  }, [image])
-
-  const style =
-    image && boxAspect && image.naturalHeight
-      ? coverFitStyle(game, image.naturalWidth / image.naturalHeight, boxAspect)
-      : undefined
-  return { style, onLoad: setImage }
 }
 
 /** A game in the list a phone's day of several opens. */
