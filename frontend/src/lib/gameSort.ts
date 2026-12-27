@@ -4,9 +4,11 @@ import type { Game } from '../types/game'
 const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
 
 /** U+FFFF sorts after every other character: before each of a name's numbers
- * and symbols, spaces included, it puts them after the letters. */
+ * and symbols, spaces included, it puts them after the letters. Not before a
+ * tab, which stands between names (see namesOf in gameColumns) and sorts
+ * first. */
 function sortKey(name: string): string {
-  return name.replace(/\p{N}+|[^\p{L}\p{M}]/gu, '\uFFFF$&')
+  return name.replace(/\p{N}+|[^\p{L}\p{M}\t]/gu, '\uFFFF$&')
 }
 
 /**

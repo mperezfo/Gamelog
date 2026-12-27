@@ -6,6 +6,7 @@ import { COMMANDS } from '../commands/catalogue'
 import { useCommand, useCommands, useKeyHint } from '../commands/registry'
 import { CoverSizeButton } from '../components/CoverSizeButton'
 import { DataTable } from '../components/DataTable'
+import { Emoji } from '../components/Emoji'
 import { Empty } from '../components/Empty'
 import { FilterBar, type FilterField } from '../components/FilterBar'
 import { FilterLinks } from '../components/FilterLinks'
@@ -13,7 +14,7 @@ import { GameMenuTrigger } from '../components/GameContextMenu'
 import { GameCoverCard } from '../components/GameCoverCard'
 import { GamesStats } from '../components/GamesStats'
 import { GridSortControl } from '../components/GridSortControl'
-import { DownloadIcon, GridIcon, TableIcon } from '../components/icons'
+import { DownloadIcon, GridIcon, SectionsIcon, StarIcon, TableIcon } from '../components/icons'
 import { NewGameButton } from '../components/NewGameButton'
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
@@ -39,6 +40,7 @@ import { usePreference } from '../queries/useSession'
 import { preloadImage } from '../lib/cover'
 import { dateRange, dateRangeSpan, formatDate } from '../lib/format'
 import { MISSING_FIELDS, countryOptions, filterGames, uniqueYears } from '../lib/gameFilters'
+import { gameSections } from '../lib/gameSections'
 import { downloadGamesCsv } from '../lib/gamesCsv'
 import { focusAtEnd } from '../lib/keyboard'
 import { AGE_UNITS, boundDays, describeAgeRange } from '../lib/releaseAge'
@@ -91,6 +93,7 @@ function PlayedOnly() {
 const VIEW_OPTIONS: SegmentedOption<GamesView>[] = [
   { value: 'table', label: 'Table view', tooltip: 'Table', icon: TableIcon },
   { value: 'grid', label: 'Grid view', tooltip: 'Grid', icon: GridIcon },
+  { value: 'sections', label: 'Sections view', tooltip: 'Sections', icon: SectionsIcon },
 ]
 
 /**
@@ -146,7 +149,7 @@ export function GamesPage() {
     playedAfter,
   } = filters
   const exactMatch = filters.exact === '1'
-  const view = filters.view === 'grid' || filters.view === 'table' ? filters.view : defaultView
+  const view = VIEW_OPTIONS.find((option) => option.value === filters.view)?.value ?? defaultView
 
   // Sorting lives in the URL rather than component state, same as every
   // other filter here, so that it survives a switch between table and grid
@@ -180,10 +183,11 @@ export function GamesPage() {
   const searchRef = useRef<HTMLDivElement>(null)
   useCommand(COMMANDS.searchGames, { run: () => focusAtEnd(searchRef.current?.querySelector('input')) })
   const searchKey = useKeyHint(COMMANDS.searchGames)
-  // The other layout, as the switch beside the New game button offers it.
+  // The other layouts, as the switch beside the New game button offers them.
   useCommands([
-    { command: COMMANDS.showAsGrid, run: () => setFilter('view', 'grid'), enabled: view === 'table' },
-    { command: COMMANDS.showAsTable, run: () => setFilter('view', 'table'), enabled: view === 'grid' },
+    { command: COMMANDS.showAsGrid, run: () => setFilter('view', 'grid'), enabled: view !== 'grid' },
+    { command: COMMANDS.showAsTable, run: () => setFilter('view', 'table'), enabled: view !== 'table' },
+    { command: COMMANDS.showAsSections, run: () => setFilter('view', 'sections'), enabled: view !== 'sections' },
   ])
 
   const search = useSearchText(filters.q, (q) => setFilter('q', q))
@@ -313,7 +317,7 @@ export function GamesPage() {
   const columns = useMemo(() => gameColumns(dateFormat), [dateFormat])
 
   // One sorted order shared by both views: the table renders it through
-  // `table` directly, and the grid reads `sortedRows` off the same instance
+  // `table` directly, and the grid reads `shownGames` off the same instance
   // so the two stay identical when switching between them. The app does
   // not use React Compiler, the only thing the warning is about.
   // oxlint-disable-next-line react/incompatible-library
@@ -331,7 +335,9 @@ export function GamesPage() {
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
   })
-  const sortedRows = table.getRowModel().rows.map((row) => row.original)
+  const sortedGames = table.getRowModel().rows.map((row) => row.original)
+  const sections = view === 'sections' ? gameSections(sortedGames, sortField) : null
+  const shownGames = sections ? sections.flatMap((section) => section.games) : sortedGames
   const [coverSize, setCoverSize] = useGridCoverSize()
   const phone = !useMediaQuery('(min-width: 640px)')
 
@@ -348,7 +354,7 @@ export function GamesPage() {
       run: () => setFilters(Object.fromEntries(filterFields.map((field) => [field.key, '']))),
       enabled: filtered,
     },
-    { command: COMMANDS.downloadCsv, run: () => downloadGamesCsv(sortedRows), enabled: sortedRows.length > 0 },
+    { command: COMMANDS.downloadCsv, run: () => downloadGamesCsv(shownGames), enabled: shownGames.length > 0 },
   ])
 
   // The list scrolls in a region of its own, under the filters.
@@ -370,12 +376,40 @@ export function GamesPage() {
     settled: search.text === debouncedSearch,
     isList: view === 'table',
     // The panel's cover, as the pointer reaching a card does.
-    onRest: (index) => preloadImage(sortedRows[index]?.cover_image_url),
+    onRest: (index) => preloadImage(shownGames[index]?.cover_image_url),
   })
+
+  /** A grid of covers: the whole list, or one of its sections. */
+  const covers = (games: Game[]) => (
+    <div
+      data-arrows="covers"
+      className="grid gap-x-3 gap-y-5 sm:gap-x-4 sm:gap-y-6"
+      style={{
+        gridTemplateColumns: phone
+          ? `repeat(${PHONE_COVER_COLUMNS[coverSize]}, minmax(0, 1fr))`
+          : `repeat(auto-fill, minmax(${COVER_MIN_WIDTH[coverSize]}px, 1fr))`,
+      }}
+    >
+      {games.map((game) => (
+        <GameCoverCard
+          key={game.id}
+          game={game}
+          onClick={() => modal.openGame(game)}
+          caption={gridCaption(game, sortField, dateFormat)}
+          // Under a section's heading, which stays at the top.
+          className={sections ? 'w-full scroll-mt-14 scroll-mb-3' : 'w-full scroll-my-3'}
+          small={phone && coverSize === 'small'}
+        />
+      ))}
+    </div>
+  )
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 px-(--page-pad) py-3">
+      {/* Over the first pixel of the list: on a screen whose pixels do not
+          line up with it, the covers would show in a hairline between this
+          and a section's heading. */}
+      <div className="relative z-20 -mb-px flex shrink-0 flex-wrap items-center gap-2 bg-canvas px-(--page-pad) py-3">
         <SearchBox
           ref={searchRef}
           label="Search games"
@@ -403,14 +437,14 @@ export function GamesPage() {
 
         <FilterBar fields={filterFields} values={filters} onChange={(key, value) => setFilter(key as keyof typeof filters, value)} />
 
-        <div className="order-5 ml-auto flex items-center gap-2 sm:order-none">
+        <div className="order-5 ml-auto flex items-center gap-0.5 sm:order-none sm:gap-2">
           <GridSortControl table={table} defaultSort={defaultSort} inTable={view === 'table'} />
           <CoverSizeButton size={coverSize} onChange={setCoverSize} hidden={view === 'table'} />
           {/* What the view shows, as it shows it: built here, so offline too. */}
           <button
             type="button"
-            onClick={() => downloadGamesCsv(sortedRows)}
-            disabled={sortedRows.length === 0}
+            onClick={() => downloadGamesCsv(shownGames)}
+            disabled={shownGames.length === 0}
             aria-label="Download these games as CSV"
             data-tooltip="Download as CSV"
             className="flex size-8 items-center justify-center rounded-control text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink-muted disabled:pointer-events-none disabled:opacity-45"
@@ -426,7 +460,7 @@ export function GamesPage() {
           />
         </div>
 
-        <NewGameButton className="order-6 sm:order-none" />
+        <NewGameButton short className="order-6 sm:order-none" />
       </div>
 
       {/* Never sideways: in a narrow window the room for the selection's ring
@@ -436,10 +470,10 @@ export function GamesPage() {
           {!offline && <ErrorNotice error={games.error} />}
           {games.isPending && <Loading />}
           {/* A library with no games at all is not one the filters emptied. */}
-          {games.data && sortedRows.length === 0 && (
+          {games.data && shownGames.length === 0 && (
             <Empty search centred>{games.data.length === 0 ? 'No games yet.' : 'No games match these filters.'}</Empty>
           )}
-          {sortedRows.length > 0 && view === 'table' && (
+          {shownGames.length > 0 && view === 'table' && (
             <FilterLinks>
               <DataTable
                 table={table}
@@ -450,26 +484,25 @@ export function GamesPage() {
               />
             </FilterLinks>
           )}
-          {sortedRows.length > 0 && view === 'grid' && (
-            <div
-              ref={setItems}
-              data-arrows="covers"
-              className="grid gap-x-3 gap-y-5 sm:gap-x-4 sm:gap-y-6"
-              style={{
-                gridTemplateColumns: phone
-                  ? `repeat(${PHONE_COVER_COLUMNS[coverSize]}, minmax(0, 1fr))`
-                  : `repeat(auto-fill, minmax(${COVER_MIN_WIDTH[coverSize]}px, 1fr))`,
-              }}
-            >
-              {sortedRows.map((game) => (
-                <GameCoverCard
-                  key={game.id}
-                  game={game}
-                  onClick={() => modal.openGame(game)}
-                  caption={gridCaption(game, sortField, dateFormat)}
-                  className="w-full scroll-my-3"
-                  small={phone && coverSize === 'small'}
-                />
+          {view === 'grid' && shownGames.length > 0 && <div ref={setItems}>{covers(shownGames)}</div>}
+          {sections && (
+            <div ref={setItems} className="-mt-8">
+              {sections.map(({ label, games }) => (
+                // No box of its own, so that its heading stays at the top
+                // until the next one covers it. Pushed out by the end of its
+                // section, they would flicker by in a fast scroll.
+                <section key={label} aria-label={label} className="contents">
+                  {/* Over the covers that scroll under it, and the ring of
+                      a selected one, which is a little wider. */}
+                  <h2 className="sticky -top-3 z-10 -mx-2 mt-5 flex items-center gap-1.5 bg-canvas px-2 pt-3 pb-2.5 text-base font-semibold tracking-tight text-ink">
+                    {/* A score alone could be anything. */}
+                    {sortField === 'score' && label !== 'No score' && <StarIcon className="size-4 text-ink-faint" />}
+                    <Emoji value={label} />
+                    <span aria-hidden="true" className="mx-2 h-px flex-1 bg-line" />
+                    <span className="text-xs font-normal tracking-normal text-ink-faint tabular-nums">{games.length}</span>
+                  </h2>
+                  {covers(games)}
+                </section>
               ))}
             </div>
           )}

@@ -23,6 +23,7 @@ import { useThemeChoice } from '../../theme/themeContext'
 const GAMES_VIEW_OPTIONS: { value: GamesView; label: string }[] = [
   { value: 'table', label: 'Table' },
   { value: 'grid', label: 'Grid' },
+  { value: 'sections', label: 'Sections' },
 ]
 
 const CALENDAR_VIEW_OPTIONS: { value: CalendarView; label: string }[] = [

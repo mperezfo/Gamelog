@@ -77,7 +77,7 @@ var preferences = []Preference{
 	},
 	{
 		Key:     "games_view",
-		Values:  []string{"table", "grid"},
+		Values:  []string{"table", "grid", "sections"},
 		Default: "table",
 		field:   func(p *Preferences) *string { return &p.GamesView },
 	},
