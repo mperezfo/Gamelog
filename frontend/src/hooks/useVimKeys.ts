@@ -9,6 +9,10 @@ const ARROWS: Record<string, string> = { h: 'ArrowLeft', j: 'ArrowDown', k: 'Arr
 
 const HALF_PAGES: Record<string, string> = { d: HALF_PAGE_DOWN, u: HALF_PAGE_UP }
 
+/** What Back leaves open, with no step of its own in history (see
+ * useHistoryLayer): a menu, a list, the palette. */
+const NOT_IN_HISTORY = '[data-popover], [role="listbox"]:not([inert] *)'
+
 const ROW_ENDS: Record<string, string> = { '0': ROW_START, _: ROW_START, $: ROW_END }
 
 /** How far an arrow scrolls what has nothing to select, about as far as
@@ -34,13 +38,37 @@ export function useVimKeysOn(): boolean {
  * 0 (or _) and $ go to either end of a row of the grid, or of a table that
  * scrolls sideways.
  *
+ * Ctrl+O and Ctrl+I go back and forward, as the browser's own arrows do. A
+ * menu left open would stay over the page they go to: both close it as Esc
+ * does, and Ctrl+O does nothing else.
+ *
  * `active` is false while a sequence, such as `G H`, waits for its next key.
+ * Ctrl+O and Ctrl+I work then too, or they would be the browser's, which
+ * opens a file or the page's details with them.
  */
 export function useVimKeys(active: boolean) {
-  const on = useVimKeysOn() && active
+  const on = useVimKeysOn()
 
   useEffect(() => {
     if (!on) return
+    function handleKeyDown(event: KeyboardEvent) {
+      if (!event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return
+      const key = event.key.toLowerCase()
+      if (key !== 'o' && key !== 'i') return
+      event.preventDefault()
+      event.stopPropagation()
+      if (event.repeat) return
+      const menuOpen = document.querySelector(NOT_IN_HISTORY) !== null
+      if (menuOpen && event.target instanceof Element) press(event.target, 'Escape', false)
+      if (key === 'i') window.history.forward()
+      else if (!menuOpen) window.history.back()
+    }
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
+  }, [on])
+
+  useEffect(() => {
+    if (!on || !active) return
     function handleKeyDown(event: KeyboardEvent) {
       if (event.altKey || event.metaKey || event.isComposing) return
       if (!(event.target instanceof Element)) return
@@ -70,7 +98,7 @@ export function useVimKeys(active: boolean) {
     // Capturing on the window, ahead of every other key listener.
     window.addEventListener('keydown', handleKeyDown, true)
     return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [on])
+  }, [on, active])
 }
 
 /** Ctrl+J or Ctrl+K. Ctrl+K stays the palette's unless it has a list to move
