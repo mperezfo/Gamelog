@@ -19,3 +19,6 @@ result
 .DS_Store
 .idea/
 .vscode/
+
+# Covers for the screenshots (see scripts/screenshots)
+scripts/screenshots/.covers/

@@ -8,8 +8,8 @@ I open sourced it in case it is useful to someone else too.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.png">
-    <img src="docs/screenshots/hero-light.png" alt="The Gamelog dashboard on a desktop browser, with the games grid open on a phone next to it">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.webp">
+    <img src="docs/screenshots/hero-light.webp" alt="The Gamelog dashboard on a desktop browser, with the games grid open on a phone next to it">
   </picture>
 </p>
 

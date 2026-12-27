@@ -6,6 +6,7 @@
 # classic route with Go and Node installed by hand.
 #
 #   nix develop
+#   nix develop .#screenshots   (with a browser, for scripts/screenshots)
 #
 {
   description = "Gamelog development environment (Go + Node + Air)";
@@ -19,8 +20,19 @@
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
+        browser = pkgs.playwright-driver.components.chromium-headless-shell;
       in
       {
+        # For scripts/screenshots only, apart from the default one so that
+        # working on the app never downloads a browser. Pinned here, so that
+        # it always draws the same.
+        devShells.screenshots = pkgs.mkShell {
+          packages = with pkgs; [ go nodejs_22 ];
+          shellHook = ''
+            export GAMELOG_BROWSER=$(find ${browser}/ -type f -name '*headless*shell' -executable)
+          '';
+        };
+
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
             go # backend
