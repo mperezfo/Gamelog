@@ -6,6 +6,7 @@ import { COMMANDS } from '../commands/catalogue'
 import { useCommand, useCommands, useKeyHint } from '../commands/registry'
 import { CoverSizeButton } from '../components/CoverSizeButton'
 import { DataTable } from '../components/DataTable'
+import { Empty } from '../components/Empty'
 import { FilterBar, type FilterField } from '../components/FilterBar'
 import { GameMenuTrigger } from '../components/GameContextMenu'
 import { GameCoverCard } from '../components/GameCoverCard'
@@ -330,8 +331,6 @@ export function GamesPage() {
     getSortedRowModel: getSortedRowModel(),
   })
   const sortedRows = table.getRowModel().rows.map((row) => row.original)
-  // A library with no games at all is not one the filters emptied.
-  const emptyMessage = games.data?.length === 0 ? 'No games yet.' : 'No games match these filters.'
   const [coverSize, setCoverSize] = useGridCoverSize()
   const phone = !useMediaQuery('(min-width: 640px)')
 
@@ -435,44 +434,41 @@ export function GamesPage() {
         <div className="pl-(--page-pad) pr-[max(0px,calc(var(--page-pad)-var(--scrollbar,0px)))]">
           {!offline && <ErrorNotice error={games.error} />}
           {games.isPending && <Loading />}
-          {games.data && view === 'table' && (
+          {/* A library with no games at all is not one the filters emptied. */}
+          {games.data && sortedRows.length === 0 && (
+            <Empty search centred>{games.data.length === 0 ? 'No games yet.' : 'No games match these filters.'}</Empty>
+          )}
+          {sortedRows.length > 0 && view === 'table' && (
             <DataTable
               table={table}
               onRowClick={modal.openGame}
               onRowPointerEnter={(game) => preloadImage(game.cover_image_url)}
               rowMenu={gameRowMenu}
               bodyRef={setItems}
-              emptyMessage={emptyMessage}
             />
           )}
-          {games.data && view === 'grid' && (
-            <>
-              {sortedRows.length === 0 ? (
-                <p className="px-1 py-6 text-[13px] text-ink-faint">{emptyMessage}</p>
-              ) : (
-                <div
-                  ref={setItems}
-                  data-arrows="covers"
-                  className="grid gap-x-3 gap-y-5 sm:gap-x-4 sm:gap-y-6"
-                  style={{
-                    gridTemplateColumns: phone
-                      ? `repeat(${PHONE_COVER_COLUMNS[coverSize]}, minmax(0, 1fr))`
-                      : `repeat(auto-fill, minmax(${COVER_MIN_WIDTH[coverSize]}px, 1fr))`,
-                  }}
-                >
-                  {sortedRows.map((game) => (
-                    <GameCoverCard
-                      key={game.id}
-                      game={game}
-                      onClick={() => modal.openGame(game)}
-                      caption={gridCaption(game, sortField, dateFormat)}
-                      className="w-full scroll-my-3"
-                      small={phone && coverSize === 'small'}
-                    />
-                  ))}
-                </div>
-              )}
-            </>
+          {sortedRows.length > 0 && view === 'grid' && (
+            <div
+              ref={setItems}
+              data-arrows="covers"
+              className="grid gap-x-3 gap-y-5 sm:gap-x-4 sm:gap-y-6"
+              style={{
+                gridTemplateColumns: phone
+                  ? `repeat(${PHONE_COVER_COLUMNS[coverSize]}, minmax(0, 1fr))`
+                  : `repeat(auto-fill, minmax(${COVER_MIN_WIDTH[coverSize]}px, 1fr))`,
+              }}
+            >
+              {sortedRows.map((game) => (
+                <GameCoverCard
+                  key={game.id}
+                  game={game}
+                  onClick={() => modal.openGame(game)}
+                  caption={gridCaption(game, sortField, dateFormat)}
+                  className="w-full scroll-my-3"
+                  small={phone && coverSize === 'small'}
+                />
+              ))}
+            </div>
           )}
         </div>
       </div>

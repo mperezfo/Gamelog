@@ -5,6 +5,7 @@ import { Button } from '../../components/Button'
 import { CountryFlag } from '../../components/CountryFlag'
 import { CoverImage } from '../../components/CoverImage'
 import { Emoji } from '../../components/Emoji'
+import { Empty } from '../../components/Empty'
 import { XIcon } from '../../components/icons'
 import { LookupIcon } from '../../components/LookupIcon'
 import { ErrorNotice, Notice } from '../../components/Notice'
@@ -64,7 +65,7 @@ export function DeletedGroup() {
       }
     >
       <ErrorNotice error={deleted.error} />
-      {deleted.data && items.length === 0 && <p className="text-[13px] text-ink-faint">Nothing deleted.</p>}
+      {deleted.data && items.length === 0 && <Empty>Nothing deleted.</Empty>}
       {items.length > 0 && (
         <>
           <ul className="flex flex-col">

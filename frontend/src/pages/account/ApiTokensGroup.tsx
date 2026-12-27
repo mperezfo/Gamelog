@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/Button'
 import { Field } from '../../components/Field'
 import { CopyField } from '../../components/CopyField'
+import { Empty } from '../../components/Empty'
 import { TrashIcon, XIcon } from '../../components/icons'
 import { ErrorNotice } from '../../components/Notice'
 import { RowActions } from '../../components/RowActions'
@@ -30,6 +31,7 @@ export function ApiTokensGroup() {
         {created && <NewToken token={created} onDone={() => setCreated(null)} />}
 
         <ErrorNotice error={tokens.error} />
+        {tokens.data?.length === 0 && <Empty>No API tokens yet.</Empty>}
         {tokens.data && tokens.data.length > 0 && (
           <ul className="flex flex-col">
             {tokens.data.map((token) => (

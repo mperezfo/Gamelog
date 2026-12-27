@@ -8,6 +8,7 @@ import { HighlightMatch } from '../components/HighlightMatch'
 import { IgdbLinks } from '../components/IgdbLinks'
 import { igdbLinksOf } from '../lib/igdbLinks'
 import { LookupForm } from '../components/LookupForm'
+import { Empty } from '../components/Empty'
 import { PencilIcon, PlusIcon, TrashIcon } from '../components/icons'
 import { SearchBox } from '../components/SearchBox'
 import { RowActions } from '../components/RowActions'
@@ -268,13 +269,11 @@ export function LookupPage({ kind, title }: LookupPageProps) {
         </div>
       )}
 
-      {list.data?.length === 0 && !list.isPending && (
-        <p className="py-6 text-[13px] text-ink-faint">Nothing here yet.</p>
-      )}
+      {list.data?.length === 0 && <Empty centred>Nothing here yet.</Empty>}
       {list.data && list.data.length > 0 && shown.length === 0 && (
-        <p className="py-6 text-[13px] text-ink-faint">
+        <Empty search centred>
           No {title.toLowerCase()} match “{debouncedSearch.trim()}”.
-        </p>
+        </Empty>
       )}
       {shown.length > 0 && (
         <ul ref={setList} data-arrows="list" className="flex flex-col">

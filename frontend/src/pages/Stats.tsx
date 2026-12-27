@@ -254,7 +254,7 @@ export function Stats() {
           {played.length === 0 ? (
             // Played games with no logged date count above, but the charts
             // cannot place them.
-            <Empty>
+            <Empty centred>
               {undated > 0 ? 'Played games appear here once they have a logged date.' : 'Games marked as played appear here.'}
             </Empty>
           ) : (

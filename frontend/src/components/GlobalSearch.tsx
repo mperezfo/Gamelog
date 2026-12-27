@@ -17,6 +17,7 @@ import { STATUS_DOT, STATUS_LABELS, type Game } from '../types/game'
 import type { Lookup, LookupKind } from '../types/lookup'
 import { CountryFlag } from './CountryFlag'
 import { EasedHeight } from './EasedHeight'
+import { Empty } from './Empty'
 import { HighlightMatch } from './HighlightMatch'
 import { SearchIcon, XIcon } from './icons'
 import { LookupIcon } from './LookupIcon'
@@ -288,9 +289,9 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0, onRev
 
       <ResultsBox open={open && query.trim() !== ''}>
         {results.length === 0 ? (
-          <p role="status" className="px-3 py-2 text-[13px] text-ink-faint">
-            Nothing matches &ldquo;{query}&rdquo;.
-          </p>
+          <div className="px-3">
+            <Empty search>Nothing matches &ldquo;{query}&rdquo;.</Empty>
+          </div>
         ) : (
           <div id={listId} role="listbox" aria-label="Results">
             {results.map((result, index) => (

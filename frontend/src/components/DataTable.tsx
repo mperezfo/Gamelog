@@ -19,7 +19,6 @@ interface DataTableProps<T> {
     row: T,
     renderRow: (triggerProps: ContextMenuTriggerProps<HTMLTableRowElement>) => ReactElement,
   ) => ReactElement
-  emptyMessage?: string
   /** The body, whose rows the arrow keys move through (see
    * useArrowSelection). */
   bodyRef?: Ref<HTMLTableSectionElement>
@@ -44,14 +43,9 @@ export function DataTable<T>({
   onRowClick,
   onRowPointerEnter,
   rowMenu,
-  emptyMessage = 'Nothing here yet.',
   bodyRef,
 }: DataTableProps<T>) {
   const rows = table.getRowModel().rows
-
-  if (rows.length === 0) {
-    return <p className="px-1 py-6 text-[13px] text-ink-faint">{emptyMessage}</p>
-  }
 
   const totalWidth = table.getAllLeafColumns().reduce((sum, column) => sum + column.getSize(), 0)
 

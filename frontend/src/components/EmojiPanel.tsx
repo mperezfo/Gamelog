@@ -10,6 +10,7 @@ import {
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { COLUMN_WIDTH, COLUMNS } from '../lib/pickerGrid'
 import { Emoji } from './Emoji'
+import { NoMatches } from './OptionList'
 import { PanelSearch } from './PickerParts'
 
 /** The newest emoji version the Noto images cover (emoji-datasource-google's
@@ -61,8 +62,8 @@ export function EmojiPanel({ search, onSearch, onPick }: EmojiPanelProps) {
         <EmojiPicker.Loading className="appear-late absolute inset-0 flex items-center justify-center text-xs text-ink-faint">
           Loading…
         </EmojiPicker.Loading>
-        <EmojiPicker.Empty className="absolute inset-0 flex items-center justify-center text-xs text-ink-faint">
-          No emoji found.
+        <EmojiPicker.Empty>
+          <NoMatches />
         </EmojiPicker.Empty>
         <EmojiPicker.List className="pb-1.5 select-none" components={{ CategoryHeader, Row, Emoji: EmojiButton }} />
       </EmojiPicker.Viewport>
