@@ -8,7 +8,7 @@ export function GenreTag({ genre }: { genre: Lookup }) {
   return (
     <span className="inline-flex items-center gap-1 text-[13px] text-ink-muted">
       {genre.icon && <span aria-hidden="true"><LookupIcon value={genre.icon} color={genre.color} /></span>}
-      <Emoji value={genre.name} />
+      <span className="group-hover/name:underline"><Emoji value={genre.name} /></span>
     </span>
   )
 }

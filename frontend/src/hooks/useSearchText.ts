@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigationType } from 'react-router-dom'
 
 import { useDebouncedValue } from './useDebouncedValue'
 
@@ -8,13 +9,22 @@ import { useDebouncedValue } from './useDebouncedValue'
  * Typed into local state, not bound to `q` directly: a value bound straight
  * to the URL snaps back to it on every re-render, and a fast typist outruns
  * how quickly a search-param update round-trips through the router,
- * dropping characters. `q` only seeds it once (so a reload or a hand-built
- * link still works) and is written back debounced, which is also what the
- * page filters by.
+ * dropping characters. `q` only seeds it (so a reload or a hand-built link
+ * still works), and again when Back, Forward or a link changes it, and is
+ * written back debounced, which is also what the page filters by.
  */
 export function useSearchText(q: string, writeQ: (q: string) => void) {
   const [text, setText] = useState(q)
-  const debounced = useDebouncedValue(text, 150)
+  const settled = useDebouncedValue(text, 150)
+  // Emptied, there is nothing left to wait for.
+  const debounced = text && settled
+
+  const navigationType = useNavigationType()
+  const [seen, setSeen] = useState(q)
+  if (q !== seen) {
+    setSeen(q)
+    if (navigationType !== 'REPLACE') setText(q)
+  }
 
   useEffect(() => {
     writeQ(debounced)

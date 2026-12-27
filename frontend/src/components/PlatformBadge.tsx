@@ -24,11 +24,11 @@ export function PlatformBadge({ platform, className = '', highlight }: PlatformB
   return (
     <span
       className={`inline-flex max-w-full items-center truncate rounded-[4px] px-1.5 py-0.5 text-[11px] font-medium ${
-        platform.color ? 'tint' : 'bg-sunken text-ink-muted'
+        platform.color ? 'tint' : 'bg-hover text-ink-muted'
       } ${className}`}
       style={platform.color ? ({ '--tint': platform.color } as CSSProperties) : undefined}
     >
-      <span className="truncate">
+      <span className="truncate group-hover/name:underline">
         {highlight ? (
           <HighlightMatch text={platform.name} indices={highlight} matchClassName="font-bold" />
         ) : (

@@ -165,7 +165,8 @@ export function Guide() {
             list, and <B>Aa</B> matches the exact words. <B>Filter</B> keeps only the games with a given status,
             platform, genre, developer, publisher, country or year. It can also filter by how long after its
             release a game was played, or keep only the games where a given field is empty. <B>Sort</B> changes the order. In the table, click a column header to sort by it, and
-            click it again to reverse the order. <AppLink to="/account/preferences">Preferences</AppLink> sets the
+            click it again to reverse the order. Click a platform, a genre, a developer or a publisher there to show
+            only its games, and click it again to show them all. <AppLink to="/account/preferences">Preferences</AppLink> sets the
             default view and order. The games shown can be downloaded as a CSV file.
           </P>
         </GuideSection>

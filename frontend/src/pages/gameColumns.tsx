@@ -2,6 +2,7 @@ import type { ColumnDef, SortingFn } from '@tanstack/react-table'
 
 import { CoverImage } from '../components/CoverImage'
 import { Emoji } from '../components/Emoji'
+import { FilterLink } from '../components/FilterLinks'
 import { GenreTag } from '../components/GenreTag'
 import { IgdbLink } from '../components/IgdbLink'
 import { Pill } from '../components/Pill'
@@ -79,7 +80,15 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
     size: 130,
     accessorFn: (game) => game.platform?.name || undefined,
     sortingFn: byName,
-    cell: (info) => <PlatformBadge platform={info.row.original.platform} />,
+    cell: (info) => {
+      const { platform } = info.row.original
+      if (!platform) return null
+      return (
+        <FilterLink kind="platforms" item={platform}>
+          <PlatformBadge platform={platform} />
+        </FilterLink>
+      )
+    },
   },
   {
     id: 'genres',
@@ -93,7 +102,9 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
       return (
         <span className="flex flex-wrap gap-x-2 gap-y-0.5">
           {genres.map((genre) => (
-            <GenreTag key={genre.id} genre={genre} />
+            <FilterLink key={genre.id} kind="genres" item={genre}>
+              <GenreTag genre={genre} />
+            </FilterLink>
           ))}
         </span>
       )
@@ -111,9 +122,9 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
       return (
         <span className="flex flex-wrap gap-1">
           {developers.map((d) => (
-            <Pill key={d.id} country={d.country}>
-              {d.name}
-            </Pill>
+            <FilterLink key={d.id} kind="developers" item={d}>
+              <Pill country={d.country}>{d.name}</Pill>
+            </FilterLink>
           ))}
         </span>
       )
@@ -121,7 +132,7 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
   },
   {
     id: 'publishers',
-    header: 'Publisher',
+    header: 'Publishers',
     size: 200,
     accessorFn: (game) => (game.publishers ?? []).map((p) => p.name).join(', ') || undefined,
     sortingFn: byName,
@@ -131,9 +142,9 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
       return (
         <span className="flex flex-wrap gap-1">
           {publishers.map((p) => (
-            <Pill key={p.id} country={p.country}>
-              {p.name}
-            </Pill>
+            <FilterLink key={p.id} kind="publishers" item={p}>
+              <Pill country={p.country}>{p.name}</Pill>
+            </FilterLink>
           ))}
         </span>
       )

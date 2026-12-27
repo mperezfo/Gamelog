@@ -44,7 +44,7 @@ export const GAMES_SORT_FIELDS: { value: GamesSort; label: string; descFirst?: b
   { value: 'platform', label: 'Platform' },
   { value: 'genres', label: 'Genres' },
   { value: 'developers', label: 'Developers' },
-  { value: 'publishers', label: 'Publisher' },
+  { value: 'publishers', label: 'Publishers' },
   { value: 'release_date', label: 'Release date' },
   { value: 'logged_date', label: 'Logged date' },
 ]
