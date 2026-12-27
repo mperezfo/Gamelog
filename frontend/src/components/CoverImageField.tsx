@@ -5,6 +5,8 @@ import {
   useState,
   type ComponentProps,
   type DragEvent,
+  type MouseEvent,
+  type PointerEvent,
 } from 'react'
 
 import { IMAGE_ACCEPT } from '../api/images'
@@ -122,6 +124,11 @@ export function CoverImageField({
   // on a touch screen. `showOverlay` covers that case: a tap on the cover
   // toggles it, on top of (not instead of) the existing `group-hover`.
   const [showOverlay, setShowOverlay] = useState(false)
+  // Hovering only counts once the pointer has moved over the cover: the
+  // cover often appears under a pointer that is not moving (the panel
+  // sliding in, a dialog over it closing), and should be seen first.
+  const [pointed, setPointed] = useState(false)
+  const pointerAt = useRef<{ x: number; y: number } | null>(null)
 
   // A toggle rather than pure hover must also close itself: without this, a
   // tap that opens it on a touch screen (or a click on desktop) leaves it
@@ -166,7 +173,6 @@ export function CoverImageField({
     : loadedSize?.url === value
       ? loadedSize
       : null
-  const [sizeWanted, setSizeWanted] = useState(false)
   // Which large thumbnail has finished loading. Until the current one has,
   // the smaller one (usually already cached by the card that opened this
   // panel) stands in for it, so the cover never shows up as an empty box.
@@ -198,14 +204,14 @@ export function CoverImageField({
   // Without a header to tell, the original itself, once wanted.
   const sizeUnknown = headerSize.data === null
   useEffect(() => {
-    if (!value || !sizeUnknown || !(sizeWanted || showOverlay) || loadedSize?.url === value) return
+    if (!value || !sizeUnknown || !(pointed || showOverlay) || loadedSize?.url === value) return
     const original = new Image()
     original.onload = () => setLoadedSize({ url: value, w: original.naturalWidth, h: original.naturalHeight })
     original.src = value
     return () => {
       original.onload = null
     }
-  }, [value, sizeUnknown, sizeWanted, showOverlay, loadedSize])
+  }, [value, sizeUnknown, pointed, showOverlay, loadedSize])
 
   const coverStyle =
     coverAspect?.url === value && boxAspect
@@ -281,6 +287,30 @@ export function CoverImageField({
     }
   }
 
+  function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
+    if (pointed || event.pointerType === 'touch') return
+    // The browser sends one as the cover moves under the pointer, too, from
+    // the same place (see ignoreRestingPointer).
+    const at = (pointerAt.current ??= {
+      x: event.screenX - event.movementX,
+      y: event.screenY - event.movementY,
+    })
+    if (event.screenX === at.x && event.screenY === at.y) return
+    setPointed(true)
+  }
+
+  function forgetPointer() {
+    pointerAt.current = null
+    setPointed(false)
+  }
+
+  /** A tap brings the buttons out, or puts them away. A mouse has them by
+   * moving, so its click does nothing here. */
+  function handleClick(event: MouseEvent<HTMLDivElement>) {
+    if (!covered || readOnly || (event.nativeEvent as globalThis.PointerEvent).pointerType === 'mouse') return
+    setShowOverlay((shown) => !shown)
+  }
+
   function handleDragEnter(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
     dragCounter.current += 1
@@ -308,6 +338,8 @@ export function CoverImageField({
 
   function startCropping() {
     setShowOverlay(false)
+    // The banner goes without the pointer having left it.
+    forgetPointer()
     setCropping(true)
   }
 
@@ -394,8 +426,9 @@ export function CoverImageField({
           {...(value ? coverMenuProps : undefined)}
           ref={setCoverMenuAnchor}
           className="group relative h-96 w-full overflow-hidden rounded-control bg-sunken"
-          onClick={() => covered && !readOnly && setShowOverlay((shown) => !shown)}
-          onMouseEnter={() => setSizeWanted(true)}
+          onClick={handleClick}
+          onPointerMove={handlePointerMove}
+          onPointerLeave={forgetPointer}
           onMouseLeave={() => setShowOverlay(false)}
           // Without these the box is simply not a drop target.
           onDragEnter={readOnly ? undefined : handleDragEnter}
@@ -446,7 +479,7 @@ export function CoverImageField({
                 <span
                   className={[
                     'pointer-events-none absolute right-2 bottom-2 rounded-[4px] bg-black/60 px-1.5 py-0.5 text-[11px] font-medium text-white transition-opacity duration-75',
-                    showOverlay ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+                    showOverlay ? 'opacity-100' : pointed ? 'opacity-0 group-hover:opacity-100' : 'opacity-0',
                   ].join(' ')}
                 >
                   {coverNatural.w} × {coverNatural.h}
@@ -464,9 +497,8 @@ export function CoverImageField({
               className={[
                 'absolute inset-0 flex items-center justify-center transition-[opacity,background-color] duration-75',
                 covered ? 'bg-black/45' : '',
-                covered && !showOverlay
-                  ? 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100'
-                  : '',
+                covered && !showOverlay ? 'pointer-events-none opacity-0' : '',
+                covered && !showOverlay && pointed ? 'group-hover:pointer-events-auto group-hover:opacity-100' : '',
               ].join(' ')}
             >
               {actions}
