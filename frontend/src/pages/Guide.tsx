@@ -291,6 +291,10 @@ export function Guide() {
               <Key>Ctrl</Key> <Key>D</Key> and <Key>Ctrl</Key> <Key>U</Key> go down and up half a screen.
             </li>
             <li>
+              <Key>Ctrl</Key> <Key>O</Key> and <Key>Ctrl</Key> <Key>I</Key> go back and forward, like the browser&apos;s
+              arrows.
+            </li>
+            <li>
               <Key>0</Key> (or <Key>_</Key>) and <Key>$</Key> go to the start and the end of a row in the Games grid. In
               the table, they scroll all the way to the left and to the right.
             </li>
