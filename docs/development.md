@@ -171,14 +171,31 @@ The documentation under `docs/` follows the same rules, except that it may addre
 
 The **Tips** group of the Account page (`frontend/src/pages/account/TipsGroup.tsx`) lists what is tucked away on purpose, one line each: shortcuts, gestures, menus and previews. A new shortcut, gesture or hidden behaviour comes with its tip in the same pull request. A tip goes when what it describes goes. The keys a tip or the guide names come from the command catalogue (see Conventions).
 
-Screenshots are in `docs/screenshots/`, in a light and a dark version, compressed with `pngquant --quality 75-92`. The README's hero image is built from a desktop screenshot and a phone mockup:
+### Screenshots
+
+One command takes every image in `docs/screenshots/`, the README's included, each in a light and a dark version:
 
 ```sh
-scripts/make-hero.sh docs/screenshots/desktop/dashboard-dark.png \
-  docs/screenshots/mobile-mockups/games-grid-dark.png docs/screenshots/hero-dark.png
+nix develop .#screenshots -c node scripts/screenshots/take.mjs
 ```
 
-It needs ImageMagick. It compresses the result with pngquant, through `nix shell` when pngquant is not installed.
+It starts a temporary copy of the app from the working tree, with its own database in Docker, and never touches the development one. The library and the date are always the same, so an image only changes when the app does. Images that look the same as before are left alone. Add names to take only some of them, such as `desktop/stats hero`.
+
+Without Nix, `GAMELOG_BROWSER` can point to any Chromium. The images may then differ slightly.
+
+- `scenes.mjs` lists the screenshots: the page of each one, and what to press there. A new one also needs its place in [`screenshots.md`](screenshots.md) and [`screenshots-all.md`](screenshots-all.md).
+- `library.json` is the library, in the [export format](import-export.md). Its covers are downloaded from IGDB the first time and kept in `scripts/screenshots/.covers/`. A game without a cover shows the one the app draws.
+- `mockups.mjs` draws the phone and puts the README's image together.
+
+To change the library, open it in the app itself:
+
+```sh
+nix develop -c node scripts/screenshots/edit.mjs
+```
+
+It starts the same temporary copy and says where to open it. Anything can be changed there: games, covers and their crops, genres, the order of the board. Enter in the terminal keeps the changes in `library.json`, and `Ctrl+C` drops them. With the IGDB and SteamGridDB credentials in `.env`, covers can be searched for too. A cover uploaded from the computer goes in `scripts/screenshots/covers/`, and is committed with the rest.
+
+Take them before a release, and look at them before committing them: every new set stays in the git history.
 
 ## Building the image
 
