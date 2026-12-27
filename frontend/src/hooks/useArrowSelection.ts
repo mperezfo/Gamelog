@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 
 import { bumpRing, glideTo, scrollGoal, slideRing } from '../lib/arrowMotion'
 import { ignoreRestingPointer } from '../lib/inputModality'
-import { COVERING, HALF_PAGE_DOWN, HALF_PAGE_UP, isPageCovered, isTypingTarget } from '../lib/keyboard'
+import { COVERING, HALF_PAGE_DOWN, HALF_PAGE_UP, ROW_END, ROW_START, isPageCovered, isTypingTarget } from '../lib/keyboard'
 
 /** The room kept past the selection on the side it moves towards, so that
  * what comes next shows, as a share of the screen. */
@@ -150,6 +150,17 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
         const next = halfPageFrom(view, list, current, event.key === HALF_PAGE_DOWN ? 1 : -1)
         if (next !== current) select(list[next], view, { previous: list[current], held: event.repeat, toMiddle: true })
         else if (!event.repeat) bumpRing(list[current], event.key === HALF_PAGE_DOWN ? 'ArrowDown' : 'ArrowUp')
+        return
+      }
+      if (event.key === ROW_START || event.key === ROW_END) {
+        // A list has no rows to go along.
+        if (isList || current < 0 || !isOnScreen(view, list[current])) return
+        event.preventDefault()
+        const columns = columnsOf(list)
+        const start = current - (current % columns)
+        const next = event.key === ROW_START ? start : Math.min(list.length - 1, start + columns - 1)
+        if (next !== current) select(list[next], view, { previous: list[current] })
+        else if (!event.repeat) bumpRing(list[current], event.key === ROW_START ? 'ArrowLeft' : 'ArrowRight')
         return
       }
       if (!event.key.startsWith('Arrow')) return

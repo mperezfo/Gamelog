@@ -16,7 +16,7 @@ const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End'])
 /** The scroll under way: what it scrolls, and where it is going. */
 let glide: { scroller: HTMLElement; to: number; stop: () => void } | null = null
 
-function reducedMotion(): boolean {
+export function reducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 

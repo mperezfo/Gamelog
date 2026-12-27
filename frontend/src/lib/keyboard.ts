@@ -20,6 +20,8 @@ export function isPageCovered(): boolean {
  * useArrowSelection answers to them with something selected. */
 export const HALF_PAGE_UP = 'HalfPageUp'
 export const HALF_PAGE_DOWN = 'HalfPageDown'
+export const ROW_START = 'RowStart'
+export const ROW_END = 'RowEnd'
 
 /** Puts the cursor at the end of a text field, after what is written in it,
  * as a keyboard shortcut that jumps to a search box does. */

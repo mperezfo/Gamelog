@@ -1,13 +1,15 @@
 import { useEffect } from 'react'
 
-import { glideTo, scrollGoal } from '../lib/arrowMotion'
-import { COVERING, HALF_PAGE_DOWN, HALF_PAGE_UP, isTypingTarget } from '../lib/keyboard'
+import { glideTo, reducedMotion, scrollGoal } from '../lib/arrowMotion'
+import { COVERING, HALF_PAGE_DOWN, HALF_PAGE_UP, ROW_END, ROW_START, isTypingTarget } from '../lib/keyboard'
 import { usePreference } from '../queries/useSession'
 import { useShortcutsOn } from './useShortcutsOn'
 
 const ARROWS: Record<string, string> = { h: 'ArrowLeft', j: 'ArrowDown', k: 'ArrowUp', l: 'ArrowRight' }
 
 const HALF_PAGES: Record<string, string> = { d: HALF_PAGE_DOWN, u: HALF_PAGE_UP }
+
+const ROW_ENDS: Record<string, string> = { '0': ROW_START, _: ROW_START, $: ROW_END }
 
 /** How far an arrow scrolls what has nothing to select, about as far as
  * browsers do. */
@@ -23,6 +25,8 @@ const LINE_PX = 50
  * through a list, where the letters type.
  *
  * Ctrl+D and Ctrl+U go half a screen down and up, with what is selected.
+ * 0 (or _) and $ go to either end of a row of the grid, or of a table that
+ * scrolls sideways.
  *
  * `active` is false while a sequence, such as `G H`, waits for its next key.
  */
@@ -33,8 +37,16 @@ export function useVimKeys(active: boolean) {
   useEffect(() => {
     if (!on) return
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.altKey || event.metaKey || event.shiftKey || event.isComposing) return
+      if (event.altKey || event.metaKey || event.isComposing) return
       if (!(event.target instanceof Element)) return
+      // Before Shift is left out: it is what types _ and $ on most layouts.
+      const end = ROW_ENDS[event.key]
+      if (end && !event.ctrlKey && !isTypingTarget(event.target)) {
+        take(event)
+        if (!press(event.target, end, event.repeat)) scrollToRowEnd(event.target, end)
+        return
+      }
+      if (event.shiftKey) return
       const key = event.key.toLowerCase()
       if (event.ctrlKey && HALF_PAGES[key]) {
         take(event)
@@ -81,15 +93,19 @@ function press(target: Element, key: string, repeat: boolean): boolean {
  * it only does for a real one. */
 function scroll(target: Element, arrow: string, held: boolean) {
   if (arrow === 'ArrowLeft' || arrow === 'ArrowRight') {
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     closestScroller(target, 'x')?.scrollBy({
       left: arrow === 'ArrowLeft' ? -LINE_PX : LINE_PX,
-      behavior: held || reducedMotion ? 'auto' : 'smooth',
+      behavior: held || reducedMotion() ? 'auto' : 'smooth',
     })
     return
   }
   const scroller = verticalScroller(target)
   if (scroller) glideTo(scroller, scrollGoal(scroller) + (arrow === 'ArrowUp' ? -LINE_PX : LINE_PX), held)
+}
+
+function scrollToRowEnd(target: Element, end: string) {
+  const scroller = closestScroller(target, 'x')
+  scroller?.scrollTo({ left: end === ROW_START ? 0 : scroller.scrollWidth, behavior: reducedMotion() ? 'auto' : 'smooth' })
 }
 
 function scrollHalfPage(target: Element, direction: 1 | -1, held: boolean) {
