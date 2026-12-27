@@ -117,8 +117,8 @@ function DeletedRow({ item }: { item: DeletedItem }) {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Button disabled={restore.isPending} onClick={() => restore.mutate(item)}>
-            {restore.isPending ? 'Restoring…' : 'Restore'}
+          <Button pending={restore.isPending} onClick={() => restore.mutate(item)}>
+            Restore
           </Button>
           <Button
             variant="ghost"
@@ -151,10 +151,10 @@ function DeletedRow({ item }: { item: DeletedItem }) {
             <Button
               variant="danger"
               className="border border-danger/30"
-              disabled={forget.isPending}
+              pending={forget.isPending}
               onClick={() => forget.mutate(item)}
             >
-              {forget.isPending ? 'Deleting…' : 'Delete for good'}
+              Delete for good
             </Button>
             <Button onClick={() => setConfirming(false)}>Cancel</Button>
           </div>
@@ -210,10 +210,10 @@ function EmptyDeleted({ count }: { count: number }) {
         <Button
           variant="danger"
           className="border border-danger/30"
-          disabled={empty.isPending}
+          pending={empty.isPending}
           onClick={() => empty.mutate(undefined, { onSuccess: () => setConfirming(false) })}
         >
-          {empty.isPending ? 'Emptying…' : 'Empty'}
+          Empty
         </Button>
         <Button onClick={() => setConfirming(false)}>Cancel</Button>
       </div>

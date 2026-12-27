@@ -88,8 +88,8 @@ export function ChangePassword() {
       )}
 
       <div>
-        <Button type="submit" variant="primary" disabled={change.isPending}>
-          {change.isPending ? 'Changing…' : 'Change password'}
+        <Button type="submit" variant="primary" pending={change.isPending}>
+          Change password
         </Button>
       </div>
     </form>

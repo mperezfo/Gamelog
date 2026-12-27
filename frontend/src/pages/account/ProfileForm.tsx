@@ -45,8 +45,8 @@ export function ProfileForm({ user }: { user: User }) {
       {update.isSuccess && <Notice tone="ok">Saved.</Notice>}
 
       <div>
-        <Button type="submit" variant="primary" disabled={update.isPending || avatarBusy || !name.trim()}>
-          {update.isPending ? 'Saving…' : 'Save'}
+        <Button type="submit" variant="primary" pending={update.isPending} disabled={avatarBusy || !name.trim()}>
+          Save
         </Button>
       </div>
     </form>

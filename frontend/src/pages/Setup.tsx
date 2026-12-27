@@ -81,8 +81,8 @@ export function Setup({ adminUsername }: SetupProps) {
         {mismatch && <Notice tone="error">The passwords do not match.</Notice>}
         <ErrorNotice error={setup.error} />
 
-        <Button type="submit" variant="primary" block disabled={setup.isPending}>
-          {setup.isPending ? 'Creating…' : 'Create the admin account'}
+        <Button type="submit" variant="primary" block pending={setup.isPending}>
+          Create the admin account
         </Button>
       </form>
     </AuthLayout>

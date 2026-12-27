@@ -117,8 +117,8 @@ export function Login() {
         {mismatch && <Notice tone="error">The passwords do not match.</Notice>}
         <ErrorNotice error={recovering ? recover.error : signIn.error} />
 
-        <Button type="submit" variant="primary" block disabled={pending}>
-          {pending ? 'Signing in…' : 'Sign in'}
+        <Button type="submit" variant="primary" block pending={pending}>
+          Sign in
         </Button>
 
         <p className="text-xs leading-relaxed text-ink-faint">

@@ -670,11 +670,13 @@ export function GameForm({
               type="submit"
               form={formId}
               variant="primary"
+              // A cover still being stored is part of what is saved.
+              pending={saving || coverBusy}
               disabled={!canSave}
               data-tooltip={game ? 'Save the game' : 'Create the game'}
               {...saveKey}
             >
-              {saving ? 'Saving…' : coverBusy ? 'Storing cover…' : game ? 'Save' : 'Create'}
+              {game ? 'Save' : 'Create'}
             </Button>
             <Button onClick={onCancel}>Cancel</Button>
           </div>

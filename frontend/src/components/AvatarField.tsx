@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import { IMAGE_ACCEPT } from '../api/images'
 import { useUploadImage } from '../queries/useImages'
 import { Avatar } from './Avatar'
+import { Button } from './Button'
 import { CameraIcon } from './icons'
 import { ErrorNotice } from './Notice'
 
@@ -57,14 +58,14 @@ export function AvatarField({ value, onChange, onBusyChange }: AvatarFieldProps)
           </span>
         </button>
 
-        <div className="flex flex-col gap-1 text-xs">
-          <button type="button" onClick={() => inputRef.current?.click()} className="text-left font-medium text-accent enabled:hover:underline disabled:opacity-50">
-            {uploading ? 'Uploading…' : value ? 'Replace' : 'Upload a picture'}
-          </button>
-          {value && !uploading && (
-            <button type="button" onClick={() => onChange('')} className="text-left text-ink-faint enabled:hover:text-ink disabled:opacity-50">
+        <div className="flex flex-wrap items-center gap-1">
+          <Button onClick={() => inputRef.current?.click()} pending={uploading}>
+            {value ? 'Replace' : 'Upload a picture'}
+          </Button>
+          {value && (
+            <Button variant="ghost" onClick={() => onChange('')} disabled={uploading}>
               Remove
-            </button>
+            </Button>
           )}
         </div>
       </div>
