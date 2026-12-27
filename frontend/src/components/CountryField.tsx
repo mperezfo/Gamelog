@@ -3,6 +3,7 @@ import { useId, useMemo, useRef, useState } from 'react'
 import { COUNTRY_CODES, countryName } from '../lib/countries'
 import { foldCase } from '../lib/fuzzy'
 import { CountryFlag } from './CountryFlag'
+import { EasedHeight } from './EasedHeight'
 import { NoMatches, OptionRow, OptionSearch } from './OptionList'
 import { Popover } from './Popover'
 
@@ -88,18 +89,20 @@ export function CountryField({ label, value, onChange }: CountryFieldProps) {
           }}
           placeholder="Search countries…"
         />
-        <div className="max-h-[min(18rem,calc(var(--popover-available-height)-5rem))] overflow-y-auto p-1">
-          {matches.length === 0 && <NoMatches />}
-          {matches.map(({ code, name }) => (
-            <OptionRow
-              key={code}
-              label={name}
-              icon={<CountryFlag code={code} decorative />}
-              active={code === value}
-              onClick={() => pick(code)}
-            />
-          ))}
-        </div>
+        <EasedHeight>
+          <div className="max-h-[min(18rem,calc(var(--popover-available-height,100vh)-5rem))] overflow-y-auto p-1">
+            {matches.length === 0 && <NoMatches />}
+            {matches.map(({ code, name }) => (
+              <OptionRow
+                key={code}
+                label={name}
+                icon={<CountryFlag code={code} decorative />}
+                active={code === value}
+                onClick={() => pick(code)}
+              />
+            ))}
+          </div>
+        </EasedHeight>
         {value && (
           <div className="flex justify-end border-t border-line p-1">
             <button

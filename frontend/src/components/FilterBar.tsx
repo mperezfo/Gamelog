@@ -6,6 +6,7 @@ import { useFocusReturn } from '../hooks/useFocusReturn'
 import { foldCase } from '../lib/fuzzy'
 import { formatRange, parseRange, type Bound } from '../lib/range'
 import { Dropdown } from './Dropdown'
+import { EasedHeight } from './EasedHeight'
 import { PlusIcon, XIcon } from './icons'
 import { MenuStepBack, MenuStepRow, MenuSteps } from './MenuSteps'
 import { NoMatches, OptionRow, OptionSearch } from './OptionList'
@@ -475,19 +476,21 @@ function FilterPill({
         aria-label={`${field.label} filter`}
         className={POPOVER_CLASS}
       >
-        {field.kind === 'range' ? (
-          <FilterRangeEditor field={field} value={value} onChange={onChange} onDone={done} />
-        ) : (
-          <FilterOptionList
-            field={field}
-            value={value}
-            onChange={(next) => {
-              onChange(next)
-              if (field.kind === 'single') setOpen(false)
-            }}
-            onDone={done}
-          />
-        )}
+        <EasedHeight>
+          {field.kind === 'range' ? (
+            <FilterRangeEditor field={field} value={value} onChange={onChange} onDone={done} />
+          ) : (
+            <FilterOptionList
+              field={field}
+              value={value}
+              onChange={(next) => {
+                onChange(next)
+                if (field.kind === 'single') setOpen(false)
+              }}
+              onDone={done}
+            />
+          )}
+        </EasedHeight>
       </Popover>
     </span>
   )

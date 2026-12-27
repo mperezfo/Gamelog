@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 
 import { COMMANDS } from '../commands/catalogue'
@@ -9,6 +9,7 @@ import { useUpdatePreferences } from '../queries/useSession'
 import { debug } from '../lib/console'
 import { fuzzySearch, type FuzzyMatch } from '../lib/fuzzy'
 import { useThemeChoice } from '../theme/themeContext'
+import { EasedHeight } from './EasedHeight'
 import { HighlightMatch } from './HighlightMatch'
 import { SearchIcon } from './icons'
 import { KeyHint } from './KeyHint'
@@ -104,26 +105,6 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
   const safeIndex = Math.min(activeIndex, Math.max(rows.length - 1, 0))
   const optionRefs = useRef<(HTMLDivElement | null)[]>([])
 
-  // The box around the list takes the list's height, in pixels, so that it
-  // eases from one to the next as typing changes the list, from wherever it
-  // has got to (see MenuSteps). The list itself has its full height at once,
-  // up to the most the palette takes: only the box is animated, so the list
-  // never shows a scrollbar it does not need while the box catches up.
-  const boxRef = useRef<HTMLDivElement>(null)
-  const listRef = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const box = boxRef.current
-    const list = listRef.current
-    if (!open || !box || !list) return
-    const fit = () => {
-      box.style.height = `${list.getBoundingClientRect().height}px`
-    }
-    fit()
-    const observer = new ResizeObserver(fit)
-    observer.observe(list)
-    return () => observer.disconnect()
-  }, [open])
-
   function move(index: number) {
     setActiveIndex(index)
     optionRefs.current[index]?.scrollIntoView({ block: 'nearest' })
@@ -183,13 +164,9 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
             className="h-10 w-full bg-transparent pr-3 pl-8 text-sm text-ink outline-none placeholder:text-ink-faint pointer-coarse:text-base"
           />
         </div>
-        <div
-          ref={boxRef}
-          className="overflow-clip transition-[height] duration-100 ease-out motion-reduce:transition-none"
-        >
+        <EasedHeight>
           {/* 70vh less the search box above it. */}
           <div
-            ref={listRef}
             id={listId}
             role="listbox"
             aria-label="Commands"
@@ -239,7 +216,7 @@ export function CommandPalette({ pageCovered }: { pageCovered: boolean }) {
               )
             })}
           </div>
-        </div>
+        </EasedHeight>
       </div>
     </div>,
     document.body,

@@ -5,6 +5,7 @@ import type { CompanyLink, NewLookup } from '../types/game'
 import { MAX_LOOKUP_NAME, type Lookup } from '../types/lookup'
 import { XIcon } from './icons'
 import { CountryFlag } from './CountryFlag'
+import { EasedHeight } from './EasedHeight'
 import { Emoji } from './Emoji'
 import { NewMark } from './NewMark'
 import { CreateRow, NoMatches, OptionRow, OptionSearch } from './OptionList'
@@ -165,19 +166,21 @@ export function MultiSelectDropdown({
           // What is typed here may become a new record's name.
           maxLength={MAX_LOOKUP_NAME}
         />
-        <div className="max-h-52 overflow-y-auto p-1">
-          {filtered.length === 0 && !canCreate && <NoMatches />}
-          {filtered.map((option) => (
-            <OptionRow
-              key={option.id}
-              label={option.name}
-              icon={option.country && <CountryFlag code={option.country} />}
-              active={selectedIds.includes(option.id)}
-              onClick={() => select(option.id)}
-            />
-          ))}
-          {canCreate && <CreateRow name={trimmedQuery} onClick={create} />}
-        </div>
+        <EasedHeight>
+          <div className="max-h-52 overflow-y-auto p-1">
+            {filtered.length === 0 && !canCreate && <NoMatches />}
+            {filtered.map((option) => (
+              <OptionRow
+                key={option.id}
+                label={option.name}
+                icon={option.country && <CountryFlag code={option.country} />}
+                active={selectedIds.includes(option.id)}
+                onClick={() => select(option.id)}
+              />
+            ))}
+            {canCreate && <CreateRow name={trimmedQuery} onClick={create} />}
+          </div>
+        </EasedHeight>
       </Popover>
     </div>
   )
