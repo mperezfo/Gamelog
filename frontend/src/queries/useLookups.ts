@@ -1,16 +1,21 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { createLookup, deleteLookup, listLookups, unlinkLookupFromIgdb, updateLookup } from '../api/lookups'
-import type { LookupInput, LookupKind } from '../types/lookup'
+import type { Lookup, LookupInput, LookupKind } from '../types/lookup'
 import { info } from '../lib/console'
+import { compareNames } from '../lib/gameSort'
 import type { DeletedKind } from '../types/deleted'
 import { showNotice } from '../lib/notice'
 import { queryKeys } from './queryKeys'
 import { restoreAndRefresh } from './useDeleted'
 
-/** Every genre, developer, publisher or platform in the signed-in account's own library. */
+/** Every genre, developer, publisher or platform in the signed-in account's own library, by name. */
 export function useLookups(kind: LookupKind) {
-  return useQuery({ queryKey: queryKeys.lookups(kind), queryFn: () => listLookups(kind) })
+  return useQuery({ queryKey: queryKeys.lookups(kind), queryFn: () => listLookups(kind), select: byName })
+}
+
+function byName(lookups: Lookup[]): Lookup[] {
+  return [...lookups].sort((a, b) => compareNames(a.name, b.name))
 }
 
 /** Games elsewhere reference these by id and cache their names inline, so a

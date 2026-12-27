@@ -3,6 +3,7 @@ package repository_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -189,6 +190,36 @@ func TestGameCreateWithRelations(t *testing.T) {
 	}
 	if got.CreatedAt.IsZero() || got.UpdatedAt.IsZero() {
 		t.Error("timestamps were not populated")
+	}
+}
+
+func TestGameRelationsStartWithLetters(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+
+	var ids []uint64
+	for _, name := range []string{"4X", "¡Party!", "Strategy", "Ábaco"} {
+		genre := models.Genre{Record: models.Record{Name: name}}
+		if err := f.genres.Create(ctx, &genre); err != nil {
+			t.Fatalf("creating %s: %v", name, err)
+		}
+		ids = append(ids, genre.ID)
+	}
+	game := models.Game{Title: "Civilization VI", Status: models.StatusPlaying}
+	if err := f.games.Create(ctx, &game, repository.GameRelations{GenreIDs: ids}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	got, err := f.games.Get(ctx, game.ID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	var names []string
+	for _, genre := range got.Genres {
+		names = append(names, genre.Name)
+	}
+	if want := []string{"Ábaco", "Strategy", "¡Party!", "4X"}; !slices.Equal(names, want) {
+		t.Errorf("genres read as %q, want %q", names, want)
 	}
 }
 

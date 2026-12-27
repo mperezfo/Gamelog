@@ -30,6 +30,7 @@ import { useReloadScroll } from '../hooks/useReloadScroll'
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand, useCommands, useKeyHint } from '../commands/registry'
 import { fuzzyMatch } from '../lib/fuzzy'
+import { compareNames } from '../lib/gameSort'
 import { focusAtEnd } from '../lib/keyboard'
 import { showFailure } from '../lib/notice'
 import type { Game } from '../types/game'
@@ -157,9 +158,9 @@ export function LookupPage({ kind, title }: LookupPageProps) {
   const sorted = useMemo(() => {
     const items = [...(list.data ?? [])]
     if (sortMode === 'name') {
-      items.sort((a, b) => a.name.localeCompare(b.name))
+      items.sort((a, b) => compareNames(a.name, b.name))
     } else {
-      items.sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || a.name.localeCompare(b.name))
+      items.sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || compareNames(a.name, b.name))
     }
     return items
   }, [list.data, sortMode, counts])

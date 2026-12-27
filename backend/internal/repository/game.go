@@ -649,8 +649,10 @@ func dedupe(ids []uint64) []uint64 {
 	return out
 }
 
-// orderByName keeps preloaded relations in a stable, readable order.
-func orderByName(db *gorm.DB) *gorm.DB { return db.Order("name") }
+// orderByName keeps preloaded relations in a stable, readable order: by name,
+// those that start with a number or a symbol after the rest, as the frontend
+// sorts names (see compareNames in gameSort.ts).
+func orderByName(db *gorm.DB) *gorm.DB { return db.Order(`name REGEXP '^\\p{L}' DESC, name`) }
 
 // FindByTitle returns the games whose title matches, loaded as Get loads
 // one. The comparison is the column's collation, so it
