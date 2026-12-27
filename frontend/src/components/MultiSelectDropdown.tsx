@@ -54,6 +54,8 @@ export function MultiSelectDropdown({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const triggerRef = useRef<HTMLButtonElement>(null)
+  // Only what is chosen since then fades in.
+  const [chosenAtFirst] = useState(selectedIds)
 
   const selected = options.filter((o) => selectedIds.includes(o.id))
   const trimmedQuery = query.trim()
@@ -110,6 +112,7 @@ export function MultiSelectDropdown({
             company={option}
             // The record's own country always wins: saving never replaces it.
             country={option.country || links.find((link) => link.id === option.id)?.country}
+            appears={!chosenAtFirst.includes(option.id)}
             onRemove={() => remove(option.id)}
           />
         ))}
@@ -117,7 +120,7 @@ export function MultiSelectDropdown({
           <span
             key={`new-${item.name}`}
             data-tooltip="Created when the game is saved"
-            className="inline-flex items-center gap-1 rounded-[4px] bg-hover px-1.5 py-0.5 text-xs font-medium text-ink"
+            className="inline-flex animate-appear items-center gap-1 rounded-[4px] bg-hover px-1.5 py-0.5 text-xs font-medium text-ink"
           >
             {item.country && <CountryFlag code={item.country} />}
             {/* Baseline rather than centre: small capitals centred on a line
@@ -179,11 +182,14 @@ export function MultiSelectDropdown({
  * its games (see useGamesLink). */
 function Company({
   kind,
+  appears,
   company,
   country,
   onRemove,
 }: {
   kind: CompanyKind
+  /** Picked just now, so it fades in. */
+  appears: boolean
   company: Lookup
   country: string | null | undefined
   onRemove: () => void
@@ -193,7 +199,9 @@ function Company({
     <>
       <span
         {...triggerProps}
-        className="inline-flex items-center gap-1 rounded-[4px] bg-hover px-1.5 py-0.5 text-xs font-medium text-ink"
+        className={`inline-flex items-center gap-1 rounded-[4px] bg-hover px-1.5 py-0.5 text-xs font-medium text-ink ${
+          appears ? 'animate-appear' : ''
+        }`}
       >
         {country && <CountryFlag code={country} />}
         <Emoji value={company.name} />

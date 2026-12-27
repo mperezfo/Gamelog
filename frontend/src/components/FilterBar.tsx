@@ -7,6 +7,7 @@ import { foldCase } from '../lib/fuzzy'
 import { formatRange, parseRange, type Bound } from '../lib/range'
 import { Dropdown } from './Dropdown'
 import { EasedHeight } from './EasedHeight'
+import { Fade } from './Fade'
 import { PlusIcon, XIcon } from './icons'
 import { MenuStepBack, MenuStepRow, MenuSteps } from './MenuSteps'
 import { NoMatches, OptionRow, OptionSearch } from './OptionList'
@@ -443,7 +444,7 @@ function FilterPill({
   }
 
   return (
-    <span className="order-4 inline-flex h-9 items-center gap-0.5 rounded-control bg-sunken pr-1 pl-2.5 text-[13px] sm:order-none">
+    <>
       <button
         ref={anchorRef}
         type="button"
@@ -485,14 +486,15 @@ function FilterPill({
               value={value}
               onChange={(next) => {
                 onChange(next)
-                if (field.kind === 'single') setOpen(false)
+                // With nothing left picked, the pill goes, and this with it.
+                if (field.kind === 'single' || !next) setOpen(false)
               }}
               onDone={done}
             />
           )}
         </EasedHeight>
       </Popover>
-    </span>
+    </>
   )
 }
 
@@ -503,18 +505,32 @@ function FilterPill({
  * something, which is what makes it work on a phone: see GamesPage.
  */
 export function FilterBar({ fields, values, onChange }: FilterBarProps) {
-  const active = fields.filter((f) => values[f.key])
+  // Filters that take the place of others do so at once: with a fade, the
+  // old ones would still be there next to the new.
+  const active = fields.filter((field) => values[field.key]).map((field) => `${field.key}=${values[field.key]}`)
+  const [last, setLast] = useState({ active, replaced: false })
+  if (active.join() !== last.active.join()) {
+    const replaced = active.some((filter) => !last.active.includes(filter)) && last.active.some((filter) => !active.includes(filter))
+    setLast({ active, replaced })
+  }
 
   return (
     <>
-      {active.map((field) => (
-        <FilterPill
+      {fields.map((field) => (
+        <Fade
           key={field.key}
-          field={field}
-          value={values[field.key] ?? ''}
-          onChange={(value) => onChange(field.key, value)}
-          onRemove={() => onChange(field.key, '')}
-        />
+          instant={last.replaced}
+          className="order-4 inline-flex h-9 items-center gap-0.5 rounded-control bg-sunken pr-1 pl-2.5 text-[13px] sm:order-none"
+        >
+          {values[field.key] && (
+            <FilterPill
+              field={field}
+              value={values[field.key]}
+              onChange={(value) => onChange(field.key, value)}
+              onRemove={() => onChange(field.key, '')}
+            />
+          )}
+        </Fade>
       ))}
       <AddFilterButton fields={fields} values={values} onChange={onChange} />
       {/* Forces everything after it onto a new line, but only up to `sm`: on

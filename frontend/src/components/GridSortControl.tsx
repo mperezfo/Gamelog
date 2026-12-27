@@ -90,6 +90,12 @@ export function GridSortControl<T>({
     setLast({ inTable, hidden, animated: inTable !== last.inTable })
   }
 
+  // The icon and the pill's contents take each other's place, fading in,
+  // but not as the page opens.
+  const [atFirst, setAtFirst] = useState<boolean | null>(sorted)
+  if (atFirst !== null && sorted !== atFirst) setAtFirst(null)
+  const appear = atFirst === null ? 'animate-appear' : ''
+
   return (
     <>
       {/* The cover size button to its right keeps its room in the table, 34px
@@ -123,10 +129,10 @@ export function GridSortControl<T>({
               sorted ? 'pl-2 hover:brightness-110' : 'w-8 justify-center text-ink-faint hover:bg-hover hover:text-ink-muted',
             ].join(' ')}
           >
-            {sorted ? name : <SortIcon className="size-4" />}
+            {sorted ? <span className={appear}>{name}</span> : <SortIcon className={`size-4 ${appear}`} />}
           </button>
           {sorted && active && (
-            <>
+            <span className={`flex items-center ${appear}`}>
               {/* Turns the order around in place. */}
               <button
                 type="button"
@@ -148,7 +154,7 @@ export function GridSortControl<T>({
               >
                 <XIcon className="size-3.5" />
               </button>
-            </>
+            </span>
           )}
         </div>
       </div>

@@ -99,7 +99,7 @@ export function ChipMultiSelect({
             type="button"
             onClick={() => onPendingChange(pending.filter((p) => p.name !== item.name))}
             data-tooltip="Created when the game is saved"
-            className={[CHIP, CHIP_ON, 'items-baseline'].join(' ')}
+            className={[CHIP, CHIP_ON, 'animate-appear items-baseline'].join(' ')}
           >
             <Emoji value={item.name} />
             <NewMark onAccent />

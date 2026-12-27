@@ -72,9 +72,7 @@ function clickSection(item: NavItem) {
 /** A link's key while `G` shows them, at the end of the row. */
 function SectionKey({ shown, children }: { shown: boolean; children: string }) {
   return (
-    <Fade show={shown} className="ml-auto">
-      <KeyHint>{children}</KeyHint>
-    </Fade>
+    <Fade className="ml-auto">{shown && <KeyHint>{children}</KeyHint>}</Fade>
   )
 }
 
