@@ -75,6 +75,8 @@ export function Dropdown<T extends string>({
   const [query, setQuery] = useState('')
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  // The part of the list that scrolls: under the search field, if it has one.
+  const scrollRef = useRef<HTMLDivElement>(null)
   const listId = useId()
 
   const selected = options.find((option) => option.value === value)
@@ -94,8 +96,7 @@ export function Dropdown<T extends string>({
   // the years of the date picker. Before paint, so it never shows a frame
   // scrolled to the top.
   useLayoutEffect(() => {
-    // With a search field, the list under it is what scrolls.
-    const list = listRef.current?.querySelector<HTMLElement>('[role="listbox"]') ?? listRef.current
+    const list = scrollRef.current
     const row = list?.querySelector<HTMLElement>('[aria-selected="true"]')
     if (!open || !list || !row) return
     const offset = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop
@@ -229,6 +230,7 @@ export function Dropdown<T extends string>({
               />
             )}
             <div
+              ref={scrollRef}
               role={onCreate ? 'listbox' : undefined}
               id={onCreate ? listId : undefined}
               aria-label={onCreate ? ariaLabel : undefined}
