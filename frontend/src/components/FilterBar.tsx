@@ -407,7 +407,7 @@ function AddFilterButton({ fields, values, onChange }: FilterBarProps) {
         aria-expanded={open}
         className="inline-flex h-9 items-center gap-1.5 rounded-control bg-sunken px-2.5 text-[13px] font-medium text-ink-muted transition-colors duration-75 hover:bg-hover hover:text-ink"
       >
-        <PlusIcon className="size-3.5" />
+        <PlusIcon className="-ml-0.5 size-3.5" />
         Filter
       </button>
 

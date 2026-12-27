@@ -238,7 +238,7 @@ export function LookupPage({ kind, title }: LookupPageProps) {
             data-tooltip={`Create a ${KIND_NOUN[kind]}`}
             {...newEntryKey}
           >
-            <PlusIcon className="size-4" />
+            <PlusIcon className="-ml-0.75 size-4" />
             New
           </Button>
         </div>
