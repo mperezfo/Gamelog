@@ -404,8 +404,8 @@ export function GamesPage() {
         <FilterBar fields={filterFields} values={filters} onChange={(key, value) => setFilter(key as keyof typeof filters, value)} />
 
         <div className="order-5 ml-auto flex items-center gap-2 sm:order-none">
-          <GridSortControl table={table} defaultSort={defaultSort} hideAtRest={view === 'table'} />
-          {view === 'grid' && <CoverSizeButton size={coverSize} onChange={setCoverSize} />}
+          <GridSortControl table={table} defaultSort={defaultSort} inTable={view === 'table'} />
+          <CoverSizeButton size={coverSize} onChange={setCoverSize} hidden={view === 'table'} />
           {/* What the view shows, as it shows it: built here, so offline too. */}
           <button
             type="button"

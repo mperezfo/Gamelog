@@ -3,6 +3,7 @@ import type { Column, Table } from '@tanstack/react-table'
 
 import { COMMANDS } from '../commands/catalogue'
 import { useCommands } from '../commands/registry'
+import { useAfterPaint } from '../hooks/useAfterPaint'
 import { ChevronUpIcon, SortDirectionIcon, SortIcon, XIcon } from './icons'
 import { OptionRow } from './OptionList'
 import { Popover } from './Popover'
@@ -30,7 +31,7 @@ function fieldName<T>(column: Column<T, unknown>) {
 export function GridSortControl<T>({
   table,
   defaultSort,
-  hideAtRest = false,
+  inTable: tableShown,
 }: {
   table: Table<T>
   /** The order it goes back to: the account's default one. */
@@ -38,8 +39,9 @@ export function GridSortControl<T>({
   /** Shows nothing in the default order, for the table, whose headers sort
    * it: there it only says that the order is another one, or holds the menu
    * while the palette has opened it. */
-  hideAtRest?: boolean
+  inTable: boolean
 }) {
+  const inTable = useAfterPaint(tableShown)
   const [open, setOpen] = useState(false)
   const pillRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -79,117 +81,138 @@ export function GridSortControl<T>({
   ])
 
   const name = active ? fieldName(active) : ''
-  if (hideAtRest && !sorted && !open) return null
+  const hidden = inTable && !sorted && !open
+
+  // Only a change of view is animated: in the table, an order picked or
+  // dropped shows or hides it at once.
+  const [last, setLast] = useState({ inTable, hidden, animated: false })
+  if (inTable !== last.inTable || hidden !== last.hidden) {
+    setLast({ inTable, hidden, animated: inTable !== last.inTable })
+  }
 
   return (
     <>
+      {/* The cover size button to its right keeps its room in the table, 40px
+          with the gap, which this moves into: the toolbar breaks into lines
+          the same way in both views, so nothing else moves. With this hidden
+          too, neither takes any room. */}
       <div
-        ref={pillRef}
+        inert={hidden}
         className={[
-          'flex h-8 items-center rounded-control transition-colors duration-75',
-          sorted ? 'bg-accent-soft text-accent' : '',
+          last.animated ? 'transition-[opacity,translate] duration-100 ease-out motion-reduce:transition-none' : '',
+          hidden ? '-ml-20 opacity-0' : inTable ? 'translate-x-10' : '',
         ].join(' ')}
       >
-        <button
-          ref={triggerRef}
-          type="button"
-          onClick={() => setOpen((current) => !current)}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-label={sorted ? `Sorted by ${name}` : 'Sort'}
-          data-tooltip={sorted ? undefined : 'Sort'}
+        <div
+          ref={pillRef}
           className={[
-            'flex h-8 items-center rounded-control text-[13px] font-medium transition-colors duration-75',
-            sorted ? 'pl-2 hover:brightness-110' : 'w-8 justify-center text-ink-faint hover:bg-hover hover:text-ink-muted',
+            'flex h-8 items-center rounded-control transition-colors duration-75',
+            sorted ? 'bg-accent-soft text-accent' : '',
           ].join(' ')}
         >
-          {sorted ? name : <SortIcon className="size-4" />}
-        </button>
-        {sorted && active && (
-          <>
-            {/* Turns the order around in place. */}
-            <button
-              type="button"
-              onClick={() => active.toggleSorting(!desc)}
-              aria-label={desc ? 'Descending: sort ascending' : 'Ascending: sort descending'}
-              data-tooltip={desc ? 'Descending' : 'Ascending'}
-              className="ml-0.5 flex size-6 items-center justify-center rounded-full transition-colors duration-75 hover:bg-accent/15"
-            >
-              <ChevronUpIcon
-                className={`size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none ${desc ? 'rotate-180' : ''}`}
-              />
-            </button>
-            <button
-              type="button"
-              onClick={() => table.setSorting([defaultSort])}
-              aria-label="Back to the default sort order"
-              data-tooltip="Default sort order"
-              className="mr-0.5 flex size-6 items-center justify-center rounded-full transition-colors duration-75 hover:bg-accent/15"
-            >
-              <XIcon className="size-3.5" />
-            </button>
-          </>
-        )}
+          <button
+            ref={triggerRef}
+            type="button"
+            onClick={() => setOpen((current) => !current)}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-label={sorted ? `Sorted by ${name}` : 'Sort'}
+            data-tooltip={sorted ? undefined : 'Sort'}
+            className={[
+              'flex h-8 items-center rounded-control text-[13px] font-medium transition-colors duration-75',
+              sorted ? 'pl-2 hover:brightness-110' : 'w-8 justify-center text-ink-faint hover:bg-hover hover:text-ink-muted',
+            ].join(' ')}
+          >
+            {sorted ? name : <SortIcon className="size-4" />}
+          </button>
+          {sorted && active && (
+            <>
+              {/* Turns the order around in place. */}
+              <button
+                type="button"
+                onClick={() => active.toggleSorting(!desc)}
+                aria-label={desc ? 'Descending: sort ascending' : 'Ascending: sort descending'}
+                data-tooltip={desc ? 'Descending' : 'Ascending'}
+                className="ml-0.5 flex size-6 items-center justify-center rounded-full transition-colors duration-75 hover:bg-accent/15"
+              >
+                <ChevronUpIcon
+                  className={`size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none ${desc ? 'rotate-180' : ''}`}
+                />
+              </button>
+              <button
+                type="button"
+                onClick={() => table.setSorting([defaultSort])}
+                aria-label="Back to the default sort order"
+                data-tooltip="Default sort order"
+                className="mr-0.5 flex size-6 items-center justify-center rounded-full transition-colors duration-75 hover:bg-accent/15"
+              >
+                <XIcon className="size-3.5" />
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
-      <Popover
-        ref={listRef}
-        anchorRef={pillRef}
-        triggerRef={triggerRef}
-        open={open}
-        onClose={() => setOpen(false)}
-        placement="bottom-end"
-        role="dialog"
-        aria-label="Sort"
-        onKeyDown={handleListKeyDown}
-        className="w-48 p-1"
-      >
-        <div role="listbox" aria-label="Sort by">
-          {columns.map((column) => {
-            const current = column.id === active?.id
-            // The field in use carries the chevron that turns its order
-            // around, as the pill's does, in place of a check.
-            if (current) {
-              return (
-                <div key={column.id} className="flex items-center">
-                  <OptionRow
-                    role="option"
-                    aria-selected
-                    tabIndex={-1}
-                    data-autofocus=""
-                    label={fieldName(column)}
-                    active={false}
-                    className="text-ink!"
-                    onClick={() => pick(column)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => column.toggleSorting(!desc)}
-                    aria-label={desc ? 'Descending: sort ascending' : 'Ascending: sort descending'}
-                    data-tooltip={desc ? 'Descending' : 'Ascending'}
-                    className="flex size-7 shrink-0 items-center justify-center rounded-control text-accent transition-colors duration-75 hover:bg-hover"
-                  >
-                    <ChevronUpIcon
-                      className={`size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none ${desc ? 'rotate-180' : ''}`}
+      {!hidden && (
+        <Popover
+          ref={listRef}
+          anchorRef={pillRef}
+          triggerRef={triggerRef}
+          open={open}
+          onClose={() => setOpen(false)}
+          placement="bottom-end"
+          role="dialog"
+          aria-label="Sort"
+          onKeyDown={handleListKeyDown}
+          className="w-48 p-1"
+        >
+          <div role="listbox" aria-label="Sort by">
+            {columns.map((column) => {
+              const current = column.id === active?.id
+              // The field in use carries the chevron that turns its order
+              // around, as the pill's does, in place of a check.
+              if (current) {
+                return (
+                  <div key={column.id} className="flex items-center">
+                    <OptionRow
+                      role="option"
+                      aria-selected
+                      tabIndex={-1}
+                      data-autofocus=""
+                      label={fieldName(column)}
+                      active={false}
+                      className="text-ink!"
+                      onClick={() => pick(column)}
                     />
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => column.toggleSorting(!desc)}
+                      aria-label={desc ? 'Descending: sort ascending' : 'Ascending: sort descending'}
+                      data-tooltip={desc ? 'Descending' : 'Ascending'}
+                      className="flex size-7 shrink-0 items-center justify-center rounded-control text-accent transition-colors duration-75 hover:bg-hover"
+                    >
+                      <ChevronUpIcon
+                        className={`size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none ${desc ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                  </div>
+                )
+              }
+              return (
+                <OptionRow
+                  key={column.id}
+                  role="option"
+                  aria-selected={false}
+                  tabIndex={-1}
+                  label={fieldName(column)}
+                  active={false}
+                  onClick={() => pick(column)}
+                />
               )
-            }
-            return (
-              <OptionRow
-                key={column.id}
-                role="option"
-                aria-selected={false}
-                tabIndex={-1}
-                label={fieldName(column)}
-                active={false}
-                onClick={() => pick(column)}
-              />
-            )
-          })}
-        </div>
-      </Popover>
+            })}
+          </div>
+        </Popover>
+      )}
     </>
   )
 }
