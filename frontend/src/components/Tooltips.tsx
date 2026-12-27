@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { useClosing } from '../hooks/useClosing'
 import { LONG_PRESS_MS, PRESS_SLOP, swallowNextClick } from '../lib/longPress'
 import { Emoji } from './Emoji'
 
@@ -68,6 +69,10 @@ export function Tooltips() {
   const id = useId()
   const [tip, setTip] = useState<Tip | null>(null)
   const tipRef = useRef<HTMLDivElement>(null)
+  // What it said, while it fades out.
+  const [last, setLast] = useState<Tip | null>(null)
+  if (tip && tip !== last) setLast(tip)
+  const [closing, closed] = useClosing(tip !== null)
 
   useEffect(() => {
     // What the pointer is over or has focus, whether or not its tooltip is
@@ -313,7 +318,7 @@ export function Tooltips() {
     if (tip && tipRef.current) place(tip.anchor, tipRef.current)
   }, [tip])
 
-  if (!tip) return null
+  if (!last || (!tip && !closing)) return null
 
   return createPortal(
     <div
@@ -326,15 +331,17 @@ export function Tooltips() {
         'shadow-tooltip',
         // Only a tooltip that appears from nothing fades in: moving to the
         // next element keeps the same one, which just follows.
-        'animate-[gl-appear_100ms_ease-out] motion-reduce:animate-none',
+        'transition-opacity duration-100 ease-out motion-reduce:transition-none starting:opacity-0',
+        closing ? 'opacity-0' : '',
       ].join(' ')}
+      onTransitionEnd={closing ? closed : undefined}
     >
-      <Emoji value={tip.text} />
+      <Emoji value={last.text} />
       {/* Drawn like the key the search box advertises (see GlobalSearch). */}
       {/* Only named where it works (see useKeyHint). */}
-      {tip.kbd && (
+      {last.kbd && (
         <kbd className="ml-1.5 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-control border border-current/30 px-1 align-[1px] font-sans text-[10.5px] leading-none font-normal opacity-80">
-          {tip.kbd}
+          {last.kbd}
         </kbd>
       )}
     </div>,

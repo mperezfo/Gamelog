@@ -65,7 +65,8 @@ interface CoverImageFieldProps {
 }
 
 /** How long a picked image's blurred preview takes to clear off the cover:
- * the duration-500 of its transitions. */
+ * the duration-500 of its transitions. Slow on purpose: it is a picture
+ * coming into focus, and in nobody's way. */
 const REVEAL_MS = 500
 
 /** How close to the cover's buttons the pointer is on its way to them, in

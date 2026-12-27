@@ -526,7 +526,8 @@ function undatedMessage(count: number): string {
     : `${count} played games have no logged date, so they won't appear in the charts.`
 }
 
-/** How a phone's list folds back to its first rows. */
+/** How a phone's list folds back to its first rows. Longer than the app's
+ * other moves, as it may go a whole screen. */
 const FOLD_TIMING: KeyframeAnimationOptions = { duration: 250, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
 
 /** How it opens: slower and more even than folding, since most of what

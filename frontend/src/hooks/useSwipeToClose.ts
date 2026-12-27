@@ -1,5 +1,7 @@
 import { useEffect, useRef, type PointerEvent, type RefObject } from 'react'
 
+import { EASE_MOVE, MOVE_MS } from '../lib/motion'
+
 /** How far a touch travels before it counts as a swipe or a scroll,
  * whichever way it went more. */
 const SLOP = 8
@@ -159,13 +161,13 @@ export function useSwipeToClose(
       // Out at the speed it was let go at, never slower than a brisk 140 ms
       // for what is left of the way.
       const rest = current.width - current.x
-      const duration = Math.min(240, Math.max(140, rest / Math.max(current.speed, 0.01)))
+      const duration = Math.min(MOVE_MS, Math.max(140, rest / Math.max(current.speed, 0.01)))
       leaving.current = true
       afterSlide(onGone)
-      place(current.width, `transform ${duration}ms cubic-bezier(0.2, 0.8, 0.4, 1)`)
+      place(current.width, `transform ${duration}ms ${EASE_MOVE}`)
       return
     }
-    place(0, 'transform 220ms cubic-bezier(0.2, 0.8, 0.4, 1)')
+    place(0, `transform ${MOVE_MS}ms ${EASE_MOVE}`)
     // Back to the classes' own transitions once in place: one for
     // `transform` alone would not slide the panel out on its next close,
     // which moves `translate`.

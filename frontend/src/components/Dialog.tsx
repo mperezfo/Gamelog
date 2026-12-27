@@ -67,9 +67,7 @@ export function Dialog({ open, 'aria-label': ariaLabel, onClose, children }: Dia
 
   if (!open && !closing) return null
 
-  const motion = closing
-    ? 'animate-[gl-disappear_150ms_ease-in_forwards]'
-    : 'animate-[gl-appear_150ms_ease-out] motion-reduce:animate-none'
+  const motion = closing ? 'animate-layer-out' : 'animate-layer-in'
 
   return createPortal(
     <div

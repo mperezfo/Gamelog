@@ -8,6 +8,7 @@ import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
 import { useOffline } from '../queries/useOffline'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
 import { useSwipeToClose } from '../hooks/useSwipeToClose'
+import { MOVE_MS } from '../lib/motion'
 import type { Game } from '../types/game'
 import { Button } from './Button'
 import { DiscardPrompt } from './DiscardPrompt'
@@ -26,10 +27,6 @@ interface GamePanelProps {
   /** Called once the slide-out is over. */
   onExited: () => void
 }
-
-/** How long the slide takes, in ms, kept in one place since the exit timer
- * has to match the CSS transition duration below. */
-const TRANSITION_MS = 200
 
 /** What the "discard unsaved changes?" prompt is standing in the way of:
  * closing the panel, or leaving it for the game's full page. */
@@ -90,7 +87,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
   })
   useEffect(() => {
     if (!closing) return
-    const timer = window.setTimeout(() => onExitedRef.current(), TRANSITION_MS)
+    const timer = window.setTimeout(() => onExitedRef.current(), MOVE_MS)
     return () => clearTimeout(timer)
   }, [closing])
 
@@ -191,7 +188,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
     <div className="fixed inset-0 z-50 flex justify-end" inert={closing}>
       <div
         ref={backdropRef}
-        className={`absolute inset-0 bg-black/30 transition-opacity duration-200 ${shown ? 'opacity-100' : 'opacity-0'}`}
+        className={`absolute inset-0 bg-black/30 transition-opacity duration-200 motion-reduce:transition-none ${shown ? 'opacity-100' : 'opacity-0'}`}
         onClick={requestClose}
         aria-hidden="true"
       />

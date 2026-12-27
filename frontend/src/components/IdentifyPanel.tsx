@@ -108,7 +108,7 @@ export function IdentifyPanel({ title, current, gameId, onApply, onClose }: Iden
 
       {/* Keyed by step, so that each one fades in as the panel resizes
           around it. */}
-      <div key={picked?.igdb_id ?? 'results'} className="animate-[gl-appear_150ms_ease-out] motion-reduce:animate-none">
+      <div key={picked?.igdb_id ?? 'results'} className="animate-appear">
         {picked ? (
           <IdentifyConfirm
             candidate={picked}

@@ -17,6 +17,7 @@ import { useClosing } from '../hooks/useClosing'
 import { Popover } from './Popover'
 import { PressShield } from './PressShield'
 import { useNestedPanel } from '../hooks/useNestedPanel'
+import { FADE_MS, LAYER_MS } from '../lib/motion'
 
 interface MenuActions {
   close: () => void
@@ -220,7 +221,7 @@ function AtPointer({
     close: menu.close,
     leave: (to) => {
       ghost(panelRef.current, (copy) => [
-        copy.animate([{ opacity: 0 }], { duration: 100, easing: 'ease-in', fill: 'forwards' }),
+        copy.animate([{ opacity: 0 }], { duration: FADE_MS, easing: 'ease-in', fill: 'forwards' }),
       ])
       navigate(to)
     },
@@ -357,7 +358,7 @@ function Sheet({
     leave: (to) => {
       ghost(rootRef.current, (copy) => {
         const [backdrop, panel] = Array.from(copy.children) as HTMLElement[]
-        const timing: KeyframeAnimationOptions = { duration: 120, easing: 'ease-in', fill: 'forwards' }
+        const timing: KeyframeAnimationOptions = { duration: LAYER_MS, easing: 'ease-in', fill: 'forwards' }
         return [backdrop.animate([{ opacity: 0 }], timing), panel.animate([{ translate: '0 100%' }], timing)]
       })
       history.leave(to)
@@ -418,7 +419,7 @@ function Sheet({
         aria-hidden="true"
         onClick={menu.close}
         className={`absolute inset-0 touch-none bg-black/40 ${
-          closing ? 'animate-[gl-disappear_120ms_ease-in_forwards]' : 'animate-[gl-appear_180ms_ease-out]'
+          closing ? 'animate-layer-out' : 'animate-layer-in'
         }`}
       />
       <div
@@ -432,18 +433,14 @@ function Sheet({
           event.stopPropagation()
         }}
         onAnimationEnd={(event) => {
-          // gl-disappear in its place with reduced motion (see below).
-          if (event.target !== event.currentTarget) return
-          if (event.animationName !== 'gl-sheet-out' && event.animationName !== 'gl-disappear') return
+          if (event.target !== event.currentTarget || event.animationName !== 'gl-sheet-out') return
           setDrag(null)
           closed()
         }}
         className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-dialog outline-none sm:mx-auto sm:w-96 ${
-          // With reduced motion it fades rather than slides, and a sheet let
-          // go of goes straight back.
           closing
-            ? 'animate-[gl-sheet-out_120ms_ease-in_forwards] motion-reduce:animate-[gl-disappear_120ms_ease-in_forwards]'
-            : `animate-[gl-sheet-in_240ms_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:animate-[gl-appear_150ms_ease-out] ${start?.dragging ? '' : 'transition-[translate] duration-200 ease-out motion-reduce:transition-none'}`
+            ? 'animate-sheet-out'
+            : `animate-sheet-in ${start?.dragging ? '' : 'transition-[translate] duration-200 ease-out motion-reduce:transition-none'}`
         }`}
         style={drag ? { translate: `0 ${drag}px` } : undefined}
       >

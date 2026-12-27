@@ -17,6 +17,7 @@ import type { Game } from '../types/game'
 import { lookupGamesPath } from '../types/lookup'
 import { Avatar } from './Avatar'
 import { Button } from './Button'
+import { Fade } from './Fade'
 import { GlobalSearch } from './GlobalSearch'
 import { HomeLink } from './HomeLink'
 import { KeyHint } from './KeyHint'
@@ -69,8 +70,12 @@ function clickSection(item: NavItem) {
 }
 
 /** A link's key while `G` shows them, at the end of the row. */
-function SectionKey({ children }: { children: string }) {
-  return <KeyHint className="ml-auto animate-[gl-appear_100ms_ease-out] motion-reduce:animate-none">{children}</KeyHint>
+function SectionKey({ shown, children }: { shown: boolean; children: string }) {
+  return (
+    <Fade show={shown} className="ml-auto">
+      <KeyHint>{children}</KeyHint>
+    </Fade>
+  )
 }
 
 /** Every nav row of the main and library groups shares
@@ -466,7 +471,7 @@ function NavRow({
       >
         <Icon className="size-4 shrink-0" />
         {showFull && <span className="truncate">{label}</span>}
-        {showKey && <SectionKey>{sectionKey(item)}</SectionKey>}
+        <SectionKey shown={showKey}>{sectionKey(item)}</SectionKey>
       </NavLink>
       {linkMenu.menu}
     </>
@@ -525,7 +530,7 @@ function SidebarFooter({
               {showFull && (
                 <span className={`min-w-0 flex-1 truncate ${isActive ? 'font-medium text-ink' : ''}`}>{user.name}</span>
               )}
-              {showKey && <SectionKey>{sectionKey(ACCOUNT_ITEM)}</SectionKey>}
+              <SectionKey shown={showKey}>{sectionKey(ACCOUNT_ITEM)}</SectionKey>
             </>
           )}
         </NavLink>
