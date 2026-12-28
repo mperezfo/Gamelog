@@ -6,3 +6,4 @@
 - [Import and export](import-export.md): moving your library in and out of Gamelog.
 - [API](api.md): the REST API the frontend is built on.
 - [Development](development.md): running the project locally, the tests, the structure of the repository and the releases.
+- [Credits](credits.md): the fonts and emoji the app uses, and their licenses.

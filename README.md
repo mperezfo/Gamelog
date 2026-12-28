@@ -1,10 +1,8 @@
 # <img src="docs/images/logo.svg" alt="" width="36" height="36" align="top"> Gamelog
 
-A self-hosted tracker for the video games I play. It keeps what I want to play, what I'm playing and what I've finished. Each game has a score, a few notes, a platform, genres, developers, publishers and a cover.
+A self-hosted tracker for the video games I want to play, the ones I'm playing and the ones I've finished.
 
-Gamelog is a personal project. I built it to track my own games, exactly the way I like to. Before Gamelog I used a Notion database, and before that, a plain Google Sheets spreadsheet.
-
-I open sourced it in case it is useful to someone else too.
+I built it to track my own games exactly the way I like to, after using a spreadsheet and then a Notion database. It is open source in case it is useful to someone else too.
 
 <p align="center">
   <picture>
@@ -13,39 +11,43 @@ I open sourced it in case it is useful to someone else too.
   </picture>
 </p>
 
-There are [more screenshots](docs/screenshots.md) of the desktop and phone layouts, in light and dark.
-
 ## Features
 
-- **Board**: Games in a column per status: Wishlist, Pending, Playing and Played. Drag a game to another column to change its status.
+- **Board**: Games in four columns: Wishlist, Pending, Playing and Played. Drag a game to another column to change its status.
+- **Upcoming releases**: A countdown to the next games, and a calendar with every release date.
+- **Stats**: Games played per year and their average score, also by platform, genre, developer, publisher and country.
+- **Game details and covers**: Fill in a game's details from [IGDB](https://www.igdb.com), and pick its cover from IGDB or [SteamGridDB](https://www.steamgriddb.com). Both are [optional](docs/self-hosting.md#game-metadata-igdb).
+- **On the phone**: Install it as an app. Without a connection, the library can still be read.
+- **Backups**: Download the whole library as a file and restore it later. The server can also make a backup every day.
+- **Self-hosted**: One Docker image and a MariaDB database. Each account has its own private library.
 
-- **Upcoming releases and calendar**: The next games to be released, with the days left. A monthly calendar shows release dates or the days games were played.
+There are keyboard shortcuts too, and a guide inside the app explains how everything works.
 
-- **Stats**: How many games were played each year, and their average score. The same figures for each platform, genre, developer, publisher and country.
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/desktop/games-grid-dark.webp">
+        <img src="docs/screenshots/desktop/games-grid-light.webp" alt="The games list as a cover grid, sorted by score">
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/desktop/stats-dark.webp">
+        <img src="docs/screenshots/desktop/stats-light.webp" alt="The stats page, with a chart of the games played per year">
+      </picture>
+    </td>
+  </tr>
+</table>
 
-- **Covers**: Upload a cover or pick one from IGDB or SteamGridDB. Then choose the part of it that the cover grid shows. A game without a cover gets a drawn one. See [Cover image search](docs/self-hosting.md#cover-image-search).
-
-- **Identify from IGDB**: Fill in a game's release date, platform, developers and publishers from [IGDB](https://www.igdb.com). The game is also linked to its IGDB page. See [Game metadata](docs/self-hosting.md#game-metadata-igdb).
-
-- **Search and filters**: Search from any page. Filter the games list by status, platform, genre, developer, publisher, country, year or a missing field. Download the list as a CSV file.
-
-- **Keyboard**: Move through the games, search and run commands without the mouse. Vim-like keys are optional.
-
-- **Installable and offline**: Add it to a phone's home screen as a PWA. Without a connection it still opens, in read-only mode.
-
-- **Export and backups**: Download the whole library as a `.zip` file, images included. The games inside are plain JSON. Restore the file later to get everything back. The server can also create a backup every day.
-
-- **Deleted, not gone**: Undo a deletion right away, or restore the deleted item within 30 days (by default).
-
-- **Built-in guide**: A page inside the app explains how it works, including its shortcuts and gestures.
-
-- **Multiple accounts**: Each account has its own private library and settings.
-
-- **Self-hosted**: Runs as one Docker image next to a MariaDB database. It has a documented REST API and personal API tokens.
+There are [more screenshots](docs/screenshots.md), on desktop and on a phone.
 
 ## Running it
 
-Gamelog runs as a single Docker image, next to a MariaDB database:
+Save the file below as `compose.yaml`, and replace both `change-me` with the same password:
+
+<details>
+<summary><code>compose.yaml</code></summary>
 
 ```yaml
 services:
@@ -92,13 +94,19 @@ volumes:
   db-data:
 ```
 
-Save the file as `compose.yaml`, and replace both `change-me` with the same password. Then start it:
+</details>
+
+Then start it:
 
 ```sh
 docker compose up -d
 ```
 
-Open <http://localhost:9999>. The first time, the app asks you to choose a password for `admin`, the account that creates all the others. Signed in as `admin`, create a regular account for yourself. Then sign in with that account.
+Open <http://localhost:9999> and choose a password for `admin`, the account that creates all the others. Then create a regular account for yourself, and sign in with it.
+
+## Documentation
+
+The [`docs/`](docs/) folder covers [self-hosting](docs/self-hosting.md), [import and export](docs/import-export.md), the [REST API](docs/api.md) and [development](docs/development.md).
 
 ## Stack
 
@@ -106,10 +114,6 @@ Open <http://localhost:9999>. The first time, the app asks you to choose a passw
 - **Frontend:** React, TypeScript, Vite, TanStack Query and Tailwind CSS
 - **Database:** MariaDB
 - **Image:** Caddy serving the frontend and proxying `/api/*` to the backend
-
-## More
-
-The [`docs/`](docs/) folder covers configuration, reverse proxies, import and export, the API and how to work on the code.
 
 ## Contributing
 
@@ -119,12 +123,4 @@ If you want it to work differently, please fork it! You are free to modify your 
 
 ## License
 
-[MIT](LICENSE)
-
-The app uses these fonts, all under the SIL Open Font License:
-
-- [Figtree](https://github.com/erikdkennedy/figtree) for the interface
-- [Young Serif](https://github.com/noirblancrouge/YoungSerif) for the titles on the covers that the app draws
-- [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) and [Noto Sans CJK](https://github.com/notofonts/noto-cjk) for other writing systems, such as Cyrillic and Japanese
-
-The emoji are Google's [Noto Emoji](https://github.com/googlefonts/noto-emoji) images, under the Apache License 2.0.
+[MIT](LICENSE). The fonts and emoji have [their own licenses](docs/credits.md).
