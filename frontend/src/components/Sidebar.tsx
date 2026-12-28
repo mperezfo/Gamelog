@@ -22,6 +22,7 @@ import { GlobalSearch } from './GlobalSearch'
 import { HomeLink } from './HomeLink'
 import { KeyHint } from './KeyHint'
 import { Logo } from './Logo'
+import { VersionLink } from './VersionLink'
 import { SearchIcon, SidebarIcon, SignOutIcon } from './icons'
 
 interface NavItem {
@@ -269,12 +270,12 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
         ].join(' ')}
       >
         <div className="flex h-12 shrink-0 items-center gap-2 px-5 text-ink">
-          {/* The version tag stays outside, plain text. The link's 4px of
-              padding is taken back by its margin, so the logo sits exactly
-              where it did and the focus ring has room around it. It never
-              gets narrower than the logo (min-w-6): while the rail widens,
-              only the name gives way, and the version tag cannot slide over
-              the logo and take the click meant for it. */}
+          {/* The version tag stays outside, a link of its own. This link's
+              4px of padding is taken back by its margin, so the logo sits
+              exactly where it did and the focus ring has room around it. It
+              never gets narrower than the logo (min-w-6): while the rail
+              widens, only the name gives way, and the version tag cannot
+              slide over the logo and take the click meant for it. */}
           <HomeLink className="-m-1 min-w-6 p-1" onNavigate={closeToGo}>
             <Logo className="size-4 shrink-0" />
             {showFull && <span className="truncate text-sm font-semibold tracking-tight">Gamelog</span>}
@@ -377,9 +378,15 @@ function VersionTag() {
   }
 
   return (
-    <span className="ml-auto truncate text-[11px] text-ink-faint">
-      {data.version}
-    </span>
+    <div className="ml-auto min-w-0 text-[11px] text-ink-faint">
+      {/* The padding makes room for the focus ring, as on the logo's link.
+          The touch area grows to about 44px each way, but not to the left:
+          the logo's link is right there while the rail widens. */}
+      <VersionLink
+        version={data.version}
+        className="-m-1 p-1 transition-colors duration-75 before:-inset-y-2.5 before:-right-3 before:left-0 hover:text-ink"
+      />
+    </div>
   )
 }
 
