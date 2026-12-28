@@ -146,8 +146,9 @@ func registerPortability(
 		}
 
 		report, err := service.NewImporter(db, user.ID).Import(ctx, input.Body, service.ImportOptions{
-			Mode:   service.ImportMode(input.Mode),
-			DryRun: input.DryRun,
+			Mode:      service.ImportMode(input.Mode),
+			DryRun:    input.DryRun,
+			ImagesDir: imagesDir,
 		})
 		if err != nil {
 			return nil, apiError(err, "nothing to import")

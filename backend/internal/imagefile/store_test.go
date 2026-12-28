@@ -134,3 +134,34 @@ func TestNormalizeStoredConvertsAndMovesEveryReference(t *testing.T) {
 		t.Errorf("a second run converted %d (err %v), want nothing", len(again.Converted), err)
 	}
 }
+
+func TestMissing(t *testing.T) {
+	dir := t.TempDir()
+	data := encodeJPEG(t, square(8, red))
+	there := Name(data, ".jpg")
+	store(t, dir, there, data)
+	gone := Name([]byte("gone"), ".jpg")
+
+	for url, want := range map[string]bool{
+		URLPrefix + there:                        false,
+		URLPrefix + gone:                         true,
+		URLPrefix + "cover.jpg":                  false,
+		"https://example.com/" + gone:            false,
+		"https://example.com" + URLPrefix + gone: false,
+		"":                                       false,
+	} {
+		if got := Missing(dir, &url); got != want {
+			t.Errorf("Missing(%q) = %v, want %v", url, got, want)
+		}
+	}
+	if Missing(dir, nil) {
+		t.Error("no image at all counts as missing")
+	}
+
+	// A path through a file fails with something other than "does not exist",
+	// which says nothing about the image.
+	url := URLPrefix + gone
+	if Missing(filepath.Join(dir, there), &url) {
+		t.Error("an image that could not be looked up counts as missing")
+	}
+}

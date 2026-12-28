@@ -13,6 +13,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mperezfo/gamelog/internal/country"
+	"github.com/mperezfo/gamelog/internal/imagefile"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/repository"
 )
@@ -49,6 +50,11 @@ type ImportOptions struct {
 	// made by hand or by another app may carry only games: replacing the
 	// records with it would lose every icon, colour and country.
 	ReplaceRecords bool
+	// ImagesDir is where the images are stored. When set, a game in the
+	// library keeps its cover if the document's is a stored image that is no
+	// longer there: a document exported before the images were shrunk names
+	// each one by its old name.
+	ImagesDir string
 	// Then, when set, runs inside the import's transaction once the document
 	// is written, so that what it writes is kept or rolled back with the
 	// library. A backup restore writes the account's profile with it.
@@ -169,7 +175,7 @@ func (i *Importer) Import(ctx context.Context, document ImportDocument, options 
 	}
 
 	err := i.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := newImportRun(tx, i.userID, report).apply(ctx, document, options); err != nil {
+		if err := newImportRun(tx, i.userID, options.ImagesDir, report).apply(ctx, document, options); err != nil {
 			return err
 		}
 		if options.Then != nil {
@@ -192,8 +198,9 @@ func (i *Importer) Import(ctx context.Context, document ImportDocument, options 
 // importRun is one import in progress: the repositories bound to its
 // transaction, and the report being filled in.
 type importRun struct {
-	games  *repository.GameRepository
-	report *ImportReport
+	games     *repository.GameRepository
+	imagesDir string
+	report    *ImportReport
 
 	platforms  lookupPort
 	genres     lookupPort
@@ -206,10 +213,11 @@ type importRun struct {
 }
 
 // newImportRun binds an import to a transaction and to one user's library.
-func newImportRun(tx *gorm.DB, userID uint64, report *ImportReport) *importRun {
+func newImportRun(tx *gorm.DB, userID uint64, imagesDir string, report *ImportReport) *importRun {
 	return &importRun{
-		games:  repository.NewGameRepository(tx, userID),
-		report: report,
+		games:     repository.NewGameRepository(tx, userID),
+		imagesDir: imagesDir,
+		report:    report,
 
 		// Each entity keeps only the attributes it has a column for (see
 		// lookupAttributes) and ignores the rest: one generic importer for
@@ -560,6 +568,10 @@ func (r *importRun) buildGame(
 
 	game.Notes = r.applyText(index, title, "notes", notesLimit, foldTagline(entry.Tagline, entry.Notes, game.Notes), game.Notes)
 	game.CoverImageURL = r.applyText(index, title, "cover_image_url", urlLimit, entry.CoverImageURL, game.CoverImageURL)
+	if current != nil && r.imagesDir != "" && imagefile.Missing(r.imagesDir, game.CoverImageURL) {
+		r.warn("games", index, title, "its cover_image_url is a stored image that no longer exists, so the game kept the cover it has")
+		game.CoverImageURL = current.CoverImageURL
+	}
 
 	game.CoverFocalX = r.applyUnitFraction(index, title, "cover_focal_x", entry.CoverFocalX, game.CoverFocalX)
 	game.CoverFocalY = r.applyUnitFraction(index, title, "cover_focal_y", entry.CoverFocalY, game.CoverFocalY)

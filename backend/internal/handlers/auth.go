@@ -16,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/mperezfo/gamelog/internal/auth"
+	"github.com/mperezfo/gamelog/internal/imagefile"
 	"github.com/mperezfo/gamelog/internal/models"
 )
 
@@ -187,7 +188,7 @@ func tooManyAttempts(wait time.Duration) error {
 }
 
 // registerAuth registers logging in, logging out, and the first run.
-func registerAuth(api huma.API, service *auth.Service) {
+func registerAuth(api huma.API, service *auth.Service, imagesDir string) {
 	huma.Register(api, huma.Operation{
 		OperationID: "login",
 		Method:      http.MethodPost,
@@ -301,7 +302,8 @@ func registerAuth(api huma.API, service *auth.Service) {
 		Summary:     "Update your own profile",
 		Description: "Changes the name and profile picture shown in the application. " +
 			"The username used to sign in is unaffected: there is no self-service way to " +
-			"change it.",
+			"change it. If avatar_url names a stored image that no longer exists, the account " +
+			"keeps the picture it has.",
 		Tags:     []string{authTag},
 		Metadata: auth.Require(auth.AccessAny),
 		Errors:   []int{http.StatusUnauthorized, http.StatusUnprocessableEntity},
@@ -311,7 +313,14 @@ func registerAuth(api huma.API, service *auth.Service) {
 			return nil, err
 		}
 
-		updated, err := service.Users().UpdateProfile(ctx, user.ID, strings.TrimSpace(input.Body.Name), input.Body.AvatarURL)
+		// A tab opened before the images were shrunk sends the picture's old
+		// name. The account already has the new one, so that is kept.
+		avatarURL := input.Body.AvatarURL
+		if imagefile.Missing(imagesDir, avatarURL) {
+			avatarURL = user.AvatarURL
+		}
+
+		updated, err := service.Users().UpdateProfile(ctx, user.ID, strings.TrimSpace(input.Body.Name), avatarURL)
 		if err != nil {
 			return nil, apiError(err, "no such account")
 		}

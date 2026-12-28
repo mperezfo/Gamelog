@@ -379,7 +379,7 @@ docker compose exec gamelog manage
 - **Back up every account** makes a [backup of each account](#backing-up-every-account-by-hand).
 - **Reset the admin password** sets a new password for the admin account, [when it is lost](#accounts).
 
-Each of the first three options says what it is going to do, and asks before doing it. The server can keep running meanwhile. After shrinking images, reload Gamelog in every tab that has it open.
+Each of the first three options says what it is going to do, and asks before doing it. The server can keep running meanwhile. After shrinking images, a browser tab that was already open may not show some covers until you [reload it](#stored-images).
 
 The two image tasks can also run from a script, without any questions:
 
@@ -407,7 +407,7 @@ Images uploaded to an older version of Gamelog may still be AVIF, or much larger
 
 Each converted image gets a new name. Gamelog updates the games and accounts that use the image, and deletes the old file and its thumbnails. An image that only had the wrong extension is renamed, not converted. The backups you already have keep the old images, so only the next ones are lighter.
 
-A browser tab opened before the conversion still has the old names. Reload that tab before you change a game in it, or the game may lose its cover.
+A browser tab opened before the conversion still has the old names, so it may not show some covers until you reload it. You can still change games and your profile in that tab: every game keeps its cover, and your account keeps its picture.
 
 ### Unused images
 
