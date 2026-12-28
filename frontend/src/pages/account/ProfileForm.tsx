@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 
+import { useUnsavedChanges } from '../../hooks/unsavedChanges'
 import { useUpdateProfile } from '../../queries/useSession'
 import { MAX_NAME, type User } from '../../types/auth'
 import { AvatarField } from '../../components/AvatarField'
@@ -15,6 +16,9 @@ export function ProfileForm({ user }: { user: User }) {
   const [avatarBusy, setAvatarBusy] = useState(false)
   const update = useUpdateProfile()
 
+  const dirty = avatarBusy || name.trim() !== user.name || avatarUrl !== (user.avatar_url ?? '')
+  useUnsavedChanges(dirty)
+
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!name.trim() || avatarBusy) return
@@ -25,6 +29,12 @@ export function ProfileForm({ user }: { user: User }) {
   function changeAvatar(url: string) {
     update.reset()
     setAvatarUrl(url)
+  }
+
+  function discard() {
+    update.reset()
+    setName(user.name)
+    setAvatarUrl(user.avatar_url ?? '')
   }
 
   return (
@@ -44,10 +54,15 @@ export function ProfileForm({ user }: { user: User }) {
       <ErrorNotice error={update.error} />
       {update.isSuccess && <Notice tone="ok">Saved.</Notice>}
 
-      <div>
+      <div className="flex gap-2">
         <Button type="submit" variant="primary" pending={update.isPending} disabled={avatarBusy || !name.trim()}>
           Save
         </Button>
+        {dirty && (
+          <Button onClick={discard} disabled={avatarBusy || update.isPending}>
+            Discard
+          </Button>
+        )}
       </div>
     </form>
   )
