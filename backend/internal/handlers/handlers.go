@@ -55,12 +55,12 @@ func Register(api huma.API, deps Deps) {
 	api.UseMiddleware(auth.Middleware(api, authentication))
 
 	registerHealth(api, db, deps.Version)
-	registerAuth(api, authentication)
+	registerAuth(api, authentication, deps.Images.Dir)
 	registerInvites(api, authentication)
 	registerRecovery(api, authentication)
 	registerUsers(api, authentication, deps.ScheduledBackups.Dir)
 	registerAPITokens(api, authentication)
-	registerGames(api, db, deleted)
+	registerGames(api, db, deleted, deps.Images.Dir)
 	registerLookups(api, db, deleted)
 	registerDeleted(api, db, deleted)
 	// One for every image the server decodes, whatever for.

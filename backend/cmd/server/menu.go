@@ -168,7 +168,6 @@ func (m *menu) shrinkImages(ctx context.Context) error {
 	}
 	sayFailures(done)
 	say("Converted %s (%s).", count(len(done.Converted), "image"), change(done))
-	say("Reload Gamelog in every tab that has it open, before changing a game there.")
 	return nil
 }
 

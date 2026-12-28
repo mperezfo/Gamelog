@@ -20,6 +20,23 @@ import (
 // game's cover or an account's picture points at.
 const URLPrefix = "/api/images/"
 
+// Missing reports whether url points at a stored image whose file is not in
+// dir, such as the old name of one NormalizeStored converted.
+//
+// An external URL or none at all is never missing, and neither is a file that
+// could not be looked up for another reason: it may well be there.
+func Missing(dir string, url *string) bool {
+	if url == nil {
+		return false
+	}
+	name, ok := strings.CutPrefix(*url, URLPrefix)
+	if !ok || !ValidName(name) {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(dir, name))
+	return os.IsNotExist(err)
+}
+
 // WriteFile writes to a temporary name in the same directory and renames it
 // into place, so a request that fails partway through never leaves a
 // truncated file at the URL another request just handed out.

@@ -9,6 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
 
+	"github.com/mperezfo/gamelog/internal/imagefile"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/repository"
 	"github.com/mperezfo/gamelog/internal/service"
@@ -332,7 +333,7 @@ func library(ctx context.Context, db *gorm.DB) (*repository.GameRepository, erro
 // Every one of them acts on the caller's own library and cannot see another
 // account's games: an id belonging to somebody else is a 404, exactly like an
 // id that never existed.
-func registerGames(api huma.API, db *gorm.DB, deleted Deleted) {
+func registerGames(api huma.API, db *gorm.DB, deleted Deleted, imagesDir string) {
 	huma.Register(api, huma.Operation{
 		OperationID: "list-games",
 		Method:      http.MethodGet,
@@ -432,9 +433,10 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted) {
 		Method:      http.MethodPut,
 		Path:        "/api/games/{id}",
 		Summary:     "Replace a game",
-		Description: "Overwrites every field: anything left out of the body is cleared, and the relations are replaced by the ids sent.",
-		Tags:        []string{"Games"},
-		Errors:      []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusUnprocessableEntity},
+		Description: "Overwrites every field: anything left out of the body is cleared, and the relations are replaced by the ids sent. " +
+			"If cover_image_url names a stored image that no longer exists, the game keeps the cover it has.",
+		Tags:   []string{"Games"},
+		Errors: []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *updateGameInput) (*gameOutput, error) {
 		repo, err := library(ctx, db)
 		if err != nil {
@@ -447,6 +449,15 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted) {
 		}
 
 		game, relations := input.Body.model(id)
+		// A tab opened before the images were shrunk sends the cover's old
+		// name. The game already has the new one, so that is kept.
+		if imagefile.Missing(imagesDir, game.CoverImageURL) {
+			stored, err := repo.Get(ctx, id)
+			if err != nil {
+				return nil, apiError(err, "no game with that id")
+			}
+			game.CoverImageURL = stored.CoverImageURL
+		}
 		if err := repo.Update(ctx, game, relations); err != nil {
 			return nil, apiError(err, "no game with that id")
 		}
