@@ -277,11 +277,13 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
 
         {/* The form's action row, below what scrolls rather than pinned
             inside it, so that it never moves: a line along its top while
-            fields go on under it. */}
+            fields go on under it. Out of the way on a phone on its side
+            while the keyboard is up, which leaves room for a field alone. */}
         <div
           ref={setActionsEl}
           className={[
             'shrink-0 border-t px-6 pt-1 pb-[calc(1.5rem+env(safe-area-inset-bottom))] transition-colors duration-150',
+            '[@media(max-height:12rem)]:hidden',
             covering ? 'border-line' : 'border-transparent',
           ].join(' ')}
         />

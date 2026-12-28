@@ -314,7 +314,16 @@ export function GameForm({
   // Once, as the form appears. Without scrolling: the panel is still sliding
   // in, and the browser would otherwise move it to bring the field into view.
   useEffect(() => {
-    if (focusTitle) titleRef.current?.focus({ preventScroll: true })
+    const field = titleRef.current
+    if (!focusTitle || !field) return
+    field.focus({ preventScroll: true })
+    // A phone's keyboard comes up then, and the field may end up under what
+    // is left of the panel.
+    function keepInView() {
+      if (document.activeElement === field) field?.scrollIntoView({ block: 'nearest' })
+    }
+    window.addEventListener('resize', keepInView)
+    return () => window.removeEventListener('resize', keepInView)
   }, [focusTitle])
 
   // Warns on a tab close or reload, and asks before the sidebar leaves the
@@ -464,7 +473,7 @@ export function GameForm({
               required
               aria-invalid={duplicateGame ? true : undefined}
               className={[
-                'min-w-0 flex-1 bg-transparent text-xl font-semibold tracking-tight outline-none placeholder:text-ink-faint',
+                'min-w-0 flex-1 scroll-mb-10 bg-transparent text-xl font-semibold tracking-tight outline-none placeholder:text-ink-faint',
                 duplicateGame ? 'text-danger' : 'text-ink',
               ].join(' ')}
             />

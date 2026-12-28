@@ -18,6 +18,12 @@ import { useClosing } from '../hooks/useClosing'
 import { useFocusReturn } from '../hooks/useFocusReturn'
 import { NestedPanels, useNestedPanel } from '../hooks/useNestedPanel'
 
+declare global {
+  interface Window {
+    /** Not in every browser, nor in TypeScript's own types yet. */
+    CloseWatcher?: new () => { onclose: (() => void) | null; destroy: () => void }
+  }
+}
 
 interface PopoverProps {
   /** What the popover hangs off. */
@@ -225,6 +231,16 @@ export function Popover({
       document.removeEventListener('focusin', handleOutside)
     }
   }, [open, hover, keepFocus, triggerRef, contains])
+
+  // A phone's back button or gesture closes it alone, and not what is under
+  // it. Not with an entry in history, as for a dialog (see useBackCloses): a
+  // filter changes the address while its list is open.
+  useEffect(() => {
+    if (!open || !window.CloseWatcher || !window.matchMedia('(pointer: coarse)').matches) return
+    const watcher = new window.CloseWatcher()
+    watcher.onclose = () => onCloseRef.current()
+    return () => watcher.destroy()
+  }, [open])
 
   /** Tab past either end of the panel. The panel sits at the end of the
    * page, so the browser would carry on from there: focus goes back to the
