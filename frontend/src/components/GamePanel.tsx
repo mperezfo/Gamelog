@@ -283,7 +283,6 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
           ref={setActionsEl}
           className={[
             'shrink-0 border-t px-6 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] transition-colors duration-150',
-            'sm:pt-1 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))]',
             '[@media(max-height:12rem)]:hidden',
             covering ? 'border-line' : 'border-transparent',
           ].join(' ')}
