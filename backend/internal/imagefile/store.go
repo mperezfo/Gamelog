@@ -114,10 +114,11 @@ func StoredNames(dir string) ([]string, error) {
 // backend can read, and no larger than it needs to be.
 //
 // An image that is not is converted or scaled down (or, for a readable type
-// stored under the wrong extension, renamed) and stored under its new name. Every game
-// cover and account picture that pointed at the old name is moved to the new
-// one, across all accounts, since the same bytes are one file whoever
-// uploaded them. The old file and its thumbnails are deleted after that.
+// stored under the wrong extension, renamed) and stored under its new name.
+// Every game cover and account picture that pointed at the old name is moved
+// to the new one, across all accounts, since the same bytes are one file
+// whoever uploaded them. The old file and its thumbnails are deleted after
+// that.
 //
 // It is safe to run again, and to interrupt: an image already right is left
 // alone, and one whose references were never moved is found again next time.
@@ -127,6 +128,9 @@ func NormalizeStored(
 ) (Report, error) {
 	var report Report
 	for _, name := range names {
+		if err := ctx.Err(); err != nil {
+			return report, err
+		}
 		if !ValidName(name) {
 			continue
 		}

@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
 
 import { foldCase } from '../lib/fuzzy'
+import { useFocusReturn } from '../hooks/useFocusReturn'
 import { useGamesLink } from '../hooks/useGamesLink'
 import { usePressToChoose } from '../hooks/usePressToChoose'
+import { handleOptionKeys } from '../lib/optionKeys'
 import type { CompanyLink, NewLookup } from '../types/game'
 import { MAX_LOOKUP_NAME, type CompanyKind, type Lookup } from '../types/lookup'
 import { XIcon } from './icons'
@@ -55,11 +57,15 @@ export function MultiSelectDropdown({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const { panelRef, triggerProps: pressProps } = usePressToChoose({
-    open,
-    onOpen: () => setOpen(true),
-    onClose: () => setOpen(false),
-  })
+  const returnFocus = useFocusReturn(open)
+
+  function close(refocus = false) {
+    setOpen(false)
+    setQuery('')
+    if (refocus) returnFocus(triggerRef.current)
+  }
+
+  const { panelRef, triggerProps: pressProps } = usePressToChoose({ open, onOpen: () => setOpen(true), onClose: close })
   // Only what is chosen since then fades in.
   const [chosenAtFirst] = useState(selectedIds)
 
@@ -72,24 +78,22 @@ export function MultiSelectDropdown({
   const exactMatch = [...options, ...pending].some((o) => foldCase(o.name) === foldedQuery)
   const canCreate = trimmedQuery !== '' && !exactMatch
 
-  function select(id: number) {
+  // `byKeyboard` as in Dropdown: only then does focus go back.
+  function select(id: number, byKeyboard: boolean) {
     onChange(selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id])
     // Closes rather than staying open for another pick: picking one
     // developer or publisher is the common case, and reopening for a second
     // one is one click away.
-    setQuery('')
-    setOpen(false)
+    close(byKeyboard)
   }
 
   function remove(id: number) {
     onChange(selectedIds.filter((x) => x !== id))
   }
 
-  function create() {
-    if (!trimmedQuery) return
+  function create(byKeyboard: boolean) {
     onPendingChange([...pending, { name: trimmedQuery }])
-    setQuery('')
-    setOpen(false)
+    close(byKeyboard)
   }
 
   function removePending(name: string) {
@@ -155,7 +159,8 @@ export function MultiSelectDropdown({
         ref={panelRef}
         anchorRef={triggerRef}
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
+        onKeyDown={handleOptionKeys}
         aria-label={`Pick ${label.toLowerCase()}`}
         className="w-(--popover-anchor-width) overflow-hidden"
       >
@@ -171,13 +176,16 @@ export function MultiSelectDropdown({
             {filtered.map((option) => (
               <OptionRow
                 key={option.id}
+                tabIndex={-1}
                 label={option.name}
                 icon={option.country && <CountryFlag code={option.country} />}
                 active={selectedIds.includes(option.id)}
-                onClick={() => select(option.id)}
+                onClick={(event) => select(option.id, event.detail === 0)}
               />
             ))}
-            {canCreate && <CreateRow name={trimmedQuery} onClick={create} />}
+            {canCreate && (
+              <CreateRow name={trimmedQuery} tabIndex={-1} onClick={(event) => create(event.detail === 0)} />
+            )}
           </div>
         </EasedHeight>
       </Popover>

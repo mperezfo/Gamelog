@@ -45,8 +45,11 @@ export function coverTint(color: string | null | undefined): string {
  * letter, it is too thick for the size of a cover. */
 export async function fineIcon(file: string): Promise<string> {
   const response = await fetch(file)
-  // What it answers is kept for good, so an error page must not be.
-  if (!response.ok) throw new Error(`${file}: ${response.status}`)
+  // What it answers is kept for good, so an error page must not be, nor the
+  // app's own page, which is what production answers for a missing file.
+  if (!response.ok || !response.headers.get('Content-Type')?.startsWith('image/')) {
+    throw new Error(`${file}: not an image (${response.status})`)
+  }
   const svg = await response.text()
   return `data:image/svg+xml,${encodeURIComponent(svg.replace(/stroke-width="[\d.]+"/, 'stroke-width="1"'))}`
 }

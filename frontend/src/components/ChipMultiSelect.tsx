@@ -68,7 +68,7 @@ export function ChipMultiSelect({
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     // Ctrl+Enter is the form's, which saves it.
-    if (event.key === 'Enter' && !(event.ctrlKey || event.metaKey)) {
+    if (event.key === 'Enter' && !(event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
       // Adds the name rather than submitting the form around the chips.
       event.preventDefault()
       add()
@@ -145,6 +145,7 @@ function Chip({ genre, active, onClick }: { genre: Lookup; active: boolean; onCl
       <button
         {...triggerProps}
         type="button"
+        aria-pressed={active}
         onClick={onClick}
         className={[CHIP, active ? CHIP_ON : CHIP_OFF].join(' ')}
       >

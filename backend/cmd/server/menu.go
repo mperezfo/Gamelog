@@ -147,10 +147,7 @@ func (m *menu) shrinkImages(ctx context.Context) error {
 		return err
 	}
 
-	for _, failure := range found.Failed {
-		say("%sCould not read an image: %v%s", danger, failure.Err, off)
-		say(failure.Name)
-	}
+	sayFailures(found)
 	if len(found.Converted) == 0 {
 		say("%s checked, none to convert.", count(found.Checked, "image"))
 		return nil
@@ -169,8 +166,17 @@ func (m *menu) shrinkImages(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	sayFailures(done)
 	say("Converted %s (%s).", count(len(done.Converted), "image"), change(done))
+	say("Reload Gamelog in every tab that has it open, before changing a game there.")
 	return nil
+}
+
+func sayFailures(report imagefile.Report) {
+	for _, failure := range report.Failed {
+		say("%sCould not read an image: %v%s", danger, failure.Err, off)
+		say("%s", failure.Name)
+	}
 }
 
 func (m *menu) backUp(ctx context.Context) error {
@@ -186,7 +192,7 @@ func (m *menu) backUp(ctx context.Context) error {
 		say("There are no accounts to back up.")
 		return nil
 	}
-	say("%s. Each backup is a new file, and replaces none.", count(len(accounts), "account"))
+	say("%s. Each backup is a new file.", count(len(accounts), "account"))
 	if yes, err := m.confirm(ctx, "Back them up?"); err != nil || !yes {
 		return err
 	}
@@ -238,6 +244,7 @@ func (m *menu) resetAdmin(ctx context.Context) error {
 		return err
 	}
 	say("Password changed. Every session and API token of the admin has ended.")
+	say("After several failed sign-ins, signing in can still be locked for up to 15 minutes.")
 	return nil
 }
 

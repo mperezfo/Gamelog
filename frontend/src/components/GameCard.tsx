@@ -23,7 +23,7 @@ interface GameCardProps {
  * same way.
  *
  * Purely presentational: the board wraps it with drag-and-drop (see
- * SortableGameCard in Dashboard.tsx), which is what moves a game between
+ * SortableGameCard in LibraryBoard.tsx), which is what moves a game between
  * columns now instead of a status dropdown on the card itself.
  */
 export function GameCard({ game, onClick, compact = false }: GameCardProps) {

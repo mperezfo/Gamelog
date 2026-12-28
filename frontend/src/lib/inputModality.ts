@@ -1,7 +1,12 @@
+import { HALF_PAGE_DOWN, HALF_PAGE_UP, ROW_END, ROW_START } from './keyboard'
+
 /** The keys that move focus about. Anything else, a modifier on its own
  * above all, says nothing about whether the person is finding their way
  * around with the keyboard. */
-const NAVIGATION_KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'])
+const NAVIGATION_KEYS = new Set([
+  ...['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'],
+  ...[HALF_PAGE_UP, HALF_PAGE_DOWN, ROW_START, ROW_END],
+])
 
 /**
  * Marks `<html>` with `data-input="keyboard"` while focus is being moved

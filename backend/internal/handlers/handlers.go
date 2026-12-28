@@ -9,6 +9,7 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -161,6 +162,10 @@ func init() {
 	}
 }
 
+// statusClientClosedRequest is the status nginx gives a request whose client
+// left before the answer, which has no standard one.
+const statusClientClosedRequest = 499
+
 // apiError maps the repository's, the services' and authentication's errors
 // onto HTTP responses. notFound is what to say when the row asked for does
 // not exist, or empty where none is asked for.
@@ -195,6 +200,10 @@ func apiError(err error, notFound string) error {
 		return huma.Error409Conflict(err.Error())
 	case errors.Is(err, auth.ErrWeakPassword):
 		return huma.Error422UnprocessableEntity(err.Error())
+	case errors.Is(err, context.Canceled):
+		// The browser left before the answer: nothing failed, and nobody is
+		// there to read this.
+		return huma.NewError(statusClientClosedRequest, "the request was cancelled")
 	default:
 		slog.Error("unexpected error while serving a request", "error", err)
 		return huma.Error500InternalServerError(ServerError)

@@ -18,6 +18,7 @@ import { ErrorNotice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
 import { PlatformBadge } from '../components/PlatformBadge'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
+import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
 import { useArrowSelection } from '../hooks/useArrowSelection'
 import { useConsoleSummary } from '../hooks/useConsoleSummary'
 import { useSearchText } from '../hooks/useSearchText'
@@ -26,6 +27,7 @@ import { useFilterParams } from '../hooks/useFilterParams'
 import { useGames } from '../queries/useGames'
 import { useDeleteLookup, useLookups } from '../queries/useLookups'
 import { useOffline } from '../queries/useOffline'
+import { useSectionLink } from '../hooks/useSectionLink'
 import { useReloadScroll } from '../hooks/useReloadScroll'
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand, useCommands, useKeyHint } from '../commands/registry'
@@ -157,13 +159,8 @@ export function LookupPage({ kind, title }: LookupPageProps) {
   }, [games.data, kind])
 
   const sorted = useMemo(() => {
-    const items = [...(list.data ?? [])]
-    if (sortMode === 'name') {
-      items.sort((a, b) => compareNames(a.name, b.name))
-    } else {
-      items.sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || compareNames(a.name, b.name))
-    }
-    return items
+    const more = (a: Lookup, b: Lookup) => (sortMode === 'count' ? (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) : 0)
+    return [...(list.data ?? [])].sort((a, b) => more(a, b) || compareNames(a.name, b.name))
   }, [list.data, sortMode, counts])
 
   // What the search matched in each name, to draw it bold. While there is a
@@ -327,7 +324,11 @@ function LookupRow({
   const links = igdbLinksOf(kind, item)
   const inUse = count > 0 ? `used by ${count} ${count === 1 ? 'game' : 'games'}` : null
   const navigate = useNavigate()
+  // A form open in another row may hold changes.
+  const unsaved = useUnsavedChangesContext()
+  const { guardLeave } = useSectionLink()
   const gamesPath = lookupGamesPath(kind, item)
+  const countryPath = isCompanyKind(kind) ? `/games?${COUNTRY_FILTER_PARAM[kind]}=${item.country}` : ''
 
   return (
     <li
@@ -336,7 +337,7 @@ function LookupRow({
       onKeyDown={(event) => {
         // Not with Enter still held down from the action that led here.
         if (event.key !== 'Enter' || event.repeat || event.target !== event.currentTarget) return
-        if (count > 0) navigate(gamesPath)
+        if (count > 0) unsaved.requestLeave(() => navigate(gamesPath))
       }}
       className="group scroll-mt-14 scroll-mb-3 border-b border-line last:border-0"
     >
@@ -356,7 +357,8 @@ function LookupRow({
               {isCompanyKind(kind) && item.country && count > 0 ? (
                 // Not a stop for the Tab key, which would have two in each row.
                 <MenuLink
-                  to={`/games?${COUNTRY_FILTER_PARAM[kind]}=${item.country}`}
+                  to={countryPath}
+                  onClick={(event) => guardLeave(event, countryPath)}
                   label={countryName(item.country)}
                   aria-label={countryName(item.country)}
                   data-tooltip={`See games by ${kind} from ${countryName(item.country)}`}
@@ -382,6 +384,7 @@ function LookupRow({
           {count > 0 ? (
             <MenuLink
               to={gamesPath}
+              onClick={(event) => guardLeave(event, gamesPath)}
               label={item.name}
               data-tooltip={seeGamesOf(kind, item.name)}
               className="shrink-0 text-xs text-ink-faint underline decoration-line-strong underline-offset-2 hover:text-ink hover:decoration-ink-faint"
@@ -413,7 +416,7 @@ function LookupRow({
             data-tooltip={inUse ? `Can't be deleted: ${inUse}` : 'Delete'}
             aria-label={`Delete ${item.name}`}
             aria-disabled={inUse !== null || undefined}
-            onClick={() => (inUse ? showFailure(`${item.name} can't be deleted: ${inUse}`) : remove.mutate(item))}
+            onClick={() => (inUse ? showFailure(`${item.name} can't be deleted: ${inUse}.`) : remove.mutate(item))}
             disabled={offline || remove.isPending}
           >
             <TrashIcon />

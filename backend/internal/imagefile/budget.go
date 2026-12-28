@@ -24,8 +24,9 @@ func NewBudget() *Budget {
 	return &Budget{pixels: semaphore.NewWeighted(MaxDecodePixels)}
 }
 
-// Acquire waits until an image of this many pixels can be decoded, and
-// returns what gives them back. It fails only when ctx ends first.
+// Acquire waits until an image of this many pixels can be decoded (with those
+// of scaling it, see ScalingPixels), and returns what gives them back. It
+// fails only when ctx ends first.
 func (b *Budget) Acquire(ctx context.Context, pixels int) (release func(), err error) {
 	if b == nil {
 		return func() {}, nil

@@ -5,7 +5,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 
 import type { Game } from '../types/game'
-import { COUNTRY_FILTER_PARAM, type CompanyKind, type Lookup } from '../types/lookup'
+import { COUNTRY_FILTER_PARAM, LOOKUP_FILTER_PARAM, type CompanyKind, type Lookup } from '../types/lookup'
 import { UNKNOWN_COUNTRY, countryName, countryOrUnknown } from './countries'
 import { MONTH_ABBREVIATIONS, yearOf } from './format'
 import { compareNames } from './gameSort'
@@ -112,20 +112,6 @@ function gamesHref(year: string, params: Record<string, string>): string {
   return `/games?${query}`
 }
 
-const LOOKUP_FIELD: Record<Exclude<BreakdownKind, 'platforms'>, 'genres' | 'developers' | 'publishers'> = {
-  genres: 'genres',
-  developers: 'developers',
-  publishers: 'publishers',
-}
-
-/** Singular, for the Games page's filter key and the empty row. */
-const FILTER_KEY: Record<BreakdownKind, string> = {
-  platforms: 'platform',
-  genres: 'genre',
-  developers: 'developer',
-  publishers: 'publisher',
-}
-
 const NONE_LABEL: Record<BreakdownKind, string> = {
   platforms: 'No platform',
   genres: 'No genre',
@@ -139,7 +125,7 @@ const NONE_LABEL: Record<BreakdownKind, string> = {
  * are worth seeing, but not worth ranking among the rest. */
 export function breakdown(played: Game[], kind: BreakdownKind, year: string): Share[] {
   const lookupsOf = (game: Game): Lookup[] =>
-    kind === 'platforms' ? (game.platform ? [game.platform] : []) : (game[LOOKUP_FIELD[kind]] ?? [])
+    kind === 'platforms' ? (game.platform ? [game.platform] : []) : (game[kind] ?? [])
 
   const counts = new Map<number, { lookup: Lookup; count: number }>()
   let none = 0
@@ -163,7 +149,7 @@ export function breakdown(played: Game[], kind: BreakdownKind, year: string): Sh
       color: kind === 'platforms' ? (lookup.color ?? null) : kind === 'genres' ? genreColor(lookup) : null,
       exact: kind === 'genres',
       test: (game) => lookupsOf(game).some((l) => l.id === lookup.id),
-      href: gamesHref(year, { [FILTER_KEY[kind]]: lookup.slug }),
+      href: gamesHref(year, { [LOOKUP_FILTER_PARAM[kind]]: lookup.slug }),
     }))
 
   if (none > 0) {

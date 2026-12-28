@@ -1,5 +1,5 @@
 import type { Preferences, SetupStatus, User } from '../types/auth'
-import { ApiError, apiFetch, apiSend } from './client'
+import { apiFetch, apiSend, isUnauthorised } from './client'
 
 /**
  * The account the session belongs to, or null when there is no session.
@@ -12,7 +12,7 @@ export async function getCurrentUser(): Promise<User | null> {
   try {
     return await apiFetch<User>('/auth/me')
   } catch (error) {
-    if (error instanceof ApiError && error.unauthorised) {
+    if (isUnauthorised(error)) {
       return null
     }
     throw error

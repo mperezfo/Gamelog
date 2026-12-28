@@ -7,7 +7,8 @@
  */
 import { graphemes } from './graphemes'
 
-/** The room for a title, and the smallest and largest its two parts go. */
+/** The room for a title, which goes with the padding and the gaps CoverTitle
+ * has in GeneratedCover, and the smallest and largest its two parts go. */
 interface Room {
   width: number
   height: number
@@ -20,8 +21,8 @@ const UPRIGHT: Room = { width: 82, height: 74, name: [8, 21], rest: [7.4, 10.5] 
 /** On one lying down, beside it. */
 const WIDE: Room = { width: 60, height: 38, name: [5, 13], rest: [4.4, 6] }
 
-/** The name's line height, in ems. The rest's is a little more, which the
- * room to spare below it allows for. */
+/** The name's line height, in ems, as GeneratedCover sets it. The rest's is a
+ * little more, which the room to spare below it allows for. */
 const LEADING = 1.06
 
 /** A text's size, and how many lines of it there is room for. */

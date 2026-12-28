@@ -26,7 +26,7 @@ export interface Lookup {
   igdb_names?: IgdbNamed[]
 }
 
-/** What creating or renaming one of them sends. */
+/** What creating or editing one of them sends. */
 export interface LookupInput {
   name: string
   icon?: string | null

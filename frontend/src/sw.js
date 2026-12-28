@@ -28,7 +28,8 @@ const FONTS_CACHE = 'gamelog-fonts-v1'
 // Bumping the version drops every image cached under the previous one. v2:
 // a thumbnail the server could not make used to be answered with the
 // original, which a phone then decoded at full size wherever the cover
-// showed; it now makes one, and the old answers have to go.
+// showed; it now makes one, and the old answers have to go. The name is also
+// in src/lib/serviceWorker.ts.
 const IMAGES_CACHE = 'gamelog-images-v2'
 
 // The emoji images (see emojiPlugin in vite.config.ts), kept as each is first

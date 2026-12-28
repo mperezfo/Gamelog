@@ -38,6 +38,11 @@ export function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404
 }
 
+/** Whether a request failed because nobody is signed in, or no longer. */
+export function isUnauthorised(error: unknown): boolean {
+  return error instanceof ApiError && error.unauthorised
+}
+
 /** Error for a request the API never answered: no network, the server
  * down, or the backend behind it down (the proxy then answers 502). */
 export class UnreachableError extends Error {

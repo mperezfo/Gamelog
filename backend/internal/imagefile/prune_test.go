@@ -2,6 +2,7 @@ package imagefile
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -121,5 +122,26 @@ func TestPruneStoredDeletesWhatNothingUses(t *testing.T) {
 	}
 	if len(again.Pruned) != 0 || again.StrayThumbnails != 0 {
 		t.Errorf("running again pruned %+v, want nothing left to do", again)
+	}
+}
+
+// Ctrl+C in the server menu, which goes through every image of the server.
+func TestMaintenanceStopsWhenAsked(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	db := testsupport.NewDatabase(t)
+	dir := t.TempDir()
+	data := encodeAVIF(t, square(16, red))
+	name := Name(data, ".png")
+	store(t, dir, name, data)
+	cancel()
+
+	if _, err := NormalizeStored(ctx, db, nil, dir, []string{name}, 0, false); !errors.Is(err, context.Canceled) {
+		t.Errorf("NormalizeStored = %v, want it stopped", err)
+	}
+	if _, err := PruneStored(ctx, db, dir, time.Now().Add(2*PruneGrace), false); !errors.Is(err, context.Canceled) {
+		t.Errorf("PruneStored = %v, want it stopped", err)
+	}
+	if !exists(filepath.Join(dir, name)) {
+		t.Error("the image was changed or deleted after stopping")
 	}
 }

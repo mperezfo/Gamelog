@@ -457,7 +457,8 @@ function CalendarGame({ game, single, onSelect }: { game: Game; single: boolean;
         size="sm"
         className={single ? 'w-full grow basis-0 bg-black/10' : 'size-3 shrink-0 rounded-[2px] bg-black/10'}
         // A day's only game takes whatever shape the day leaves it.
-        {...(single ? fit : { style: coverFocalStyle(game) })}
+        onLoad={fit.onLoad}
+        style={single ? fit.style : coverFocalStyle(game)}
         imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
         iconClassName={single ? 'size-3.5' : 'size-2.5'}
         overlay={single}

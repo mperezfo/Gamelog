@@ -126,11 +126,14 @@ func run(tasks maintenance) error {
 	}
 
 	// Deleted games and records kept past their time, while the server was
-	// down or since anything was last deleted, go now.
-	if purged, err := service.PurgeDeleted(ctx, db, cfg.DeletedDays, time.Now()); err != nil {
-		slog.Error("deleting expired deleted items", "error", err)
-	} else if purged > 0 {
-		slog.Info("deleted expired deleted items", "count", purged, "kept_days", cfg.DeletedDays)
+	// down or since anything was last deleted, go now. A dry run deletes
+	// nothing.
+	if !tasks.dryRun {
+		if purged, err := service.PurgeDeleted(ctx, db, cfg.DeletedDays, time.Now()); err != nil {
+			slog.Error("deleting expired deleted items", "error", err)
+		} else if purged > 0 {
+			slog.Info("deleted expired deleted items", "count", purged, "kept_days", cfg.DeletedDays)
+		}
 	}
 
 	authentication := auth.NewService(db, auth.Options{

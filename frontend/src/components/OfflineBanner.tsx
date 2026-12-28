@@ -1,6 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import { useGames } from '../queries/useGames'
+import { queryKeys } from '../queries/queryKeys'
 import { useOffline, useOfflineSimulated } from '../queries/useOffline'
 import { ago } from '../lib/format'
 import { CloudOffIcon } from './icons'
@@ -18,9 +19,10 @@ function relativeTime(then: number, now: number): { long: string; short: string 
 }
 
 /** How long ago the library was last read from the server, which is how old
- * the copy on the device is. Kept current while shown. */
+ * the copy on the device is. Kept current while shown. Not through useGames,
+ * which would ask for a library the admin does not have. */
 function useCopyAge() {
-  const games = useGames()
+  const queryClient = useQueryClient()
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -28,7 +30,8 @@ function useCopyAge() {
     return () => clearInterval(timer)
   }, [])
 
-  return games.dataUpdatedAt ? relativeTime(games.dataUpdatedAt, now) : null
+  const readAt = queryClient.getQueryState(queryKeys.library)?.dataUpdatedAt
+  return readAt ? relativeTime(readAt, now) : null
 }
 
 /** Says why nothing can be changed while the server cannot be reached, and

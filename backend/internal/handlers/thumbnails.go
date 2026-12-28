@@ -87,7 +87,8 @@ func (s *imageStore) thumbnailPath(ctx context.Context, name, size string) (stri
 
 	s.slots <- struct{}{}
 	defer func() { <-s.slots }()
-	release, err := s.budget.Acquire(ctx, config.Width*config.Height)
+	release, err := s.budget.Acquire(ctx, config.Width*config.Height+
+		imagefile.ScalingPixels(config, thumbnailSizes[size], min(config.Width, config.Height)))
 	if err != nil {
 		return "", err
 	}
@@ -129,7 +130,8 @@ func existingThumbnail(thumbDir, stem string) (string, bool) {
 
 // makeThumbnail scales an image down so its shorter side is short pixels
 // long, and returns it encoded along with the extension it should be stored
-// under: JPEG for an opaque image, PNG for one with transparency to keep.
+// under: JPEG for an opaque image (see imagefile.Opaque), PNG for one with
+// transparency to keep.
 // An animated GIF becomes its first frame.
 func makeThumbnail(data []byte, short int) ([]byte, string, error) {
 	src, err := imagefile.Decode(data)
@@ -150,7 +152,7 @@ func makeThumbnail(data []byte, short int) ([]byte, string, error) {
 	result := imagefile.Orient(scaled, imagefile.JPEGOrientation(data))
 
 	var buf bytes.Buffer
-	if opaque, ok := src.(interface{ Opaque() bool }); ok && opaque.Opaque() {
+	if imagefile.Opaque(src) {
 		if err := jpeg.Encode(&buf, result, &jpeg.Options{Quality: thumbnailQuality}); err != nil {
 			return nil, "", fmt.Errorf("encoding the thumbnail: %w", err)
 		}

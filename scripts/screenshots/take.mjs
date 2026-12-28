@@ -26,6 +26,12 @@ const only = process.argv.slice(2)
 const wanted = (name) => only.length === 0 || only.includes(name)
 const needed = scenes.filter(({ name }) => wanted(name) || (wanted('hero') && Object.values(HERO).includes(name)))
 
+const unknown = only.filter((name) => name !== 'hero' && !scenes.some((scene) => scene.name === name))
+if (unknown.length > 0) {
+  console.error(`No such screenshot: ${unknown.join(', ')}. There are hero, ${scenes.map(({ name }) => name).join(', ')}.`)
+  process.exit(1)
+}
+
 console.log('Starting the app')
 const app = await startApp()
 const { api } = await loadLibrary(app.url, () => {
@@ -73,7 +79,9 @@ async function save(name, image) {
   console.log(`  ${name}: ${relative(process.cwd(), file)}, ${Math.round(image.length / 1024)} KB`)
 }
 
-/** Whether two images differ by no more than what compressing them does. */
+/** Whether two images differ by no more than what compressing them does: a
+ * few pixels by a little, and none by much. A colour changed ever so slightly
+ * is a small difference too, but all over. */
 function looksTheSame(before, after) {
   if (before.equals(after)) return true
   return studio.evaluate(
@@ -87,7 +95,8 @@ function looksTheSame(before, after) {
         }),
       )
       if (a.width !== b.width || a.height !== b.height) return false
-      return a.data.every((value, i) => Math.abs(value - b.data[i]) < 32)
+      const off = a.data.map((value, i) => Math.abs(value - b.data[i]))
+      return off.every((value) => value < 32) && off.reduce((sum, value) => sum + value, 0) / off.length < 0.25
     },
     before.toString('base64'),
     after.toString('base64'),

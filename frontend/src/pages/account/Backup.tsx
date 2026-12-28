@@ -60,31 +60,32 @@ function recentDay(date: string): string | null {
  */
 export function ScheduledBackupsSection() {
   const scheduled = useScheduledBackups()
+  const offline = useOffline()
   const dateFormat = usePreference('date_format')
   const [showAll, setShowAll] = useState(false)
 
   if (scheduled.isPending) return null
-  if (scheduled.isError) {
-    return (
-      <Section title="Scheduled">
-        <ErrorNotice error={scheduled.error} />
-      </Section>
-    )
+  // A failed refresh still leaves the list it had to show.
+  if (!scheduled.data) {
+    return <Section title="Scheduled">{!offline && <ErrorNotice error={scheduled.error} />}</Section>
   }
 
   const { enabled, retention, overdue, backups } = scheduled.data
   if (!enabled) {
     return (
-      <Section title="Scheduled">
-        {/* How to turn them on is for whoever runs the server, and the
-            guide's to explain. */}
-        <p className="text-[13px] text-ink-muted">
-          Scheduled backups are off on this server.{' '}
-          <Link to="/guide#backups" className="text-accent hover:underline">
-            How to turn them on
-          </Link>
-        </p>
-      </Section>
+      <Section
+        title="Scheduled"
+        // How to turn them on is for whoever runs the server, and the
+        // guide's to explain.
+        description={
+          <>
+            Scheduled backups are off on this server.{' '}
+            <Link to="/guide#backups" className="text-accent hover:underline">
+              How to turn them on
+            </Link>
+          </>
+        }
+      />
     )
   }
 
@@ -301,7 +302,12 @@ export function RestoreBackup() {
   return (
     <div className="flex max-w-[420px] flex-col gap-4">
       <div>
-        <Button className="w-44" variant="secondary" onClick={() => fileInput.current?.click()}>
+        <Button
+          className="w-44"
+          variant="secondary"
+          disabled={importBackup.isPending}
+          onClick={() => fileInput.current?.click()}
+        >
           Restore a backup…
         </Button>
         <input
@@ -330,7 +336,10 @@ export function RestoreBackup() {
             </Button>
             <Button
               variant="ghost"
-              onClick={() => setPendingFile(null)}
+              onClick={() => {
+                setPendingFile(null)
+                importBackup.reset()
+              }}
               disabled={importBackup.isPending}
             >
               Cancel

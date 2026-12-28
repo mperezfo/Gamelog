@@ -44,9 +44,9 @@ func Require(access Access) map[string]any {
 }
 
 // RequireSession is Require for an operation that needs a signed-in browser
-// rather than an API token: what could take the account over (its password,
-// a restore of a backup that carries one, its tokens) is out of a token's
-// reach, whatever access it has.
+// rather than an API token: what could take the account over or replace all of
+// it (its password, its tokens, a restore) is out of a token's reach, whatever
+// access it has.
 func RequireSession(access Access) map[string]any {
 	return map[string]any{metadataKey: access, sessionOnlyKey: true}
 }
@@ -164,8 +164,8 @@ func authenticate(api huma.API, ctx huma.Context, service *Service) (*models.Use
 	// The session now outlives the cookie the browser holds, whose Max-Age
 	// was fixed when it was set: without a fresh one, the browser drops it
 	// on that date and the account is signed out all the same. A handler
-	// that opens a session of its own (a password change, a restore) sets
-	// the cookie after this, and its cookie is the one that stays.
+	// that opens a session of its own (a password change) sets the cookie
+	// after this, and its cookie is the one that stays.
 	if renewed != nil {
 		fresh := service.Cookie(*renewed)
 		ctx.AppendHeader("Set-Cookie", fresh.String())

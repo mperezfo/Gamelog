@@ -15,6 +15,7 @@ import { RecoveryCodes } from '../components/RecoveryCodes'
 import { Section } from '../components/Section'
 import { showOnce } from '../components/showOnce'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useOffline } from '../queries/useOffline'
 import { usePreference } from '../queries/useSession'
 import { usePasswordMinLength } from '../queries/useSetup'
 import {
@@ -39,6 +40,7 @@ import { MAX_PASSWORD, MAX_USERNAME, type Account, type Invite, type User } from
 export function Admin({ admin }: { admin: User }) {
   useDocumentTitle('Accounts')
   const users = useUsers()
+  const offline = useOffline()
   // The invite link just made, shown under its account this once: only its
   // hash is kept.
   const [fresh, setFresh] = useState<{ id: number; invite: Invite } | null>(null)
@@ -51,7 +53,7 @@ export function Admin({ admin }: { admin: User }) {
           description="Everyone who can sign in to this server. Each account has its own library, which nobody else can see."
         >
           {users.isPending && <Loading />}
-          <ErrorNotice error={users.error} />
+          {!offline && <ErrorNotice error={users.error} />}
 
           {users.data && (
             <ul className="flex flex-col">
@@ -87,8 +89,6 @@ export function Admin({ admin }: { admin: User }) {
     </PageContainer>
   )
 }
-
-/** The time of day a lock ends, which is never more than minutes away. */
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -360,6 +360,13 @@ function CreateUser({ onInvite }: { onInvite: (id: number, invite: Invite) => vo
   const create = useCreateUser()
   const minLength = usePasswordMinLength()
 
+  function close() {
+    setUsername('')
+    setPassword('')
+    setOpen(false)
+    create.reset()
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!username.trim()) return
@@ -368,9 +375,7 @@ function CreateUser({ onInvite }: { onInvite: (id: number, invite: Invite) => vo
       {
         onSuccess: (account) => {
           if (account.invite) onInvite(account.id, account.invite)
-          setUsername('')
-          setPassword('')
-          setOpen(false)
+          close()
         },
       },
     )
@@ -423,7 +428,7 @@ function CreateUser({ onInvite }: { onInvite: (id: number, invite: Invite) => vo
         <Button type="submit" variant="primary" pending={create.isPending} disabled={!username.trim()}>
           Create
         </Button>
-        <Button onClick={() => setOpen(false)}>Cancel</Button>
+        <Button onClick={close}>Cancel</Button>
       </div>
     </form>
   )

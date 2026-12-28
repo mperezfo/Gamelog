@@ -117,6 +117,18 @@ func TestMakeThumbnailKeepsTransparency(t *testing.T) {
 	}
 }
 
+// A banner with a few pixels that are almost opaque is a JPEG once stored (see
+// imagefile.Opaque), and so are its thumbnails.
+func TestMakeThumbnailIgnoresTransparencyNoOneSees(t *testing.T) {
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, halves(400, 400, 240)); err != nil {
+		t.Fatalf("encoding the test PNG: %v", err)
+	}
+	if _, ext, err := makeThumbnail(buf.Bytes(), 160); err != nil || ext != ".jpg" {
+		t.Fatalf("makeThumbnail = %q, %v, want .jpg", ext, err)
+	}
+}
+
 func TestMakeThumbnailHonoursTheEXIFOrientation(t *testing.T) {
 	// Stored on its side: 6 means it has to be turned a quarter clockwise,
 	// which brings the red left half to the top.

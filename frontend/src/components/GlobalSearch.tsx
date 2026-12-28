@@ -214,7 +214,7 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0, onRev
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
       moveActiveIndex((safeIndex - 1 + results.length) % results.length)
-    } else if (event.key === 'Enter') {
+    } else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
       event.preventDefault()
       select(results[safeIndex])
     }

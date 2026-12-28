@@ -1,10 +1,10 @@
 import { useEffect, type ReactNode } from 'react'
 
-import { QueryClient, useQueryClient } from '@tanstack/react-query'
+import { QueryCache, QueryClient, useQueryClient } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes, useLocation } from 'react-router-dom'
 
-import { errorMessage, isNotFound, UnreachableError } from './api/client'
+import { errorMessage, isNotFound, isUnauthorised, UnreachableError } from './api/client'
 import { AppShell } from './components/AppShell'
 import { ErrorBoundary, RouteError } from './components/ErrorBoundary'
 import { ContextMenuGuard } from './components/ContextMenuGuard'
@@ -35,6 +35,14 @@ import { Stats } from './pages/Stats'
 import { ThemeProvider } from './theme/ThemeProvider'
 
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    // The session ended elsewhere: asked about again, it is gone, and the
+    // login screen shows (see useSession). Not after a failed save, whose
+    // form would go with it.
+    onError: (error) => {
+      if (isUnauthorised(error)) void queryClient.invalidateQueries({ queryKey: queryKeys.session, exact: true })
+    },
+  }),
   defaultOptions: {
     queries: {
       // Data only changes when the user edits it, so there is no need to
@@ -43,8 +51,9 @@ const queryClient = new QueryClient({
       staleTime: 30_000,
       // A server that cannot be reached will not be reached a second later
       // either; the app shows what it has and checks back (see useReconnect).
-      // Nor will what does not exist.
-      retry: (failureCount, error) => !(error instanceof UnreachableError) && !isNotFound(error) && failureCount < 3,
+      // Nor will what does not exist, or a session that ended.
+      retry: (failureCount, error) =>
+        !(error instanceof UnreachableError) && !isNotFound(error) && !isUnauthorised(error) && failureCount < 3,
     },
   },
 })

@@ -76,7 +76,7 @@ function NoticeBox({ notice }: { notice: Notice }) {
       .run()
       .then(
         () => leave('done'),
-        (error: unknown) => showFailure(errorMessage(error)),
+        (error: unknown) => showFailure(`Not undone. ${errorMessage(error)}`),
       )
       .finally(() => setBusy(false))
   }

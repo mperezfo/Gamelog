@@ -283,3 +283,14 @@ func TestNormalizeKeepsTheResolutionWithNoLimit(t *testing.T) {
 		t.Error("an image was scaled down with no limit set")
 	}
 }
+
+// Scaling takes more memory than the image itself does, and has to count.
+func TestScalingPixels(t *testing.T) {
+	cover := image.Config{Width: 3840, Height: 2160}
+	if got, want := ScalingPixels(cover, 640, 2160), 8*1137*2160; got != want {
+		t.Errorf("a 4K cover's thumbnail = %d, want %d", got, want)
+	}
+	if got := ScalingPixels(cover, 3840, 3840); got != 0 {
+		t.Errorf("an image that is not scaled = %d, want 0", got)
+	}
+}

@@ -7,14 +7,13 @@ import { showFailure } from '../lib/notice'
 import { DEFAULT_PREFERENCES, type Preferences, type User } from '../types/auth'
 import { queryKeys } from './queryKeys'
 
-/** Query key of the current session, so that logging in and out can reset it. */
-
 /**
  * The account the browser is signed in as, or null.
  *
  * It is the first thing the application asks and what it decides between the
- * login screen and the application itself on. The cookie is long-lived and
- * only ends deliberately, so there is nothing to poll for.
+ * login screen and the application itself on. The session is long-lived and
+ * seldom ends elsewhere, so there is nothing to poll for: the first request
+ * the server refuses for it has this asked again (see App).
  */
 export function useSession() {
   const queryClient = useQueryClient()
@@ -93,10 +92,12 @@ export function useUpdatePreferences() {
       await queryClient.cancelQueries({ queryKey: queryKeys.session, exact: true })
       const previous = queryClient.getQueryData<User | null>(queryKeys.session)
       if (previous) queryClient.setQueryData<User>(queryKeys.session, { ...previous, ...changes })
-      return { previous }
+      // Only what this one changes, or another change made meanwhile would be
+      // undone with it.
+      return previous && Object.fromEntries(Object.keys(changes).map((key) => [key, previous[key as keyof User]]))
     },
-    onError: (error, _changes, context) => {
-      if (context?.previous) queryClient.setQueryData(queryKeys.session, context.previous)
+    onError: (error, _changes, previous) => {
+      queryClient.setQueryData<User | null>(queryKeys.session, (user) => user && { ...user, ...previous })
       // Said here, since preferences change from many places, and the palette
       // is gone by the time the server answers.
       showFailure(`Not saved. ${errorMessage(error)}`)

@@ -253,6 +253,9 @@
   font-synthesis: none;
   font-variant-numeric: lining-nums;
   letter-spacing: -0.02em;
+  /* As wide at any size as measured: Chrome on Linux rounds each letter's
+     width to a whole pixel, and a long word then breaks on a small cover. */
+  text-rendering: geometricPrecision;
 }
 
 /*
@@ -531,7 +534,7 @@
   }
 }
 
-/* A dot of a waiting ellipsis (IdentifyPanel): a small lift and back, then
+/* A dot of a waiting ellipsis (Dots): a small lift and back, then
    a rest, so that three of them in turn read as a gentle wave. */
 @keyframes gl-bob {
   0%,

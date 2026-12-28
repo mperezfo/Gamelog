@@ -1,7 +1,9 @@
 import type { Game } from '../types/game'
 
-/** Shared: making one for each comparison is slow. */
-const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+/** Shared: making one for each comparison is slow. In English, as the app is:
+ * in the browser's own language the letters may go in another order than
+ * gameSections has them. */
+const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
 
 /** U+FFFF sorts after every other character: before each of a name's numbers
  * and symbols, spaces included, it puts them after the letters. Not before a

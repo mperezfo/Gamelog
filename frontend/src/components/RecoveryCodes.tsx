@@ -173,7 +173,10 @@ function Generate({
         <Button type="submit" variant="primary" pending={generate.isPending}>
           Generate
         </Button>
-        <Button onClick={onCancel}>Cancel</Button>
+        {/* Not while they are made: they would never be seen. */}
+        <Button onClick={onCancel} disabled={generate.isPending}>
+          Cancel
+        </Button>
       </div>
     </form>
   )

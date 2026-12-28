@@ -229,7 +229,7 @@ func registerPortability(
 			http.StatusUnauthorized, http.StatusForbidden,
 			http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity,
 		},
-		Middlewares: huma.Middlewares{limitBody(api, backupMaxSize, backupTooLarge(backupMaxSize))},
+		Middlewares: huma.Middlewares{limitUpload(api, backupMaxSize, backupTooLarge(backupMaxSize))},
 	}, func(ctx context.Context, input *importBackupInput) (*importBackupOutput, error) {
 		user, err := currentUser(ctx)
 		if err != nil {
@@ -279,12 +279,13 @@ func registerPortability(
 
 		// A backup made before uploads were normalised can carry images the
 		// backend cannot read (AVIF under a .png name), or larger than they
-		// are stored at now. Converted only now,
-		// once the games and the account point at them, so that converting
-		// moves those references along.
+		// are stored at now. Converted only now, once the games and the
+		// account point at them, so that converting moves those references
+		// along.
 		normalized, err := imagefile.NormalizeStored(ctx, db, budget, imagesDir, backup.ImageNames(), stored.MaxSide, false)
 		if err != nil {
-			return nil, apiError(err, "")
+			// As above: the restore went through, with the images as they were.
+			slog.Error("converting the restored images", "account", user.Username, "error", err)
 		}
 		for _, failure := range normalized.Failed {
 			slog.Warn("a restored image could not be read", "image", failure.Name, "error", failure.Err)
