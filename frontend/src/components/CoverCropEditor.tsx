@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { MIN_ZOOM, useCrop, windowSize, type Box, type Point } from '../hooks/useCrop'
 import { PORTRAIT_ASPECT, clamp, coverFit, imageUrl } from '../lib/cover'
@@ -51,7 +51,9 @@ interface CoverCropEditorProps {
   src: string
   aspect: number
   crop: Crop
-  onSave: (crop: Crop) => void
+  /** Told of the crop as it moves, not only once Done: saving the game with
+   * the editor open saves it too. Cancel gives back the one it opened with. */
+  onChange: (crop: Crop) => void
   /** It has gone back to the banner, whether saved or not. */
   onClosed: () => void
 }
@@ -63,17 +65,36 @@ interface CoverCropEditorProps {
  * dragged, or moved with the arrow keys, and the slider, the wheel or a
  * pinch make it larger around what is framed.
  */
-export function CoverCropEditor({ src, aspect, crop, onSave, onClosed }: CoverCropEditorProps) {
+export function CoverCropEditor({ src, aspect, crop, onChange, onClosed }: CoverCropEditorProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const imageRef = useRef<HTMLImageElement>(null)
   const [leaving, setLeaving] = useState(false)
+  const [before] = useState(crop)
   const cropping = useCrop({
     aspect,
     frameAspect: PORTRAIT_ASPECT,
     maxZoom: MAX_ZOOM,
-    start: { centre: centreOf(crop, aspect), zoom: crop.zoom ?? MIN_ZOOM },
+    start: { centre: centreOf(before, aspect), zoom: before.zoom ?? MIN_ZOOM },
   })
   const { measured, image, frame, centre, size, zoom } = cropping
+
+  const focal = focalOf(centre, size)
+  // As the server keeps it.
+  const rounded = Number(zoom.toFixed(2))
+  // In the middle and whole is how a cover with no crop shows.
+  const x = cropping.moved ? focal.x : null
+  const y = cropping.moved ? focal.y : null
+  const z = cropping.moved && rounded !== MIN_ZOOM ? rounded : null
+
+  // The same crop worked out again can differ by a hair, which would count as
+  // a change to the game.
+  const [opened] = useState({ x, y, z })
+  useEffect(() => {
+    const same = x === opened.x && y === opened.y && z === opened.z
+    onChange(same ? before : { focalX: x, focalY: y, zoom: z })
+    // Only as the crop moves.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [x, y, z])
 
   /** Moves the image between its place here and the one the banner has for
    * it with a crop. */
@@ -90,7 +111,7 @@ export function CoverCropEditor({ src, aspect, crop, onSave, onClosed }: CoverCr
 
   useLayoutEffect(() => {
     if (!measured) return
-    const animation = moveImage(crop, false)
+    const animation = moveImage(before, false)
     cropping.areaRef.current!.focus({ preventScroll: true })
     return () => animation?.cancel()
     // Once, as it opens.
@@ -105,16 +126,9 @@ export function CoverCropEditor({ src, aspect, crop, onSave, onClosed }: CoverCr
     else onClosed()
   }
 
-  function save() {
-    const focal = focalOf(centre, size)
-    // As the server keeps it.
-    const rounded = Number(zoom.toFixed(2))
-    // In the middle and whole is how a cover with no crop shows.
-    const next = cropping.moved
-      ? { focalX: focal.x, focalY: focal.y, zoom: rounded === MIN_ZOOM ? null : rounded }
-      : { focalX: null, focalY: null, zoom: null }
-    onSave(next)
-    leave(next)
+  function cancel() {
+    onChange(before)
+    leave(before)
   }
 
   // Once the image is nearly in its place.
@@ -128,7 +142,7 @@ export function CoverCropEditor({ src, aspect, crop, onSave, onClosed }: CoverCr
         if (event.key !== 'Escape') return
         event.preventDefault()
         event.stopPropagation()
-        leave(crop)
+        cancel()
       }}
       inert={leaving}
       className="absolute inset-0 flex flex-col overflow-hidden rounded-control bg-sunken"
@@ -159,7 +173,7 @@ export function CoverCropEditor({ src, aspect, crop, onSave, onClosed }: CoverCr
         )}
       </div>
 
-      <CropControls crop={cropping} maxZoom={MAX_ZOOM} onCancel={() => leave(crop)} onDone={save} className={fade} />
+      <CropControls crop={cropping} maxZoom={MAX_ZOOM} onCancel={cancel} onDone={() => leave(crop)} className={fade} />
     </div>
   )
 }

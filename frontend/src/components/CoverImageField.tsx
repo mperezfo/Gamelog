@@ -561,7 +561,7 @@ export function CoverImageField({
             src={value}
             aspect={coverAspect.aspect}
             crop={{ focalX, focalY, zoom }}
-            onSave={(crop) => {
+            onChange={(crop) => {
               onFocalChange(crop.focalX, crop.focalY)
               onZoomChange(crop.zoom)
             }}

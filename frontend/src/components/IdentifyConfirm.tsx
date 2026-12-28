@@ -646,6 +646,7 @@ function RecordChoice({
         <EasedHeight>
           <div className="max-h-52 overflow-y-auto p-1">
             <OptionRow
+              fixed
               tabIndex={-1}
               label={`Create “${createName}”`}
               icon={<PlusIcon className="size-3.5 shrink-0 text-accent" />}
@@ -654,6 +655,7 @@ function RecordChoice({
             />
             {skippable && (
               <OptionRow
+                fixed
                 tabIndex={-1}
                 label="Skip"
                 active={isSelected({ kind: 'skip' })}

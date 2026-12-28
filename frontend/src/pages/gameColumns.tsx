@@ -22,6 +22,15 @@ const byName: SortingFn<Game> = (a, b, column) => compareNames(a.getValue(column
 const byStatus: SortingFn<Game> = (a, b) =>
   GAME_STATUSES.indexOf(a.original.status) - GAME_STATUSES.indexOf(b.original.status)
 
+/** TBD goes after every date whichever way they are sorted, as the games with
+ * no date do after it (see sortUndefined in GamesPage). */
+const byReleaseDate =
+  (descending: boolean): SortingFn<Game> =>
+  (a, b) => {
+    const [x, y] = [a, b].map((row) => row.original.release_date || (descending ? '0000' : '9999'))
+    return x < y ? -1 : x > y ? 1 : 0
+  }
+
 /** What a column of several names sorts by: the first, then the second, and
  * so on. A tab goes before anything else, so "Action, Puzzle" comes before
  * "Action RPG". */
@@ -30,7 +39,7 @@ function namesOf(items: Lookup[] | undefined): string | undefined {
 }
 
 /** The Games page's table columns, which its grid sorts by too. */
-export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] {
+export function gameColumns(dateFormat: DateFormat, descending: boolean): ColumnDef<Game, unknown>[] {
   return [
   {
     accessorKey: 'title',
@@ -167,9 +176,8 @@ export function gameColumns(dateFormat: DateFormat): ColumnDef<Game, unknown>[] 
     id: 'release_date',
     header: 'Release date',
     size: 130,
-    // TBD sorts after every date, as the furthest away, and
-    // before the games with none entered.
-    accessorFn: (game) => game.release_date || (game.release_date_tbd ? '9999' : undefined),
+    accessorFn: (game) => game.release_date || (game.release_date_tbd ? 'TBD' : undefined),
+    sortingFn: byReleaseDate(descending),
     cell: (info) =>
       info.row.original.release_date_tbd ? (
         <span className="text-ink-faint">TBD</span>
