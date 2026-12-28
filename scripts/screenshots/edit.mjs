@@ -11,6 +11,8 @@ import { basename, join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 
 import { ACCOUNT, LIBRARY, PASSWORD, loadLibrary, startApp } from './app.mjs'
+import { setClock } from './browser.mjs'
+import { NOW } from './scenes.mjs'
 
 /** Covers uploaded by hand, which have no address to download them from. */
 const UPLOADED = 'covers'
@@ -33,6 +35,7 @@ const app = await startApp(credentials)
 const { api, sources } = await loadLibrary(app.url)
 
 console.log(`\nOpen ${await openDoor(app.url, sources)} and sign in as ${ACCOUNT}, with the password ${PASSWORD}.`)
+console.log(`The app starts on ${new Date(NOW).toLocaleDateString('en-GB', { dateStyle: 'long' })}, the day of the screenshots.`)
 const terminal = createInterface(process.stdin, process.stdout)
 terminal.once('close', () => {
   console.log('\nNothing was changed')
@@ -42,17 +45,25 @@ await terminal.question('Press Enter here to keep the changes, or Ctrl+C to drop
 save(await api('GET', '/api/export'), sources)
 process.exit()
 
-/** Another address for the app, which writes down in `sources` where each
- * cover picked from the search comes from. The app itself forgets. */
+/** Another address for the app, on the day of the screenshots. It writes down
+ * in `sources` where each cover picked from the search comes from, which the
+ * app itself forgets. */
 async function openDoor(url, sources) {
   const { hostname, port } = new URL(url)
+  const clock = `<script>(${setClock})(${Date.parse(NOW)}, ${Date.now()})</script>`
   const server = createServer(async (incoming, outgoing) => {
     const body = Buffer.concat(await incoming.toArray())
     // In parts, so that nothing in what was asked for can lead to another server.
     const { url: path, method, headers } = incoming
+    // Not compressed, to add the clock to the page.
+    delete headers['accept-encoding']
     const onwards = request({ hostname, port, path, method, headers }, async (answer) => {
+      let content = Buffer.concat(await answer.toArray())
+      if (answer.headers['content-type']?.startsWith('text/html')) {
+        content = Buffer.from(content.toString().replace('<head>', `<head>${clock}`))
+        answer.headers['content-length'] = content.length
+      }
       outgoing.writeHead(answer.statusCode, answer.headers)
-      const content = Buffer.concat(await answer.toArray())
       outgoing.end(content)
       if (path === '/api/images/import' && answer.statusCode < 300) {
         sources.set(JSON.parse(content).url, JSON.parse(body).url)
