@@ -3,7 +3,7 @@
  * copy of the app of its own: always the same library, on the same day. Only
  * the ones that look different from those already there are replaced.
  *
- *   nix develop .#screenshots -c node scripts/screenshots/take.mjs [name...]
+ *   ./dev screenshots [name...]
  *
  * With names (desktop/stats, hero), only those are taken.
  */

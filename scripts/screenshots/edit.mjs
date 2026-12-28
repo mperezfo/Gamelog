@@ -3,7 +3,7 @@
  * change it as any other: its games, covers, crops, genres, the order of the
  * board. Enter then keeps the changes in library.json.
  *
- *   nix develop -c node scripts/screenshots/edit.mjs
+ *   ./dev screenshots edit
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, request } from 'node:http'

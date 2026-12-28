@@ -11,7 +11,7 @@ export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
  */
 export async function startBrowser(dir) {
   const command = process.env.GAMELOG_BROWSER
-  if (!command) throw new Error('GAMELOG_BROWSER is not set: run this in `nix develop .#screenshots`')
+  if (!command) throw new Error('GAMELOG_BROWSER is not set: `./dev screenshots` sets it with Nix, and without Nix it can point to any Chromium')
   const child = spawn(command, [
     '--headless',
     '--hide-scrollbars',

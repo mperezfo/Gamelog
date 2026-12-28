@@ -154,9 +154,8 @@ function Gate() {
         <span className="mt-1 block">{errorMessage(setup.error)}</span>
         {import.meta.env.DEV && (
           <span className="mt-3 block">
-            Check that the backend is running with{' '}
-            <code className="rounded-[3px] bg-sunken px-1 py-0.5 text-ink-muted">air</code> in{' '}
-            <code className="rounded-[3px] bg-sunken px-1 py-0.5 text-ink-muted">backend/</code>.
+            The backend may not be running.{' '}
+            <code className="rounded-[3px] bg-sunken px-1 py-0.5 text-ink-muted">./dev backend</code> starts it.
           </span>
         )}
       </Centred>

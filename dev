@@ -1,0 +1,263 @@
+#!/usr/bin/env bash
+# The development commands in one place: ./dev opens a menu with all of them,
+# and ./dev <command> runs one directly. See docs/development.md.
+#
+# It sticks to Bash 3.2, the version macOS has.
+
+set -eo pipefail
+
+cd "$(dirname "$0")"
+
+# Every command and what it does, for the menu and the help. A line with
+# nothing after it is the title of a section.
+commands='RUN
+backend|Start the backend, and the database if it is off
+frontend|Start the frontend
+frontend --host|The same, open to other devices on the network
+setup|Prepare a new clone: .env and the npm packages
+CODE
+check|Run every check GitHub runs
+format|Format the Go code and the documentation
+DATABASE
+db console|Open the database console
+db save|Save a copy of the database
+db restore|Replace the database with a saved copy
+db empty|Empty the database
+RELEASE
+screenshots|Take the screenshots of the documentation
+screenshots edit|Edit the library of the screenshots
+notes|Preview the notes of the next release'
+
+# What `check` runs: its name, the folder and the command.
+checks='gofmt|backend|test -z "$(gofmt -l . | tee /dev/stderr)"
+go vet|backend|go vet ./...
+go test|backend|go test ./...
+lint|frontend|npm run lint
+build|frontend|npm run build
+docs|.|scripts/format-docs.sh --check'
+
+# Where `db save` leaves the copies. Git ignores it.
+copies=backend/data/database
+
+# The app's colours, in tones that read well on a light and a dark terminal.
+if [ -t 1 ]; then
+	bold=$'\e[1m' faint=$'\e[38;5;244m' ok=$'\e[38;5;72m' danger=$'\e[38;5;167m' off=$'\e[0m'
+fi
+export GUM_CHOOSE_CURSOR='› ' GUM_CHOOSE_CURSOR_FOREGROUND='#2383e2' GUM_CHOOSE_HEADER_FOREGROUND='' \
+	GUM_CONFIRM_PROMPT_FOREGROUND='' GUM_CONFIRM_SELECTED_FOREGROUND='#ffffff' GUM_CONFIRM_SELECTED_BACKGROUND='#2383e2' \
+	GUM_CONFIRM_UNSELECTED_FOREGROUND='244' GUM_CONFIRM_UNSELECTED_BACKGROUND='' \
+	GUM_CHOOSE_SHOW_HELP=false GUM_CONFIRM_SHOW_HELP=false
+
+fail() {
+	echo "$*" >&2
+	exit 1
+}
+
+# The commands under the title of their section, each after $1.
+list() {
+	while IFS='|' read -r command description; do
+		if [ -n "$description" ]; then
+			printf '%s%-16s  %s' "$1" "$command" "$faint$description$off"
+		else
+			printf '\n\n  %s' "$faint$command$off"
+		fi
+	done <<< "$commands"
+}
+
+help() {
+	echo -n 'Usage: ./dev [command]'
+	list $'\n  '
+	echo
+}
+
+menu() {
+	command -v gum > /dev/null || { help; echo; fail 'The menu needs gum: https://github.com/charmbracelet/gum'; }
+	local rows items choice
+	rows=$(stty size | cut -d ' ' -f 1)
+	# With the titles, the menu takes 24 rows. A shorter terminal gets only
+	# the commands, a page at a time if they do not fit.
+	[ "$rows" -ge 24 ] || commands=$(grep '|' <<< "$commands")
+	# gum has no sections. Each title goes at the end of the item above it,
+	# and the first one in the header.
+	items="  ${bold}Gamelog dev menu$off$(list '|')"
+	choice=$(printf '%s' "${items#*|}" |
+		gum choose --header "${items%%|*}" --height $((rows - 4)) --input-delimiter '|' --no-strip-ansi) || exit 0
+	# The command alone, without the spaces and the description after it.
+	choice=${choice%%  *}
+	echo "$faint./dev $choice$off"
+	run $choice
+}
+
+# Asks before something that cannot be taken back. Without gum, or with no
+# terminal to ask in, the answer is no.
+ask() {
+	command -v gum > /dev/null || fail 'This command asks first, and needs gum: https://github.com/charmbracelet/gum'
+	gum confirm --default=false --affirmative "$2" --negative Cancel "$1" || fail 'Nothing was changed.'
+}
+
+# Starts the database, unless it is running. Every command that uses it goes
+# through its container, on this computer, so a database elsewhere that .env
+# names is never touched.
+start_database() {
+	case $(docker context inspect --format '{{.Endpoints.docker.Host}}') in
+		unix://*) ;;
+		*) fail 'Docker is set to use another computer. The database commands only work on this one.' ;;
+	esac
+	[ "$(docker compose ps db --format '{{.Health}}' 2> /dev/null)" = healthy ] || docker compose up -d --wait
+}
+
+# Runs a command in the database's container, which knows the credentials.
+in_database() {
+	docker compose exec -T db sh -c "export MYSQL_PWD=\"\$MARIADB_PASSWORD\"; $1"
+}
+
+# Saves a copy, with an optional word on why at the end of its name.
+save_copy() {
+	mkdir -p "$copies"
+	saved="$copies/$(date +%Y-%m-%d_%H-%M-%S)${1:+_$1}.sql.gz"
+	# Under another name until it is whole.
+	trap 'rm -f "$saved.part"' EXIT
+	in_database 'mariadb-dump --single-transaction -u"$MARIADB_USER" "$MARIADB_DATABASE"' | gzip > "$saved.part"
+	mv "$saved.part" "$saved"
+	echo "Saved $saved"
+}
+
+# Replaces everything in the database with the SQL it is given, and has a
+# running backend start again, which brings the schema up to date.
+replace_database() {
+	in_database '{
+		echo "DROP DATABASE \`$MARIADB_DATABASE\`; CREATE DATABASE \`$MARIADB_DATABASE\`; USE \`$MARIADB_DATABASE\`;"
+		cat
+	} | mariadb -u"$MARIADB_USER"' ||
+		fail "That failed halfway. To go back to the database as it was: ./dev db restore $saved"
+	# air starts it again when a Go file comes or goes.
+	touch backend/restart.go
+	rm backend/restart.go
+}
+
+restore() {
+	local copy=$1
+	if [ -z "$copy" ]; then
+		[ -n "$(ls "$copies" 2> /dev/null)" ] || fail 'No copies yet. ./dev db save makes one.'
+		copy=$copies/$(ls -r "$copies" | gum choose --header '  Copy to restore') || exit 0
+	fi
+	gzip -t "$copy"
+	ask "Replace the database with $(basename "$copy")?"$'\nA copy of it as it is now is saved first.' Replace
+	start_database
+	save_copy before-restore
+	gzip -dc "$copy" | replace_database
+	echo 'Restored.'
+}
+
+empty() {
+	ask $'Empty the database?\nA copy of it is saved first.' Empty
+	start_database
+	save_copy before-empty
+	replace_database < /dev/null
+	echo 'Emptied.'
+}
+
+# Runs one check, and leaves its output only if it failed.
+run_check() {
+	local start=$SECONDS mark="$ok✓$off"
+	if (cd "$2" && bash -c "$3") > "$logs/$1" 2>&1; then rm "$logs/$1"; else mark="$danger✗$off"; fi
+	printf '%s %-7s  %s\n' "$mark" "$1" "$faint$((SECONDS - start)) s$off"
+}
+
+# Every check at once, then the output of those that failed.
+check() {
+	logs=$(mktemp -d)
+	trap 'rm -rf "$logs"' EXIT
+	# With job control, each check is a process group, which Ctrl+C can stop
+	# along with everything the check started.
+	set -m
+	local groups=
+	trap 'kill -- $groups 2> /dev/null; wait; exit 130' INT TERM
+	while IFS='|' read -r name folder command; do
+		run_check "$name" "$folder" "$command" < /dev/null &
+		groups="$groups -$!"
+	done <<< "$checks"
+	wait
+
+	for log in "$logs"/*; do
+		[ -e "$log" ] || return 0
+		printf '\n%s\n' "$bold$(basename "$log")$off"
+		cat "$log"
+	done
+	exit 1
+}
+
+setup() {
+	if [ ! -e .env ]; then
+		cp .env.example .env
+		echo 'Created .env from .env.example'
+	fi
+	if [ ! -e backend/.env ]; then
+		ln -s ../.env backend/.env
+		echo 'Linked backend/.env to it'
+	fi
+	(cd frontend && npm install)
+	echo 'Ready: ./dev backend in one terminal, ./dev frontend in another.'
+}
+
+run() {
+	case "$1 $2" in
+		'backend ')
+			start_database
+			cd backend
+			exec air
+			;;
+		'frontend '*)
+			[ -d frontend/node_modules ] || fail 'The npm packages are missing. ./dev setup installs them.'
+			cd frontend
+			shift
+			exec npm run dev -- "$@"
+			;;
+		'check ') check ;;
+		'format ')
+			(cd backend && gofmt -l -w .)
+			scripts/format-docs.sh
+			;;
+		'db console')
+			start_database
+			docker compose exec db sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb -u"$MARIADB_USER" "$MARIADB_DATABASE"'
+			;;
+		'db save')
+			start_database
+			save_copy
+			;;
+		'db restore') restore "$3" ;;
+		'db empty') empty ;;
+		'screenshots edit') exec node scripts/screenshots/edit.mjs ;;
+		'screenshots '*)
+			shift
+			if command -v nix > /dev/null; then
+				exec nix develop --no-warn-dirty .#screenshots --command node scripts/screenshots/take.mjs "$@"
+			fi
+			exec node scripts/screenshots/take.mjs "$@"
+			;;
+		'notes '*) git cliff --unreleased ${2:+--tag "$2"} ;;
+		'setup ') setup ;;
+		' ') menu ;;
+		*)
+			help >&2
+			exit 1
+			;;
+	esac
+}
+
+case $1 in
+	help | -h | --help)
+		help
+		exit
+		;;
+esac
+
+# In the pinned tools' shell, from any terminal. Without Nix, with whatever is
+# installed.
+if [ -z "$GAMELOG_DEV_SHELL" ] && command -v nix > /dev/null; then
+	export GAMELOG_DEV_SHELL=1
+	exec nix develop --no-warn-dirty --command ./dev "$@"
+fi
+
+run "$@"
