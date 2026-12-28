@@ -17,7 +17,7 @@ export const scenes = [
   { name: 'desktop/games-grid', path: '/games' },
   { name: 'desktop/games-sections', path: '/games?view=sections&sort=genres&sortDir=asc' },
   { name: 'desktop/games-table', path: '/games?view=table&developerCountry=JP&sort=logged_date&sortDir=desc' },
-  { name: 'desktop/edit-game', path: '/', prepare: (page) => page.click('Hades II') },
+  { name: 'desktop/edit-game', path: '/games', prepare: (page) => page.click('Elden Ring') },
   { name: 'desktop/command-palette', path: '/', prepare: (page) => page.pressCtrl('k') },
   {
     name: 'desktop/genres',
