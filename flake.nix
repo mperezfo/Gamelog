@@ -2,8 +2,8 @@
 #
 # This is not a flake for NixOS or for production: it only pins the versions of
 # the development tools. It works on any system with Nix (Linux, macOS, WSL),
-# NixOS or not, and it is entirely optional: the README also documents the
-# classic route with Go and Node installed by hand.
+# NixOS or not, and it is entirely optional: ./dev, which enters it by
+# itself, also works with the same tools installed by hand.
 #
 #   nix develop
 #   nix develop .#screenshots   (with a browser, for scripts/screenshots)
@@ -41,13 +41,16 @@
             nodejs_22 # frontend (Vite)
             mariadb.client # mysql/mariadb CLI for inspecting the database
             git-cliff # previews release notes from Conventional Commits
+            gum # the menu and the questions of ./dev
           ];
 
           shellHook = ''
-            echo "Gamelog · go $(go version | cut -d' ' -f3 | sed 's/^go//') · node $(node --version)"
-            echo "  backend:  cd backend && air"
-            echo "  frontend: cd frontend && npm run dev"
-            echo "  database: docker compose up -d"
+            # ./dev enters this shell by itself, and needs no greeting.
+            if [ -z "$GAMELOG_DEV_SHELL" ]; then
+              export GAMELOG_DEV_SHELL=1
+              echo "Gamelog · go $(go version | cut -d' ' -f3 | sed 's/^go//') · node $(node --version)"
+              echo "  ./dev opens a menu with the development commands"
+            fi
           '';
         };
       });

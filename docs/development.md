@@ -7,51 +7,60 @@
 - Docker with the Compose plugin (for the database and the tests)
 - `air`: `go install github.com/air-verse/air@latest`. It installs the binary in `$(go env GOPATH)/bin`, which must be on your `PATH`
 
-With [Nix](https://nixos.org/download) installed, one command provides everything above except Docker:
+With [Nix](https://nixos.org/download) installed, Docker is the only one needed: `./dev` gets everything else by itself, in the versions pinned in `flake.nix`. `nix develop` opens a shell with the same tools.
 
-```sh
-nix develop
-```
+Without Nix, `./dev` uses the tools that are installed. Its menu, and the commands that ask first, also need [`gum`](https://github.com/charmbracelet/gum).
+
+## The `./dev` script
+
+`./dev` opens a menu with the development commands. `./dev <command>` runs one directly:
+
+| Command | What it does |
+| --- | --- |
+| `./dev backend` | Starts the backend, and the database if it is off |
+| `./dev frontend` | Starts the frontend. With `--host`, other devices on the network can open it |
+| `./dev setup` | Prepares a new clone |
+| `./dev check` | Runs every check GitHub runs, all at once |
+| `./dev format` | Formats the Go code and the documentation |
+| `./dev db console` | Opens the database console |
+| `./dev db save` | Saves a copy of the database |
+| `./dev db restore [copy]` | Replaces the database with a saved copy |
+| `./dev db empty` | Empties the database |
+| `./dev screenshots [name...]` | Takes the [screenshots](#screenshots) of the documentation |
+| `./dev screenshots edit` | Edits the library of the screenshots |
+| `./dev notes [version]` | Previews the [notes of the next release](#ci-and-releases) |
+
+It runs on Linux and macOS, and on Windows inside WSL.
 
 ## Running locally
 
-The backend and frontend run natively. Only MariaDB runs in Docker. Each process runs in its own terminal, with its own clean logs.
+The first time, prepare the clone:
 
 ```sh
-cp .env.example .env
-ln -s ../.env backend/.env
+./dev setup
 ```
 
-Docker Compose reads the `.env` at the root. The backend reads the `.env` in the directory it runs from, which is `backend/` under `air` or `go run`. It uses the file for every variable its environment leaves unset. The link makes them one file. A variable exported in the shell still wins over the file.
+This installs the npm packages and creates `.env` from `.env.example`. It also links `backend/.env` to it, since Docker Compose reads the `.env` at the root and the backend reads the one in `backend/`. A variable exported in the shell wins over the file.
 
-**Terminal 1: database**
+The backend and frontend run natively. Only MariaDB runs in Docker. Each of the two has its own terminal, with its own clean logs.
+
+**Terminal 1: backend**
 
 ```sh
-docker compose up -d
+./dev backend
 ```
 
-This starts MariaDB on `127.0.0.1:3306` and Adminer on <http://localhost:8081>. `compose.override.yaml` is applied automatically, with no flags needed.
+This starts MariaDB on `127.0.0.1:3306` and Adminer on <http://localhost:8081>, unless they are running already. Then it starts the API on <http://localhost:8080> with `air`, which rebuilds and restarts it whenever a `.go` file is saved. `Ctrl+C` stops the backend. The database keeps running, and `docker compose stop` stops it.
 
-**Terminal 2: backend**
-
-```sh
-cd backend
-air
-```
-
-The API is on <http://localhost:8080>. It rebuilds and restarts whenever a `.go` file is saved. Without `air`, run `go run ./cmd/server`.
-
-**Terminal 3: frontend**
+**Terminal 2: frontend**
 
 ```sh
-cd frontend
-npm install   # first time only
-npm run dev
+./dev frontend
 ```
 
 The frontend is on <http://localhost:5173>, with HMR.
 
-A quick check that all three can reach each other:
+A quick check that everything can reach each other:
 
 ```sh
 curl http://localhost:5173/api/health
@@ -65,19 +74,18 @@ The first time you open <http://localhost:5173>, the database has no accounts. T
 Views are designed mobile-first, so open them on a real phone early. The Vite dev server only listens on `localhost`. To expose it to the local network (or your tailnet):
 
 ```sh
-cd frontend
-npm run dev -- --host
+./dev frontend --host
 ```
 
 Vite prints the network URL. The Vite server itself proxies the API calls, so the backend does not need to be exposed.
 
 ### Trying the offline mode
 
-The [offline mode](self-hosting.md#offline-mode) has two halves. The first is the copy of the data kept in IndexedDB, with the read-only UI on top of it. The second is the service worker, which lets the app open without the server. Only the first runs under `npm run dev`. The service worker is only registered in production builds.
+The [offline mode](self-hosting.md#offline-mode) has two halves. The first is the copy of the data kept in IndexedDB, with the read-only UI on top of it. The second is the service worker, which lets the app open without the server. Only the first runs in development. The service worker is only registered in production builds.
 
-Under `npm run dev`, either:
+In development, either:
 
-- Stop `air`. The Vite proxy then answers 502, as Caddy does in production, and the app goes offline. Start `air` again, and the app notices within a few seconds.
+- Stop the backend. The Vite proxy then answers 502, as Caddy does in production, and the app goes offline. Start it again, and the app notices within a few seconds.
 - Or tick **Simulate offline** in Account → About (development builds only). Every request then fails as if the server were gone, without stopping anything. The setting survives a reload, so starting from the device copy can be tried too.
 
 To try everything, service worker included, use a production build. `vite preview` also proxies `/api` to the backend:
@@ -123,15 +131,24 @@ ALTER TABLE games ADD COLUMN notes TEXT NULL;
 
 Migrations only go forward. Apart from the first two, none has a `Down` section, and a deployment is never migrated back. Never reuse a version, or add one below the latest, even one a branch reserved and never merged. Goose refuses to start on a database that is already past a migration it has not applied.
 
-Adminer (<http://localhost:8081>) is the quickest way to inspect the data by hand.
+Adminer (<http://localhost:8081>) is the quickest way to inspect the data by hand. `./dev db console` opens the MariaDB console.
+
+`./dev db save` saves a copy of the database in `backend/data/database/`, which Git ignores. `./dev db restore` puts one back, and `./dev db empty` starts over with no accounts. Both ask first and save a copy of what they replace. A backend started with `./dev` restarts by itself afterwards. The copies do not include the images, which stay in `backend/data/images/` either way.
+
+These commands only touch the database in Docker on the same computer, even when `.env` names another one.
 
 ## Tests
 
+`./dev check` runs everything CI does, all at once: `gofmt`, `go vet`, the backend tests, the frontend linter and build, and the check of the documentation's format. It shows the output of those that fail.
+
+While working on one part, its own command is quicker:
+
 ```sh
 cd backend && go test ./...
+cd frontend && npm run lint && npm run build
 ```
 
-Tests do not depend on the development environment. Each test package starts one throwaway MariaDB container with testcontainers, kept in memory. Each test gets its own empty database in it, freshly migrated. Nothing has to be running beforehand, but Docker must be available. A full run takes a few seconds once compiled.
+The backend tests do not depend on the development environment. Each test package starts one throwaway MariaDB container with testcontainers, kept in memory. Each test gets its own empty database in it, freshly migrated. Nothing has to be running beforehand, but Docker must be available. A full run takes a few seconds once compiled.
 
 To skip everything that needs Docker:
 
@@ -139,22 +156,9 @@ To skip everything that needs Docker:
 cd backend && go test -short ./...
 ```
 
-The frontend is checked with its linter and the TypeScript build:
-
-```sh
-cd frontend && npm run lint && npm run build
-```
-
 ## Documentation
 
-`README.md` and everything under `docs/` follow one Markdown style, enforced with [Prettier](https://prettier.io). Each paragraph is a single line, and the editor or GitHub wraps it. So an edit never reflows the lines around it. After editing any of them, run:
-
-```sh
-scripts/format-docs.sh          # rewrites the files in place
-scripts/format-docs.sh --check  # only reports, as CI does
-```
-
-It only needs Node. The script runs a pinned Prettier version through `npx`, with the rules in [`.prettierrc.json`](../.prettierrc.json). Editors that format with Prettier pick up the same file (Zed, or VS Code with its extension).
+`README.md` and everything under `docs/` follow one Markdown style, enforced with [Prettier](https://prettier.io). Each paragraph is a single line, and the editor or GitHub wraps it. So an edit never reflows the lines around it. After editing any of them, run `./dev format`, which formats the Go code too. It runs `scripts/format-docs.sh`, a pinned Prettier version through `npx`, with the rules in [`.prettierrc.json`](../.prettierrc.json). Editors that format with Prettier pick up the same file (Zed, or VS Code with its extension).
 
 The user guide is not under `docs/`. It is in the app itself, at `/guide` (`frontend/src/pages/Guide.tsx`). It is written for whoever uses Gamelog rather than whoever runs it. A pull request that changes something a section describes changes that section too. The app links to sections by their ids (`/guide#backups`). Once something links to an id, the id stays.
 
@@ -176,10 +180,10 @@ The **Tips** group of the Account page (`frontend/src/pages/account/TipsGroup.ts
 One command takes every image in `docs/screenshots/`, the README's included, each in a light and a dark version:
 
 ```sh
-nix develop .#screenshots -c node scripts/screenshots/take.mjs
+./dev screenshots
 ```
 
-It starts a temporary copy of the app from the working tree, with its own database in Docker, and never touches the development one. The library and the date are always the same, so an image only changes when the app does. Images that look the same as before are left alone. Add names to take only some of them, such as `desktop/stats hero`.
+It starts a temporary copy of the app from the working tree, with its own database in Docker, and never touches the development one. The library and the date are always the same, so an image only changes when the app does. Images that look the same as before are left alone. Add names to take only some of them, such as `./dev screenshots desktop/stats hero`.
 
 Without Nix, `GAMELOG_BROWSER` can point to any Chromium. The images may then differ slightly.
 
@@ -190,7 +194,7 @@ Without Nix, `GAMELOG_BROWSER` can point to any Chromium. The images may then di
 To change the library, open it in the app itself:
 
 ```sh
-nix develop -c node scripts/screenshots/edit.mjs
+./dev screenshots edit
 ```
 
 It starts the same temporary copy and says where to open it. Anything can be changed there: games, covers and their crops, genres, the order of the board. Enter in the terminal keeps the changes in `library.json`, and `Ctrl+C` drops them. With the IGDB and SteamGridDB credentials in `.env`, covers can be searched for too. A cover uploaded from the computer goes in `scripts/screenshots/covers/`, and is committed with the rest.
@@ -243,7 +247,7 @@ git push origin v1.2.0
 [git-cliff](https://git-cliff.org) writes the release notes from the [Conventional Commits](https://www.conventionalcommits.org) merged since the previous tag. It is configured in [`cliff.toml`](../cliff.toml). This is why pull request titles matter: with squash merges, the title becomes the commit git-cliff reads. Before pushing a tag, preview its release notes:
 
 ```sh
-git cliff --unreleased --tag v1.2.0
+./dev notes v1.2.0
 ```
 
 ## Layout

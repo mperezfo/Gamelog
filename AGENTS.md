@@ -18,7 +18,7 @@ The frontend always calls relative `/api/...` paths: the Vite dev server proxies
 ## Conventions
 
 - **Mobile-first.** Every view is designed for a small screen first and scaled up with Tailwind breakpoints, not patched for mobile afterwards.
-- **Go**: standard library plus chi. No global state: configuration is passed explicitly. Keep `gofmt`, `go vet` and `go test ./...` clean, and run them inside `nix develop`, since a system Go of another version disagrees with the pinned one.
+- **Go**: standard library plus chi. No global state: configuration is passed explicitly. Keep `gofmt`, `go vet` and `go test ./...` clean, and run them inside `nix develop`, since a system Go of another version disagrees with the pinned one. `./dev check` runs every check there at once, the frontend's and the docs' included.
 - Never commit a `go.mod` `go` directive higher than the Go version pinned in `flake.nix`, or the dev shell silently downloads a different toolchain.
 - **Frontend**: server state goes through TanStack Query, not `useEffect` + `fetch`. Styling through Tailwind utilities.
 - **Prose** (comments, docs, commits): no em dashes. Use commas, colons or parentheses instead.
