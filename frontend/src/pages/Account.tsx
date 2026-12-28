@@ -162,7 +162,10 @@ export function Account() {
           {/* Everything but About saves to the account, so offline it is
               all disabled at once. */}
           <fieldset disabled={offline && shown.id !== 'about'} className="flex min-w-0 flex-col gap-10">
-            <GroupContent id={shown.id} user={user} />
+            {/* Keyed by address: the first group is also what `/account`
+                shows, and going between the two after discarding its
+                changes must not keep them. */}
+            <GroupContent key={param ?? ''} id={shown.id} user={user} />
           </fieldset>
         </div>
       </div>
@@ -175,12 +178,16 @@ export function Account() {
 function BackToList() {
   const navigate = useNavigate()
   const { state } = useLocation()
+  const { guardLeave } = useSectionLink()
 
   return (
     <Link
       to="/account"
       onClick={(event) => {
-        if (!(state as { fromAccountList?: boolean } | null)?.fromAccountList) return
+        if (!(state as { fromAccountList?: boolean } | null)?.fromAccountList) {
+          guardLeave(event, '/account')
+          return
+        }
         event.preventDefault()
         navigate(-1)
       }}
