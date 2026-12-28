@@ -1,0 +1,31 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: What went wrong, and what should have happened instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      placeholder: |
+        1. Open a game
+        2. Press ...
+  - type: input
+    id: version
+    attributes:
+      label: Gamelog version
+      description: It is at the top of the sidebar, next to the name.
+      placeholder: 1.6.0
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Browser and device
+      placeholder: Firefox on Windows, Chrome on an Android phone...

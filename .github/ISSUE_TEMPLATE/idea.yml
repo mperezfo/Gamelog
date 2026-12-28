@@ -1,0 +1,11 @@
+name: Idea
+description: Something Gamelog could do, or do better
+labels: [feature]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What is the idea?
+      description: What it would do, and when it would be useful.
+    validations:
+      required: true
