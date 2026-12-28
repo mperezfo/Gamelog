@@ -349,7 +349,7 @@ Covers and profile pictures are stored as JPEG, PNG, WebP or GIF. The format is 
 An image is also stored no larger than it needs to be:
 
 - An image over 3840 pixels on its longer side is scaled down to that size, a 4K screen's width. `GAMELOG_IMAGE_MAX_SIDE` changes the limit, and `0` removes it.
-- A PNG over 1 MiB with no transparency becomes a JPEG. It is usually a screenshot or a banner saved losslessly. A PNG drawn in a palette stays a PNG, since a JPEG would blur its flat colours.
+- A PNG over 1 MiB with no visible transparency becomes a JPEG. It is usually a screenshot or a banner saved losslessly. A PNG drawn in a palette stays a PNG, since a JPEG would blur its flat colours.
 
 Neither happens when the result would be heavier than the original. Anything else is kept byte for byte. An image over 100 million pixels is refused. The server decodes a few images at a time, to scale them down or to make thumbnails. It never holds more than 100 million decoded pixels at once, about 400 MiB.
 

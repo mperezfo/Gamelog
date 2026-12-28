@@ -57,6 +57,26 @@ func TestShrinkKeepsTransparencyAsAPNG(t *testing.T) {
 	}
 }
 
+// Barely transparent pixels, as some SteamGridDB banners have along an edge,
+// do not make a PNG of an image that is a fraction of it as a JPEG.
+func TestShrinkIgnoresTransparencyNoOneSees(t *testing.T) {
+	for alpha, want := range map[uint8]Format{235: JPEG, 200: PNG} {
+		img := image.NewNRGBA(image.Rect(0, 0, 100, 100))
+		for i := 3; i < len(img.Pix); i += 4 {
+			img.Pix[i] = 0xff
+		}
+		img.Set(99, 99, color.NRGBA{R: 255, A: alpha})
+
+		out, err := Shrink(context.Background(), nil, encodePNG(t, img), 3840)
+		if err != nil {
+			t.Fatalf("Shrink: %v", err)
+		}
+		if Sniff(out) != want {
+			t.Errorf("with a pixel of alpha %d, format = %q, want %q", alpha, Sniff(out), want)
+		}
+	}
+}
+
 func TestShrinkLeavesTheSizeOfASmallImage(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 120, 80))
 	for i := 3; i < len(img.Pix); i += 4 {

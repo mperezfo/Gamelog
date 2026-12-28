@@ -131,7 +131,7 @@ const TIPS: Tip[] = [
   { on: 'pointer', text: 'On Stats, point at a count, a bar or a row to preview its games.' },
   { on: 'pointer', text: 'A collapsed sidebar expands while the pointer is over it.' },
   { on: 'pointer', text: 'Drop an image file onto the cover to use it as the cover.' },
-  { on: 'pointer', text: 'While cropping a cover, the mouse wheel zooms and the arrow keys move the crop.' },
+  { on: 'pointer', text: 'While cropping a cover or a profile picture, the mouse wheel zooms and the arrow keys move the crop.' },
   { on: 'pointer', text: 'Right-click the notice after a delete to dismiss it.' },
 
   { on: 'touch', text: 'Touch and hold a game anywhere to open its menu.' },
@@ -141,7 +141,7 @@ const TIPS: Tip[] = [
   },
   { on: 'touch', text: 'Touch and hold anything with a tooltip to see the tooltip.' },
   { on: 'touch', text: "Swipe a game's panel to the right to close it." },
-  { on: 'touch', text: 'While cropping a cover, pinch to zoom.' },
+  { on: 'touch', text: 'While cropping a cover or a profile picture, pinch to zoom.' },
   { on: 'touch', text: 'On the Dashboard, swipe the board to move between the status tabs.' },
   { on: 'touch', text: 'On Stats, swipe the breakdown to move between its tabs.' },
   { on: 'touch', text: 'Swipe the calendar to go to the next or the previous month.' },
