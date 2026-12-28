@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -167,24 +168,31 @@ func clearLeftovers(dir string, now time.Time) {
 	}
 }
 
-// prune deletes the backups of an account that Keep does not keep. Only
-// files named like a backup are ever touched.
+// prune deletes the backups of an account that Keep does not keep, the
+// scheduled ones and the admin's each on their own. Only files named like a
+// backup are ever touched.
 func (s *Scheduler) prune(dir string) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return err
 	}
 	clearLeftovers(dir, s.now())
-	var backups []Backup
+	var scheduled, byAdmin []Backup
 	for _, entry := range entries {
-		if backup, ok := parseName(entry.Name()); ok && entry.Type().IsRegular() {
-			backups = append(backups, backup)
+		if !entry.Type().IsRegular() {
+			continue
+		}
+		if backup, ok := parseName(entry.Name()); ok {
+			scheduled = append(scheduled, backup)
+		} else if backup, ok := parseByAdminName(entry.Name()); ok {
+			byAdmin = append(byAdmin, backup)
 		}
 	}
 
-	kept := Keep(backups, s.retention)
+	kept := Keep(scheduled, s.retention)
+	maps.Copy(kept, Keep(byAdmin, s.retention))
 	var errs []error
-	for _, backup := range backups {
+	for _, backup := range append(scheduled, byAdmin...) {
 		if kept[backup.Name] {
 			continue
 		}

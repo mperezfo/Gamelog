@@ -1,13 +1,13 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 
-import { COPY_BEFORE_RESTORE_URL, scheduledBackupUrl } from '../../api/backup'
+import { adminBackupUrl, COPY_BEFORE_RESTORE_URL, scheduledBackupUrl } from '../../api/backup'
 import { useExportBackup, useImportBackup, useScheduledBackups, type ExportProgress } from '../../queries/useBackup'
 import { useOffline } from '../../queries/useOffline'
 import { usePreference } from '../../queries/useSession'
 import { dayKey } from '../../lib/dates'
 import { formatDate, formatSize, formatTime } from '../../lib/format'
-import type { ScheduledBackups } from '../../types/backup'
+import type { ScheduledBackups, StoredFile } from '../../types/backup'
 import { Button } from '../../components/Button'
 import { DownloadIcon, InfoIcon } from '../../components/icons'
 import { ErrorNotice, Notice } from '../../components/Notice'
@@ -31,9 +31,6 @@ function retentionWords({ daily, weekly, monthly }: ScheduledBackups['retention'
     .map(([count, unit]) => `one a ${unit} for the last ${count === 1 ? unit : `${count} ${unit}s`}`)
   return clauses.length > 1 ? `${clauses.slice(0, -1).join(', ')} and ${clauses.at(-1)}` : (clauses[0] ?? '')
 }
-
-/** The time of day a backup was written, as the browser's locale writes
- * one (the same as an admin's lock ends in). */
 
 /** The kinds of backup kept, in the order the list shows them: the same
  * as the sentence above it. */
@@ -64,7 +61,6 @@ function recentDay(date: string): string | null {
 export function ScheduledBackupsSection() {
   const scheduled = useScheduledBackups()
   const dateFormat = usePreference('date_format')
-  const offline = useOffline()
   const [showAll, setShowAll] = useState(false)
 
   if (scheduled.isPending) return null
@@ -135,8 +131,6 @@ export function ScheduledBackupsSection() {
           <ul className="-mx-2 flex flex-col">
             {shown.map((backup, i) => {
               const date = formatDate(backup.date, dateFormat)
-              const recent = recentDay(backup.date)
-              const games = backup.games === null ? null : `${backup.games} ${backup.games === 1 ? 'game' : 'games'}`
               const heading = grouped && backup.kept_for !== shown[i - 1]?.kept_for
               return (
                 <li key={backup.date}>
@@ -145,34 +139,14 @@ export function ScheduledBackupsSection() {
                       {kindHeading(backup.kept_for, retention)}
                     </p>
                   )}
-                  <a
-                    href={offline ? undefined : scheduledBackupUrl(backup.date)}
-                    download
-                    aria-disabled={offline || undefined}
-                    aria-label={`Download the backup of ${date}: ${[games, formatSize(backup.size), backup.too_large && 'too large to restore'].filter(Boolean).join(', ')}`}
-                    className="flex h-9 items-center gap-3 rounded-control px-2 text-sm text-ink transition-colors duration-75 hover:bg-hover aria-disabled:pointer-events-none aria-disabled:opacity-50"
-                  >
-                    <span className="flex min-w-0 flex-1 items-baseline gap-2">
-                      <span
-                        data-tooltip={`Taken at ${formatTime(backup.taken_at)}. Kept until about ${formatDate(backup.kept_until, dateFormat)}.`}
-                        className="truncate tabular-nums"
-                      >
-                        {date}
-                      </span>
-                      {recent && <span className="shrink-0 text-xs text-ink-faint">{recent}</span>}
-                    </span>
-                    <span className="shrink-0 text-[13px] text-ink-muted tabular-nums">
-                      {games && <>{games} · </>}
-                      {backup.too_large ? (
-                        <span data-tooltip="Too large to restore on this server." className="text-warn-ink">
-                          {formatSize(backup.size)}
-                        </span>
-                      ) : (
-                        formatSize(backup.size)
-                      )}
-                    </span>
-                    <DownloadIcon className="size-4 shrink-0 -translate-y-px text-ink-faint" />
-                  </a>
+                  <BackupLink
+                    href={scheduledBackupUrl(backup.date)}
+                    label={`Download the backup of ${date}`}
+                    title={date}
+                    tooltip={`Taken at ${formatTime(backup.taken_at)}. Kept until about ${formatDate(backup.kept_until, dateFormat)}.`}
+                    aside={recentDay(backup.date)}
+                    backup={backup}
+                  />
                 </li>
               )
             })}
@@ -190,6 +164,85 @@ export function ScheduledBackupsSection() {
         )}
       </div>
     </Section>
+  )
+}
+
+/** The backups the admin made of the account by hand, apart from the
+ * scheduled ones and shown with those off too. Nothing until there is one. */
+export function AdminBackupsSection() {
+  const backups = useScheduledBackups().data?.by_admin
+  const dateFormat = usePreference('date_format')
+  if (!backups) return null
+
+  return (
+    <Section title="Made by the admin" description="Backups of this account that the admin made by hand.">
+      <ul className="-mx-2 flex max-w-[436px] flex-col">
+        {backups.map((backup) => {
+          const date = formatDate(dayKey(new Date(backup.taken_at)), dateFormat)
+          const time = formatTime(backup.taken_at)
+          return (
+            <li key={backup.id}>
+              <BackupLink
+                href={adminBackupUrl(backup.id)}
+                label={`Download the backup the admin made on ${date} at ${time}`}
+                title={date}
+                aside={time}
+                backup={backup}
+              />
+            </li>
+          )
+        })}
+      </ul>
+    </Section>
+  )
+}
+
+/** A backup the server keeps, as a row that downloads it. */
+function BackupLink({
+  href,
+  label,
+  title,
+  tooltip,
+  aside,
+  backup,
+}: {
+  href: string
+  label: string
+  title: string
+  tooltip?: string
+  /** A few faint words beside the title. */
+  aside?: string | null
+  backup: StoredFile
+}) {
+  const offline = useOffline()
+  const games = backup.games === null ? null : `${backup.games} ${backup.games === 1 ? 'game' : 'games'}`
+
+  return (
+    <a
+      href={offline ? undefined : href}
+      download
+      aria-disabled={offline || undefined}
+      aria-label={`${label}: ${[games, formatSize(backup.size), backup.too_large && 'too large to restore'].filter(Boolean).join(', ')}`}
+      className="flex h-9 items-center gap-3 rounded-control px-2 text-sm text-ink transition-colors duration-75 hover:bg-hover aria-disabled:pointer-events-none aria-disabled:opacity-50"
+    >
+      <span className="flex min-w-0 flex-1 items-baseline gap-2">
+        <span data-tooltip={tooltip} className="truncate tabular-nums">
+          {title}
+        </span>
+        {aside && <span className="shrink-0 text-xs text-ink-faint">{aside}</span>}
+      </span>
+      <span className="shrink-0 text-[13px] text-ink-muted tabular-nums">
+        {games && <>{games} · </>}
+        {backup.too_large ? (
+          <span data-tooltip="Too large to restore on this server." className="text-warn-ink">
+            {formatSize(backup.size)}
+          </span>
+        ) : (
+          formatSize(backup.size)
+        )}
+      </span>
+      <DownloadIcon className="size-4 shrink-0 -translate-y-px text-ink-faint" />
+    </a>
   )
 }
 
@@ -302,37 +355,19 @@ export function RestoreBackup() {
 function CopyBeforeRestoreLink() {
   const copy = useScheduledBackups().data?.before_restore
   const dateFormat = usePreference('date_format')
-  const offline = useOffline()
   if (!copy) return null
 
-  const taken = new Date(copy.taken_at)
-  const games = copy.games === null ? null : `${copy.games} ${copy.games === 1 ? 'game' : 'games'}`
+  const taken = formatDate(dayKey(new Date(copy.taken_at)), dateFormat)
   return (
-    <a
-      href={offline ? undefined : COPY_BEFORE_RESTORE_URL}
-      download
-      aria-disabled={offline || undefined}
-      aria-label={`Download the account as it was before the last restore: ${[games, formatSize(copy.size), copy.too_large && 'too large to restore'].filter(Boolean).join(', ')}`}
-      className="-mx-2 flex h-9 items-center gap-3 rounded-control px-2 text-sm text-ink transition-colors duration-75 hover:bg-hover aria-disabled:pointer-events-none aria-disabled:opacity-50"
-    >
-      <span
-        data-tooltip={`Taken on ${formatDate(dayKey(taken), dateFormat)} at ${formatTime(copy.taken_at)}, just before the restore.`}
-        className="min-w-0 flex-1 truncate"
-      >
-        Before the last restore
-      </span>
-      <span className="shrink-0 text-[13px] text-ink-muted tabular-nums">
-        {games && <>{games} · </>}
-        {copy.too_large ? (
-          <span data-tooltip="Too large to restore on this server." className="text-warn-ink">
-            {formatSize(copy.size)}
-          </span>
-        ) : (
-          formatSize(copy.size)
-        )}
-      </span>
-      <DownloadIcon className="size-4 shrink-0 -translate-y-px text-ink-faint" />
-    </a>
+    <div className="-mx-2">
+      <BackupLink
+        href={COPY_BEFORE_RESTORE_URL}
+        label="Download the account as it was before the last restore"
+        title="Before the last restore"
+        tooltip={`Taken on ${taken} at ${formatTime(copy.taken_at)}, just before the restore.`}
+        backup={copy}
+      />
+    </div>
   )
 }
 

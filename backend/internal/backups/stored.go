@@ -17,8 +17,8 @@ import (
 
 // Stored is one backup an account has on disk.
 type Stored struct {
-	// Day is the day it was taken on, as its name gives it. Zero for the
-	// copy taken before a restore (see BeforeRestore).
+	// Day is the day it was taken on, as its name gives it, with the time
+	// for one the admin made. Only List and ListByAdmin set it.
 	Day time.Time
 	// Size is its size in bytes.
 	Size int64
@@ -26,14 +26,20 @@ type Stored struct {
 	TakenAt time.Time
 	// Path is where it is.
 	Path string
-	// Games is how many games it holds, or nil when it cannot be read.
+	// Games is how many games it holds, or nil when it cannot be read. Find
+	// and FindByAdmin leave it out.
 	Games *int
 }
 
-// List returns the backups an account has under dir, newest first: the
-// files named like a backup in its directory, a backup still being written
+// List returns the scheduled backups an account has under dir, newest first:
+// the files named like one in its directory, a backup still being written
 // left out. An account with no directory yet has none.
 func List(dir string, user *models.User) ([]Stored, error) {
+	return list(dir, user, parseName)
+}
+
+// list is List for the kind of backup whose names parse reads.
+func list(dir string, user *models.User, parse func(string) (Backup, bool)) ([]Stored, error) {
 	accountPath := filepath.Join(dir, accountDir(user))
 	entries, err := os.ReadDir(accountPath)
 	if errors.Is(err, os.ErrNotExist) {
@@ -45,7 +51,7 @@ func List(dir string, user *models.User) ([]Stored, error) {
 
 	stored := []Stored{}
 	for _, entry := range entries {
-		backup, ok := parseName(entry.Name())
+		backup, ok := parse(entry.Name())
 		if !ok || !entry.Type().IsRegular() {
 			continue
 		}
@@ -72,7 +78,12 @@ func List(dir string, user *models.User) ([]Stored, error) {
 
 // Find returns the account's backup of day, or os.ErrNotExist.
 func Find(dir string, user *models.User, day time.Time) (Stored, error) {
-	path := filepath.Join(dir, accountDir(user), service.BackupFilename(day))
+	return storedAt(filepath.Join(dir, accountDir(user), service.BackupFilename(day)))
+}
+
+// storedAt is the backup in a file, without what takes opening it, or
+// os.ErrNotExist.
+func storedAt(path string) (Stored, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return Stored{}, err
@@ -80,7 +91,7 @@ func Find(dir string, user *models.User, day time.Time) (Stored, error) {
 	if !info.Mode().IsRegular() {
 		return Stored{}, os.ErrNotExist
 	}
-	return Stored{Day: day, Size: info.Size(), TakenAt: info.ModTime(), Path: path}, nil
+	return Stored{Size: info.Size(), TakenAt: info.ModTime(), Path: path}, nil
 }
 
 // Overdue says whether an account's newest backup is older than the

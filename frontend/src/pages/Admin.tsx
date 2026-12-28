@@ -270,7 +270,7 @@ function RenameUser({ user, onDone }: { user: User; onDone: () => void }) {
         autoCapitalize="none"
         spellCheck={false}
         maxLength={MAX_USERNAME}
-        hint="The name they sign in with from now on. They stay signed in. Their scheduled backups move to the new name."
+        hint="The name they sign in with from now on. They stay signed in. Their backups move to the new name."
         value={username}
         onChange={(event) => setUsername(event.target.value)}
         onFocus={(event) => event.target.select()}

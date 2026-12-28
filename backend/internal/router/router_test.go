@@ -37,6 +37,7 @@ func TestRequestTimeoutLeavesLibraryLoadsRunning(t *testing.T) {
 		{http.MethodPost, "/api/import", http.StatusOK},
 		{http.MethodGet, "/api/backup", http.StatusOK},
 		{http.MethodGet, "/api/backup/scheduled/2026-12-13", http.StatusOK},
+		{http.MethodGet, "/api/backup/by-admin/2026-12-13_10-00-00", http.StatusOK},
 		{http.MethodGet, "/api/backup/scheduled", http.StatusGatewayTimeout},
 		{http.MethodPost, "/api/games", http.StatusGatewayTimeout},
 	} {

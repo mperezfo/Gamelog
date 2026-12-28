@@ -157,6 +157,78 @@ func TestRunOnceTakesOneBackupADayAndPrunes(t *testing.T) {
 	}
 }
 
+// The admin's backups and the scheduled ones go together in an account's
+// folder, and neither kind counts towards the other or deletes it.
+func TestAdminBackupsStayApartFromScheduledOnes(t *testing.T) {
+	db := testsupport.NewDatabase(t)
+	ctx := context.Background()
+	player := &models.User{Username: "player", PasswordHash: "hash"}
+	if err := repository.NewUserRepository(db).Create(ctx, player); err != nil {
+		t.Fatal(err)
+	}
+	dir, imagesDir := t.TempDir(), t.TempDir()
+	scheduler := New(db, imagesDir, dir, Retention{Daily: 2}, time.Now)
+	runOnce := func() {
+		t.Helper()
+		if err := scheduler.RunOnce(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	runOnce()
+	today, err := List(dir, player)
+	if err != nil || len(today) != 1 {
+		t.Fatalf("scheduled backups = %+v, %v, want today's", today, err)
+	}
+	made, err := SaveByAdmin(ctx, db, player, imagesDir, dir)
+	if err != nil {
+		t.Fatalf("SaveByAdmin: %v", err)
+	}
+	if made.Games == nil || *made.Games != 0 || made.Size == 0 {
+		t.Errorf("the admin's backup = %+v, want one that reads, with no games", made)
+	}
+	// Older ones the admin made: two on one day, and one the day before it.
+	for _, at := range []string{"2026-10-19_12-00-00", "2026-10-20_09-00-00", "2026-10-20_18-30-00"} {
+		name := filepath.Join(dir, accountDir(player), byAdminPrefix+at+".zip")
+		if err := os.WriteFile(name, []byte("older"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if listed, err := List(dir, player); err != nil || len(listed) != 1 || listed[0].Path != today[0].Path {
+		t.Errorf("scheduled backups after the admin's = %+v, %v, want the same as before", listed, err)
+	}
+	if listed, err := ListByAdmin(dir, player); err != nil || len(listed) != 4 || listed[0].Path != made.Path {
+		t.Errorf("the admin's backups = %+v, %v, want four, the new one first", listed, err)
+	}
+
+	// Two days kept of each kind: the newest of the last two days with one.
+	runOnce()
+	if listed, err := List(dir, player); err != nil || len(listed) != 1 {
+		t.Errorf("scheduled backups after pruning = %+v, %v, want today's", listed, err)
+	}
+	listed, err := ListByAdmin(dir, player)
+	if err != nil || len(listed) != 2 || listed[0].Path != made.Path ||
+		filepath.Base(listed[1].Path) != byAdminPrefix+"2026-10-20_18-30-00.zip" {
+		t.Errorf("the admin's backups after pruning = %+v, %v, want the new one and the last of 20 October", listed, err)
+	}
+}
+
+func TestParseByAdminName(t *testing.T) {
+	at := time.Date(2026, 12, 28, 10, 15, 7, 0, time.UTC)
+	if backup, ok := parseByAdminName(byAdminName(at)); !ok || !backup.Day.Equal(at) {
+		t.Errorf("a name read back = %+v, %v, want %v", backup, ok, at)
+	}
+	for _, name := range []string{
+		service.BackupFilename(at), beforeRestoreName, "2026-12-28_10-15-07.zip",
+		"gamelog-admin-backup-2026-12-28_10-15-07", "gamelog-admin-backup-2026-12-28_10-15-07.5.zip",
+	} {
+		if _, ok := parseByAdminName(name); ok {
+			t.Errorf("%q was read as a backup the admin made", name)
+		}
+	}
+}
+
 func itoa(id uint64) string { return strconv.FormatUint(id, 10) }
 
 func TestOverdue(t *testing.T) {

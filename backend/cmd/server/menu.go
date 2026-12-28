@@ -7,15 +7,19 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/term"
 	"gorm.io/gorm"
 
 	"github.com/mperezfo/gamelog/internal/auth"
+	"github.com/mperezfo/gamelog/internal/backups"
 	"github.com/mperezfo/gamelog/internal/config"
 	"github.com/mperezfo/gamelog/internal/imagefile"
+	"github.com/mperezfo/gamelog/internal/models"
 )
 
 // The menu that `manage` opens in the image: the maintenance runs, for
@@ -39,7 +43,8 @@ const menuText = `
   ` + accent + `2` + off + `  Shrink large images       ` + faint + `Scale down the heavy ones, and convert AVIF` + off + `
 
   ` + faint + `ACCOUNTS` + off + `
-  ` + accent + `3` + off + `  Reset the admin password  ` + faint + `For when it is lost` + off + `
+  ` + accent + `3` + off + `  Back up every account     ` + faint + `For example, before an update` + off + `
+  ` + accent + `4` + off + `  Reset the admin password  ` + faint + `For when it is lost` + off + `
 
   ` + accent + `q` + off + `  Quit
 `
@@ -72,6 +77,8 @@ func (m *menu) run(ctx context.Context) error {
 		case "2":
 			err = m.shrinkImages(ctx)
 		case "3":
+			err = m.backUp(ctx)
+		case "4":
 			err = m.resetAdmin(ctx)
 		case "q":
 			return nil
@@ -166,6 +173,51 @@ func (m *menu) shrinkImages(ctx context.Context) error {
 	return nil
 }
 
+func (m *menu) backUp(ctx context.Context) error {
+	users, err := m.authentication.Users().List(ctx)
+	if err != nil {
+		return err
+	}
+	// The admin owns no library: there is nothing to back up.
+	accounts := slices.DeleteFunc(users, func(user models.User) bool { return user.IsAdmin })
+
+	fmt.Println()
+	if len(accounts) == 0 {
+		say("There are no accounts to back up.")
+		return nil
+	}
+	say("%s. Each backup is a new file, and replaces none.", count(len(accounts), "account"))
+	if yes, err := m.confirm(ctx, "Back them up?"); err != nil || !yes {
+		return err
+	}
+
+	saved, width := 0, 0
+	for _, user := range accounts {
+		width = max(width, utf8.RuneCountInString(user.Username))
+	}
+	for _, user := range accounts {
+		fmt.Printf("  %-*s  ", width, user.Username)
+		backup, err := backups.SaveByAdmin(ctx, m.db, &user, m.cfg.ImagesDir, m.cfg.BackupDir)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err != nil {
+			fmt.Printf("%sNot backed up: %v%s\n", danger, err, off)
+			continue
+		}
+		games := ""
+		if backup.Games != nil {
+			games = count(*backup.Games, "game")
+		}
+		fmt.Printf("%11s  %10s\n", games, size(backup.Size))
+		saved++
+	}
+	if saved > 0 {
+		say("Done. They are in %s, and in the app under Account, Backups.", m.cfg.BackupDir)
+	}
+	return nil
+}
+
 func (m *menu) resetAdmin(ctx context.Context) error {
 	fmt.Println()
 	password, err := m.askHidden(ctx, "New password: ")
@@ -252,7 +304,7 @@ func count(n int, what string) string {
 
 func size(bytes int64) string {
 	if bytes < 1<<20 {
-		return fmt.Sprintf("%d KiB", bytes>>10)
+		return fmt.Sprintf("%d KiB", (bytes+1023)>>10)
 	}
 	return fmt.Sprintf("%.1f MiB", float64(bytes)/(1<<20))
 }

@@ -29,6 +29,12 @@ export function scheduledBackupUrl(date: string): string {
   return `/api/backup/scheduled/${date}`
 }
 
+/** Where a backup the admin made downloads from, a plain link for the same
+ * reason. */
+export function adminBackupUrl(id: string): string {
+  return `/api/backup/by-admin/${id}`
+}
+
 /** Where the copy of the account taken before its last restore downloads
  * from, a plain link for the same reason. */
 export const COPY_BEFORE_RESTORE_URL = '/api/backup/before-restore'

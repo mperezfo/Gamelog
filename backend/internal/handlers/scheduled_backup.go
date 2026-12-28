@@ -53,9 +53,19 @@ type copyBeforeRestoreBody struct {
 	TooLarge bool      `json:"too_large" doc:"Whether it is larger than this server restores (GAMELOG_BACKUP_MAX_SIZE)."`
 }
 
+// adminBackupBody is a backup of the account the admin made by hand.
+type adminBackupBody struct {
+	ID       string    `json:"id" doc:"Names it for GET /api/backup/by-admin/{id}: when it was made, in the server's time." example:"2026-12-28_10-15-07"`
+	Size     int64     `json:"size" doc:"Its size in bytes."`
+	TakenAt  time.Time `json:"taken_at" doc:"When it was written."`
+	Games    *int      `json:"games" nullable:"true" doc:"How many games it holds, or null when the file cannot be read as a backup."`
+	TooLarge bool      `json:"too_large" doc:"Whether it is larger than this server restores (GAMELOG_BACKUP_MAX_SIZE)."`
+}
+
 type scheduledBackupsOutput struct {
 	Body struct {
 		BeforeRestore *copyBeforeRestoreBody `json:"before_restore,omitempty" doc:"The account as it was just before its last restore, which GET /api/backup/before-restore downloads. Kept whether or not this server takes backups on its own. Left out when the account has never been restored."`
+		ByAdmin       []adminBackupBody      `json:"by_admin,omitempty" doc:"The backups of your account that the admin made by hand, newest first. Listed whether or not this server takes backups on its own, and left out when there are none."`
 
 		Enabled   bool               `json:"enabled" doc:"Whether this server takes backups on its own. When it does not, the retention and the backups are empty."`
 		Retention retentionBody      `json:"retention" doc:"How many backups of each kind are kept."`
@@ -68,6 +78,10 @@ type scheduledBackupInput struct {
 	Date string `path:"date" format:"date" doc:"The day the backup was taken on." example:"2026-12-13"`
 }
 
+type adminBackupInput struct {
+	ID string `path:"id" doc:"The backup's id, as the list gives it." example:"2026-12-28_10-15-07"`
+}
+
 // backupDownloadPrefix is the path every download of a scheduled backup
 // starts with, which runs without the request deadline: a large backup to a
 // slow phone takes longer than any other request may.
@@ -77,11 +91,16 @@ const backupDownloadPrefix = "/api/backup/scheduled/"
 // runs without the request deadline too.
 const beforeRestorePath = "/api/backup/before-restore"
 
+// byAdminPrefix is the path every download of a backup the admin made starts
+// with, which runs without the request deadline too.
+const byAdminPrefix = "/api/backup/by-admin/"
+
 // IsBackupDownload reports whether a request downloads a scheduled backup,
-// or the copy taken before a restore.
+// one the admin made, or the copy taken before a restore.
 func IsBackupDownload(r *http.Request) bool {
 	return r.Method == http.MethodGet &&
-		(strings.HasPrefix(r.URL.Path, backupDownloadPrefix) || r.URL.Path == beforeRestorePath)
+		(strings.HasPrefix(r.URL.Path, backupDownloadPrefix) || strings.HasPrefix(r.URL.Path, byAdminPrefix) ||
+			r.URL.Path == beforeRestorePath)
 }
 
 func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreMaxSize int64, now func() time.Time) {
@@ -92,7 +111,8 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreM
 		Summary:     "List your scheduled backups",
 		Description: "Whether the server takes backups on its own, how many it keeps, and the ones " +
 			"kept for your account. They are turned on in the server's configuration, the same " +
-			"for every account. Also the copy of your account taken before its last restore.",
+			"for every account. Also the backups of your account the admin made by hand, and the " +
+			"copy taken before its last restore.",
 		Tags:   []string{portabilityTag},
 		Errors: []int{http.StatusUnauthorized},
 	}, func(ctx context.Context, _ *struct{}) (*scheduledBackupsOutput, error) {
@@ -115,6 +135,21 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreM
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return nil, apiError(fmt.Errorf("finding the copy taken before a restore: %w", err), "")
 		}
+
+		byAdmin, err := backups.ListByAdmin(scheduled.Dir, user)
+		if err != nil {
+			return nil, apiError(fmt.Errorf("listing the backups the admin made: %w", err), "")
+		}
+		for _, backup := range byAdmin {
+			out.Body.ByAdmin = append(out.Body.ByAdmin, adminBackupBody{
+				ID:       backup.Day.Format(backups.ByAdminTime),
+				Size:     backup.Size,
+				TakenAt:  backup.TakenAt,
+				Games:    backup.Games,
+				TooLarge: restoreMaxSize > 0 && backup.Size > restoreMaxSize,
+			})
+		}
+
 		if !scheduled.Retention.Enabled() {
 			return out, nil
 		}
@@ -187,6 +222,43 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreM
 		}
 
 		return streamBackup(file, backup), nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "download-admin-backup",
+		Method:      http.MethodGet,
+		Path:        byAdminPrefix + "{id}",
+		Summary:     "Download a backup the admin made",
+		Description: "Returns one of the backups of your account that the admin made by hand: the same " +
+			".zip GET /api/backup gives, as it was then. Restore it with POST /api/backup.",
+		Tags:   []string{portabilityTag},
+		Errors: []int{http.StatusUnauthorized, http.StatusNotFound},
+		Responses: map[string]*huma.Response{
+			"200": {
+				Description: "The backup.",
+				Content:     map[string]*huma.MediaType{"application/zip": {}},
+			},
+		},
+	}, func(ctx context.Context, input *adminBackupInput) (*huma.StreamResponse, error) {
+		user, err := currentUser(ctx)
+		if err != nil {
+			return nil, err
+		}
+		at, err := time.Parse(backups.ByAdminTime, input.ID)
+		if err != nil {
+			return nil, huma.Error404NotFound("no such backup")
+		}
+		backup, err := backups.FindByAdmin(scheduled.Dir, user, at)
+		if err == nil {
+			var file *os.File
+			if file, err = os.Open(backup.Path); err == nil {
+				return streamBackup(file, backup), nil
+			}
+		}
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, huma.Error404NotFound("no such backup")
+		}
+		return nil, apiError(err, "")
 	})
 
 	huma.Register(api, huma.Operation{
