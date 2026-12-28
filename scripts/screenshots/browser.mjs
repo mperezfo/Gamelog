@@ -67,7 +67,7 @@ export async function startBrowser(dir) {
           { name: 'prefers-reduced-motion', value: 'reduce' },
         ],
       })
-      if (now) await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${stopClock})(${Date.parse(now)})` })
+      if (now) await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${setClock})(${Date.parse(now)})` })
       if (cookie) await page.send('Network.setCookie', cookie)
       page.close = () => send('Target.disposeBrowserContext', { browserContextId })
       return page
@@ -75,14 +75,17 @@ export async function startBrowser(dir) {
   }
 }
 
-/** Runs in the page: what the app takes for the time never moves. */
-function stopClock(now) {
+/** Runs in the page: sets the app's clock to `at`. It stands still, unless
+ * `since` gives the real time it was set at: then it runs from there. */
+export function setClock(at, since) {
+  const realNow = Date.now
+  const now = () => (since ? at + realNow() - since : at)
   globalThis.Date = class extends Date {
     constructor(...args) {
-      super(...(args.length ? args : [now]))
+      super(...(args.length ? args : [now()]))
     }
     static now() {
-      return now
+      return now()
     }
   }
 }
