@@ -7,7 +7,7 @@ import { extname, join } from 'node:path'
 import { sleep } from './browser.mjs'
 
 const ROOT = join(import.meta.dirname, '../..')
-export const ACCOUNT = 'sam'
+export const ACCOUNT = 'hal'
 export const PASSWORD = 'screenshots'
 
 export const LIBRARY = join(import.meta.dirname, 'library.json')
@@ -93,7 +93,7 @@ export async function loadLibrary(url) {
   const admin = await signIn(url, 'admin')
   await admin('POST', '/api/users', { username: ACCOUNT, password: PASSWORD })
   const api = await signIn(url, ACCOUNT)
-  await api('PUT', '/api/auth/profile', { name: 'Sam', avatar_url: null })
+  await api('PUT', '/api/auth/profile', { name: 'Hal', avatar_url: await upload(api, 'avatar.png') })
   await api('PUT', '/api/auth/preferences', { games_view: 'grid', games_sort: 'score', games_sort_dir: 'desc' })
 
   const sources = new Map()
@@ -101,10 +101,7 @@ export async function loadLibrary(url) {
   for (const game of library.games) {
     // One without a cover shows the app's own.
     if (!game.cover_image_url) continue
-    const form = new FormData()
-    const type = `image/${extname(game.cover_image_url).slice(1).replace('jpg', 'jpeg')}`
-    form.append('file', new Blob([await cover(game.cover_image_url)], { type }), 'cover')
-    const { url: stored } = await api('POST', '/api/images', form)
+    const stored = await upload(api, game.cover_image_url)
     sources.set(stored, game.cover_image_url)
     game.cover_image_url = stored
   }
@@ -112,7 +109,17 @@ export async function loadLibrary(url) {
   return { api, sources }
 }
 
-async function cover(url) {
+/** Uploads an image, by its address or its path in this folder. Answers with
+ * its address in the app. */
+async function upload(api, source) {
+  const form = new FormData()
+  const type = `image/${extname(source).slice(1).replace('jpg', 'jpeg')}`
+  form.append('file', new Blob([await read(source)], { type }), 'image')
+  const { url } = await api('POST', '/api/images', form)
+  return url
+}
+
+async function read(url) {
   if (!URL.canParse(url)) return readFileSync(join(import.meta.dirname, url))
   // Its last two parts: the size, and the image.
   const file = join(COVERS, url.split('/').slice(-2).join('-'))
