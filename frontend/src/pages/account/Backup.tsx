@@ -200,16 +200,13 @@ export function ExportBackup() {
   const exportBackup = useExportBackup()
 
   return (
-    <div className="flex max-w-[420px] flex-col gap-4">
-      <div>
-        <ExportButton
-          progress={exportBackup.progress}
-          onClick={() => {
-            if (!exportBackup.isPending) exportBackup.mutate()
-          }}
-        />
-      </div>
-      <ErrorNotice error={exportBackup.error} />
+    <div>
+      <ExportButton
+        progress={exportBackup.progress}
+        onClick={() => {
+          if (!exportBackup.isPending) exportBackup.mutate()
+        }}
+      />
     </div>
   )
 }

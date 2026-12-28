@@ -23,7 +23,6 @@ import { HomeLink } from './HomeLink'
 import { KeyHint } from './KeyHint'
 import { Logo } from './Logo'
 import { SearchIcon, SidebarIcon, SignOutIcon } from './icons'
-import { ErrorNotice } from './Notice'
 
 interface NavItem {
   to: string
@@ -505,7 +504,7 @@ function SidebarFooter({
   useCommands([{ command: COMMANDS.signOut, run: () => signOut.mutate(), enabled: !offline }])
 
   return (
-    <div className="flex shrink-0 flex-col gap-1 border-t border-line px-3 py-3">
+    <div className="shrink-0 border-t border-line px-3 py-3">
       <div className="flex items-center gap-1">
         <NavLink
           {...linkMenu.triggerProps}
@@ -557,7 +556,6 @@ function SidebarFooter({
           </Button>
         )}
       </div>
-      <ErrorNotice error={signOut.error} />
     </div>
   )
 }

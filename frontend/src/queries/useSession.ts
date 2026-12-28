@@ -60,6 +60,7 @@ export function useLogout() {
       info('Signed out')
       queryClient.setQueryData(queryKeys.session, null)
     },
+    onError: (error) => showFailure(`Not signed out. ${errorMessage(error)}`),
   })
 }
 

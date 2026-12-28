@@ -27,6 +27,7 @@ import {
   useUsers,
 } from '../queries/useUsers'
 import { formatDayOf, formatTime } from '../lib/format'
+import { showFailure } from '../lib/notice'
 import { MAX_PASSWORD, MAX_USERNAME, type Account, type Invite, type User } from '../types/auth'
 
 /**
@@ -138,9 +139,6 @@ function UserRow({ user, isSelf, invite, onInvite }: UserRowProps) {
           {invited && (
             <p className={`mt-0.5 text-xs ${invited.expired ? 'text-danger' : 'text-ink-faint'}`}>{invited.label}</p>
           )}
-          {unlock.isError && <p className="mt-0.5 text-xs text-danger">{errorMessage(unlock.error)}</p>}
-          {newLink.isError && <p className="mt-0.5 text-xs text-danger">{errorMessage(newLink.error)}</p>}
-          {cancel.isError && <p className="mt-0.5 text-xs text-danger">{errorMessage(cancel.error)}</p>}
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -171,7 +169,11 @@ function UserRow({ user, isSelf, invite, onInvite }: UserRowProps) {
                 pending={cancel.isPending}
                 data-tooltip="Delete the account"
                 aria-label={`Cancel the invite for ${user.username}`}
-                onClick={() => cancel.mutate(user.id)}
+                onClick={() =>
+                  cancel
+                    .mutateAsync(user.id)
+                    .catch((error: unknown) => showFailure(`Invite not cancelled. ${errorMessage(error)}`))
+                }
               >
                 Cancel invite
               </Button>

@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 
-import { errorMessage } from '../api/client'
 import { CommandsProvider } from '../commands/CommandsProvider'
 import { useConsoleGreeting } from '../hooks/useConsoleGreeting'
 import { GAME_PARAM, useGameModal } from '../hooks/useGameModal'
@@ -277,7 +276,7 @@ function AdminShell({ user, children }: AppShellProps) {
             <ThemeSwitch theme={theme} onChange={setTheme} />
             <Button
               variant="ghost"
-              onClick={() => signOut.mutate(undefined, { onError: (error) => showFailure(errorMessage(error)) })}
+              onClick={() => signOut.mutate()}
               disabled={signOut.isPending || offline}
             >
               Sign out

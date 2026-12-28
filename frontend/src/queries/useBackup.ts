@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
 
+import { errorMessage } from '../api/client'
 import { exportBackup, importBackup, listScheduledBackups } from '../api/backup'
 import { info } from '../lib/console'
 import { today } from '../lib/dates'
 import { saveBlob } from '../lib/download'
 import { formatSize } from '../lib/format'
+import { showFailure } from '../lib/notice'
 import { getSimulatedBackups, simulateBackups, subscribeSimulatedBackups } from '../lib/simulatedBackups'
 import type { ScheduledBackups } from '../types/backup'
 import { cachedLibrary } from './useGames'
@@ -83,6 +85,8 @@ export function useExportBackup() {
         setProgress(null)
       }
     },
+    // Names the backup: it can take minutes, and be on another page by then.
+    onError: (error) => showFailure(`Backup not downloaded. ${errorMessage(error)}`),
   })
 
   return { ...mutation, progress }

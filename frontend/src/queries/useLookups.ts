@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
+import { errorMessage } from '../api/client'
 import { createLookup, deleteLookup, listLookups, unlinkLookupFromIgdb, updateLookup } from '../api/lookups'
 import type { Lookup, LookupInput, LookupKind } from '../types/lookup'
 import { info } from '../lib/console'
 import { compareNames } from '../lib/gameSort'
 import type { DeletedKind } from '../types/deleted'
-import { showNotice } from '../lib/notice'
+import { showFailure, showNotice } from '../lib/notice'
 import { queryKeys } from './queryKeys'
 import { restoreAndRefresh } from './useDeleted'
 
@@ -79,5 +80,6 @@ export function useDeleteLookup(kind: LookupKind) {
         run: () => restoreAndRefresh(queryClient, { id: deleted_id, kind: SINGULAR[kind], name: record.name }),
       })
     },
+    onError: (error) => showFailure(`Not deleted. ${errorMessage(error)}`),
   })
 }

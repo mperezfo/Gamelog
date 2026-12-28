@@ -420,12 +420,6 @@ function LookupRow({
           </Button>
         </RowActions>
       </div>
-
-      {remove.isError && (
-        <div className="pb-3 sm:max-w-[420px]">
-          <ErrorNotice error={remove.error} />
-        </div>
-      )}
     </li>
   )
 }

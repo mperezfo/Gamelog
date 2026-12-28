@@ -85,7 +85,7 @@ export function useGameActions(
         remove
           .mutateAsync(game)
           .then(() => onDeleted?.())
-          .catch((error: unknown) => showFailure(errorMessage(error)))
+          .catch((error: unknown) => showFailure(`Not deleted. ${errorMessage(error)}`))
       },
     },
   ]

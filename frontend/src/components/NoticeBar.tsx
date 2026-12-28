@@ -8,8 +8,9 @@ import { useVimKeysOn } from '../hooks/useVimKeys'
 import { EASE_MOVE, MOVE_MS } from '../lib/motion'
 import { dismissNotice, showFailure, useNotice, type Notice } from '../lib/notice'
 
-/** How long a notice stays, unless pointed at. */
-const SHOWN_MS = 6000
+/** How long a notice stays, unless pointed at: what went wrong takes longer
+ * to read. */
+const SHOWN_MS = { usual: 6000, failed: 10_000 }
 
 /** How a notice comes: what went wrong also shakes a little once in its
  * place, so that it is not missed. */
@@ -55,7 +56,8 @@ function NoticeBox({ notice }: { notice: Notice }) {
   const [busy, setBusy] = useState(false)
   const [leaving, setLeaving] = useState<keyof typeof LEAVING | null>(null)
   const swipe = useSwipeAway(() => dismissNotice(notice.id), setHeld)
-  const { action, failed } = notice
+  const { action } = notice
+  const kind = notice.failed ? 'failed' : 'usual'
   const vimKeysOn = useVimKeysOn()
   // Its key always works, but is only drawn for whoever was on the keyboard
   // as the notice came up: on the mouse, the button is right there.
@@ -83,7 +85,7 @@ function NoticeBox({ notice }: { notice: Notice }) {
 
   useEffect(() => {
     if (held || busy || leaving) return
-    const timer = setTimeout(() => leave('expired'), SHOWN_MS)
+    const timer = setTimeout(() => leave('expired'), SHOWN_MS[kind])
     return () => clearTimeout(timer)
     // leave only reads the notice, which this box is keyed by.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -109,12 +111,15 @@ function NoticeBox({ notice }: { notice: Notice }) {
         if (leaving && event.target === event.currentTarget) dismissNotice(notice.id)
       }}
       className={`flex max-w-full touch-pan-y items-center gap-3 rounded-control py-1.5 pl-3 text-[13px] shadow-tooltip ${action ? 'pr-1.5' : 'pr-3'} ${
-        failed ? 'bg-failure text-ink' : 'bg-tooltip text-tooltip-ink'
-      } ${leaving ? `pointer-events-none ${LEAVING[leaving]}` : `pointer-events-auto ${failed ? COMING.failed : COMING.usual}`} motion-reduce:animate-none`}
+        kind === 'failed' ? 'bg-failure text-ink sm:max-w-[460px]' : 'bg-tooltip text-tooltip-ink'
+      } ${leaving ? `pointer-events-none ${LEAVING[leaving]}` : `pointer-events-auto ${COMING[kind]}`} motion-reduce:animate-none`}
     >
       {/* A pixel down, here and in the button: the app font's letters sit
-          high in their line, and in a box this snug that shows. */}
-      <span className="relative top-px min-w-0 truncate">{notice.message}</span>
+          high in their line, and in a box this snug that shows. What went
+          wrong is said whole, on as many lines as it takes. */}
+      <span className={`relative top-px min-w-0 ${kind === 'failed' ? 'text-pretty wrap-anywhere' : 'truncate'}`}>
+        {notice.message}
+      </span>
       {action && (
         <button
           type="button"

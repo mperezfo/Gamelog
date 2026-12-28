@@ -130,7 +130,7 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
     })
     updateGame
       .mutateAsync({ id: game.id, input: gameInput(game, changes), quiet })
-      .catch((error: unknown) => showFailure(errorMessage(error)))
+      .catch((error: unknown) => showFailure(`Not moved. ${errorMessage(error)}`))
   }
 
   function handleDragStart(event: DragStartEvent) {
