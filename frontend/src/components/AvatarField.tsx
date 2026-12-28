@@ -26,13 +26,13 @@ export function AvatarField({ value, onChange, onBusyChange }: AvatarFieldProps)
   const upload = useUploadImage()
   const uploading = upload.isPending
 
-  const [picked, setPicked] = useState<{ image: HTMLImageElement; file: File } | null>(null)
+  const [picked, setPicked] = useState<{ image: HTMLImageElement; url: string; file: File } | null>(null)
   const [unreadable, setUnreadable] = useState(false)
   const cropping = useHistoryLayer()
 
   // The browser holds on to the file until told otherwise.
   useEffect(() => {
-    if (picked) return () => URL.revokeObjectURL(picked.image.src)
+    if (picked) return () => URL.revokeObjectURL(picked.url)
   }, [picked])
 
   async function handleFile(file: File | undefined) {
@@ -41,16 +41,17 @@ export function AvatarField({ value, onChange, onBusyChange }: AvatarFieldProps)
     if (!file) return
     upload.reset()
     setUnreadable(false)
+    const url = URL.createObjectURL(file)
     const image = new Image()
-    image.src = URL.createObjectURL(file)
+    image.src = url
     try {
       await image.decode()
     } catch {
-      URL.revokeObjectURL(image.src)
+      URL.revokeObjectURL(url)
       setUnreadable(true)
       return
     }
-    setPicked({ image, file })
+    setPicked({ image, url, file })
     cropping.show()
   }
 
@@ -102,7 +103,7 @@ export function AvatarField({ value, onChange, onBusyChange }: AvatarFieldProps)
       <ErrorNotice error={upload.error} />
 
       <Dialog open={cropping.open && picked !== null} aria-label="Crop the profile picture" onClose={cropping.hide} small>
-        {picked && <AvatarCropEditor image={picked.image} file={picked.file} onDone={send} onCancel={cropping.hide} />}
+        {picked && <AvatarCropEditor image={picked.image} url={picked.url} file={picked.file} onDone={send} onCancel={cropping.hide} />}
       </Dialog>
     </div>
   )

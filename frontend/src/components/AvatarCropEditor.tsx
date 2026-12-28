@@ -12,6 +12,8 @@ const SHARP_SIDE = 160
 interface AvatarCropEditorProps {
   /** The picture, already loaded. */
   image: HTMLImageElement
+  /** Where it was loaded from. */
+  url: string
   /** The file it comes from, whose name and type the crop keeps. */
   file: File
   onDone: (file: File) => void
@@ -20,7 +22,7 @@ interface AvatarCropEditorProps {
 
 /** The profile picture's crop, picked before it is uploaded: a round frame
  * over the picture, for a dialog to hold. */
-export function AvatarCropEditor({ image: picture, file, onDone, onCancel }: AvatarCropEditorProps) {
+export function AvatarCropEditor({ image: picture, url, file, onDone, onCancel }: AvatarCropEditorProps) {
   const { naturalWidth, naturalHeight } = picture
   // As far as it stays sharp, but some even for a small picture.
   const maxZoom = clamp(Math.min(naturalWidth, naturalHeight) / SHARP_SIDE, 2, 5)
@@ -67,7 +69,7 @@ export function AvatarCropEditor({ image: picture, file, onDone, onCancel }: Ava
         {crop.measured && (
           <>
             <img
-              src={picture.src}
+              src={url}
               alt=""
               draggable={false}
               className={`pointer-events-none absolute max-w-none ${crop.glide}`}
