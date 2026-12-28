@@ -25,7 +25,7 @@ export const STATUS_PURPOSES: Record<GameStatus, string> = {
   wishlist: 'Games wanted, not owned yet.',
   pending: 'Games owned, not started yet.',
   playing: 'Games in progress.',
-  played: 'Games finished or set aside.',
+  played: 'Games finished or abandoned.',
 }
 
 /** A small dot of color per status: the dashboard board and the global

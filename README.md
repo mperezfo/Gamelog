@@ -19,15 +19,17 @@ There are [more screenshots](docs/screenshots.md) of the desktop and phone layou
 
 - **Board**: Games in a column per status: Wishlist, Pending, Playing and Played. Drag a game to another column to change its status.
 
-- **Upcoming releases and calendar**: The next games to be released. A monthly calendar shows release dates or the days games were played.
+- **Upcoming releases and calendar**: The next games to be released, with the days left. A monthly calendar shows release dates or the days games were played.
 
-- **Stats**: The games played each year, with their average scores. A breakdown by platform, genre, developer, publisher and the companies' country.
+- **Stats**: How many games were played each year, and their average score. The same figures for each platform, genre, developer, publisher and country.
 
-- **Covers**: Upload a cover or pick one from IGDB or SteamGridDB. Then crop it for the portrait views. See [Cover image search](docs/self-hosting.md#cover-image-search).
+- **Covers**: Upload a cover or pick one from IGDB or SteamGridDB. Then choose the part of it that the cover grid shows. A game without a cover gets a drawn one. See [Cover image search](docs/self-hosting.md#cover-image-search).
 
 - **Identify from IGDB**: Fill in a game's release date, platform, developers and publishers from [IGDB](https://www.igdb.com). The game is also linked to its IGDB page. See [Game metadata](docs/self-hosting.md#game-metadata-igdb).
 
 - **Search and filters**: Search from any page. Filter the games list by status, platform, genre, developer, publisher, country, year or a missing field. Download the list as a CSV file.
+
+- **Keyboard**: Move through the games, search and run commands without the mouse. Vim-like keys are optional.
 
 - **Installable and offline**: Add it to a phone's home screen as a PWA. Without a connection it still opens, in read-only mode.
 
@@ -90,7 +92,13 @@ volumes:
   db-data:
 ```
 
-Open <http://localhost:9999>. The first time, it asks for a password for `admin`. That account creates all the other accounts. Create a regular account for yourself there. Then sign in with that account.
+Save the file as `compose.yaml`, and replace both `change-me` with the same password. Then start it:
+
+```sh
+docker compose up -d
+```
+
+Open <http://localhost:9999>. The first time, the app asks you to choose a password for `admin`, the account that creates all the others. Signed in as `admin`, create a regular account for yourself. Then sign in with that account.
 
 ## Stack
 
@@ -113,4 +121,10 @@ If you want it to work differently, please fork it! You are free to modify your 
 
 [MIT](LICENSE)
 
-The interface bundles the [Figtree](https://github.com/erikdkennedy/figtree) typeface, and [Young Serif](https://github.com/noirblancrouge/YoungSerif) for the covers it draws. For other scripts, it bundles Google's [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) and [Noto Sans CJK](https://github.com/notofonts/noto-cjk). These fonts are under the SIL Open Font License. It also bundles Google's [Noto Emoji](https://github.com/googlefonts/noto-emoji) images, under the Apache License 2.0.
+The app uses these fonts, all under the SIL Open Font License:
+
+- [Figtree](https://github.com/erikdkennedy/figtree) for the interface
+- [Young Serif](https://github.com/noirblancrouge/YoungSerif) for the titles on the covers that the app draws
+- [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) and [Noto Sans CJK](https://github.com/notofonts/noto-cjk) for other writing systems, such as Cyrillic and Japanese
+
+The emoji are Google's [Noto Emoji](https://github.com/googlefonts/noto-emoji) images, under the Apache License 2.0.
