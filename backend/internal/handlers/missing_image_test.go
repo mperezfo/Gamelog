@@ -17,6 +17,7 @@ import (
 	"github.com/mperezfo/gamelog/internal/imagefile"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/router"
+	"github.com/mperezfo/gamelog/internal/service"
 	"github.com/mperezfo/gamelog/internal/testsupport"
 )
 
@@ -132,6 +133,36 @@ func TestSavingAGameKeepsItsCoverWhenTheOneSentIsMissing(t *testing.T) {
 
 	expectImage(t, save(nil, "removing the cover").CoverImageURL, "", "removing the cover")
 	expectImage(t, save(oldCover, "saving with no cover to keep").CoverImageURL, "", "saving with no cover to keep")
+}
+
+// A document exported before the images were shrunk names the cover by its old
+// name too.
+func TestImportKeepsACoverWhenTheOneInTheDocumentIsMissing(t *testing.T) {
+	db := testsupport.NewDatabase(t)
+	handler, dir := imagesRouter(t, db)
+
+	oldCover := uploadWide(t, handler, 100)
+	importCover := func(cover any, score float64, want, context string) service.ImportReport {
+		t.Helper()
+		report := importLibrary(t, handler, "/api/import", map[string]any{
+			"games": []map[string]any{{"title": "Celeste", "score": score, "cover_image_url": cover}},
+		})
+		game := listGames(t, handler)[0]
+		expectImage(t, game.CoverImageURL, want, context)
+		if game.Score == nil || *game.Score != score {
+			t.Errorf("%s: score = %v, want %v", context, game.Score, score)
+		}
+		return report
+	}
+
+	importCover(oldCover, 7, oldCover, "importing a new game")
+	newCover := shrink(t, db, dir, oldCover)
+	if report := importCover(oldCover, 8, newCover, "importing the old name"); len(report.Warnings) != 1 {
+		t.Errorf("warnings = %+v, want one about the cover", report.Warnings)
+	}
+	other := uploadWide(t, handler, 200)
+	importCover(other, 9, other, "importing another cover")
+	importCover("", 10, "", "importing no cover")
 }
 
 // The same for the picture of an account.

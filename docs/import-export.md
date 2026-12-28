@@ -111,6 +111,8 @@ A library can have several games with the same title, such as an original and it
 
 When a game is updated, a field that is not in the document keeps its current value. A field sent empty (`""`, or `[]` for a list) is cleared. For example, a file with only titles and new scores changes the scores, and nothing else.
 
+A game also keeps its cover when the document names a stored image that no longer exists. This happens with a document exported before you [shrank the images](self-hosting.md#stored-images), which gives each image a new name.
+
 A document is imported completely or not at all. Entries that cannot be read are the exception: they are skipped, and the import goes on. The answer lists them, with the reason. It also has a warning for each value the import had to interpret:
 
 ```json
