@@ -167,6 +167,14 @@ export function MultiSelectDropdown({
         <OptionSearch
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter picks the first one (see handleOptionKeys). Typing the
+            // name of one the game already has does not take it out.
+            const already = trimmedQuery !== '' && filtered[0] && selectedIds.includes(filtered[0].id)
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing || !already) return
+            event.preventDefault()
+            close(true)
+          }}
           // What is typed here may become a new record's name.
           maxLength={MAX_LOOKUP_NAME}
         />

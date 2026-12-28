@@ -88,12 +88,6 @@ export function CountryField({ label, value, onChange }: CountryFieldProps) {
         <OptionSearch
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing && matches.length > 0) {
-              event.preventDefault()
-              pick(matches[0].code)
-            }
-          }}
           placeholder="Search countries…"
         />
         <EasedHeight>

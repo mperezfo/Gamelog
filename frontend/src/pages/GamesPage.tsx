@@ -314,7 +314,7 @@ export function GamesPage() {
     anyFilter ? { count: rows.length, total: games.data?.length ?? 0, ...activeFilters } : { count: rows.length },
   )
 
-  const columns = useMemo(() => gameColumns(dateFormat), [dateFormat])
+  const columns = useMemo(() => gameColumns(dateFormat, sortDesc), [dateFormat, sortDesc])
 
   // One sorted order shared by every view: the table renders it through
   // `table` directly, and the covers read `shownGames` off the same instance.

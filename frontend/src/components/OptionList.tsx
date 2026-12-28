@@ -20,14 +20,17 @@ interface OptionRowProps extends Omit<ComponentProps<'button'>, 'children'> {
   marker?: ReactNode
   /** The current choice: shown with a check, and not dimmed like the rest. */
   active: boolean
+  /** In the list whatever is searched for, so Enter in the search field does
+   * not pick it (see handleOptionKeys). */
+  fixed?: boolean
 }
 
 /** One row of a list: the label, and a check when it is chosen. */
-export function OptionRow({ label, icon, marker, active, className = '', ...props }: OptionRowProps) {
+export function OptionRow({ label, icon, marker, active, fixed, className = '', ...props }: OptionRowProps) {
   return (
     <button
       type="button"
-      data-option=""
+      data-option={fixed ? 'fixed' : ''}
       className={[
         ROW,
         'justify-between gap-2 focus-visible:bg-hover focus-visible:outline-none',
@@ -79,7 +82,7 @@ export function CreateRow({ name, ...props }: { name: string } & Omit<ComponentP
   return (
     <button
       type="button"
-      data-option="create"
+      data-option=""
       className={`${ROW} gap-1.5 text-accent hover:bg-hover focus-visible:bg-hover focus-visible:outline-none`}
       {...props}
     >
