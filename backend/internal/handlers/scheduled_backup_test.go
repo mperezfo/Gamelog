@@ -3,6 +3,7 @@ package handlers_test
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mperezfo/gamelog/internal/backups"
 	"github.com/mperezfo/gamelog/internal/config"
 	"github.com/mperezfo/gamelog/internal/handlers"
 	"github.com/mperezfo/gamelog/internal/models"
@@ -22,6 +24,10 @@ type scheduledBackupsBody struct {
 	BeforeRestore *struct {
 		Games *int `json:"games"`
 	} `json:"before_restore"`
+	ByAdmin []struct {
+		ID    string `json:"id"`
+		Games *int   `json:"games"`
+	} `json:"by_admin"`
 	Enabled   bool `json:"enabled"`
 	Retention struct {
 		Daily   int `json:"daily"`
@@ -158,6 +164,50 @@ func TestScheduledBackupsOff(t *testing.T) {
 	}
 	expectStatus(t, request(t, handler, http.MethodGet, "/api/backup/scheduled/2026-12-13", nil),
 		http.StatusNotFound, "downloading a scheduled backup with them off")
+}
+
+// The backups the admin made show with scheduled ones off, to their account
+// alone.
+func TestAdminBackupsListAndDownload(t *testing.T) {
+	db := testsupport.NewDatabase(t)
+	dir, imagesDir := t.TempDir(), t.TempDir()
+	cfg := config.Config{SessionLifetime: testSessionLifetime, ImagesDir: imagesDir, BackupDir: dir}
+	handler := signedIn(t, router.New(cfg, db, newAuthService(db), handlers.Sources{}, "test"), db, "player", false)
+	var me models.User
+	decode(t, request(t, handler, http.MethodGet, "/api/auth/me", nil), &me)
+
+	created := request(t, handler, http.MethodPost, "/api/games", map[string]any{"title": "Celeste", "status": "played", "position": 1})
+	expectStatus(t, created, http.StatusCreated, "creating a game")
+	made, err := backups.SaveByAdmin(context.Background(), db, &me, imagesDir, dir)
+	if err != nil {
+		t.Fatalf("SaveByAdmin: %v", err)
+	}
+
+	listed := request(t, handler, http.MethodGet, "/api/backup/scheduled", nil)
+	expectStatus(t, listed, http.StatusOK, "listing the backups")
+	var body scheduledBackupsBody
+	decode(t, listed, &body)
+	if body.Enabled || len(body.Backups) != 0 || len(body.ByAdmin) != 1 ||
+		body.ByAdmin[0].Games == nil || *body.ByAdmin[0].Games != 1 {
+		t.Fatalf("backups = %+v, want only the admin's, with a game", body)
+	}
+	path := "/api/backup/by-admin/" + body.ByAdmin[0].ID
+
+	downloaded := request(t, handler, http.MethodGet, path, nil)
+	expectStatus(t, downloaded, http.StatusOK, "downloading a backup the admin made")
+	want, err := os.ReadFile(made.Path)
+	if err != nil || !bytes.Equal(downloaded.Body.Bytes(), want) {
+		t.Errorf("downloaded %d bytes, want the %d of the file (%v)", downloaded.Body.Len(), len(want), err)
+	}
+	expectStatus(t, uploadBackup(t, handler, downloaded.Body.Bytes()), http.StatusOK, "restoring it")
+
+	for _, id := range []string{"2026-01-01_00-00-00", "..%2F..%2Fetc", "nothing"} {
+		expectStatus(t, request(t, handler, http.MethodGet, "/api/backup/by-admin/"+id, nil),
+			http.StatusNotFound, "downloading a backup that is not there")
+	}
+	other := signedIn(t, router.New(cfg, db, newAuthService(db), handlers.Sources{}, "test"), db, "other", false)
+	expectStatus(t, request(t, other, http.MethodGet, path, nil),
+		http.StatusNotFound, "downloading another account's backup")
 }
 
 // The admin owns no library and has no backups to see.

@@ -82,6 +82,7 @@ GET    /api/backup                          the whole account as a .zip
 POST   /api/backup                          restores one
 GET    /api/backup/scheduled                whether the server takes backups, and yours it keeps
 GET    /api/backup/scheduled/{date}         downloads one of them
+GET    /api/backup/by-admin/{id}            downloads one the admin made of your account
 GET    /api/backup/before-restore           the account as it was before its last restore
 
 GET    /api/metadata/capabilities           which metadata lookups this deployment offers

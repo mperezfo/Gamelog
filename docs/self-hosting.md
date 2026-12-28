@@ -271,6 +271,16 @@ A restore takes a backup of up to 4 GiB. A library of a few hundred games with t
 
 To back up a whole deployment, back up both volumes. One is the database (`db-data`, or a `mariadb-dump`). The other is `gamelog-data`, which holds the images.
 
+### Backing up every account by hand
+
+**Back up every account**, in the [server menu](#server-menu), creates the same `.zip` for each account, for example before an update. It works whether or not scheduled backups are on.
+
+Each one is a new file next to the scheduled ones, with the time in its name: `/data/backups/7-martin/gamelog-admin-backup-2026-12-28_10-15-07.zip`. It never replaces another backup. Each account finds its own in **Account → Backups**, under **Made by the admin**.
+
+With scheduled backups off, these files stay until somebody deletes them. With them on, old ones are removed by the same rules as the scheduled ones, but counted apart. So when there are several from one day, only the last one stays.
+
+These backups do not hold the accounts themselves, their passwords or their API tokens. To be able to go back to how a whole deployment was, back up both volumes too.
+
 ### Scheduled backups
 
 Gamelog can also create the same `.zip` for every account on its own, once a day. It keeps a history of them. This is off by default. It turns on when any of these is above zero:
@@ -318,11 +328,12 @@ docker compose exec gamelog manage
 
 - **Delete unused images** frees the space of the [images nothing uses](#unused-images).
 - **Shrink large images** makes the [stored images](#stored-images) lighter. Delete the unused ones first, so that they are not converted for nothing.
+- **Back up every account** saves a [backup of each one](#backing-up-every-account-by-hand), next to the scheduled ones.
 - **Reset the admin password** is for when it is [lost](#accounts).
 
-The two about images say what would change, and ask before doing it. The server can keep running meanwhile.
+The first three say what they are about to do, and ask. The server can keep running meanwhile.
 
-For a script, each task is also a command that does not ask:
+For a script, the two about images are also commands that do not ask:
 
 ```sh
 docker compose exec -T gamelog /app/server -prune-images

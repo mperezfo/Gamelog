@@ -387,6 +387,10 @@ function ScheduledBackupsText() {
         </a>{' '}
         has more details.
       </P>
+      <P>
+        The admin can also back up every account by hand, for example before an update. Those backups are listed
+        apart, as Made by the admin.
+      </P>
     </>
   )
 }

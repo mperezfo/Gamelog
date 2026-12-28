@@ -67,12 +67,10 @@ func (c *PendingCopy) Discard() {
 // or os.ErrNotExist when there has been none.
 func BeforeRestore(dir string, user *models.User) (Stored, error) {
 	path := filepath.Join(dir, accountDir(user), beforeRestoreName)
-	info, err := os.Stat(path)
+	stored, err := storedAt(path)
 	if err != nil {
 		return Stored{}, err
 	}
-	if !info.Mode().IsRegular() {
-		return Stored{}, os.ErrNotExist
-	}
-	return Stored{Size: info.Size(), TakenAt: info.ModTime(), Path: path, Games: countGames(path)}, nil
+	stored.Games = countGames(path)
+	return stored, nil
 }
