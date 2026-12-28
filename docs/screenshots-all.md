@@ -1,6 +1,6 @@
 # All screenshots
 
-Every screenshot in both themes, light on the left and dark on the right, whatever your browser's theme. The [screenshots page](screenshots.md) describes each screen, in the theme your browser prefers.
+Every screenshot in both themes, with light on the left and dark on the right. The [screenshots page](screenshots.md) describes each screen.
 
 ## Desktop
 

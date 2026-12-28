@@ -5,11 +5,11 @@
 - Go ≥ 1.26
 - Node ≥ 22
 - Docker with the Compose plugin (for the database and the tests)
-- `air`: `go install github.com/air-verse/air@latest`. It installs the binary in `$(go env GOPATH)/bin`, which must be on your `PATH`
+- `air`: `go install github.com/air-verse/air@latest`. The binary goes to `$(go env GOPATH)/bin`, which must be on your `PATH`
 
-With [Nix](https://nixos.org/download) installed, Docker is the only one needed: `./dev` gets everything else by itself, in the versions pinned in `flake.nix`. `nix develop` opens a shell with the same tools.
+With [Nix](https://nixos.org/download) installed, you only need Docker. `./dev` gets everything else by itself, in the versions pinned in `flake.nix`. `nix develop` opens a shell with the same tools.
 
-Without Nix, `./dev` uses the tools that are installed. Its menu, and the commands that ask first, also need [`gum`](https://github.com/charmbracelet/gum).
+Without Nix, `./dev` uses the tools you have installed. The menu of `./dev`, and the commands that ask before they start, also need [`gum`](https://github.com/charmbracelet/gum).
 
 ## The `./dev` script
 
@@ -30,7 +30,7 @@ Without Nix, `./dev` uses the tools that are installed. Its menu, and the comman
 | `./dev screenshots edit` | Edits the library of the screenshots |
 | `./dev notes [version]` | Previews the [notes of the next release](#ci-and-releases) |
 
-It runs on Linux and macOS, and on Windows inside WSL.
+`./dev` runs on Linux and macOS, and on Windows inside WSL.
 
 ## Running locally
 
@@ -40,9 +40,9 @@ The first time, prepare the clone:
 ./dev setup
 ```
 
-This installs the npm packages and creates `.env` from `.env.example`. It also links `backend/.env` to it, since Docker Compose reads the `.env` at the root and the backend reads the one in `backend/`. A variable exported in the shell wins over the file.
+This command installs the npm packages and creates `.env` from `.env.example`. Docker Compose reads `.env`, and the backend reads `backend/.env`. The command makes `backend/.env` a link to `.env`, so there is only one file to edit. A variable exported in the shell is used instead of the one in the file.
 
-The backend and frontend run natively. Only MariaDB runs in Docker. Each of the two has its own terminal, with its own clean logs.
+Only the database runs in Docker. The backend and the frontend run directly on your computer, each in its own terminal.
 
 **Terminal 1: backend**
 
@@ -50,7 +50,9 @@ The backend and frontend run natively. Only MariaDB runs in Docker. Each of the 
 ./dev backend
 ```
 
-This starts MariaDB on `127.0.0.1:3306` and Adminer on <http://localhost:8081>, unless they are running already. Then it starts the API on <http://localhost:8080> with `air`, which rebuilds and restarts it whenever a `.go` file is saved. `Ctrl+C` stops the backend. The database keeps running, and `docker compose stop` stops it.
+This command starts MariaDB on `127.0.0.1:3306` and Adminer on <http://localhost:8081>, unless they are already running. Adminer is a web page to look at the database. Then it starts the API on <http://localhost:8080> with `air`, which rebuilds and restarts it whenever a `.go` file is saved.
+
+`Ctrl+C` stops the backend, but not the database. To stop the database, run `docker compose stop`.
 
 **Terminal 2: frontend**
 
@@ -58,9 +60,9 @@ This starts MariaDB on `127.0.0.1:3306` and Adminer on <http://localhost:8081>, 
 ./dev frontend
 ```
 
-The frontend is on <http://localhost:5173>, with HMR.
+The frontend is on <http://localhost:5173>. A saved change shows there at once, without a reload.
 
-A quick check that everything can reach each other:
+To check that the frontend, the backend and the database can reach each other:
 
 ```sh
 curl http://localhost:5173/api/health
@@ -71,86 +73,92 @@ The first time you open <http://localhost:5173>, the database has no accounts. T
 
 ### Testing from a phone
 
-Views are designed mobile-first, so open them on a real phone early. The Vite dev server only listens on `localhost`. To expose it to the local network (or your tailnet):
+Every view is designed for a phone first, so try each change on a real phone early. The Vite dev server only listens on `localhost`. To open it to the local network (or your tailnet):
 
 ```sh
 ./dev frontend --host
 ```
 
-Vite prints the network URL. The Vite server itself proxies the API calls, so the backend does not need to be exposed.
+Vite prints the address to open on the phone. The API calls go through Vite too, so the backend does not need to be open to the network.
 
 ### Trying the offline mode
 
-The [offline mode](self-hosting.md#offline-mode) has two halves. The first is the copy of the data kept in IndexedDB, with the read-only UI on top of it. The second is the service worker, which lets the app open without the server. Only the first runs in development. The service worker is only registered in production builds.
+The [offline mode](self-hosting.md#offline-mode) has two parts. One is the copy of the data in IndexedDB, which the app shows in read-only mode. The other is the service worker, which lets the app open without the server. Development builds do not register the service worker, so there you can only try the first part.
 
-In development, either:
+There are two ways to go offline in development:
 
-- Stop the backend. The Vite proxy then answers 502, as Caddy does in production, and the app goes offline. Start it again, and the app notices within a few seconds.
-- Or tick **Simulate offline** in Account → About (development builds only). Every request then fails as if the server were gone, without stopping anything. The setting survives a reload, so starting from the device copy can be tried too.
+- Stop the backend. The Vite proxy then answers 502, as Caddy does in production, and the app goes offline. When the backend is back, the app notices within a few seconds.
+- Tick **Simulate offline** in Account → About, which only exists in development builds. Every request then fails, as if the server were gone. The setting stays on after a reload, so you can also see the app start from its copy.
 
-To try everything, service worker included, use a production build. `vite preview` also proxies `/api` to the backend:
+To try the service worker too, use a production build. `vite preview` also proxies `/api` to the backend:
 
 ```sh
 cd frontend
 npm run build && npm run preview
 ```
 
-Open <http://localhost:4173> and sign in once. Then stop the preview server and reload. Ticking **Offline** in the Network tab of the browser's developer tools works too. The service worker and its caches can be inspected and cleared under **Application** in the developer tools.
+Open <http://localhost:4173> and sign in once. Then stop the preview server and reload the page. Ticking **Offline** in the Network tab of the browser's developer tools works too. The **Application** tab shows the service worker and its caches, and can clear them.
 
 ### The browser console
 
-The app writes to the browser console as it runs, in development and in production alike, one line per event: `18:26:56 INFO Moved a game title=Celeste from=pending to=playing`. The levels go through the console's own, so its level filter picks what shows:
+The app writes a line to the browser console for each event, in development and in production: `18:26:56 INFO Moved a game title=Celeste from=pending to=playing`. Each line has one of these levels, and the console can filter by them:
 
-- `ERRO` and `WARN`: a request the server failed or refused, a slow one, the server or the device going offline, a crash.
-- `INFO`: what an action did (a game saved, a backup restored), and the connection coming back.
-- `DEBU`: detail, such as what a page shows, the copy restored from the device and each command run. Chromium hides these until **Verbose** is on in the **Default levels** menu.
+- `ERRO` and `WARN`: a crash, a slow request, a request that failed or was refused, or a server or device that goes offline.
+- `INFO`: the result of an action, such as a game saved or a backup restored, or the connection coming back.
+- `DEBU`: details, such as what a page shows, the copy loaded from the device or a command that ran. Chromium hides these lines until **Verbose** is on in the **Default levels** menu.
 
-Passwords, tokens, recovery codes and invite links are never written. The lines are written in [`frontend/src/lib/console.ts`](../frontend/src/lib/console.ts).
+The console never shows passwords, tokens, recovery codes or invite links. The code is in [`frontend/src/lib/console.ts`](../frontend/src/lib/console.ts).
 
 `gamelog.help()` lists a few helpers:
 
-- `gamelog.clearCache()` deletes the copy on the device and its covers, then reloads, to start as on a first visit.
+- `gamelog.clearCache()` deletes the copy of the library on the device, with its covers, and reloads the page. The app then starts as on a first visit.
 - `gamelog.offline()` and `gamelog.offline(false)` do what **Simulate offline** does (development builds only).
 
-Chromium also writes `[Violation]` lines at the Verbose level, such as a handler that took 150 ms. They come from React's development build and from the developer tools themselves, not from a fault in the app. Type `-Violation` in the console's filter to hide them.
+Chromium also writes `[Violation]` lines at the Verbose level, for example about a handler that took 150 ms. They come from React's development build and from the developer tools, so they are not a fault of the app. To hide them, type `-Violation` in the console's filter.
 
 ## How it fits together
 
-The backend serves `/api/*` and nothing else, never a static file. The frontend always calls relative `/api/...` paths. In development, the Vite dev server proxies them to the backend on `:8080` (see [`frontend/vite.config.ts`](../frontend/vite.config.ts)). In the published image, Caddy serves the frontend's static build and proxies `/api/*` to the backend, on the same origin. So the backend needs no CORS, and there are no URLs per environment.
+The backend only serves `/api/*`, never a static file. The frontend always calls relative `/api/...` paths. In development, the Vite dev server passes those calls to the backend on `:8080` (see [`frontend/vite.config.ts`](../frontend/vite.config.ts)). In the published image, Caddy does it, and also serves the static build of the frontend. In both cases the browser sees a single origin. That is why the backend needs no CORS and the frontend needs no URL per environment.
 
 ## Database
 
-The schema is in [`backend/migrations`](../backend/migrations) as goose migrations, embedded into the binary. They are the single source of truth. GORM's `AutoMigrate` is disabled, so the structs in `internal/models` never change the schema on their own.
+The goose migrations in [`backend/migrations`](../backend/migrations) define the database schema. They are embedded into the binary. GORM's `AutoMigrate` is not used, so a change to a struct in `internal/models` never changes the schema.
 
-Pending migrations run automatically at startup (unless `GAMELOG_MIGRATE=false`). To change the schema, add a file to `backend/migrations` named `<version>_<description>.sql`. Number it after the last one:
+Pending migrations run at startup, unless `GAMELOG_MIGRATE=false`. To change the schema, add a file named `<version>_<description>.sql` to `backend/migrations`, with the number after the last one:
 
 ```sql
 -- +goose Up
 ALTER TABLE games ADD COLUMN notes TEXT NULL;
 ```
 
-Migrations only go forward. Apart from the first two, none has a `Down` section, and a deployment is never migrated back. Never reuse a version, or add one below the latest, even one a branch reserved and never merged. Goose refuses to start on a database that is already past a migration it has not applied.
+Migrations only go forward: a database is never migrated back, so a new migration needs no `Down` section. Give each new migration a number higher than any number used before. Numbers used in a branch that was never merged count too. Goose refuses to start when a database has skipped a migration.
 
-Adminer (<http://localhost:8081>) is the quickest way to inspect the data by hand. `./dev db console` opens the MariaDB console.
+To look at the data by hand, open Adminer (<http://localhost:8081>). `./dev db console` opens the MariaDB console.
 
-`./dev db save` saves a copy of the database in `backend/data/database/`, which Git ignores. `./dev db restore` puts one back, and `./dev db empty` starts over with no accounts. Both ask first and save a copy of what they replace. A backend started with `./dev` restarts by itself afterwards. The copies do not include the images, which stay in `backend/data/images/` either way.
+These commands save the database and bring it back:
 
-These commands only touch the database in Docker on the same computer, even when `.env` names another one.
+- `./dev db save` saves a copy in `backend/data/database/`, which Git ignores.
+- `./dev db restore` replaces the database with a saved copy.
+- `./dev db empty` starts over, with no accounts.
+
+`./dev db restore` and `./dev db empty` ask for confirmation, and save a copy of the database before they change it. A backend started with `./dev` then restarts by itself. The copies do not include the images in `backend/data/images/`, and no command changes those.
+
+These commands only change the database in Docker on the same computer, even if `.env` names another one.
 
 ## Tests
 
-`./dev check` runs everything CI does, all at once: `gofmt`, `go vet`, the backend tests, the frontend linter and build, and the check of the documentation's format. It shows the output of those that fail.
+`./dev check` runs every check that CI runs, all at once: `gofmt`, `go vet`, the backend tests, the frontend linter and build, and the format of the documentation. It only shows the output of the checks that fail.
 
-While working on one part, its own command is quicker:
+While working on one part, its own commands are quicker:
 
 ```sh
 cd backend && go test ./...
 cd frontend && npm run lint && npm run build
 ```
 
-The backend tests do not depend on the development environment. Each test package starts one throwaway MariaDB container with testcontainers, kept in memory. Each test gets its own empty database in it, freshly migrated. Nothing has to be running beforehand, but Docker must be available. A full run takes a few seconds once compiled.
+The backend tests need Docker, but nothing has to be running beforehand. Each test package starts a temporary MariaDB container with testcontainers, kept in memory. Each test gets an empty database of its own there, with every migration applied. Once compiled, a full run takes a few seconds.
 
-To skip everything that needs Docker:
+To skip the tests that need Docker:
 
 ```sh
 cd backend && go test -short ./...
@@ -158,48 +166,63 @@ cd backend && go test -short ./...
 
 ## Documentation
 
-`README.md` and everything under `docs/` follow one Markdown style, enforced with [Prettier](https://prettier.io). Each paragraph is a single line, and the editor or GitHub wraps it. So an edit never reflows the lines around it. After editing any of them, run `./dev format`, which formats the Go code too. It runs `scripts/format-docs.sh`, a pinned Prettier version through `npx`, with the rules in [`.prettierrc.json`](../.prettierrc.json). Editors that format with Prettier pick up the same file (Zed, or VS Code with its extension).
+`README.md` and everything under `docs/` follow one Markdown style, enforced with [Prettier](https://prettier.io). Each paragraph is a single line, which the editor or GitHub wraps. That way, an edit only changes the lines it is about.
 
-The user guide is not under `docs/`. It is in the app itself, at `/guide` (`frontend/src/pages/Guide.tsx`). It is written for whoever uses Gamelog rather than whoever runs it. A pull request that changes something a section describes changes that section too. The app links to sections by their ids (`/guide#backups`). Once something links to an id, the id stays.
+After editing any of these files, run `./dev format`. It also formats the Go code. The version of Prettier is pinned in `scripts/format-docs.sh`, and the rules are in [`.prettierrc.json`](../.prettierrc.json). An editor that formats with Prettier uses the same rules (Zed, or VS Code with its extension).
 
-Text in the app, the guide included, follows a few rules. They keep it easy to read on the first pass:
+The user guide is part of the app, at `/guide` (`frontend/src/pages/Guide.tsx`). The guide is for people who use Gamelog, and `docs/` is for people who run it or work on it. A pull request that changes something the guide describes also changes the guide. The app links to its sections by id (`/guide#backups`), so an id must not change once something links to it.
 
-- Short sentences, one idea each. Two separate ideas get two sentences.
-- Common words, in their usual order. No dropped nouns, and no words that can be read two ways.
-- At most one parenthesis per sentence, for a side note.
-- No "you" or "your": the text is impersonal. Imperatives are fine ("Drag a game to another column").
-- Professional rather than chatty.
-- Names of buttons and labels exactly as the app shows them.
+Text in the app, the guide included, has to be easy to read on the first pass:
+
+- Start from what the reader wants to do, not from how the code works.
+- Write short sentences, with one idea each. Two separate ideas get two sentences.
+- Say in every sentence what it is about. Avoid a row of sentences that start with "It", "Each one" or "The two": the reader has to go back to find what they mean.
+- Use common words, in their usual order. Leave no noun out, and avoid words that can be read two ways.
+- Explain a name of the app, such as "logged date", the first time it appears.
+- Use one parenthesis per sentence at most, for a side note.
+- Avoid "you" and "your": the text is impersonal. Imperatives are fine ("Drag a game to another column").
+- Be professional, not chatty.
+- Write the names of buttons and labels exactly as the app shows them.
 
 The documentation under `docs/` follows the same rules, except that it may address the reader as "you".
 
-The **Tips** group of the Account page (`frontend/src/pages/account/TipsGroup.tsx`) lists what is tucked away on purpose, one line each: shortcuts, gestures, menus and previews. A new shortcut, gesture or hidden behaviour comes with its tip in the same pull request. A tip goes when what it describes goes. The keys a tip or the guide names come from the command catalogue (see Conventions).
+When something changes, rewrite the whole paragraph instead of adding a sentence to it. Then read the page as somebody who does not know Gamelog. Rewrite anything that needs a second read.
+
+The **Tips** group of the Account page (`frontend/src/pages/account/TipsGroup.tsx`) lists what is hidden on purpose, such as shortcuts, gestures, menus and previews. Each tip is one or two short sentences. A pull request that adds, changes or removes one of them also updates its tip.
 
 ### Screenshots
 
-One command takes every image in `docs/screenshots/`, the README's included, each in a light and a dark version:
+This command takes every image in `docs/screenshots/`, in a light and a dark version. The image at the top of the README is one of them:
 
 ```sh
 ./dev screenshots
 ```
 
-It starts a temporary copy of the app from the working tree, with its own database in Docker, and never touches the development one. The library and the date are always the same, so an image only changes when the app does. Images that look the same as before are left alone. Add names to take only some of them, such as `./dev screenshots desktop/stats hero`.
+The command starts a temporary copy of the app from the working tree, with its own database in Docker. It never touches the development database. The library and the date are always the same, so an image only changes when the app does. An image that looks the same as before is not written again.
 
-Without Nix, `GAMELOG_BROWSER` can point to any Chromium. The images may then differ slightly.
+To take only some of the images, add their names: `./dev screenshots desktop/stats hero`.
 
-- `scenes.mjs` lists the screenshots: the page of each one, and what to press there. A new one also needs its place in [`screenshots.md`](screenshots.md) and [`screenshots-all.md`](screenshots-all.md).
-- `library.json` is the library, in the [export format](import-export.md). Its covers are downloaded from IGDB the first time and kept in `scripts/screenshots/.covers/`. A game without a cover shows the one the app draws.
-- `mockups.mjs` draws the phone and puts the README's image together.
+Without Nix, set `GAMELOG_BROWSER` to the path of any Chromium. The images may then differ slightly.
 
-To change the library, open it in the app itself:
+The files are in `scripts/screenshots/`:
+
+- `scenes.mjs` lists the screenshots, with the page of each one and what to press there. A new screenshot also needs a place in [`screenshots.md`](screenshots.md) and [`screenshots-all.md`](screenshots-all.md).
+- `library.json` is the library, in the [export format](import-export.md). The first time, its covers are downloaded from SteamGridDB and IGDB, and kept in `.covers/`.
+- `mockups.mjs` draws the frame of the phone around the mobile screenshots, and makes the image at the top of the README.
+
+To change the library of the screenshots, open it in the app itself:
 
 ```sh
 ./dev screenshots edit
 ```
 
-It starts the same temporary copy and says where to open it. Today is the day of the screenshots there too, so Coming up and the calendar look the same as in them. Anything can be changed there: games, covers and their crops, genres, the order of the board. Enter in the terminal keeps the changes in `library.json`, and `Ctrl+C` drops them. With the IGDB and SteamGridDB credentials in `.env`, covers can be searched for too. A cover that can no longer be loaded, because its address is gone or it is over 32 MiB, is listed with its game, and can be removed to pick another. A cover uploaded from the computer goes in `scripts/screenshots/covers/`, and is committed with the rest.
+This command also starts a temporary copy of the app, and prints its address. The app there is set to 30 October 2026, the date of the screenshots. Change anything: games, covers, crops, genres or the order of the board. Then go back to the terminal. `Enter` saves the changes in `library.json`, and `Ctrl+C` discards them.
 
-Take them before a release, and look at them before committing them: every new set stays in the git history.
+To search for covers, the app needs the IGDB and SteamGridDB credentials in `.env`. A cover uploaded from the computer is saved in `scripts/screenshots/covers/`. Commit it with `library.json`.
+
+If a cover cannot be loaded, for example because its address no longer works, both commands name its game. `./dev screenshots` then stops. `./dev screenshots edit` asks whether to open the library without that cover, so that you can pick another one.
+
+Take the screenshots before a release. Look at them before committing them, since every version of an image stays in the git history.
 
 ## Building the image
 
@@ -207,11 +230,11 @@ Take them before a release, and look at them before committing them: every new s
 docker buildx build -t gamelog .
 ```
 
-The Dockerfile needs BuildKit (`docker buildx`). The build stages run on the builder's own platform and cross-compile for the target one. The legacy builder does not support that.
+The Dockerfile needs BuildKit (`docker buildx`). It does not build with Docker's legacy builder.
 
 ## Commits and pull requests
 
-Changes reach `main` through pull requests, which are squash-merged. Each one lands as a single commit, and the pull request's title is its message.
+Changes reach `main` through pull requests, which are squash-merged. Each pull request becomes a single commit, with the title of the pull request as its message.
 
 Those titles, and commits in general, follow [Conventional Commits](https://www.conventionalcommits.org):
 
@@ -221,30 +244,35 @@ fix(calendar): keep the last week inside the month
 docs: describe the commit conventions
 ```
 
-The scope is optional. It names an area of the app rather than a layer, since most changes touch both backend and frontend: `games`, `calendar`, `lookups`, `auth`, `import`, `api`.
+The scope is optional. It names an area of the app rather than a layer, since most changes touch both backend and frontend: `games`, `calendar`, `lookups` (genres, developers, publishers and platforms), `auth`, `import`, `api`.
 
-A breaking change (`feat!:`, or a `BREAKING CHANGE:` footer) makes somebody self-hosting Gamelog act on their deployment or their data. Some examples:
+A breaking change (`feat!:`, or a `BREAKING CHANGE:` footer) is one that makes people who host Gamelog change something in their server or their data. Some examples:
 
 - renaming or removing a `GAMELOG_*` variable
 - changing the port or the `/data` volume
-- an import or export format that older files no longer load into
-- a removed or incompatible API endpoint
-- a higher minimum MariaDB version
+- changing the import or export format so that older files no longer load
+- removing an API endpoint, or changing it in an incompatible way
+- raising the minimum MariaDB version
 
 A new migration is not a breaking change, since it runs on its own at startup.
 
 ## CI and releases
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs these checks on every pull request and every push to `main`: `gofmt`, `go vet`, the backend tests, the frontend linter, the frontend build and the documentation check. A pull request only runs the checks for the areas it touches (`backend/`, `frontend/`, or the documentation). A skipped check counts as passing. A push to `main` always runs all of them. Pushing again to a pull request cancels the earlier run. A branch without a pull request gets no CI run. To get one while work is still in progress, open a draft pull request.
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs the same checks as `./dev check` on every pull request and every push to `main`:
 
-Once those pass, a push to `main` publishes the `edge` image. Pushing a tag `vX.Y.Z` publishes that release as `X.Y.Z`, `X.Y`, `X` and `latest`. It also creates its GitHub Release. Versions follow [Semantic Versioning](https://semver.org).
+- A pull request only runs the checks for the areas it changes (`backend/`, `frontend/` or the documentation). A skipped check counts as passing.
+- A push to `main` always runs all of them.
+- A new push to a pull request cancels the earlier run.
+- A branch without a pull request gets no CI run. To get one while the work is still in progress, open a draft pull request.
+
+When the checks pass, a push to `main` publishes the `edge` image. Pushing a tag `vX.Y.Z` publishes the image as `X.Y.Z`, `X.Y`, `X` and `latest`, and creates the GitHub Release. Versions follow [Semantic Versioning](https://semver.org).
 
 ```sh
 git tag v1.2.0
 git push origin v1.2.0
 ```
 
-[git-cliff](https://git-cliff.org) writes the release notes from the [Conventional Commits](https://www.conventionalcommits.org) merged since the previous tag. It is configured in [`cliff.toml`](../cliff.toml). This is why pull request titles matter: with squash merges, the title becomes the commit git-cliff reads. Before pushing a tag, preview its release notes:
+[git-cliff](https://git-cliff.org) writes the release notes from the commits since the previous tag, as configured in [`cliff.toml`](../cliff.toml). This is why the titles of pull requests matter: each one becomes a line of the release notes. Before pushing a tag, preview the notes:
 
 ```sh
 ./dev notes v1.2.0
@@ -293,5 +321,5 @@ docs/                this documentation
 - **Mobile-first**: every view is designed for a small screen first and scaled up with Tailwind breakpoints.
 - **Go**: standard library plus chi, Huma for the API, GORM for data access and goose for migrations. No global state: configuration is passed explicitly. `gofmt`, `go vet` and `go test ./...` stay clean.
 - **Frontend**: server state goes through TanStack Query. Styling uses Tailwind utilities.
-- **Commands and keys**: every command of the palette and every key are declared in `frontend/src/commands/catalogue.ts`, and only there. Each has its label, icon, keys and where it applies. A component binds one with `useCommand(COMMANDS.x, { run })`, where the action is done. The palette, the keys, the keys named in tooltips, the guide and the Tips all take them from the catalogue. So a new command or a changed key starts there. Text that names a key draws it with `<Keys of={COMMANDS.x} />` rather than writing it out.
+- **Commands and keys**: `frontend/src/commands/catalogue.ts` declares every command and every key, with its label, its icon and where it applies. No other file does, so a new command or a changed key starts there. The palette, the tooltips, the guide and the tips all read the catalogue. A component runs a command with `useCommand(COMMANDS.x, { run })`. Text that names a key draws it with `<Keys of={COMMANDS.x} />`.
 - **Wording**: text in the app follows the rules under Documentation.

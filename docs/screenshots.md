@@ -1,12 +1,12 @@
 # Screenshots
 
-A tour of the main screens, on desktop and on a phone. They are shown in the theme your browser prefers, light or dark. [All screenshots](screenshots-all.md) shows each one in both themes, side by side.
+A tour of the main screens, on desktop and on a phone. The images are shown in the theme your browser prefers, light or dark. [All screenshots](screenshots-all.md) shows each one in both themes, side by side.
 
 ## Desktop
 
 ### Dashboard
 
-The home page. "Coming up" counts down to the next release, and lists the ones after it. Below, the library is a board with one column per status: Wishlist, Pending, Playing and Played. A calendar of release dates sits next to it.
+The home page. "Coming up" counts down to the next release and lists the ones after it. Below, the board has one column per status: Wishlist, Pending, Playing and Played. The calendar next to it shows the release dates.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/dashboard-dark.webp">
@@ -15,7 +15,7 @@ The home page. "Coming up" counts down to the next release, and lists the ones a
 
 ### Stats
 
-The games played each year, with the average score underneath. A breakdown by platform, genre, developer or publisher. The spread of scores, and how long after release games were played. Here, the Adventure genre is highlighted in every chart.
+How many games were played each year, with the average score underneath. The breakdown is by platform, genre, developer or publisher. Two more charts show the scores and how long after release the games were played. Here, the chart at the top highlights the games of the Adventure genre.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/stats-dark.webp">
@@ -33,7 +33,7 @@ The games list as covers, here sorted by score. Each cover has its score and pla
 
 ### Games in sections
 
-The same covers, grouped by whatever the list is sorted by: here, by genre. Sorted by title, there is a section per letter. By date, one per year.
+The same covers in groups, which depend on how the list is sorted. Here, each group is a genre. A list sorted by title has a group per letter, and one sorted by date has a group per year.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/games-sections-dark.webp">
@@ -42,7 +42,7 @@ The same covers, grouped by whatever the list is sorted by: here, by genre. Sort
 
 ### Games as a table
 
-The same list as a table, here with only the games developed in Japan, the last played first. Each row has the game's status, genres, developers, publisher and both dates.
+The same list as a table. Here, it only shows the games developed in Japan, with the most recently played first. Each row has the game's status, score, platform, genres, developers, publishers, release date and logged date (usually the day the game was finished).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/games-table-dark.webp">
@@ -51,11 +51,11 @@ The same list as a table, here with only the games developed in Japan, the last 
 
 ### Editing a game
 
-Opening a game slides in a panel over the current page. It shows the cover, status, score, platform, dates, genres, developers and publishers. Its Identify button fills them in from IGDB. A game can also be opened as a full page.
+A game opens in a panel over the current page. The panel shows the cover, status, score, platform, dates, genres, developers and publishers. The Identify button fills in some of them from IGDB. A game can also be opened as a full page.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/edit-game-dark.webp">
-  <img src="screenshots/desktop/edit-game-light.webp" alt="The edit panel for a game, open over the dashboard">
+  <img src="screenshots/desktop/edit-game-light.webp" alt="The edit panel for a game, open over the games grid">
 </picture>
 
 ### Command palette
@@ -69,7 +69,7 @@ Opening a game slides in a panel over the current page. It shows the cover, stat
 
 ### Genres
 
-There is a page for genres, one for developers, one for publishers and one for platforms. Each page lists its items by name, or by how many games use them. Items can be added, renamed and deleted there. Here, a genre is being edited, with its icon and colour to choose.
+Genres, developers, publishers and platforms have a page each. Each page lists its items by name, or by how many games use them. Items can be created, renamed and deleted there. Here, a genre is being edited, with its icon and colour to choose.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/genres-dark.webp">
