@@ -3,6 +3,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand } from '../commands/registry'
 import { useFocusReturn } from '../hooks/useFocusReturn'
+import { usePressToChoose } from '../hooks/usePressToChoose'
 import { foldCase } from '../lib/fuzzy'
 import { formatRange, parseRange, type Bound } from '../lib/range'
 import { Dropdown } from './Dropdown'
@@ -434,6 +435,11 @@ function FilterPill({
   const [open, setOpen] = useState(false)
   const anchorRef = useRef<HTMLButtonElement>(null)
   const returnFocus = useFocusReturn(open)
+  const { panelRef, triggerProps: pressProps } = usePressToChoose({
+    open,
+    onOpen: () => setOpen(true),
+    onClose: () => setOpen(false),
+  })
   // A single value's marker goes along with it onto the pill.
   const marker = field.options.find((o) => o.value === value)?.marker
 
@@ -448,7 +454,9 @@ function FilterPill({
       <button
         ref={anchorRef}
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        // A list that takes several values stays open, so there is no press
+        // to choose with.
+        {...(field.kind === 'single' ? pressProps : { onClick: () => setOpen((o) => !o) })}
         aria-haspopup="dialog"
         aria-expanded={open}
         className="flex min-w-0 items-baseline gap-1 py-1.5 text-left"
@@ -471,6 +479,7 @@ function FilterPill({
       </button>
 
       <Popover
+        ref={panelRef}
         anchorRef={anchorRef}
         open={open}
         onClose={() => setOpen(false)}
