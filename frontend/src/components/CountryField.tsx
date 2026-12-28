@@ -4,6 +4,7 @@ import { COUNTRY_CODES, countryName } from '../lib/countries'
 import { usePressToChoose } from '../hooks/usePressToChoose'
 import { foldCase } from '../lib/fuzzy'
 import { compareNames } from '../lib/gameSort'
+import { handleOptionKeys } from '../lib/optionKeys'
 import { CountryFlag } from './CountryFlag'
 import { EasedHeight } from './EasedHeight'
 import { NoMatches, OptionRow, OptionSearch } from './OptionList'
@@ -80,6 +81,7 @@ export function CountryField({ label, value, onChange }: CountryFieldProps) {
         anchorRef={buttonRef}
         open={open}
         onClose={close}
+        onKeyDown={handleOptionKeys}
         aria-label={`Pick the ${label.toLowerCase()}`}
         className="flex w-64 flex-col overflow-hidden"
       >
@@ -87,7 +89,7 @@ export function CountryField({ label, value, onChange }: CountryFieldProps) {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && matches.length > 0) {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing && matches.length > 0) {
               event.preventDefault()
               pick(matches[0].code)
             }
@@ -100,6 +102,7 @@ export function CountryField({ label, value, onChange }: CountryFieldProps) {
             {matches.map(({ code, name }) => (
               <OptionRow
                 key={code}
+                tabIndex={-1}
                 label={name}
                 icon={<CountryFlag code={code} decorative />}
                 active={code === value}

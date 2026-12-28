@@ -277,7 +277,8 @@ function AdminShell({ user, children }: AppShellProps) {
             <Button
               variant="ghost"
               onClick={() => signOut.mutate()}
-              disabled={signOut.isPending || offline}
+              pending={signOut.isPending}
+              disabled={offline}
             >
               Sign out
             </Button>

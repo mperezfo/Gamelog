@@ -20,7 +20,7 @@ import (
 
 // Version is the version of the API reported in the OpenAPI document. It is
 // the contract's version, not the build's: bump it when the API changes.
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 // Title names the API in the OpenAPI document and on the page that reads it.
 const Title = "Gamelog API"

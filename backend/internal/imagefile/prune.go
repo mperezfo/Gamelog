@@ -52,10 +52,11 @@ func (r PruneReport) Freed() int64 {
 }
 
 // PruneStored deletes the stored images no game cover (a deleted game's
-// included, which a restore brings back) and no account picture points at, across all accounts, along with their thumbnails, and
-// any thumbnail whose original is already gone. Images are never deleted
-// otherwise: replacing or removing a cover, or abandoning a form after
-// picking one, leaves the file behind.
+// included, which a restore brings back) and no account picture points at,
+// across all accounts, along with their thumbnails, and any thumbnail whose
+// original is already gone. Images are never deleted otherwise: replacing or
+// removing a cover, or abandoning a form after picking one, leaves the file
+// behind.
 //
 // An unused image newer than PruneGrace is kept (see there). The references
 // are read before the files are listed, so an image stored in between is
@@ -79,6 +80,9 @@ func PruneStored(ctx context.Context, db *gorm.DB, dir string, now time.Time, dr
 	// thumbnails are named by.
 	kept, pruned := map[string]bool{}, map[string]bool{}
 	for _, name := range names {
+		if err := ctx.Err(); err != nil {
+			return report, err
+		}
 		report.Checked++
 		stem := strings.TrimSuffix(name, filepath.Ext(name))
 		if used[name] {

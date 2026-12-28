@@ -40,7 +40,7 @@ import { usePreference } from '../queries/useSession'
 import { preloadImage } from '../lib/cover'
 import { dateRange, dateRangeSpan, formatDate } from '../lib/format'
 import { MISSING_FIELDS, countryOptions, filterGames, uniqueYears } from '../lib/gameFilters'
-import { gameSections } from '../lib/gameSections'
+import { gameSections, NO_SCORE } from '../lib/gameSections'
 import { downloadGamesCsv } from '../lib/gamesCsv'
 import { focusAtEnd } from '../lib/keyboard'
 import { AGE_UNITS, boundDays, describeAgeRange } from '../lib/releaseAge'
@@ -316,10 +316,10 @@ export function GamesPage() {
 
   const columns = useMemo(() => gameColumns(dateFormat), [dateFormat])
 
-  // One sorted order shared by both views: the table renders it through
-  // `table` directly, and the grid reads `shownGames` off the same instance
-  // so the two stay identical when switching between them. The app does
-  // not use React Compiler, the only thing the warning is about.
+  // One sorted order shared by every view: the table renders it through
+  // `table` directly, and the covers read `shownGames` off the same instance.
+  // Only the sections move the games with nothing to sort by to the end. The
+  // app does not use React Compiler, the only thing the warning is about.
   // oxlint-disable-next-line react/incompatible-library
   const table = useReactTable({
     data: rows,
@@ -437,30 +437,33 @@ export function GamesPage() {
 
         <FilterBar fields={filterFields} values={filters} onChange={(key, value) => setFilter(key as keyof typeof filters, value)} />
 
-        <div className="order-5 ml-auto flex items-center gap-0.5 sm:order-none sm:gap-2">
-          <GridSortControl table={table} defaultSort={defaultSort} inTable={view === 'table'} />
-          <CoverSizeButton size={coverSize} onChange={setCoverSize} hidden={view === 'table'} />
-          {/* What the view shows, as it shows it: built here, so offline too. */}
-          <button
-            type="button"
-            onClick={() => downloadGamesCsv(shownGames)}
-            disabled={shownGames.length === 0}
-            aria-label="Download these games as CSV"
-            data-tooltip="Download as CSV"
-            className="flex size-8 items-center justify-center rounded-control text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink-muted disabled:pointer-events-none disabled:opacity-45"
-          >
-            <DownloadIcon className="size-4" />
-          </button>
-          <SegmentedControl
-            aria-label="View"
-            options={VIEW_OPTIONS}
-            value={view}
-            onChange={(next) => setFilter('view', next)}
-            className="h-8"
-          />
-        </div>
+        {/* These and "New game" go to another line together. */}
+        <div className="order-5 ml-auto flex items-center gap-2 sm:order-none">
+          <div className="flex items-center gap-0.5 sm:gap-2">
+            <GridSortControl table={table} defaultSort={defaultSort} inTable={view === 'table'} />
+            <CoverSizeButton size={coverSize} onChange={setCoverSize} hidden={view === 'table'} />
+            {/* What the view shows, as it shows it: built here, so offline too. */}
+            <button
+              type="button"
+              onClick={() => downloadGamesCsv(shownGames)}
+              disabled={shownGames.length === 0}
+              aria-label="Download these games as CSV"
+              data-tooltip="Download as CSV"
+              className="flex size-8 items-center justify-center rounded-control text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink-muted disabled:pointer-events-none disabled:opacity-45"
+            >
+              <DownloadIcon className="size-4" />
+            </button>
+            <SegmentedControl
+              aria-label="View"
+              options={VIEW_OPTIONS}
+              value={view}
+              onChange={(next) => setFilter('view', next)}
+              className="h-8"
+            />
+          </div>
 
-        <NewGameButton short className="order-6 sm:order-none" />
+          <NewGameButton short />
+        </div>
       </div>
 
       {/* Never sideways: in a narrow window the room for the selection's ring
@@ -496,7 +499,7 @@ export function GamesPage() {
                       a selected one, which is a little wider. */}
                   <h2 className="sticky -top-3 z-10 -mx-2 mt-5 flex items-center gap-1.5 bg-canvas px-2 pt-3 pb-2.5 text-base font-semibold tracking-tight text-ink">
                     {/* A score alone could be anything. */}
-                    {sortField === 'score' && label !== 'No score' && <StarIcon className="size-4 text-ink-faint" />}
+                    {sortField === 'score' && label !== NO_SCORE && <StarIcon className="size-4 text-ink-faint" />}
                     <Emoji value={label} />
                     <span aria-hidden="true" className="mx-2 h-px flex-1 bg-line" />
                     <span className="text-xs font-normal tracking-normal text-ink-faint tabular-nums">{games.length}</span>

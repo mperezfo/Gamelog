@@ -57,12 +57,15 @@ async function openDoor(url, sources) {
   const { hostname, port } = new URL(url)
   const clock = `<script>(${setClock})(${Date.parse(NOW)}, ${Date.now()})</script>`
   const server = createServer(async (incoming, outgoing) => {
-    const body = Buffer.concat(await incoming.toArray())
-    // In parts, so that nothing in what was asked for can lead to another server.
-    const { url: path, method, headers } = incoming
-    // Not compressed, to add the clock to the page.
-    delete headers['accept-encoding']
-    const onwards = request({ hostname, port, path, method, headers }, async (answer) => {
+    try {
+      const body = Buffer.concat(await incoming.toArray())
+      // In parts, so that nothing in what was asked for can lead to another server.
+      const { url: path, method, headers } = incoming
+      // Not compressed, to add the clock to the page.
+      delete headers['accept-encoding']
+      const answer = await new Promise((resolve, reject) => {
+        request({ hostname, port, path, method, headers }, resolve).on('error', reject).end(body)
+      })
       let content = Buffer.concat(await answer.toArray())
       if (answer.headers['content-type']?.startsWith('text/html')) {
         content = Buffer.from(content.toString().replace('<head>', `<head>${clock}`))
@@ -73,9 +76,10 @@ async function openDoor(url, sources) {
       if (path === '/api/images/import' && answer.statusCode < 300) {
         sources.set(JSON.parse(content).url, JSON.parse(body).url)
       }
-    })
-    onwards.on('error', () => outgoing.destroy())
-    onwards.end(body)
+    } catch {
+      // Cut halfway, by closing the tab say, which must not end the edit.
+      outgoing.destroy()
+    }
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   return `http://localhost:${server.address().port}`

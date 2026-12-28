@@ -1,3 +1,5 @@
+import { useRef } from 'react'
+
 import { MIN_ZOOM, useCrop } from '../hooks/useCrop'
 import { clamp } from '../lib/cover'
 import { CropControls } from './CropControls'
@@ -34,7 +36,12 @@ export function AvatarCropEditor({ image: picture, url, file, onDone, onCancel }
   })
   const { image, frame, centre, size } = crop
 
+  // The crop takes a moment to make, in which Done can be pressed again.
+  const making = useRef(false)
+
   function done() {
+    if (making.current) return
+    making.current = true
     const width = size.x * naturalWidth
     const height = size.y * naturalHeight
     const side = Math.max(1, Math.min(MAX_SIDE, Math.round(width)))

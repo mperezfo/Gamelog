@@ -15,6 +15,8 @@ interface Place {
 
 const LETTERS = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ')
 
+export const NO_SCORE = 'No score'
+
 /** The score from which there is a section for each point. */
 const LOWEST_SCORE = 5
 
@@ -35,7 +37,7 @@ export function gameSections(sorted: Game[], sortField: string): GameSection[] {
 function placeOf(game: Game, sortField: string): Place {
   switch (sortField) {
     case 'score':
-      return game.score == null ? { label: 'No score', after: 1 } : { label: scoresAround(game.score) }
+      return game.score == null ? { label: NO_SCORE, after: 1 } : { label: scoresAround(game.score) }
     case 'release_date':
       if (game.release_date_tbd) return { label: 'TBD', after: 1 }
       return yearOf(game.release_date)

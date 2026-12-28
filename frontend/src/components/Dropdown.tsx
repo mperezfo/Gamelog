@@ -3,6 +3,7 @@ import { useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type Key
 import { useFocusReturn } from '../hooks/useFocusReturn'
 import { usePressToChoose } from '../hooks/usePressToChoose'
 import { foldCase } from '../lib/fuzzy'
+import { handleOptionKeys } from '../lib/optionKeys'
 import { MAX_LOOKUP_NAME } from '../types/lookup'
 import { EasedHeight } from './EasedHeight'
 import { ChevronDownIcon } from './icons'
@@ -133,15 +134,6 @@ export function Dropdown<T extends string>({
     close(refocus)
   }
 
-  /** Enter in the search field picks the one option left, or creates the
-   * name typed, and never submits the form around the dropdown. */
-  function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== 'Enter') return
-    event.preventDefault()
-    if (canCreate) create(true)
-    else if (shown.length === 1) pick(shown[0].value, true)
-  }
-
   function handleTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
@@ -151,32 +143,6 @@ export function Dropdown<T extends string>({
       // to be placed (see Popover), an Escape still closes the list alone.
       event.stopPropagation()
       setOpen(false)
-    }
-  }
-
-  function handleListKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const rows = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[role="option"], [data-create]') ?? [])
-    const index = rows.indexOf(document.activeElement as HTMLElement)
-    // In the search field, Home, End and Up move the caret instead.
-    if (event.target instanceof HTMLInputElement && event.key !== 'ArrowDown') return
-
-    switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault()
-        rows[Math.min(rows.length - 1, index + 1)]?.focus()
-        break
-      case 'ArrowUp':
-        event.preventDefault()
-        rows[Math.max(0, index - 1)]?.focus()
-        break
-      case 'Home':
-        event.preventDefault()
-        rows[0]?.focus()
-        break
-      case 'End':
-        event.preventDefault()
-        rows[rows.length - 1]?.focus()
-        break
     }
   }
 
@@ -224,7 +190,7 @@ export function Dropdown<T extends string>({
         role={onCreate ? 'dialog' : 'listbox'}
         id={onCreate ? undefined : listId}
         aria-label={ariaLabel}
-        onKeyDown={handleListKeyDown}
+        onKeyDown={handleOptionKeys}
         className="w-max max-w-[min(20rem,80vw)] min-w-(--popover-anchor-width) overflow-hidden"
       >
         <EasedHeight>
@@ -234,7 +200,6 @@ export function Dropdown<T extends string>({
               <OptionSearch
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={handleSearchKeyDown}
                 // What is typed here may become a new record's name.
                 maxLength={MAX_LOOKUP_NAME}
               />
@@ -268,7 +233,6 @@ export function Dropdown<T extends string>({
                 <CreateRow
                   name={trimmedQuery}
                   tabIndex={-1}
-                  data-create=""
                   onClick={(event) => create(event.detail === 0)}
                 />
               )}

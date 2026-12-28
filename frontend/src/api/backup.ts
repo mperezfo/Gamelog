@@ -7,9 +7,8 @@ export function exportBackup(onProgress?: DownloadProgress): Promise<Blob> {
   return apiBlob('/backup', TRANSFER_TIMEOUT_MS, onProgress)
 }
 
-/** Restores a full account backup. Replaces the library and the profile,
- * ends every session the account had including this one, and requires
- * changing the password before anything else works. */
+/** Restores a full account backup, which replaces the library, the profile
+ * and the preferences. */
 export async function importBackup(file: File): Promise<void> {
   const form = new FormData()
   form.append('file', file)

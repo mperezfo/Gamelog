@@ -3,8 +3,10 @@ import { useRef, useState, type ReactNode } from 'react'
 import { usePreference } from '../queries/useSession'
 import { today as todayKey } from '../lib/dates'
 import { formatDate } from '../lib/format'
+import { useFocusReturn } from '../hooks/useFocusReturn'
 import { usePressToChoose } from '../hooks/usePressToChoose'
 import { foldCase } from '../lib/fuzzy'
+import { handleOptionKeys } from '../lib/optionKeys'
 import {
   changesPlatform,
   defaultChoice,
@@ -565,21 +567,25 @@ function RecordChoice({
   const [query, setQuery] = useState('')
   const triggerRef = useRef<HTMLButtonElement>(null)
 
-  const { panelRef, triggerProps: pressProps } = usePressToChoose({
-    open,
-    onOpen: () => setOpen(true),
-    onClose: () => setOpen(false),
-  })
+  const returnFocus = useFocusReturn(open)
+
+  function close(refocus = false) {
+    setOpen(false)
+    setQuery('')
+    if (refocus) returnFocus(triggerRef.current)
+  }
+
+  const { panelRef, triggerProps: pressProps } = usePressToChoose({ open, onOpen: () => setOpen(true), onClose: close })
 
   const matchId = match?.id
   const foldedQuery = foldCase(query.trim())
   const ordered = [...records.filter((r) => r.id === matchId), ...records.filter((r) => r.id !== matchId)]
   const filtered = ordered.filter((record) => foldCase(record.name).includes(foldedQuery))
 
-  function pick(next: Choice) {
+  // `byKeyboard` as in Dropdown: only then does focus go back.
+  function pick(next: Choice, byKeyboard: boolean) {
     onChange(next)
-    setQuery('')
-    setOpen(false)
+    close(byKeyboard)
   }
 
   // The trigger never repeats IGDB's name, already on the left: it only
@@ -630,7 +636,8 @@ function RecordChoice({
         ref={panelRef}
         anchorRef={triggerRef}
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
+        onKeyDown={handleOptionKeys}
         placement="bottom-end"
         aria-label="Where it goes in the library"
         className="w-56 overflow-hidden"
@@ -639,21 +646,28 @@ function RecordChoice({
         <EasedHeight>
           <div className="max-h-52 overflow-y-auto p-1">
             <OptionRow
+              tabIndex={-1}
               label={`Create “${createName}”`}
               icon={<PlusIcon className="size-3.5 shrink-0 text-accent" />}
               active={isSelected({ kind: 'create' })}
-              onClick={() => pick({ kind: 'create' })}
+              onClick={(event) => pick({ kind: 'create' }, event.detail === 0)}
             />
             {skippable && (
-              <OptionRow label="Skip" active={isSelected({ kind: 'skip' })} onClick={() => pick({ kind: 'skip' })} />
+              <OptionRow
+                tabIndex={-1}
+                label="Skip"
+                active={isSelected({ kind: 'skip' })}
+                onClick={(event) => pick({ kind: 'skip' }, event.detail === 0)}
+              />
             )}
             {filtered.length > 0 && <div className="mx-1 my-1 border-t border-line" />}
             {filtered.map((record) => (
               <OptionRow
                 key={record.id}
+                tabIndex={-1}
                 label={record.name}
                 active={isSelected({ kind: 'existing', id: record.id })}
-                onClick={() => pick({ kind: 'existing', id: record.id })}
+                onClick={(event) => pick({ kind: 'existing', id: record.id }, event.detail === 0)}
               />
             ))}
           </div>

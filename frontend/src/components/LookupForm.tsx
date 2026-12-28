@@ -3,7 +3,7 @@ import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode }
 import { useUnsavedChanges } from '../hooks/unsavedChanges'
 import { useCreateLookup, useUpdateLookup } from '../queries/useLookups'
 import { useOffline } from '../queries/useOffline'
-import { MAX_LOOKUP_NAME, type Lookup, type LookupKind } from '../types/lookup'
+import { isCompanyKind, MAX_LOOKUP_NAME, type Lookup, type LookupKind } from '../types/lookup'
 import { Button } from './Button'
 import { ColorField } from './ColorField'
 import { CountryField } from './CountryField'
@@ -14,12 +14,6 @@ import { useIgdbLinkNames } from '../hooks/useIgdbLinkNames'
 import { IGDB_NOUN, NO_IGDB_LINKS, igdbLinksOf } from '../lib/igdbLinks'
 import { XIcon } from './icons'
 import { ErrorNotice } from './Notice'
-
-/** Developers and publishers have a country, where the other two have an
- * icon. */
-function hasCountry(kind: LookupKind): boolean {
-  return kind === 'developers' || kind === 'publishers'
-}
 
 export function LookupForm({
   kind,
@@ -84,7 +78,7 @@ export function LookupForm({
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!name.trim()) return
-    const input = hasCountry(kind)
+    const input = isCompanyKind(kind)
       ? { name: name.trim(), country: country || null }
       : kind === 'platforms'
         ? { name: name.trim(), color: color || null }
@@ -122,7 +116,7 @@ export function LookupForm({
         />
         {kind === 'platforms' ? (
           <ColorField label="Colour" value={color} onChange={setColor} name={name} />
-        ) : hasCountry(kind) ? (
+        ) : isCompanyKind(kind) ? (
           <CountryField label="Country" value={country} onChange={setCountry} />
         ) : (
           // Only one of the app's icons takes a colour: an emoji has its own. The

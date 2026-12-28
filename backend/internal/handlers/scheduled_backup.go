@@ -183,7 +183,7 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreM
 	huma.Register(api, huma.Operation{
 		OperationID: "download-scheduled-backup",
 		Method:      http.MethodGet,
-		Path:        "/api/backup/scheduled/{date}",
+		Path:        backupDownloadPrefix + "{date}",
 		Summary:     "Download a scheduled backup",
 		Description: "Returns one of your scheduled backups: the same .zip GET /api/backup gives, " +
 			"as it was on that day. Restore it with POST /api/backup.",

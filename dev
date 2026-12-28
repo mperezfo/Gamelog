@@ -99,6 +99,7 @@ ask() {
 # through its container, on this computer, so a database elsewhere that .env
 # names is never touched.
 start_database() {
+	command -v docker > /dev/null || fail 'The database runs in Docker, which is not installed.'
 	case $(docker context inspect --format '{{.Endpoints.docker.Host}}') in
 		unix://*) ;;
 		*) fail 'Docker is set to use another computer. The database commands only work on this one.' ;;
@@ -159,8 +160,8 @@ empty() {
 
 # Runs one check, and leaves its output only if it failed.
 run_check() {
-	local start=$SECONDS mark="$ok✓$off"
-	if (cd "$2" && bash -c "$3") > "$logs/$1" 2>&1; then rm "$logs/$1"; else mark="$danger✗$off"; fi
+	local start=$SECONDS mark="${ok}✓$off"
+	if (cd "$2" && bash -c "$3") > "$logs/$1" 2>&1; then rm "$logs/$1"; else mark="${danger}✗$off"; fi
 	printf '%s %-7s  %s\n' "$mark" "$1" "$faint$((SECONDS - start)) s$off"
 }
 

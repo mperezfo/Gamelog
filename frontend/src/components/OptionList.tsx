@@ -27,6 +27,7 @@ export function OptionRow({ label, icon, marker, active, className = '', ...prop
   return (
     <button
       type="button"
+      data-option=""
       className={[
         ROW,
         'justify-between gap-2 focus-visible:bg-hover focus-visible:outline-none',
@@ -78,6 +79,7 @@ export function CreateRow({ name, ...props }: { name: string } & Omit<ComponentP
   return (
     <button
       type="button"
+      data-option="create"
       className={`${ROW} gap-1.5 text-accent hover:bg-hover focus-visible:bg-hover focus-visible:outline-none`}
       {...props}
     >

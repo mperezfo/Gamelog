@@ -10,6 +10,7 @@ import { LookupIcon } from '../../components/LookupIcon'
 import { ErrorNotice } from '../../components/Notice'
 import { Section } from '../../components/Section'
 import { useDeleted, useEmptyDeleted, useForgetDeleted, useRestoreDeleted } from '../../queries/useDeleted'
+import { useOffline } from '../../queries/useOffline'
 import { usePreference } from '../../queries/useSession'
 import { coverFocalStyle } from '../../lib/cover'
 import { dayKey, today } from '../../lib/dates'
@@ -51,6 +52,7 @@ function when(iso: string, dateFormat: DateFormat): string {
 /** What was deleted from the library, to restore or delete for good. */
 export function DeletedGroup() {
   const deleted = useDeleted()
+  const offline = useOffline()
   const items = deleted.data?.items ?? []
   const days = deleted.data?.keep_days ?? 0
 
@@ -63,7 +65,7 @@ export function DeletedGroup() {
           : 'Deleted items are kept here. They can be restored.'
       }
     >
-      <ErrorNotice error={deleted.error} />
+      {!offline && <ErrorNotice error={deleted.error} />}
       {deleted.data && items.length === 0 && <Empty>Nothing deleted.</Empty>}
       {items.length > 0 && (
         <>
@@ -150,7 +152,14 @@ function DeletedRow({ item }: { item: DeletedItem }) {
             >
               Delete for good
             </Button>
-            <Button onClick={() => setConfirming(false)}>Cancel</Button>
+            <Button
+              onClick={() => {
+                setConfirming(false)
+                forget.reset()
+              }}
+            >
+              Cancel
+            </Button>
           </div>
         </div>
       )}
@@ -209,7 +218,14 @@ function EmptyDeleted({ count }: { count: number }) {
         >
           Empty
         </Button>
-        <Button onClick={() => setConfirming(false)}>Cancel</Button>
+        <Button
+          onClick={() => {
+            setConfirming(false)
+            empty.reset()
+          }}
+        >
+          Cancel
+        </Button>
       </div>
     </div>
   )

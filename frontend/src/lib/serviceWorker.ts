@@ -1,6 +1,7 @@
 import { info } from './console'
 
-/** The Cache Storage name src/sw.js keeps stored images under. */
+/** The Cache Storage name src/sw.js keeps stored images under: the same in
+ * both files. */
 const IMAGES_CACHE = 'gamelog-images-v2'
 
 /** Registers src/sw.js, which keeps the app shell and every stored image the

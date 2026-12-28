@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import { CalendarIcon } from './icons'
 import { useEdgeFade } from '../hooks/useEdgeFade'
@@ -24,14 +24,9 @@ interface UpcomingReleaseProps {
 /** The next game due out, front and centre for the hype, with whatever else
  * is still to come queued up in a small scrolling box beside it.
  *
- * That box always matches "Next up"'s own height exactly and scrolls
- * internally rather than growing with however many games are left, but
- * flexbox's `items-stretch` only ever grows a shorter sibling to match a
- * taller one, never the reverse, so sizing it that way would have dragged
- * "Next up" itself taller to match a long list instead. The box's height is
- * measured off "Next up" directly and applied as a real pixel value
- * instead, the same approach `boardColumnHeight` uses in Dashboard for the
- * same reason.
+ * The two are side by side where the section is wide enough for both, which
+ * depends on the sidebar as much as on the screen, and one above the other
+ * where it is not.
  *
  * The fade at the scrollable edges (see useEdgeFade) is applied to an inner
  * wrapper around just the game rows, not to the outer box itself: the outer
@@ -42,15 +37,6 @@ interface UpcomingReleaseProps {
 export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
   const dateFormat = usePreference('date_format')
   const fadeRef = useEdgeFade('y')
-  const [nextEl, setNextEl] = useState<HTMLDivElement | null>(null)
-  const [nextHeight, setNextHeight] = useState<number | null>(null)
-
-  useEffect(() => {
-    if (!nextEl) return
-    const observer = new ResizeObserver(() => setNextHeight(nextEl.getBoundingClientRect().height))
-    observer.observe(nextEl)
-    return () => observer.disconnect()
-  }, [nextEl])
 
   const upcoming = upcomingGames(games)
 
@@ -85,97 +71,95 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
   const days = next.release_date ? daysUntilRelease(next.release_date) : null
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch sm:max-h-48">
-      {/* A card the whole of which opens the game, with the date IGDB has
-          now, if it is another one, offered on top of it: the button
-          covers the card rather than holding it, since a button cannot
-          hold another. It is raised over the cover, which is positioned
-          and would otherwise take the clicks on it. */}
-      <GameMenuArea
-        game={next}
-        ref={setNextEl}
-        onPointerEnter={() => preloadImage(next.cover_image_url)}
-        className="relative flex min-w-0 flex-1 items-center gap-4 rounded-control bg-raised p-3 shadow-card transition-colors duration-75 hover:bg-hover sm:p-4"
-      >
-        <button
-          type="button"
-          onClick={() => onSelectGame(next)}
-          aria-label={next.title}
-          className="absolute inset-0 z-1 rounded-control"
-        />
-        <CoverImage
-          url={next.cover_image_url}
+    <div className="@container">
+      <div className="flex flex-col gap-3 @xl:max-h-48 @xl:flex-row">
+        {/* A card the whole of which opens the game, with the date IGDB has
+            now, if it is another one, offered on top of it: the button
+            covers the card rather than holding it, since a button cannot
+            hold another. It is raised over the cover, which is positioned
+            and would otherwise take the clicks on it. */}
+        <GameMenuArea
           game={next}
-          size="md"
-          className="aspect-[3/4] w-20 rounded-control bg-well sm:w-28"
-          style={coverFocalStyle(next)}
-          iconClassName="size-6"
-          lazy={false}
-        />
-
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-center gap-1 text-xs font-medium text-accent">
-            <CalendarIcon className="size-3.5" />
-            Next up
-          </span>
-          <span className="truncate text-sm font-semibold text-ink sm:text-base"><Emoji value={next.title} /></span>
-          {days !== null && (
-            <span className="truncate text-xs text-ink-faint">{formatDate(next.release_date, dateFormat)}</span>
-          )}
-          {days === null ? (
-            <>
-              <span className="mt-1 text-3xl leading-none font-bold text-accent sm:text-4xl">TBD</span>
-              <span className="text-xs font-medium text-ink-muted">Not dated yet</span>
-            </>
-          ) : days === 0 ? (
-            <span className="mt-1 text-2xl leading-none font-bold text-accent sm:text-3xl">Out now</span>
-          ) : (
-            <>
-              <span className="mt-1 text-3xl leading-none font-bold text-accent sm:text-4xl">{days}</span>
-              <span className="text-xs font-medium text-ink-muted">{days === 1 ? 'day to go' : 'days to go'}</span>
-            </>
-          )}
-          <NewDate game={next} date={newDate(next)} className="mt-1 text-xs" />
-        </div>
-      </GameMenuArea>
-
-      {rest.length > 0 && (
-        <div
-          className="flex max-h-48 w-full min-h-0 flex-col rounded-control bg-raised p-1.5 shadow-card sm:h-[--next-h] sm:w-64"
-          style={nextHeight != null ? ({ '--next-h': `${nextHeight}px` } as CSSProperties) : undefined}
+          onPointerEnter={() => preloadImage(next.cover_image_url)}
+          className="relative flex min-w-0 flex-1 items-center gap-4 rounded-control bg-raised p-3 shadow-card transition-colors duration-75 hover:bg-hover sm:p-4"
         >
-          <div ref={fadeRef} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
-            {rest.map((game) => (
-              <GameMenuArea
-                key={game.id}
-                game={game}
-                onPointerEnter={() => preloadImage(game.cover_image_url)}
-                className="relative flex items-center gap-2 rounded-control px-1.5 py-1.5 fade-after hover:bg-hover"
-              >
-                <button
-                  type="button"
-                  onClick={() => onSelectGame(game)}
-                  aria-label={game.title}
-                  className="absolute inset-0 z-1 rounded-control"
-                />
-                <CoverImage
-                  url={game.cover_image_url}
-                  game={game}
-                  size="sm"
-                  className="size-8 rounded-[3px] bg-well"
-                  style={coverFocalStyle(game)}
-                  iconClassName="size-3.5"
-                />
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-[13px] font-medium text-ink"><Emoji value={game.title} /></span>
-                  <RowDate game={game} date={newDate(game)} />
-                </span>
-                <OutIn game={game} date={newDate(game)} />
-              </GameMenuArea>
-            ))}
+          <button
+            type="button"
+            onClick={() => onSelectGame(next)}
+            aria-label={next.title}
+            className="absolute inset-0 z-1 rounded-control"
+          />
+          <CoverImage
+            url={next.cover_image_url}
+            game={next}
+            size="md"
+            className="aspect-[3/4] w-20 rounded-control bg-well sm:w-28"
+            style={coverFocalStyle(next)}
+            iconClassName="size-6"
+            lazy={false}
+          />
+
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex items-center gap-1 text-xs font-medium text-accent">
+              <CalendarIcon className="size-3.5" />
+              Next up
+            </span>
+            <span className="truncate text-sm font-semibold text-ink sm:text-base"><Emoji value={next.title} /></span>
+            {days !== null && (
+              <span className="truncate text-xs text-ink-faint">{formatDate(next.release_date, dateFormat)}</span>
+            )}
+            {days === null ? (
+              <>
+                <span className="mt-1 text-3xl leading-none font-bold text-accent sm:text-4xl">TBD</span>
+                <span className="text-xs font-medium text-ink-muted">Not dated yet</span>
+              </>
+            ) : days === 0 ? (
+              <span className="mt-1 text-2xl leading-none font-bold text-accent sm:text-3xl">Out now</span>
+            ) : (
+              <>
+                <span className="mt-1 text-3xl leading-none font-bold text-accent sm:text-4xl">{days}</span>
+                <span className="text-xs font-medium text-ink-muted">{days === 1 ? 'day to go' : 'days to go'}</span>
+              </>
+            )}
+            <NewDate game={next} date={newDate(next)} className="mt-1 text-xs" />
           </div>
-        </div>
-      )}
+        </GameMenuArea>
+
+        {rest.length > 0 && (
+          <div className="flex max-h-48 min-h-0 flex-col rounded-control bg-raised p-1.5 shadow-card @xl:w-64">
+            <div ref={fadeRef} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+              {rest.map((game) => (
+                <GameMenuArea
+                  key={game.id}
+                  game={game}
+                  onPointerEnter={() => preloadImage(game.cover_image_url)}
+                  className="relative flex items-center gap-2 rounded-control px-1.5 py-1.5 fade-after hover:bg-hover"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectGame(game)}
+                    aria-label={game.title}
+                    className="absolute inset-0 z-1 rounded-control"
+                  />
+                  <CoverImage
+                    url={game.cover_image_url}
+                    game={game}
+                    size="sm"
+                    className="size-8 rounded-[3px] bg-well"
+                    style={coverFocalStyle(game)}
+                    iconClassName="size-3.5"
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="truncate text-[13px] font-medium text-ink"><Emoji value={game.title} /></span>
+                    <RowDate game={game} date={newDate(game)} />
+                  </span>
+                  <OutIn game={game} date={newDate(game)} />
+                </GameMenuArea>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

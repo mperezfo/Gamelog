@@ -12,11 +12,12 @@ import (
 )
 
 // MaxDecodePixels caps the images the backend decodes, to reduce one (Shrink),
-// convert one (Normalize) or make its thumbnails, and how many pixels it holds
-// decoded at once across them all (see Budget). Decoded, a pixel takes up to
-// four bytes, so this keeps the server under about 400 MiB for images however
-// many are being decoded and however few bytes their files take. A cover is
-// usually a fraction of it; the largest key art found online is about half.
+// convert one (Normalize) or make its thumbnails, and how much memory it uses
+// for them at once (see Budget). Decoded, a pixel takes up to four bytes, so
+// this keeps the server under about 400 MiB for images however many are being
+// decoded and however few bytes their files take. Only an image near the cap
+// takes more, up to four times that, and on its own. A cover is usually a
+// fraction of it; the largest key art found online is about half.
 const MaxDecodePixels = 100_000_000
 
 // ErrTooManyPixels is returned for an image larger than MaxDecodePixels.
@@ -24,9 +25,9 @@ var ErrTooManyPixels = errors.New("the image has too many pixels to be decoded")
 
 // Shrink re-encodes an image to take less space: scaled down so that its
 // longer side is at most maxSide pixels long, then encoded as a JPEG, or as
-// a PNG when it has transparency to keep (see opaque). It is for an image too heavy to
-// store as it is, such as a SteamGridDB banner several times the size of the
-// screen it is shown on.
+// a PNG when it has transparency to keep (see Opaque). It is for an image too
+// heavy to store as it is, such as a SteamGridDB banner several times the size
+// of the screen it is shown on.
 //
 // Unlike Normalize, it always re-encodes, which loses a little quality, and
 // it reads no EXIF orientation: what it is given is artwork, not a phone
@@ -42,7 +43,7 @@ func Shrink(ctx context.Context, budget *Budget, data []byte, maxSide int) ([]by
 		return nil, ErrTooManyPixels
 	}
 
-	release, err := budget.Acquire(ctx, config.Width*config.Height)
+	release, err := budget.Acquire(ctx, config.Width*config.Height+ScalingPixels(config, maxSide, max(config.Width, config.Height)))
 	if err != nil {
 		return nil, err
 	}
@@ -52,8 +53,19 @@ func Shrink(ctx context.Context, budget *Budget, data []byte, maxSide int) ([]by
 	if err != nil {
 		return nil, err
 	}
-	out, _, err := encode(fitInside(src, maxSide), opaque(src))
+	out, _, err := encode(fitInside(src, maxSide), Opaque(src))
 	return out, err
+}
+
+// ScalingPixels is what scaling an image down takes in memory besides its own
+// pixels, counted in decoded ones: the scaler first narrows every row to the
+// new width, at 32 bytes a pixel. The image is scaled for a side of `from`
+// pixels to measure `to`, and not at all when it already does.
+func ScalingPixels(config image.Config, to, from int) int {
+	if from <= to {
+		return 0
+	}
+	return 8 * (config.Width * to / from) * config.Height
 }
 
 // fitInside scales img down so that its longer side is at most maxSide
@@ -78,9 +90,9 @@ func fitInside(img image.Image, maxSide int) image.Image {
 // along an edge, left over from how they were exported.
 const minOpacity = 0xffff * 9 / 10
 
-// opaque reports whether img has no transparency worth keeping, which is
+// Opaque reports whether img has no transparency worth keeping, which is
 // what decides between a JPEG and a PNG.
-func opaque(img image.Image) bool {
+func Opaque(img image.Image) bool {
 	if o, ok := img.(interface{ Opaque() bool }); ok && o.Opaque() {
 		return true
 	}

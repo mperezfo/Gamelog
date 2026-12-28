@@ -4,14 +4,15 @@ import { iconFile } from '../lib/genreIcons'
 import { Emoji } from './Emoji'
 
 /**
- * A genre's icon: one of the app's (Tabler's or Lucide's), drawn in the colour
+ * A genre's icon: one of the app's (see genreIcons.ts), drawn in the colour
  * of the text around it, or an emoji (see Emoji).
  *
  * The icon is the SVG genreIconsPlugin serves (vite.config.ts) used as a
  * mask over the text's colour, so it follows the theme. A colour of the
  * genre's own takes its place, as it was picked in either theme save where
- * it would vanish into the page (see `tint-exact`); an emoji ignores it. Sized and placed like an emoji, so that the two sit
- * the same beside a name. A name with no file shows nothing.
+ * it would vanish into the page (see `tint-exact`); an emoji ignores it.
+ * Sized and placed like an emoji, so that the two sit the same beside a name.
+ * A name with no file shows nothing.
  */
 export function LookupIcon({ value, color }: { value: string; color?: string | null }) {
   const file = iconFile(value)

@@ -1,5 +1,5 @@
 /**
- * How the catalogue writes keys (see catalogue.tsx), and what is made of
+ * How the catalogue writes keys (see catalogue.ts), and what is made of
  * that: the keys drawn beside a command, `aria-keyshortcuts`, and the match
  * against a key pressed.
  *
@@ -78,12 +78,15 @@ export function isModifier(event: KeyboardEvent): boolean {
  * A letter is written in capitals, as the catalogue writes it, the space
  * bar as `Space`, and `Shift` is not part of a key: it is what types `/` on
  * a Spanish keyboard, as `Shift+7`. `Ctrl` and `⌘` are one and the same, so
- * that `Ctrl+K` is `⌘K` on a Mac.
+ * that `Ctrl+K` is `⌘K` on a Mac. With `Shift` as well, they are left to the
+ * browser: `Ctrl+Shift+K` opens a console in Firefox.
  */
 export function eventKey(event: KeyboardEvent): KeyNotation | null {
   if (event.altKey || isModifier(event)) return null
+  const held = event.ctrlKey || event.metaKey
+  if (held && event.shiftKey) return null
   const key = event.key === ' ' ? 'Space' : event.key.length === 1 ? event.key.toUpperCase() : event.key
-  return event.ctrlKey || event.metaKey ? `Ctrl+${key}` : key
+  return held ? `Ctrl+${key}` : key
 }
 
 /** Whether the key pressed is one of the ways to press `keys`. */

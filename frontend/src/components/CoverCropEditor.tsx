@@ -4,6 +4,8 @@ import { MIN_ZOOM, useCrop, windowSize, type Box, type Point } from '../hooks/us
 import { PORTRAIT_ASPECT, clamp, coverFit, imageUrl } from '../lib/cover'
 import { CropControls } from './CropControls'
 
+/** The most the server takes, too: the API, the import and the database each
+ * check it. */
 const MAX_ZOOM = 3
 
 /** The image going from the banner to its place here, and back: longer than
@@ -73,7 +75,6 @@ export function CoverCropEditor({ src, aspect, crop, onSave, onClosed }: CoverCr
   })
   const { measured, image, frame, centre, size, zoom } = cropping
 
-
   /** Moves the image between its place here and the one the banner has for
    * it with a crop. */
   function moveImage(from: Crop, back: boolean): Animation | undefined {
@@ -108,7 +109,10 @@ export function CoverCropEditor({ src, aspect, crop, onSave, onClosed }: CoverCr
     const focal = focalOf(centre, size)
     // As the server keeps it.
     const rounded = Number(zoom.toFixed(2))
-    const next = { focalX: focal.x, focalY: focal.y, zoom: rounded === MIN_ZOOM ? null : rounded }
+    // In the middle and whole is how a cover with no crop shows.
+    const next = cropping.moved
+      ? { focalX: focal.x, focalY: focal.y, zoom: rounded === MIN_ZOOM ? null : rounded }
+      : { focalX: null, focalY: null, zoom: null }
     onSave(next)
     leave(next)
   }

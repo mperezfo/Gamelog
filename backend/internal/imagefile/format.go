@@ -152,12 +152,12 @@ const heavyPNG = 1 << 20
 //
 // A JPEG, PNG, GIF or WebP comes back byte for byte, whatever its file was
 // called, as long as it is not too large: one with a side longer than
-// maxSide is scaled down to it (0 scales nothing), and an opaque PNG heavier than heavyPNG
-// that is not drawn in a palette is converted, unless either would come out
-// heavier than it went in. Anything else the backend can read (AVIF, in practice) is
-// converted too, so that every browser shows it and thumbnails can be made
-// from it. A converted image is a JPEG or, if it has transparency to keep, a
-// PNG.
+// maxSide is scaled down to it (0 scales nothing), and an opaque PNG heavier
+// than heavyPNG that is not drawn in a palette is converted, unless either
+// would come out heavier than it went in. Anything else the backend can read
+// (AVIF, in practice) is converted too, so that every browser shows it and
+// thumbnails can be made from it. A converted image is a JPEG or, if it has
+// transparency to keep, a PNG.
 //
 // Decoding waits for its share of budget, which may be nil.
 func Normalize(ctx context.Context, budget *Budget, data []byte, maxSide int) ([]byte, string, error) {
@@ -184,6 +184,9 @@ func Normalize(ctx context.Context, budget *Budget, data []byte, maxSide int) ([
 		return data, s.ext, nil
 	}
 
+	if tooLarge {
+		pixels += ScalingPixels(config, maxSide, max(config.Width, config.Height))
+	}
 	release, err := budget.Acquire(ctx, pixels)
 	if err != nil {
 		return nil, "", err
@@ -200,7 +203,7 @@ func Normalize(ctx context.Context, budget *Budget, data []byte, maxSide int) ([
 	// A heavy PNG with transparency stays a PNG, which re-encoding would
 	// only lose its own compression settings for. So does one drawn in a
 	// palette: flat colours and hard edges, which a JPEG blurs.
-	if _, paletted := img.(*image.Paletted); format == PNG && !tooLarge && (!opaque(img) || paletted) {
+	if _, paletted := img.(*image.Paletted); format == PNG && !tooLarge && (!Opaque(img) || paletted) {
 		return data, s.ext, nil
 	}
 
@@ -210,7 +213,7 @@ func Normalize(ctx context.Context, budget *Budget, data []byte, maxSide int) ([
 		// so it is applied here.
 		out = Orient(fitInside(img, maxSide).(*image.RGBA), JPEGOrientation(data))
 	}
-	encoded, ext, err := encode(out, opaque(img))
+	encoded, ext, err := encode(out, Opaque(img))
 	if err != nil {
 		return nil, "", err
 	}

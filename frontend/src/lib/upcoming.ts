@@ -56,5 +56,6 @@ export function upcomingGames(games: Game[]): Game[] {
  * itself where there is one. */
 export const UNRELEASED_RING = 'outline outline-dashed outline-1 outline-offset-1 outline-ink-faint/60'
 
-/** Fades and desaturates cover art for a game that hasn't released yet. */
+/** Fades and desaturates cover art for a game that hasn't released yet.
+ * GeneratedCover looks for `opacity-60` by name. */
 export const UNRELEASED_IMAGE = 'grayscale opacity-60'

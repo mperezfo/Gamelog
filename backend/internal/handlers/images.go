@@ -80,7 +80,7 @@ func registerImages(api huma.API, images Images, budget *imagefile.Budget, clien
 		Tags:          []string{"Images"},
 		DefaultStatus: http.StatusCreated,
 		Errors:        []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusRequestEntityTooLarge},
-		Middlewares:   huma.Middlewares{limitBody(api, images.MaxSize, imageTooLarge(images.MaxSize))},
+		Middlewares:   huma.Middlewares{limitUpload(api, images.MaxSize, imageTooLarge(images.MaxSize))},
 	}, func(ctx context.Context, input *uploadImageInput) (*uploadImageOutput, error) {
 		return uploadImage(ctx, images, budget, input)
 	})

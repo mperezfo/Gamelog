@@ -24,7 +24,7 @@ export function MessageScreen({ title, text, actions, fill = false, role, childr
       role={role}
       className={[
         'flex items-start justify-center px-8 pt-[18dvh] pb-16 sm:items-center sm:px-4 sm:pt-16 sm:pb-24',
-        fill ? 'pad-top-safe pad-bottom-safe min-h-dvh' : 'min-h-full flex-1',
+        fill ? 'min-h-dvh' : 'min-h-full flex-1',
       ].join(' ')}
     >
       <div className="w-full max-w-[360px]">

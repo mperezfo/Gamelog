@@ -98,7 +98,8 @@ export function useVimKeys(active: boolean) {
         if (!press(event.target, arrow, event.repeat)) scroll(event.target, arrow)
       }
     }
-    // Capturing on the window, ahead of every other key listener.
+    // Capturing on the window, ahead of every other key listener: the
+    // palette's is there too, but added only as it opens.
     window.addEventListener('keydown', handleKeyDown, true)
     return () => window.removeEventListener('keydown', handleKeyDown, true)
   }, [on, active])

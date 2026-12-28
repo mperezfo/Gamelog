@@ -29,8 +29,9 @@ const MIDDLE = 'inset-[14%] group-has-[~[role=img]]/cover:inset-[34%_8%_8%_34%]'
  * something missing.
  *
  * A thumbnail shows the icon alone, or the title's initial without one. So
- * does a larger cover with no genre and its title right below, which would
- * otherwise be an empty box with the same title twice.
+ * does a card on the Dashboard's board with no genre and its title right
+ * below (`titled`), which would otherwise be an empty box with the same title
+ * twice.
  *
  * Fills a cover's slot (see CoverImage), upright or lying down. Hidden from
  * a screen reader: the title is always written next to it as well.

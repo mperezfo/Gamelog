@@ -61,6 +61,29 @@ func uploadFile(t *testing.T, handler http.Handler, content []byte, filename, co
 	return rec
 }
 
+// TestUploadsLeaveNothingOnDisk checks that the copy of the form made while
+// reading it goes away, for an image and for a backup.
+func TestUploadsLeaveNothingOnDisk(t *testing.T) {
+	temporary := t.TempDir()
+	t.Setenv("TMPDIR", temporary)
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+
+	// Over the 8 KiB of a form that stay in memory.
+	padded := append(bytes.Clone(onePixelPNG), make([]byte, 64<<10)...)
+	uploaded := uploadFile(t, handler, padded, "cover.png", "image/png")
+	expectStatus(t, uploaded, http.StatusCreated, "uploading a cover image")
+	refused := uploadBackup(t, handler, make([]byte, 64<<10))
+	expectStatus(t, refused, http.StatusUnprocessableEntity, "restoring something that is not a backup")
+
+	left, err := filepath.Glob(filepath.Join(temporary, "multipart-*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(left) > 0 {
+		t.Errorf("%d temporary files were left behind", len(left))
+	}
+}
+
 func TestImageUploadAndRetrieval(t *testing.T) {
 	handler := newRouter(t, testsupport.NewDatabase(t), false)
 

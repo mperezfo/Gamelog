@@ -37,10 +37,12 @@ export function GameDetail() {
     )
   }
 
-  // A failed refresh still leaves the copy it had to show, which is the
-  // whole point while offline.
+  // Deleted elsewhere, even with a copy of it left here.
+  if (isNotFound(game.error)) return <GameNotFound />
+
+  // Any other failed refresh still leaves the copy it had to show, which is
+  // the whole point while offline.
   if (!game.data) {
-    if (isNotFound(game.error)) return <GameNotFound />
     return (
       <PageContainer>
         <Notice tone="error">{errorMessage(game.error)}</Notice>

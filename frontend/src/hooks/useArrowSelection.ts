@@ -108,9 +108,19 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
     function handleKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
       const view = scroller.current
+      if (!view || isPageCovered()) return
       const list = itemsIn(items.current)
-      if (!view || list.length === 0 || isPageCovered()) return
       const focused = document.activeElement
+
+      if (focused instanceof HTMLInputElement && search.current?.contains(focused)) {
+        if (event.key !== 'ArrowDown' || event.shiftKey) return
+        event.preventDefault()
+        // What was typed last may not be on screen yet.
+        if (!settled) waiting.current = true
+        else if (list.length > 0) select(list[0], view)
+        return
+      }
+      if (list.length === 0) return
       const current = list.findIndex((item) => item.contains(focused))
       // Rather than a link or a button inside it.
       const onItem = current >= 0 && list[current] === focused
@@ -185,13 +195,6 @@ export function useArrowSelection({ items, scroller, search, settled, onRest, is
         return
       }
 
-      if (focused instanceof HTMLInputElement && search.current?.contains(focused)) {
-        if (event.key !== 'ArrowDown') return
-        event.preventDefault()
-        if (settled) select(list[0], view)
-        else waiting.current = true
-        return
-      }
       if (isTypingTarget(focused)) return
 
       event.preventDefault()
@@ -253,7 +256,13 @@ function itemsIn(container: HTMLElement | null): HTMLElement[] {
 function focusItem(item: HTMLElement) {
   if (item instanceof HTMLLIElement && !item.hasAttribute('tabindex')) {
     item.tabIndex = -1
-    item.addEventListener('blur', () => item.removeAttribute('tabindex'), { once: true })
+    item.addEventListener('blur', function handleBlur() {
+      // Not for the palette or the game panel, which give focus back to it,
+      // nor for another window.
+      if (isPageCovered() || document.activeElement === item) return
+      item.removeAttribute('tabindex')
+      item.removeEventListener('blur', handleBlur)
+    })
   }
   item.focus({ preventScroll: true })
 }

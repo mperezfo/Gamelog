@@ -11,6 +11,7 @@ import { Section } from '../../components/Section'
 import { showOnce } from '../../components/showOnce'
 import { Switch } from '../../components/Switch'
 import { useApiTokens, useCreateApiToken, useRevokeApiToken } from '../../queries/useApiTokens'
+import { useOffline } from '../../queries/useOffline'
 import { usePreference } from '../../queries/useSession'
 import { ago, formatDayOf } from '../../lib/format'
 import { MAX_TOKEN_NAME, type ApiToken, type CreatedApiToken } from '../../types/apiToken'
@@ -19,6 +20,7 @@ import { MAX_PASSWORD } from '../../types/auth'
 /** The account's personal API tokens: made, listed and revoked here. */
 export function ApiTokensGroup() {
   const tokens = useApiTokens()
+  const offline = useOffline()
   // The token just created, the one time it can be shown.
   const [created, setCreated] = useState<CreatedApiToken | null>(null)
 
@@ -30,7 +32,7 @@ export function ApiTokensGroup() {
       >
         {created && <NewToken token={created} onDone={() => setCreated(null)} />}
 
-        <ErrorNotice error={tokens.error} />
+        {!offline && <ErrorNotice error={tokens.error} />}
         {tokens.data?.length === 0 && <Empty>No API tokens yet.</Empty>}
         {tokens.data && tokens.data.length > 0 && (
           <ul className="flex flex-col">
@@ -128,7 +130,14 @@ function TokenRow({ token, onRevoked }: { token: ApiToken; onRevoked: () => void
             >
               Revoke {token.name}
             </Button>
-            <Button onClick={() => setConfirming(false)}>Cancel</Button>
+            <Button
+              onClick={() => {
+                setConfirming(false)
+                revoke.reset()
+              }}
+            >
+              Cancel
+            </Button>
           </div>
         </div>
       )}
@@ -170,6 +179,14 @@ function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => voi
   const [readOnly, setReadOnly] = useState(true)
   const create = useCreateApiToken()
 
+  function close() {
+    setName('')
+    setPassword('')
+    setReadOnly(true)
+    setOpen(false)
+    create.reset()
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!name.trim()) return
@@ -178,10 +195,7 @@ function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => voi
       {
         onSuccess: (token) => {
           onCreated(token)
-          setName('')
-          setPassword('')
-          setReadOnly(true)
-          setOpen(false)
+          close()
         },
       },
     )
@@ -240,7 +254,7 @@ function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => voi
         <Button type="submit" variant="primary" pending={create.isPending} disabled={!name.trim() || !password}>
           Create
         </Button>
-        <Button onClick={() => setOpen(false)}>Cancel</Button>
+        <Button onClick={close}>Cancel</Button>
       </div>
     </form>
   )

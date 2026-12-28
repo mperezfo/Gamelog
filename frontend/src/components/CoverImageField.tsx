@@ -268,7 +268,7 @@ export function CoverImageField({
   }
 
   async function handleFile(file: File | undefined) {
-    if (!file || importing) return
+    if (!file || busy) return
     onBusyChange?.(true)
     importer.reset()
     try {
@@ -515,13 +515,6 @@ export function CoverImageField({
             </span>
           )}
 
-          {/* A real border painted as the last child, not a CSS outline on
-              the container itself: an outline with a negative offset sits
-              inside the box, and Chromium then treats it as clipped content
-              rather than chrome drawn above everything: with a cover image
-              filling the box, that made the highlight invisible instead of
-              merely faint. Being last in the DOM guarantees this paints over
-              the image and the hover overlay regardless. */}
           {/* Over the cover and its buttons, which wait for the import. */}
           {showPreview && preview && (
             <div
@@ -554,6 +547,9 @@ export function CoverImageField({
             </div>
           )}
 
+          {/* A border on the last child rather than an outline on the box:
+              Chromium clips an outline drawn inside it, and the cover then
+              hides it. */}
           {dragging && (
             <div className="pointer-events-none absolute inset-0 rounded-control border-2 border-dashed border-accent" />
           )}

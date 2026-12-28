@@ -1,4 +1,4 @@
-/** An ellipsis whose dots bob in turn, to show the search is under way. */
+/** An ellipsis whose dots bob in turn, to show that something is under way. */
 export function Dots() {
   return (
     // A little apart from the word and from each other: set as tight as a

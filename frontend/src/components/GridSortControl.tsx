@@ -1,10 +1,12 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, useState } from 'react'
 import type { Column, Table } from '@tanstack/react-table'
 
 import { COMMANDS } from '../commands/catalogue'
 import { useCommands } from '../commands/registry'
 import { useAfterPaint } from '../hooks/useAfterPaint'
+import { useFocusReturn } from '../hooks/useFocusReturn'
 import { usePressToChoose } from '../hooks/usePressToChoose'
+import { handleOptionKeys } from '../lib/optionKeys'
 import { ChevronUpIcon, SortDirectionIcon, SortIcon, XIcon } from './icons'
 import { OptionRow } from './OptionList'
 import { Popover } from './Popover'
@@ -46,6 +48,7 @@ export function GridSortControl<T>({
   const [open, setOpen] = useState(false)
   const pillRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const returnFocus = useFocusReturn(open)
   const { panelRef: listRef, triggerProps: pressProps } = usePressToChoose({
     open,
     onOpen: () => setOpen(true),
@@ -60,18 +63,11 @@ export function GridSortControl<T>({
 
   // Another field starts in its own first direction, as a header click
   // would; the one in use stays as it is (its chevron turns it around).
-  function pick(column: Column<T, unknown>) {
+  // `byKeyboard` as in Dropdown: only then does focus go back.
+  function pick(column: Column<T, unknown>, byKeyboard: boolean) {
     if (column.id !== active?.id) column.toggleSorting(column.getFirstSortDir() === 'desc')
     setOpen(false)
-  }
-
-  function handleListKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const rows = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])
-    const index = rows.indexOf(document.activeElement as HTMLElement)
-    const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: rows.length - 1 }[event.key]
-    if (next === undefined) return
-    event.preventDefault()
-    rows[Math.max(0, Math.min(rows.length - 1, next))]?.focus()
+    if (byKeyboard) returnFocus(triggerRef.current)
   }
 
   useCommands([
@@ -164,66 +160,64 @@ export function GridSortControl<T>({
         </div>
       </div>
 
-      {!hidden && (
-        <Popover
-          ref={listRef}
-          anchorRef={pillRef}
-          triggerRef={triggerRef}
-          open={open}
-          onClose={() => setOpen(false)}
-          placement="bottom-end"
-          role="dialog"
-          aria-label="Sort"
-          onKeyDown={handleListKeyDown}
-          className="w-48 p-1"
-        >
-          <div role="listbox" aria-label="Sort by">
-            {columns.map((column) => {
-              const current = column.id === active?.id
-              // The field in use carries the chevron that turns its order
-              // around, as the pill's does, in place of a check.
-              if (current) {
-                return (
-                  <div key={column.id} className="flex items-center">
-                    <OptionRow
-                      role="option"
-                      aria-selected
-                      tabIndex={-1}
-                      data-autofocus=""
-                      label={fieldName(column)}
-                      active={false}
-                      className="text-ink!"
-                      onClick={() => pick(column)}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => column.toggleSorting(!desc)}
-                      aria-label={desc ? 'Descending: sort ascending' : 'Ascending: sort descending'}
-                      data-tooltip={desc ? 'Descending' : 'Ascending'}
-                      className="flex size-7 shrink-0 items-center justify-center rounded-control text-accent transition-colors duration-75 hover:bg-hover"
-                    >
-                      <ChevronUpIcon
-                        className={`size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none ${desc ? 'rotate-180' : ''}`}
-                      />
-                    </button>
-                  </div>
-                )
-              }
+      <Popover
+        ref={listRef}
+        anchorRef={pillRef}
+        triggerRef={triggerRef}
+        open={open}
+        onClose={() => setOpen(false)}
+        placement="bottom-end"
+        role="dialog"
+        aria-label="Sort"
+        onKeyDown={handleOptionKeys}
+        className="w-48 p-1"
+      >
+        <div role="listbox" aria-label="Sort by">
+          {columns.map((column) => {
+            const current = column.id === active?.id
+            // The field in use carries the chevron that turns its order
+            // around, as the pill's does, in place of a check.
+            if (current) {
               return (
-                <OptionRow
-                  key={column.id}
-                  role="option"
-                  aria-selected={false}
-                  tabIndex={-1}
-                  label={fieldName(column)}
-                  active={false}
-                  onClick={() => pick(column)}
-                />
+                <div key={column.id} className="flex items-center">
+                  <OptionRow
+                    role="option"
+                    aria-selected
+                    tabIndex={-1}
+                    data-autofocus=""
+                    label={fieldName(column)}
+                    active={false}
+                    className="text-ink!"
+                    onClick={(event) => pick(column, event.detail === 0)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => column.toggleSorting(!desc)}
+                    aria-label={desc ? 'Descending: sort ascending' : 'Ascending: sort descending'}
+                    data-tooltip={desc ? 'Descending' : 'Ascending'}
+                    className="flex size-7 shrink-0 items-center justify-center rounded-control text-accent transition-colors duration-75 hover:bg-hover"
+                  >
+                    <ChevronUpIcon
+                      className={`size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none ${desc ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                </div>
               )
-            })}
-          </div>
-        </Popover>
-      )}
+            }
+            return (
+              <OptionRow
+                key={column.id}
+                role="option"
+                aria-selected={false}
+                tabIndex={-1}
+                label={fieldName(column)}
+                active={false}
+                onClick={(event) => pick(column, event.detail === 0)}
+              />
+            )
+          })}
+        </div>
+      </Popover>
     </>
   )
 }

@@ -77,6 +77,7 @@ function handleListKeys(event: KeyboardEvent<HTMLElement>, { onBack, onDone }: {
   const index = rows.indexOf(event.target as HTMLElement)
   const back = onBack && (!inSearch || search?.value === '')
 
+  if (event.nativeEvent.isComposing) return
   switch (event.key) {
     case 'ArrowDown':
       event.preventDefault()
@@ -176,7 +177,11 @@ function FilterOptionList({
               label={option.label}
               marker={option.marker}
               active={active}
-              onClick={() => pick(option.value)}
+              onClick={(event) => {
+                pick(option.value)
+                // Picked with Space, a single value is done too.
+                if (field.kind === 'single' && event.detail === 0) onDone()
+              }}
             />
           )
         })}
