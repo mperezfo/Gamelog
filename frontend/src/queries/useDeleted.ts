@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
+import { errorMessage } from '../api/client'
 import { emptyDeleted, forgetDeleted, listDeleted, restoreDeleted } from '../api/deleted'
 import { info } from '../lib/console'
+import { showFailure } from '../lib/notice'
 import type { DeletedItem } from '../types/deleted'
 import { LOOKUP_KINDS } from '../types/lookup'
 import { queryKeys } from './queryKeys'
@@ -37,6 +39,7 @@ export function useRestoreDeleted() {
       logRestore(item)
       refreshAfterRestore(queryClient)
     },
+    onError: (error) => showFailure(`Not restored. ${errorMessage(error)}`),
   })
 }
 

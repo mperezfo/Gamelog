@@ -1,6 +1,5 @@
 import { useState } from 'react'
 
-import { errorMessage } from '../../api/client'
 import { Button } from '../../components/Button'
 import { CountryFlag } from '../../components/CountryFlag'
 import { CoverImage } from '../../components/CoverImage'
@@ -8,7 +7,7 @@ import { Emoji } from '../../components/Emoji'
 import { Empty } from '../../components/Empty'
 import { XIcon } from '../../components/icons'
 import { LookupIcon } from '../../components/LookupIcon'
-import { ErrorNotice, Notice } from '../../components/Notice'
+import { ErrorNotice } from '../../components/Notice'
 import { Section } from '../../components/Section'
 import { useDeleted, useEmptyDeleted, useForgetDeleted, useRestoreDeleted } from '../../queries/useDeleted'
 import { usePreference } from '../../queries/useSession'
@@ -132,12 +131,6 @@ function DeletedRow({ item }: { item: DeletedItem }) {
           </Button>
         </div>
       </div>
-
-      {restore.isError && (
-        <div className="pb-3">
-          <Notice tone="error">{errorMessage(restore.error)}</Notice>
-        </div>
-      )}
 
       {confirming && (
         <div className="flex flex-col gap-2 pb-3 sm:max-w-[420px]">

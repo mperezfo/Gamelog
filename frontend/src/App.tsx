@@ -18,6 +18,7 @@ import { useSetupStatus } from './queries/useSetup'
 import { debug } from './lib/console'
 import { installConsoleHelpers } from './lib/consoleHelpers'
 import { ago } from './lib/format'
+import { clearNotice } from './lib/notice'
 import { clearOfflineCache, persistOptions } from './lib/offlineCache'
 import { clearImageCache } from './lib/serviceWorker'
 import { AcceptInvite } from './pages/AcceptInvite'
@@ -114,13 +115,14 @@ function Gate() {
 
   // Nobody signed in, after signing out or because the server ended the
   // session (it expired, or the password was changed elsewhere): what the
-  // account read goes, from memory and from the copy on the device, so that
-  // whoever signs in next finds none of it. In an effect, once the screens
-  // that read it are gone: removed while they were still there, a query
-  // would be asked again at once and fail.
+  // account read goes, from memory and from the copy on the device, and so
+  // does the notice showing: whoever signs in next finds none of it. In an
+  // effect, once the screens that read it are gone: removed while they were
+  // still there, a query would be asked again at once and fail.
   useEffect(() => {
     if (session.data !== null) return
     queryClient.removeQueries({ predicate: (query) => !survivesSignOut(query) })
+    clearNotice()
     void clearOfflineCache()
     void clearImageCache()
   }, [session.data, queryClient])

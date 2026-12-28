@@ -37,6 +37,12 @@ export function dismissNotice(id: number) {
   if (current?.id === id) set(null)
 }
 
+/** Puts away whichever notice is showing: signed out, it is about an account
+ * that is gone. */
+export function clearNotice() {
+  set(null)
+}
+
 export function useNotice(): Notice | null {
   return useSyncExternalStore(
     (listener) => {

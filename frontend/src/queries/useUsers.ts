@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import { errorMessage } from '../api/client'
 import { createUser, deleteUser, listUsers, newInviteLink, renameUser, resetUserPassword, unlockUser } from '../api/users'
 import { info } from '../lib/console'
+import { showFailure } from '../lib/notice'
 import { queryKeys } from './queryKeys'
 
 /** How often the list is read again while an account in it is locked, so
@@ -39,6 +41,7 @@ export function useNewInviteLink() {
       info('Made a new invite link', { account: id })
       void queryClient.invalidateQueries({ queryKey: queryKeys.users })
     },
+    onError: (error) => showFailure(`Link not created. ${errorMessage(error)}`),
   })
 }
 
@@ -89,5 +92,6 @@ export function useUnlockUser() {
       info('Unlocked an account', { account: id })
       void queryClient.invalidateQueries({ queryKey: queryKeys.users })
     },
+    onError: (error) => showFailure(`Not unlocked. ${errorMessage(error)}`),
   })
 }

@@ -9,6 +9,7 @@ import { usePreference } from '../queries/useSession'
 import { coverFocalStyle, preloadImage } from '../lib/cover'
 import { formatDate } from '../lib/format'
 import { gameInput } from '../lib/gameInput'
+import { showFailure } from '../lib/notice'
 import { daysUntilRelease, isUnreleased, upcomingGames } from '../lib/upcoming'
 import type { Game } from '../types/game'
 import { CoverImage } from './CoverImage'
@@ -231,8 +232,7 @@ function NewDate({ game, date, className }: { game: Game; date: string | undefin
 /**
  * Saves the date IGDB has now as the game's release date. Drawn above the
  * button that covers the card or row it is in (see UpcomingRelease), so
- * that it can be pressed itself. A failed save says why in its tooltip and
- * can be retried.
+ * that it can be pressed itself.
  */
 function ApplyDate({ game, date }: { game: Game; date: string }) {
   const update = useUpdateGame()
@@ -240,11 +240,14 @@ function ApplyDate({ game, date }: { game: Game; date: string }) {
     <button
       type="button"
       disabled={update.isPending}
-      onClick={() => update.mutate({ id: game.id, input: gameInput(game, { release_date: `${date}T00:00:00Z` }) })}
-      data-tooltip={update.isError ? `Not saved: ${errorMessage(update.error)}` : undefined}
-      className={`relative z-10 font-medium hover:underline disabled:opacity-50 ${update.isError ? 'text-danger' : 'text-accent'}`}
+      onClick={() =>
+        update
+          .mutateAsync({ id: game.id, input: gameInput(game, { release_date: `${date}T00:00:00Z` }) })
+          .catch((error: unknown) => showFailure(`Not saved. ${errorMessage(error)}`))
+      }
+      className="relative z-10 font-medium text-accent hover:underline disabled:opacity-50"
     >
-      {update.isError ? 'Retry' : 'Apply'}
+      Apply
     </button>
   )
 }
