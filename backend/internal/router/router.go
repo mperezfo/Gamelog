@@ -37,8 +37,7 @@ const (
 	// served by docs.go rather than by Huma, which renders the same component
 	// but gives no say over how.
 	DocsPath = "/api/docs"
-	// SchemasPath serves each schema on its own, for editors that follow the
-	// $schema field of a response.
+	// SchemasPath serves each schema on its own, for editors and validators.
 	SchemasPath = "/api/schemas"
 )
 
@@ -164,6 +163,11 @@ func openAPIConfig() huma.Config {
 
 	cfg.OpenAPIPath = OpenAPIPath
 	cfg.SchemasPath = SchemasPath
+
+	// Without the hook that adds a $schema field to every response, a link to
+	// its schema: nothing uses it, and Huma cannot add it to a type that embeds
+	// one with methods, which it warned of on every start.
+	cfg.CreateHooks = nil
 
 	// An empty path keeps Huma from registering a documentation page of its
 	// own: this application serves one it can steer, from docs.go.

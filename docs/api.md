@@ -8,7 +8,7 @@ The API describes itself. Every operation is registered with [Huma](https://huma
 | --- | --- |
 | `/api/docs` | Interactive documentation. It lists the operations and sends real requests to the API |
 | `/api/openapi.json`, `/api/openapi.yaml` | The OpenAPI document, for client generators, linters and editors |
-| `/api/schemas/{schema}.json` | One JSON Schema per type, which responses link to through their `$schema` field |
+| `/api/schemas/{schema}.json` | One JSON Schema per type, for editors and validators |
 
 The document has no `servers` list on purpose. A client resolves the paths against the origin it read the document from. So one document is correct in development, in a test deployment and in production, without a base URL per environment.
 
