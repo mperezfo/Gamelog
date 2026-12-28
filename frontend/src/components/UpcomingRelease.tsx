@@ -89,7 +89,8 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
       {/* A card the whole of which opens the game, with the date IGDB has
           now, if it is another one, offered on top of it: the button
           covers the card rather than holding it, since a button cannot
-          hold another. */}
+          hold another. It is raised over the cover, which is positioned
+          and would otherwise take the clicks on it. */}
       <GameMenuArea
         game={next}
         ref={setNextEl}
@@ -100,7 +101,7 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
           type="button"
           onClick={() => onSelectGame(next)}
           aria-label={next.title}
-          className="absolute inset-0 rounded-control"
+          className="absolute inset-0 z-1 rounded-control"
         />
         <CoverImage
           url={next.cover_image_url}
@@ -155,7 +156,7 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
                   type="button"
                   onClick={() => onSelectGame(game)}
                   aria-label={game.title}
-                  className="absolute inset-0 rounded-control"
+                  className="absolute inset-0 z-1 rounded-control"
                 />
                 <CoverImage
                   url={game.cover_image_url}

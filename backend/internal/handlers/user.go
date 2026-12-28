@@ -37,8 +37,7 @@ type inviteOutput struct {
 }
 
 // createdAccount is a new account, with its invite link if it was made with
-// one. It embeds the model itself rather than account, which Huma's schema
-// link would leave out of the answer.
+// one.
 type createdAccount struct {
 	models.User
 	InviteExpiresAt *time.Time  `json:"invite_expires_at,omitempty" doc:"When the account's invite link stops working, when it was created without a password." example:"2026-12-29T18:00:00Z"`
