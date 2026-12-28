@@ -164,7 +164,8 @@ export function Popover({
         },
       }),
     ],
-    whileElementsMounted: autoUpdate,
+    // Not as it fades out (see below).
+    whileElementsMounted: open ? autoUpdate : undefined,
   })
   if (open && isPositioned && !side) setSide(placedOn)
 
@@ -188,6 +189,17 @@ export function Popover({
   useLayoutEffect(() => {
     refs.setReference(anchorRef.current)
   }, [refs, anchorRef, open, closing])
+
+  // It keeps its place and its height as it fades out: a phone's keyboard
+  // goes away along with it, which makes the page, and so the list, taller.
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!closing || !panel) return
+    panel.style.height = `${panel.offsetHeight}px`
+    return () => {
+      panel.style.height = ''
+    }
+  }, [closing])
 
   useEffect(() => {
     if (!open || !(hover || keepFocus)) return

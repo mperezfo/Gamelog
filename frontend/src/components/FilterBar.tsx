@@ -3,6 +3,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand } from '../commands/registry'
 import { useFocusReturn } from '../hooks/useFocusReturn'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { usePressToChoose } from '../hooks/usePressToChoose'
 import { foldCase } from '../lib/fuzzy'
 import { formatRange, parseRange, type Bound } from '../lib/range'
@@ -138,6 +139,10 @@ function FilterOptionList({
   onDone: () => void
 }) {
   const [query, setQuery] = useState('')
+  const touch = useMediaQuery('(pointer: coarse)')
+  const searchable = field.options.length > SEARCHABLE_THRESHOLD
+  // Not the search on a touch screen (see OptionSearch).
+  const focusSearch = searchable && !touch
   const selected = field.kind === 'multi' ? (value ? value.split(',') : []) : value ? [value] : []
   const folded = foldCase(query.trim())
   const filtered = folded ? field.options.filter((o) => foldCase(o.label).includes(folded)) : field.options
@@ -154,16 +159,16 @@ function FilterOptionList({
 
   return (
     <div onKeyDown={(event) => handleListKeys(event, { onBack, onDone })}>
-      {field.options.length > SEARCHABLE_THRESHOLD && (
+      {searchable && (
         <OptionSearch
-          ref={focusOnMount}
+          ref={focusSearch ? focusOnMount : undefined}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={`Search ${field.label.toLowerCase()}…`}
         />
       )}
       <div
-        ref={field.options.length > SEARCHABLE_THRESHOLD ? undefined : focusOnMount}
+        ref={focusSearch ? undefined : focusOnMount}
         tabIndex={-1}
         className="max-h-[40vh] overflow-y-auto p-1 outline-none"
       >
@@ -287,13 +292,14 @@ function FieldList({
   onPick: (key: string) => void
 }) {
   const [query, setQuery] = useState('')
+  const touch = useMediaQuery('(pointer: coarse)')
   const folded = foldCase(query.trim())
   const shown = folded ? fields.filter((f) => foldCase(f.label).includes(folded)) : fields
 
   return (
     <div onKeyDown={(event) => handleListKeys(event)}>
       <OptionSearch
-        ref={focusKey ? undefined : focusOnMount}
+        ref={focusKey || touch ? undefined : focusOnMount}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Search filters…"
