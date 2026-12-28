@@ -197,7 +197,7 @@ To change the library, open it in the app itself:
 ./dev screenshots edit
 ```
 
-It starts the same temporary copy and says where to open it. Today is the day of the screenshots there too, so Coming up and the calendar look the same as in them. Anything can be changed there: games, covers and their crops, genres, the order of the board. Enter in the terminal keeps the changes in `library.json`, and `Ctrl+C` drops them. With the IGDB and SteamGridDB credentials in `.env`, covers can be searched for too. A cover uploaded from the computer goes in `scripts/screenshots/covers/`, and is committed with the rest.
+It starts the same temporary copy and says where to open it. Today is the day of the screenshots there too, so Coming up and the calendar look the same as in them. Anything can be changed there: games, covers and their crops, genres, the order of the board. Enter in the terminal keeps the changes in `library.json`, and `Ctrl+C` drops them. With the IGDB and SteamGridDB credentials in `.env`, covers can be searched for too. A cover that can no longer be loaded, because its address is gone or it is over 32 MiB, is listed with its game, and can be removed to pick another. A cover uploaded from the computer goes in `scripts/screenshots/covers/`, and is committed with the rest.
 
 Take them before a release, and look at them before committing them: every new set stays in the git history.
 
