@@ -49,6 +49,8 @@ COPY --from=backend /app/server /app/server
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
+# `docker compose exec gamelog manage` opens the maintenance menu.
+RUN printf '#!/bin/sh\nexec /app/server -menu\n' > /usr/local/bin/manage && chmod +x /usr/local/bin/manage
 
 # Where GAMELOG_IMAGES_DIR and GAMELOG_BACKUP_DIR point by default, and where
 # the README's compose example mounts a named volume: everything the

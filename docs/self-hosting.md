@@ -259,13 +259,7 @@ Set `GAMELOG_SECURE_COOKIE=true` on any deployment served over HTTPS. It is off 
 
 **Recovery codes.** Every account can generate ten recovery codes in Account → Security. The admin does it on the Accounts page. Generating them asks for the password, and new codes replace the old ones. Delete codes removes them all, for an account that has another way back in, and asks for the password too. On the login screen, "Use a recovery code" asks for the username, a code and a new password, then signs in. Each code works once. Every other session of the account ends. A wrong, used or replaced code, or an unknown username, gets the same answer. It counts against the same failed-login limits as a wrong password. A new password that is too short or too common is refused before the code is checked, and does not count. Codes are stored hashed and are not part of a backup. Without codes, only the admin can set a new password for an account.
 
-**If the admin password is lost**, and there is no recovery code, reset it from a shell in the container:
-
-```sh
-docker compose exec gamelog /app/server -reset-admin-password
-```
-
-It reads the new password from stdin. Every session and API token the account had is ended.
+**If the admin password is lost**, and there is no recovery code, set a new one from the [server menu](#server-menu). Every session and API token the account had is ended.
 
 ## Backups
 
@@ -314,6 +308,29 @@ rsync -a ./gamelog-backups/ backup-host:/srv/gamelog-backups/
 
 Any backup tool can also read the volume's directory on the host (restic, Borg, a NAS's own sync and so on).
 
+## Server menu
+
+The image has a menu for the tasks that are done now and then:
+
+```sh
+docker compose exec gamelog manage
+```
+
+- **Delete unused images** frees the space of the [images nothing uses](#unused-images).
+- **Shrink large images** makes the [stored images](#stored-images) lighter. Delete the unused ones first, so that they are not converted for nothing.
+- **Reset the admin password** is for when it is [lost](#accounts).
+
+The two about images say what would change, and ask before doing it. The server can keep running meanwhile.
+
+For a script, each task is also a command that does not ask:
+
+```sh
+docker compose exec -T gamelog /app/server -prune-images
+docker compose exec -T gamelog /app/server -normalize-images
+```
+
+They log every image they change. With `-dry-run`, they only log what they would do. `-reset-admin-password` reads the new password from stdin.
+
 ## Stored images
 
 Covers and profile pictures are stored as JPEG, PNG, WebP or GIF. The format is read from the file's bytes, not from its name. Any other format the backend can read is converted on upload: to JPEG, or to PNG when the image has transparency. In practice, that other format is AVIF. Many websites serve it, even when the saved file ends in `.png`. Restoring a backup converts its images the same way.
@@ -325,23 +342,13 @@ An image is also stored no larger than it needs to be:
 
 Neither happens when the result would be heavier than the original. Anything else is kept byte for byte. An image over 100 million pixels is refused. The server decodes a few images at a time, to scale them down or to make thumbnails. It never holds more than 100 million decoded pixels at once, about 400 MiB.
 
-Images uploaded before these rules existed may still be AVIF under another name. They may also be far larger than any view shows, which makes every backup heavier. To bring them in line with the limit `GAMELOG_IMAGE_MAX_SIDE` sets, first see what would change, then run it:
+Images uploaded before these rules existed may still be AVIF under another name. They may also be far larger than any view shows, which makes every backup heavier. **Shrink large images**, in the [server menu](#server-menu), brings them in line with the limit `GAMELOG_IMAGE_MAX_SIDE` sets.
 
-```sh
-docker compose exec gamelog /app/server -normalize-images -dry-run
-docker compose exec gamelog /app/server -normalize-images
-```
-
-Each converted image gets a new name. The games and accounts that used it switch to the new file. The old file and its thumbnails are deleted. Each image is logged with its size before and after. The last line says how much space was saved. A JPEG, PNG, WebP or GIF that only had the wrong name is renamed, never re-encoded. Running it again with nothing left to convert changes nothing. Older backups keep the images as they were, so only the next backups are lighter.
+Each converted image gets a new name. The games and accounts that used it switch to the new file. The old file and its thumbnails are deleted. A JPEG, PNG, WebP or GIF that only had the wrong name is renamed, never re-encoded. Running it again with nothing left to convert changes nothing. Older backups keep the images as they were, so only the next backups are lighter.
 
 ### Unused images
 
-An image is stored as soon as it is uploaded, before its game or account is saved. Nothing deletes it afterwards. Replacing or removing a cover leaves the file behind. So does discarding a form after an upload. To delete the images that no game or account uses, first see what would go, then run it:
-
-```sh
-docker compose exec gamelog /app/server -prune-images -dry-run
-docker compose exec gamelog /app/server -prune-images
-```
+An image is stored as soon as it is uploaded, before its game or account is saved. Nothing deletes it afterwards. Replacing or removing a cover leaves the file behind. So does discarding a form after an upload. **Delete unused images**, in the [server menu](#server-menu), deletes the images that no game or account uses.
 
 Each image is checked against the game covers and account pictures of every account. The same bytes are one file, whoever uploaded them. A deleted game's cover counts as used until the game is deleted for good. An unused image is deleted with its thumbnails. Thumbnails of images that are already gone are deleted too. Images from the last hour are kept, used or not. One of them may be in a form that is still open, or in a backup being restored. Running it again with nothing left to delete changes nothing.
 

@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -34,10 +35,6 @@ import (
 var version = "dev"
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-		Level: slog.LevelInfo,
-	})))
-
 	var tasks maintenance
 	flag.BoolVar(&tasks.resetAdmin, "reset-admin-password", false,
 		"Read a new password for the admin account from stdin, set it, and exit. "+
@@ -52,7 +49,16 @@ func main() {
 			"and exit. Images from the last hour are kept, as they may be about to be used.")
 	flag.BoolVar(&tasks.dryRun, "dry-run", false,
 		"With -normalize-images or -prune-images: list what would change, and change nothing.")
+	flag.BoolVar(&tasks.menu, "menu", false,
+		"Open a menu with the tasks above, which asks before changing anything. In the Docker image, manage opens it.")
 	flag.Parse()
+
+	level := slog.LevelInfo
+	if tasks.menu {
+		// What the server logs as it starts would come out above the menu.
+		level = slog.LevelError
+	}
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level})))
 
 	if err := run(tasks); err != nil {
 		slog.Error("server exited with an error", "error", err)
@@ -66,17 +72,18 @@ type maintenance struct {
 	normalizeImages bool
 	pruneImages     bool
 	dryRun          bool
+	menu            bool
 }
 
 func run(tasks maintenance) error {
 	picked := 0
-	for _, task := range []bool{tasks.resetAdmin, tasks.normalizeImages, tasks.pruneImages} {
+	for _, task := range []bool{tasks.resetAdmin, tasks.normalizeImages, tasks.pruneImages, tasks.menu} {
 		if task {
 			picked++
 		}
 	}
 	if picked > 1 {
-		return errors.New("-reset-admin-password, -normalize-images and -prune-images are separate runs: pick one")
+		return errors.New("-reset-admin-password, -normalize-images, -prune-images and -menu are separate runs: pick one")
 	}
 	if tasks.dryRun && !tasks.normalizeImages && !tasks.pruneImages {
 		return errors.New("-dry-run only applies to -normalize-images and -prune-images")
@@ -144,6 +151,10 @@ func run(tasks maintenance) error {
 	}
 	if tasks.pruneImages {
 		return pruneImages(ctx, db, cfg.ImagesDir, tasks.dryRun)
+	}
+	if tasks.menu {
+		m := menu{db: db, cfg: cfg, authentication: authentication, stdin: bufio.NewReader(os.Stdin)}
+		return m.run(ctx)
 	}
 
 	if err := bootstrapAdmin(ctx, authentication, cfg.AdminPassword); err != nil {
