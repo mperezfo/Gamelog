@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 
 import { useFocusReturn } from '../hooks/useFocusReturn'
+import { usePressToChoose } from '../hooks/usePressToChoose'
 import { foldCase } from '../lib/fuzzy'
 import { MAX_LOOKUP_NAME } from '../types/lookup'
 import { EasedHeight } from './EasedHeight'
@@ -53,6 +54,9 @@ interface DropdownProps<T extends string> {
  * focused once it closes. This one is ordinary markup instead: a trigger
  * button and a list in a Popover under it.
  *
+ * Mouse: a click on the trigger and another on an option, or one press
+ * dragged from one to the other (see usePressToChoose).
+ *
  * Keyboard: Arrow keys open it and move through it, Enter or Space picks,
  * Escape closes it and returns to the trigger, Tab leaves it. Focus only
  * goes back to the trigger after a keyboard pick: after a tap that would
@@ -77,7 +81,6 @@ export function Dropdown<T extends string>({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const triggerRef = useRef<HTMLButtonElement | null>(null)
-  const listRef = useRef<HTMLDivElement>(null)
   // The part of the list that scrolls: under the search field, if it has one.
   const scrollRef = useRef<HTMLDivElement>(null)
   const listId = useId()
@@ -113,6 +116,12 @@ export function Dropdown<T extends string>({
     setQuery('')
     if (refocus) returnFocus(triggerRef.current)
   }
+
+  const { panelRef: listRef, triggerProps: pressProps } = usePressToChoose({
+    open,
+    onOpen: () => setOpen(true),
+    onClose: () => close(false),
+  })
 
   function pick(next: T, refocus: boolean) {
     if (next !== value) onChange(next)
@@ -187,7 +196,7 @@ export function Dropdown<T extends string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        onClick={() => setOpen((o) => !o)}
+        {...pressProps}
         onKeyDown={handleTriggerKeyDown}
         className={[
           'group/trigger flex items-center justify-between gap-1.5 text-left outline-none',
@@ -208,10 +217,7 @@ export function Dropdown<T extends string>({
         ref={listRef}
         anchorRef={triggerRef}
         open={open}
-        onClose={() => {
-          setOpen(false)
-          setQuery('')
-        }}
+        onClose={() => close(false)}
         placement={align === 'right' ? 'bottom-end' : 'bottom-start'}
         // With a search field the popover holds more than the list, which
         // is then the part under it.

@@ -4,6 +4,7 @@ import type { Column, Table } from '@tanstack/react-table'
 import { COMMANDS } from '../commands/catalogue'
 import { useCommands } from '../commands/registry'
 import { useAfterPaint } from '../hooks/useAfterPaint'
+import { usePressToChoose } from '../hooks/usePressToChoose'
 import { ChevronUpIcon, SortDirectionIcon, SortIcon, XIcon } from './icons'
 import { OptionRow } from './OptionList'
 import { Popover } from './Popover'
@@ -45,7 +46,11 @@ export function GridSortControl<T>({
   const [open, setOpen] = useState(false)
   const pillRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const listRef = useRef<HTMLDivElement>(null)
+  const { panelRef: listRef, triggerProps: pressProps } = usePressToChoose({
+    open,
+    onOpen: () => setOpen(true),
+    onClose: () => setOpen(false),
+  })
 
   const columns = table.getAllLeafColumns().filter((column) => column.getCanSort())
   const [sort] = table.getState().sorting
@@ -119,7 +124,7 @@ export function GridSortControl<T>({
           <button
             ref={triggerRef}
             type="button"
-            onClick={() => setOpen((current) => !current)}
+            {...pressProps}
             aria-haspopup="dialog"
             aria-expanded={open}
             aria-label={sorted ? `Sorted by ${name}` : 'Sort'}

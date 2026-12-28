@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 
 import { foldCase } from '../lib/fuzzy'
 import { useGamesLink } from '../hooks/useGamesLink'
+import { usePressToChoose } from '../hooks/usePressToChoose'
 import type { CompanyLink, NewLookup } from '../types/game'
 import { MAX_LOOKUP_NAME, type CompanyKind, type Lookup } from '../types/lookup'
 import { XIcon } from './icons'
@@ -54,6 +55,11 @@ export function MultiSelectDropdown({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const { panelRef, triggerProps: pressProps } = usePressToChoose({
+    open,
+    onOpen: () => setOpen(true),
+    onClose: () => setOpen(false),
+  })
   // Only what is chosen since then fades in.
   const [chosenAtFirst] = useState(selectedIds)
 
@@ -99,7 +105,7 @@ export function MultiSelectDropdown({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        {...pressProps}
         className="flex min-h-9 w-full flex-wrap items-center gap-1 rounded-control bg-field shadow-field px-2 py-1.5 text-left disabled:opacity-50"
       >
         {selected.length === 0 && pending.length === 0 && (
@@ -146,6 +152,7 @@ export function MultiSelectDropdown({
       </button>
 
       <Popover
+        ref={panelRef}
         anchorRef={triggerRef}
         open={open}
         onClose={() => setOpen(false)}
