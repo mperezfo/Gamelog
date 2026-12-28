@@ -7,10 +7,14 @@ import { extname, join } from 'node:path'
 import { sleep } from './browser.mjs'
 
 const ROOT = join(import.meta.dirname, '../..')
-export const ACCOUNT = 'sam'
+export const ACCOUNT = 'hal'
 export const PASSWORD = 'screenshots'
 
 export const LIBRARY = join(import.meta.dirname, 'library.json')
+
+/** The heaviest cover taken, in MiB: as much as an import from the search
+ * takes. One picked there is downloaded whole and uploaded the next time. */
+const MAX_COVER = 32
 
 /** The covers, kept between runs so as to download them only once. */
 const COVERS = join(import.meta.dirname, '.covers')
@@ -57,9 +61,7 @@ export async function startApp(credentials) {
         GAMELOG_DB_PORT: dbPort,
         GAMELOG_IMAGES_DIR: join(dir, 'images'),
         GAMELOG_ADMIN_PASSWORD: PASSWORD,
-        // As much as an import from the search takes: a cover picked there is
-        // downloaded whole and uploaded the next time (see loadLibrary).
-        GAMELOG_IMAGE_MAX_SIZE: 32,
+        GAMELOG_IMAGE_MAX_SIZE: MAX_COVER,
         // These work for nothing, but Identify shows as it does with real
         // ones.
         GAMELOG_IGDB_CLIENT_ID: 'none',
@@ -91,37 +93,60 @@ export async function startApp(credentials) {
 /** Creates the account the screenshots are of, with the library in
  * library.json. Answers with a function that calls the API as that account,
  * whose session is its `cookie`, and with where each cover in the app came
- * from. */
-export async function loadLibrary(url) {
+ * from.
+ *
+ * Covers that cannot be loaded are listed, and `goOnWithout` says whether to
+ * leave their games without one. Otherwise it stops there. */
+export async function loadLibrary(url, goOnWithout) {
   const admin = await signIn(url, 'admin')
   await admin('POST', '/api/users', { username: ACCOUNT, password: PASSWORD })
   const api = await signIn(url, ACCOUNT)
-  await api('PUT', '/api/auth/profile', { name: 'Sam', avatar_url: null })
+  await api('PUT', '/api/auth/profile', { name: 'Hal', avatar_url: await upload(api, 'avatar.png') })
   await api('PUT', '/api/auth/preferences', { games_view: 'grid', games_sort: 'score', games_sort_dir: 'desc' })
 
   const sources = new Map()
+  const broken = []
   const library = JSON.parse(readFileSync(LIBRARY, 'utf8'))
   for (const game of library.games) {
     // One without a cover shows the app's own.
     if (!game.cover_image_url) continue
-    const form = new FormData()
-    const type = `image/${extname(game.cover_image_url).slice(1).replace('jpg', 'jpeg')}`
-    form.append('file', new Blob([await cover(game.cover_image_url)], { type }), 'cover')
-    const { url: stored } = await api('POST', '/api/images', form)
-    sources.set(stored, game.cover_image_url)
-    game.cover_image_url = stored
+    try {
+      const stored = await upload(api, game.cover_image_url)
+      sources.set(stored, game.cover_image_url)
+      game.cover_image_url = stored
+    } catch (error) {
+      broken.push(`  ${game.title}: ${error.message}\n    ${game.cover_image_url}`)
+      game.cover_image_url = null
+    }
+  }
+  if (broken.length > 0) {
+    console.log(`\nCovers that could not be loaded:\n\n${broken.join('\n')}\n`)
+    if (!(await goOnWithout())) process.exit(1)
   }
   await api('POST', '/api/import', library)
   return { api, sources }
 }
 
-async function cover(url) {
+/** Uploads an image, by its address or its path in this folder. Answers with
+ * its address in the app. */
+async function upload(api, source) {
+  const image = await read(source)
+  const size = image.length / 2 ** 20
+  if (size > MAX_COVER) throw new Error(`the image is ${size.toFixed(1)} MiB (max ${MAX_COVER} MiB)`)
+  const form = new FormData()
+  const type = `image/${extname(source).slice(1).replace('jpg', 'jpeg')}`
+  form.append('file', new Blob([image], { type }), 'image')
+  const { url } = await api('POST', '/api/images', form)
+  return url
+}
+
+async function read(url) {
   if (!URL.canParse(url)) return readFileSync(join(import.meta.dirname, url))
   // Its last two parts: the size, and the image.
   const file = join(COVERS, url.split('/').slice(-2).join('-'))
   if (!existsSync(file)) {
     const response = await fetch(url)
-    if (!response.ok) throw new Error(`${url} answered ${response.status}`)
+    if (!response.ok) throw new Error(`the URL returned ${response.status}`)
     mkdirSync(COVERS, { recursive: true })
     writeFileSync(file, Buffer.from(await response.arrayBuffer()))
   }

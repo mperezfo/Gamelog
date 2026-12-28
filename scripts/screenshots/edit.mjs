@@ -32,15 +32,20 @@ if (Object.keys(credentials).length === 0) {
 
 console.log('Starting the app')
 const app = await startApp(credentials)
-const { api, sources } = await loadLibrary(app.url)
-
-console.log(`\nOpen ${await openDoor(app.url, sources)} and sign in as ${ACCOUNT}, with the password ${PASSWORD}.`)
-console.log(`The app starts on ${new Date(NOW).toLocaleDateString('en-GB', { dateStyle: 'long' })}, the day of the screenshots.`)
 const terminal = createInterface(process.stdin, process.stdout)
 terminal.once('close', () => {
   console.log('\nNothing was changed')
   process.exit()
 })
+const { api, sources } = await loadLibrary(app.url, async () => {
+  const answer = await terminal.question('Open the library without these covers? [y/N] ')
+  if (/^y(es)?$/i.test(answer.trim())) return true
+  console.log('Nothing was changed')
+  return false
+})
+
+console.log(`\nOpen ${await openDoor(app.url, sources)} and sign in as ${ACCOUNT}, with the password ${PASSWORD}.`)
+console.log(`The app starts on ${new Date(NOW).toLocaleDateString('en-GB', { dateStyle: 'long' })}, the day of the screenshots.`)
 await terminal.question('Press Enter here to keep the changes, or Ctrl+C to drop them. ')
 save(await api('GET', '/api/export'), sources)
 process.exit()

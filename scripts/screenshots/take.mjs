@@ -28,7 +28,9 @@ const needed = scenes.filter(({ name }) => wanted(name) || (wanted('hero') && Ob
 
 console.log('Starting the app')
 const app = await startApp()
-const { api } = await loadLibrary(app.url)
+const { api } = await loadLibrary(app.url, () => {
+  console.log('To replace them, run ./dev screenshots edit')
+})
 const [cookieName, cookieValue] = api.cookie.split('=')
 const browser = await startBrowser(app.dir)
 const studio = await browser.open(DESKTOP)
