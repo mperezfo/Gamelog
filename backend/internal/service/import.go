@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -433,18 +435,32 @@ func (r *importRun) linkEntry(ctx context.Context, section section, index int, n
 // has one game with that title, nothing says which of the two entries is that
 // game, and both are skipped.
 //
+// An entry identical to an earlier one in every field is the same game written
+// twice, so a merge skips it.
+//
 // A replace has just emptied the library, so every entry is a new game.
 func (r *importRun) importGames(ctx context.Context, entries []ImportGame, mode ImportMode) error {
 	// The games in the library with each entry's title, by the entry's index.
 	found := make([][]models.Game, len(entries))
 	// How many entries match each game in the library, by the game's id.
 	claims := map[uint64]int{}
+	// The entries identical to an earlier one, by index.
+	repeated := map[int]bool{}
 	if mode != ImportModeReplace {
+		sameTitle := map[string][]ImportGame{}
 		for index, entry := range entries {
 			title, problem := gameTitle(entry)
 			if problem != "" {
 				continue
 			}
+			if slices.ContainsFunc(sameTitle[title], func(earlier ImportGame) bool {
+				return reflect.DeepEqual(earlier, entry)
+			}) {
+				repeated[index] = true
+				continue
+			}
+			sameTitle[title] = append(sameTitle[title], entry)
+
 			matches, err := r.games.FindByTitle(ctx, title)
 			if err != nil {
 				return err
@@ -460,6 +476,10 @@ func (r *importRun) importGames(ctx context.Context, entries []ImportGame, mode 
 		title, problem := gameTitle(entry)
 		if problem != "" {
 			r.skip("games", index, title, problem)
+			continue
+		}
+		if repeated[index] {
+			r.skip("games", index, title, "the document already has this same game, with exactly the same data")
 			continue
 		}
 

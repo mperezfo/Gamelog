@@ -124,7 +124,8 @@ func registerPortability(
 			"importing the same file twice updates the same records instead of duplicating " +
 			"them. With `merge`, an entry is skipped when nothing says which game it means: the " +
 			"library has several games with its title, or it has one and the document has " +
-			"several. When the library has none, every entry with that title is a new game. " +
+			"several. When the library has none, every entry with that title is a new game, " +
+			"except one identical to an earlier entry in every field, which is skipped. " +
 			"Within a game, a field the document leaves out keeps the value the library " +
 			"holds, while a field sent empty clears it.\n\n" +
 			"Entries that cannot be imported do not fail the import: they are skipped and " +

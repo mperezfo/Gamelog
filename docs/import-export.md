@@ -107,7 +107,9 @@ A library can have several games with the same title, such as an original and it
 | One | Several | Skips those entries, because it cannot tell which one is the game in the library |
 | Several | One or more | Skips those entries, because it cannot tell which game each one is |
 
-A skipped entry changes nothing in the library, and the answer lists it with the reason. To import it, first give each game a different title, in the library and in the document.
+If the document has the same game twice, with exactly the same data, the import uses the first entry and skips the other. If anything is different, such as the release date, they count as two games.
+
+A skipped entry changes nothing in the library, and the answer lists it with the reason. To import a different game that was skipped for its title, first give each game its own title, in the library and in the document.
 
 | Query | Default | What it does |
 | --- | --- | --- |

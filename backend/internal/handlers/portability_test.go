@@ -659,6 +659,31 @@ func TestImportMergeTwiceWithGamesThatShareATitle(t *testing.T) {
 	}
 }
 
+// An entry identical to an earlier one is the same game written twice: a merge
+// counts it once, whether the library has the game or not.
+func TestImportMergeCountsARepeatedEntryOnce(t *testing.T) {
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+	entry := map[string]any{"title": "Celeste", "score": 9, "release_date": "2018-01-25", "genres": []string{"Platformer"}}
+	document := map[string]any{"games": []map[string]any{entry, entry}}
+
+	first := importLibrary(t, handler, "/api/import", document)
+	if first.Created.Games != 1 || first.Updated.Games != 0 || len(first.Skipped) != 1 || first.Skipped[0].Index != 1 {
+		t.Errorf("first import: %+v, want one game created and the second entry skipped", first)
+	}
+	second := importLibrary(t, handler, "/api/import", document)
+	if second.Created.Games != 0 || second.Updated.Games != 1 || len(second.Skipped) != 1 {
+		t.Errorf("second import: %+v, want the game updated and the second entry skipped", second)
+	}
+	if games := listGames(t, handler); len(games) != 1 {
+		t.Errorf("the library holds %d games, want 1", len(games))
+	}
+
+	// Replace keeps every entry, as a backup restore needs.
+	if replaced := importLibrary(t, handler, "/api/import?mode=replace", document); replaced.Created.Games != 2 {
+		t.Errorf("replace created %d games, want 2", replaced.Created.Games)
+	}
+}
+
 // A TBD release date travels in a backup, and an import that sets it on a game
 // with a date clears the date, unless it gives one too.
 func TestImportCarriesReleaseDateTBD(t *testing.T) {
