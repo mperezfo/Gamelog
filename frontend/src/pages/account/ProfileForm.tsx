@@ -22,7 +22,12 @@ export function ProfileForm({ user }: { user: User }) {
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!name.trim() || avatarBusy) return
-    update.mutate({ name: name.trim(), avatarUrl: avatarUrl.trim() || null })
+    update.mutate(
+      { name: name.trim(), avatarUrl: avatarUrl.trim() || null },
+      // The server answers with another address when the picture was converted
+      // after this form was opened.
+      { onSuccess: (saved) => setAvatarUrl(saved.avatar_url ?? '') },
+    )
   }
 
   // "Saved." is about what was saved: an edit after it takes it away.
