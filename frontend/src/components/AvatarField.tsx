@@ -1,11 +1,14 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { IMAGE_ACCEPT } from '../api/images'
+import { useHistoryLayer } from '../hooks/useHistoryLayer'
 import { useUploadImage } from '../queries/useImages'
 import { Avatar } from './Avatar'
+import { AvatarCropEditor } from './AvatarCropEditor'
 import { Button } from './Button'
+import { Dialog } from './Dialog'
 import { CameraIcon } from './icons'
-import { ErrorNotice } from './Notice'
+import { ErrorNotice, Notice } from './Notice'
 
 interface AvatarFieldProps {
   value: string
@@ -16,22 +19,47 @@ interface AvatarFieldProps {
 }
 
 /** A circular profile picture upload: CoverImageField's shape, for a face
- * instead of a box art. */
+ * instead of a box art. A picture is cropped before it is uploaded, and only
+ * the crop is: what is left outside it never leaves the device. */
 export function AvatarField({ value, onChange, onBusyChange }: AvatarFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const upload = useUploadImage()
   const uploading = upload.isPending
 
-  function handleFile(file: File | undefined) {
+  const [picked, setPicked] = useState<{ image: HTMLImageElement; file: File } | null>(null)
+  const [unreadable, setUnreadable] = useState(false)
+  const cropping = useHistoryLayer()
+
+  // The browser holds on to the file until told otherwise.
+  useEffect(() => {
+    if (picked) return () => URL.revokeObjectURL(picked.image.src)
+  }, [picked])
+
+  async function handleFile(file: File | undefined) {
+    // So that picking the same file again still counts as a change.
+    if (inputRef.current) inputRef.current.value = ''
     if (!file) return
+    upload.reset()
+    setUnreadable(false)
+    const image = new Image()
+    image.src = URL.createObjectURL(file)
+    try {
+      await image.decode()
+    } catch {
+      URL.revokeObjectURL(image.src)
+      setUnreadable(true)
+      return
+    }
+    setPicked({ image, file })
+    cropping.show()
+  }
+
+  function send(file: File) {
+    cropping.hide()
     onBusyChange?.(true)
     upload.mutate(file, {
       onSuccess: ({ url }) => onChange(url),
-      // So that picking the same file again still counts as a change.
-      onSettled: () => {
-        onBusyChange?.(false)
-        if (inputRef.current) inputRef.current.value = ''
-      },
+      onSettled: () => onBusyChange?.(false),
     })
   }
 
@@ -42,7 +70,7 @@ export function AvatarField({ value, onChange, onBusyChange }: AvatarFieldProps)
         type="file"
         accept={IMAGE_ACCEPT}
         className="hidden"
-        onChange={(event) => handleFile(event.target.files?.[0])}
+        onChange={(event) => void handleFile(event.target.files?.[0])}
       />
 
       <div className="flex items-center gap-3">
@@ -70,7 +98,12 @@ export function AvatarField({ value, onChange, onBusyChange }: AvatarFieldProps)
         </div>
       </div>
 
+      {unreadable && <Notice tone="error">The picture could not be opened.</Notice>}
       <ErrorNotice error={upload.error} />
+
+      <Dialog open={cropping.open && picked !== null} aria-label="Crop the profile picture" onClose={cropping.hide} small>
+        {picked && <AvatarCropEditor image={picked.image} file={picked.file} onDone={send} onCancel={cropping.hide} />}
+      </Dialog>
     </div>
   )
 }

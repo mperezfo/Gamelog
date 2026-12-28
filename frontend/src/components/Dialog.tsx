@@ -10,20 +10,23 @@ interface DialogProps {
   /** Names the dialog for assistive technology. */
   'aria-label': string
   onClose: () => void
+  /** A small panel from `sm` up, for something that needs little room. */
+  small?: boolean
   children: ReactNode
 }
 
 /**
  * A popup over everything else: the whole screen on a phone, a large panel
  * in the middle of it from `sm` up. Escape and a click outside close it.
- * It fades in as it opens and out as it closes.
+ * It fades in as it opens and out as it closes. Focus goes to the element
+ * marked `data-dialog-focus`, if there is one, or to the panel.
  *
  * Rendered into `document.body` rather than where it is used: it opens from
  * inside the game modal, which is a transformed element, and a transformed
  * ancestor makes `fixed` position against itself instead of the viewport
  * (see Popover).
  */
-export function Dialog({ open, 'aria-label': ariaLabel, onClose, children }: DialogProps) {
+export function Dialog({ open, 'aria-label': ariaLabel, onClose, small = false, children }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const [closing, closed] = useClosing(open)
   // What it showed last while open, to keep showing as it fades out.
@@ -42,7 +45,9 @@ export function Dialog({ open, 'aria-label': ariaLabel, onClose, children }: Dia
   useEffect(() => {
     if (!open) return
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    panelRef.current?.focus()
+    const panel = panelRef.current
+    const first = panel?.querySelector<HTMLElement>('[data-dialog-focus]') ?? panel
+    first?.focus()
     return () => previous?.focus()
   }, [open])
 
@@ -96,12 +101,13 @@ export function Dialog({ open, 'aria-label': ariaLabel, onClose, children }: Dia
         aria-label={ariaLabel}
         tabIndex={-1}
         className={[
-          'relative flex h-full w-full flex-col bg-surface outline-none',
+          'relative flex h-full w-full flex-col overflow-hidden bg-surface outline-none',
           motion,
           'pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
           // A fixed height rather than one that follows the content, so
           // that the panel does not jump as results come in.
-          'sm:h-[min(85vh,56rem)] sm:max-w-5xl sm:rounded-control sm:pt-0 sm:pb-0',
+          small ? 'sm:h-[min(85vh,30rem)] sm:max-w-md' : 'sm:h-[min(85vh,56rem)] sm:max-w-5xl',
+          'sm:rounded-control sm:pt-0 sm:pb-0',
           'sm:shadow-dialog',
         ].join(' ')}
       >

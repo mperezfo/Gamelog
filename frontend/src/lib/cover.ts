@@ -17,15 +17,16 @@ export function coverFocalStyle(game: Pick<Game, 'cover_focal_x' | 'cover_focal_
 /** Portrait cards crop with this aspect ratio: see GameCoverCard. */
 export const PORTRAIT_ASPECT = 3 / 4
 
-/** The portrait crop window, in image pixels: the largest 3:4 box that fits
- * inside the image, since that's what `object-fit: cover` crops down to. */
-export function cropSize(natural: { w: number; h: number }) {
-  if (natural.w / natural.h > PORTRAIT_ASPECT) {
+/** The crop window, in image pixels: the largest box of this shape (width /
+ * height, the portrait crop's by default) that fits inside the image, since
+ * that's what `object-fit: cover` crops down to. */
+export function cropSize(natural: { w: number; h: number }, aspect = PORTRAIT_ASPECT) {
+  if (natural.w / natural.h > aspect) {
     const height = natural.h
-    return { width: height * PORTRAIT_ASPECT, height }
+    return { width: height * aspect, height }
   }
   const width = natural.w
-  return { width, height: width / PORTRAIT_ASPECT }
+  return { width, height: width / aspect }
 }
 
 export function clamp(value: number, min: number, max: number): number {
