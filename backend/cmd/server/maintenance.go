@@ -26,8 +26,7 @@ import (
 //
 // The password is read from stdin rather than taken as an argument, so that it
 // does not end up in the shell history or in the process list. It is echoed
-// while being typed: hiding it would mean pulling in a terminal library for a
-// command that is run about once.
+// while being typed. The menu, which is for typing it by hand, hides it.
 func resetAdminPassword(ctx context.Context, authentication *auth.Service) error {
 	fmt.Fprintf(os.Stderr, "New password for %q (it will be visible as you type): ", auth.AdminUsername)
 
@@ -35,8 +34,14 @@ func resetAdminPassword(ctx context.Context, authentication *auth.Service) error
 	if err != nil && !errors.Is(err, io.EOF) {
 		return fmt.Errorf("reading the new password: %w", err)
 	}
-	password := strings.TrimRight(line, "\r\n")
+	if err := setAdminPassword(ctx, authentication, strings.TrimRight(line, "\r\n")); err != nil {
+		return err
+	}
+	slog.Info("admin password reset", "sessions", "every session and API token the account had has ended")
+	return nil
+}
 
+func setAdminPassword(ctx context.Context, authentication *auth.Service, password string) error {
 	user, err := authentication.Users().FindByUsername(ctx, auth.AdminUsername)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
@@ -50,8 +55,6 @@ func resetAdminPassword(ctx context.Context, authentication *auth.Service) error
 	if err := authentication.ResetPassword(ctx, user.ID, password); err != nil {
 		return fmt.Errorf("setting the admin password: %w", err)
 	}
-
-	slog.Info("admin password reset", "sessions", "every session and API token the account had has ended")
 	return nil
 }
 
