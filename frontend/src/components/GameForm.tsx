@@ -5,6 +5,7 @@ import { COMMANDS } from '../commands/catalogue'
 import { useCommand, useKeyHint } from '../commands/registry'
 import { useGameModal } from '../hooks/useGameModal'
 import { useGamesLink } from '../hooks/useGamesLink'
+import { useKeyboardScroll } from '../hooks/useKeyboardScroll'
 import { useUnsavedChanges } from '../hooks/unsavedChanges'
 import { useCreateGame, useDeleteGame, useGames, useUpdateGame } from '../queries/useGames'
 import { useLookups } from '../queries/useLookups'
@@ -317,6 +318,8 @@ export function GameForm({
     if (focusTitle) titleRef.current?.focus({ preventScroll: true })
   }, [focusTitle])
 
+  useKeyboardScroll(formRef)
+
   // Warns on a tab close or reload, and asks before the sidebar leaves the
   // section. Closing the game panel asks on its own (see GamePanel).
   useUnsavedChanges(isDirty, onDirtyChange)
@@ -411,7 +414,14 @@ export function GameForm({
   const saveKey = useKeyHint(COMMANDS.saveGame)
 
   return (
-    <form ref={formRef} id={formId} onSubmit={submit} onKeyDown={guardEnter} className="flex flex-col gap-5">
+    <form
+      ref={formRef}
+      id={formId}
+      onSubmit={submit}
+      onKeyDown={guardEnter}
+      // The margin is for a field scrolled into view (see useKeyboardScroll).
+      className="flex flex-col gap-5 [&_input]:scroll-mb-10"
+    >
       {/* Offline, the game can still be read here, just not changed. A
           disabled fieldset disables every control inside it at once, and
           keeps whatever was being typed for when the server is back. */}

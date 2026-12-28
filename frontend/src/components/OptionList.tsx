@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react'
 
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { CheckIcon, PlusIcon } from './icons'
 import { Emoji } from './Emoji'
 import { Empty } from './Empty'
@@ -53,13 +54,16 @@ export function OptionRow({ label, icon, marker, active, fixed, className = '', 
   )
 }
 
-/** The search field at the top of a list, focused as it opens. */
+/** The search field at the top of a list, focused as it opens. Not on a touch
+ * screen, where it would bring the keyboard up over the list: tapping the
+ * field searches. */
 export function OptionSearch({ placeholder = 'Search…', ...props }: ComponentProps<'input'>) {
+  const touch = useMediaQuery('(pointer: coarse)')
   return (
     <input
       autoComplete="off"
       spellCheck={false}
-      data-autofocus=""
+      data-autofocus={touch ? undefined : ''}
       placeholder={placeholder}
       aria-label={placeholder.replace(/…$/, '')}
       className="w-full shrink-0 border-b border-line bg-transparent px-2.5 py-2 text-sm text-ink outline-none placeholder:text-ink-faint pointer-coarse:text-base"
