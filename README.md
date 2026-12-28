@@ -1,8 +1,17 @@
-# <img src="docs/images/logo.svg" alt="" width="36" height="36" align="top"> Gamelog
+<div align="center">
 
-A self-hosted tracker for the video games I want to play, the ones I'm playing and the ones I've finished.
+<h1>
+  <img src="docs/images/logo.svg" alt="" width="80" height="80"><br>
+  Gamelog
+</h1>
 
-I built it to track my own games exactly the way I like to, after using a spreadsheet and then a Notion database. It is open source in case it is useful to someone else too.
+A self-hosted web app to keep track of the games I've played, and the ones I want to play next.
+
+[![Latest version](https://img.shields.io/github/v/release/mperezfo/gamelog?label=version&color=2383e2)](https://github.com/mperezfo/gamelog/releases/latest) [![Last commit](https://img.shields.io/github/last-commit/mperezfo/gamelog)](https://github.com/mperezfo/gamelog/commits/main)
+
+[Features](#features) · [Install](#running-it) · [Screenshots](docs/screenshots.md) · [Documentation](docs/README.md)
+
+</div>
 
 <p align="center">
   <picture>
@@ -11,17 +20,19 @@ I built it to track my own games exactly the way I like to, after using a spread
   </picture>
 </p>
 
+Gamelog is a personal project. I built it to track my own games exactly the way I like to. Before Gamelog I used a Notion database, and before that, a plain Google Sheets spreadsheet.
+
 ## Features
 
 - **Board**: Games in four columns: Wishlist, Pending, Playing and Played. Drag a game to another column to change its status.
 - **Upcoming releases**: A countdown to the next games, and a calendar with every release date.
 - **Stats**: Games played per year and their average score, also by platform, genre, developer, publisher and country.
-- **Game details and covers**: Fill in a game's details from [IGDB](https://www.igdb.com), and pick its cover from IGDB or [SteamGridDB](https://www.steamgriddb.com). Both are [optional](docs/self-hosting.md#game-metadata-igdb).
-- **On the phone**: Install it as an app. Without a connection, the library can still be read.
-- **Backups**: Download the whole library as a file and restore it later. The server can also make a backup every day.
-- **Self-hosted**: One Docker image and a MariaDB database. Each account has its own private library.
+- **Game details and covers**: Fill in a game's details from [IGDB](https://www.igdb.com), and pick its cover from either IGDB or [SteamGridDB](https://www.steamgriddb.com). Both are [optional](docs/self-hosting.md#game-metadata-igdb).
+- **On the phone**: Install the website as an app. Without a connection it still opens, but in read-only mode.
+- **Backups**: Download the whole library as a .zip file and restore it later. The server can also schedule backups.
+- **Self-hosted**: Runs as one Docker image next to a MariaDB database. Each account has its own private library. There is also a documented REST API.
 
-There are keyboard shortcuts too, and a guide inside the app explains how everything works.
+On a computer, press <kbd>Ctrl</kbd> + <kbd>K</kbd> to search and run commands. A guide inside the app explains how everything works.
 
 <table>
   <tr>
@@ -117,10 +128,12 @@ The [`docs/`](docs/) folder covers [self-hosting](docs/self-hosting.md), [import
 
 ## Contributing
 
-Gamelog is built around my own way of tracking games. I may not accept pull requests for features I don't need myself. Bug reports and fixes are welcome, though. The project's conventions are in [`AGENTS.md`](AGENTS.md).
+Everyone is welcome to [open an issue](https://github.com/mperezfo/gamelog/issues), for a bug or for an idea. If I like the idea, I will implement it.
 
-If you want it to work differently, please fork it! You are free to modify your fork and share it however you like.
+Bug fixes are welcome as pull requests too. However, since Gamelog is built around my own way of tracking games, I may not accept pull requests for features I don't need myself.
 
-## License
+So, if your way of tracking games is different from mine, or if you want a feature I don't accept, please fork the project! You are free to modify your fork and share it however you like.
 
-[MIT](LICENSE). The fonts and emoji have [their own licenses](docs/credits.md).
+The project's conventions are in [`AGENTS.md`](AGENTS.md).
+
+Gamelog is under the [MIT license](LICENSE). The fonts and emoji it uses are listed in the [credits](docs/credits.md).

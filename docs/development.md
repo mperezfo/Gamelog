@@ -52,7 +52,7 @@ Only the database runs in Docker. The backend and the frontend run directly on y
 
 This command starts MariaDB on `127.0.0.1:3306` and Adminer on <http://localhost:8081>, unless they are already running. Adminer is a web page to look at the database. Then it starts the API on <http://localhost:8080> with `air`, which rebuilds and restarts it whenever a `.go` file is saved.
 
-`Ctrl+C` stops the backend, but not the database. To stop the database, run `docker compose stop`.
+<kbd>Ctrl</kbd> + <kbd>C</kbd> stops the backend, but not the database. To stop the database, run `docker compose stop`.
 
 **Terminal 2: frontend**
 
@@ -216,7 +216,7 @@ To change the library of the screenshots, open it in the app itself:
 ./dev screenshots edit
 ```
 
-This command also starts a temporary copy of the app, and prints its address. The app there is set to 30 October 2026, the date of the screenshots. Change anything: games, covers, crops, genres or the order of the board. Then go back to the terminal. `Enter` saves the changes in `library.json`, and `Ctrl+C` discards them.
+This command also starts a temporary copy of the app, and prints its address. The app there is set to 30 October 2026, the date of the screenshots. Change anything: games, covers, crops, genres or the order of the board. Then go back to the terminal. <kbd>Enter</kbd> saves the changes in `library.json`, and <kbd>Ctrl</kbd> + <kbd>C</kbd> discards them.
 
 To search for covers, the app needs the IGDB and SteamGridDB credentials in `.env`. A cover uploaded from the computer is saved in `scripts/screenshots/covers/`. Commit it with `library.json`.
 

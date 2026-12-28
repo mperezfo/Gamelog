@@ -60,7 +60,7 @@ A game opens in a panel over the current page. The panel shows the cover, status
 
 ### Command palette
 
-`Ctrl+K` opens a list of what can be done on the page, with the key of each command. Typing searches every command.
+<kbd>Ctrl</kbd> + <kbd>K</kbd> opens a list of what can be done on the page, with the key of each command. Typing searches every command.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/command-palette-dark.webp">
