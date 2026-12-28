@@ -42,7 +42,7 @@ func main() {
 	flag.BoolVar(&tasks.normalizeImages, "normalize-images", false,
 		"Bring every stored image to what an upload is stored as today: convert one the backend cannot "+
 			"read (AVIF, typically) to JPEG or PNG, scale one larger than GAMELOG_IMAGE_MAX_SIDE down to that, turn a "+
-			"PNG with no transparency over 1 MiB into a JPEG (each only when it comes out lighter), move the games and accounts that use it to "+
+			"PNG with no visible transparency over 1 MiB into a JPEG (each only when it comes out lighter), move the games and accounts that use it to "+
 			"the new file, and exit.")
 	flag.BoolVar(&tasks.pruneImages, "prune-images", false,
 		"Delete every stored image no game cover or account picture uses, with its thumbnails, "+

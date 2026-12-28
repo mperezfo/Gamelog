@@ -75,7 +75,7 @@ func registerImages(api huma.API, images Images, budget *imagefile.Budget, clien
 			"Uploading the same bytes twice returns the same URL. An upload is at most 8 MiB, or the limit the deployment sets. " +
 			"A JPEG, PNG, WebP or GIF is stored as it is, " +
 			"unless it is larger than 3840 pixels on its longer side (or the limit the deployment sets), which is scaled down to that, " +
-			"or a PNG with no transparency over 1 MiB, which becomes a JPEG, as long as that makes it lighter. An AVIF is converted to a JPEG " +
+			"or a PNG with no visible transparency over 1 MiB, which becomes a JPEG, as long as that makes it lighter. An AVIF is converted to a JPEG " +
 			"(a PNG if it has transparency). An image over 100 million pixels is refused.",
 		Tags:          []string{"Images"},
 		DefaultStatus: http.StatusCreated,

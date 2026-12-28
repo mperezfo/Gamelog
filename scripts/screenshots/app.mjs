@@ -57,6 +57,9 @@ export async function startApp(credentials) {
         GAMELOG_DB_PORT: dbPort,
         GAMELOG_IMAGES_DIR: join(dir, 'images'),
         GAMELOG_ADMIN_PASSWORD: PASSWORD,
+        // As much as an import from the search takes: a cover picked there is
+        // downloaded whole and uploaded the next time (see loadLibrary).
+        GAMELOG_IMAGE_MAX_SIZE: 32,
         // These work for nothing, but Identify shows as it does with real
         // ones.
         GAMELOG_IGDB_CLIENT_ID: 'none',

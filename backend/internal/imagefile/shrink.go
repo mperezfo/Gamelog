@@ -24,7 +24,7 @@ var ErrTooManyPixels = errors.New("the image has too many pixels to be decoded")
 
 // Shrink re-encodes an image to take less space: scaled down so that its
 // longer side is at most maxSide pixels long, then encoded as a JPEG, or as
-// a PNG when it has transparency to keep. It is for an image too heavy to
+// a PNG when it has transparency to keep (see opaque). It is for an image too heavy to
 // store as it is, such as a SteamGridDB banner several times the size of the
 // screen it is shown on.
 //
@@ -73,11 +73,30 @@ func fitInside(img image.Image, maxSide int) image.Image {
 	return scaled
 }
 
-// opaque reports whether img has no transparency to keep, which is what
-// decides between a JPEG and a PNG.
+// minOpacity is the alpha from which a pixel passes for opaque: 90%, a
+// difference no one sees. SteamGridDB has banners with a few pixels like that
+// along an edge, left over from how they were exported.
+const minOpacity = 0xffff * 9 / 10
+
+// opaque reports whether img has no transparency worth keeping, which is
+// what decides between a JPEG and a PNG.
 func opaque(img image.Image) bool {
-	o, ok := img.(interface{ Opaque() bool })
-	return ok && o.Opaque()
+	if o, ok := img.(interface{ Opaque() bool }); ok && o.Opaque() {
+		return true
+	}
+	pixels, ok := img.(image.RGBA64Image)
+	if !ok {
+		return false
+	}
+	bounds := img.Bounds()
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			if pixels.RGBA64At(x, y).A < minOpacity {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // encode writes img as a JPEG when it is opaque, or as a PNG otherwise, and
