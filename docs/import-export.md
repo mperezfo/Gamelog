@@ -98,10 +98,18 @@ The import is forgiving on purpose, since most files come from somewhere else: a
 
 The import looks for each genre, developer, publisher and platform in the library by its name, and for each game by its title. Case and accents do not matter. What is already there is updated, so importing the same file twice makes no copies.
 
-A library can have several games with the same title, such as an original and its remake. `mode=replace` and a [full backup](#full-backups) keep them all. With `mode=merge`, an import cannot tell them apart:
+A library can have several games with the same title, such as an original and its remake. `mode=replace` and a [full backup](#full-backups) keep them all. With `mode=merge`, the result depends on how many games have that title:
 
-- If the library has several games with that title, the import skips the entry and says so.
-- If only the document has several, they become one game. Give them different titles first.
+| In the library | In the document | What the import does |
+| --- | --- | --- |
+| None | One or more | Creates a game for each entry |
+| One | One | Updates the game |
+| One | Several | Skips those entries, because it cannot tell which one is the game in the library |
+| Several | One or more | Skips those entries, because it cannot tell which game each one is |
+
+If the document has the same game twice, with exactly the same data, the import uses the first entry and skips the other. If anything is different, such as the release date, they count as two games.
+
+A skipped entry changes nothing in the library, and the answer lists it with the reason. To import a different game that was skipped for its title, first give each game its own title, in the library and in the document.
 
 | Query | Default | What it does |
 | --- | --- | --- |

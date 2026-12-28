@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -434,37 +436,72 @@ func (r *importRun) linkEntry(ctx context.Context, section section, index int, n
 // not have yet. That is what makes a document holding nothing but games a
 // complete import.
 //
-// A merge matches each entry to a game by title. A replace has just emptied
-// the library, so every entry is a new game: matching by title there would
-// only find a game this same import created, and two entries whose titles
-// differ in case or accents ("Doom" and "DOOM") would end up as one.
+// A merge matches each entry to a game by title. It looks for every match
+// before writing anything, so that an entry never matches a game this same
+// import created: two entries with the same title ("Doom" and "DOOM", since
+// case and accents do not count) are two new games. When the library already
+// has one game with that title, nothing says which of the two entries is that
+// game, and both are skipped.
+//
+// An entry identical to an earlier one in every field is the same game written
+// twice, so a merge skips it.
+//
+// A replace has just emptied the library, so every entry is a new game.
 func (r *importRun) importGames(ctx context.Context, entries []ImportGame, mode ImportMode) error {
-	for index, entry := range entries {
-		title := ""
-		if entry.Title != nil {
-			title = strings.TrimSpace(*entry.Title)
-		}
-		if title == "" {
-			r.skip("games", index, "", "an entry with no title cannot be imported")
-			continue
-		}
-		if !titleLimit.fits(title) {
-			r.skip("games", index, title, fmt.Sprintf("a title can be at most %s long", titleLimit))
-			continue
-		}
+	// The games in the library with each entry's title, by the entry's index.
+	found := make([][]models.Game, len(entries))
+	// How many entries match each game in the library, by the game's id.
+	claims := map[uint64]int{}
+	// The entries identical to an earlier one, by index.
+	repeated := map[int]bool{}
+	if mode != ImportModeReplace {
+		sameTitle := map[string][]ImportGame{}
+		for index, entry := range entries {
+			title, problem := gameTitle(entry)
+			if problem != "" {
+				continue
+			}
+			if slices.ContainsFunc(sameTitle[title], func(earlier ImportGame) bool {
+				return reflect.DeepEqual(earlier, entry)
+			}) {
+				repeated[index] = true
+				continue
+			}
+			sameTitle[title] = append(sameTitle[title], entry)
 
-		var matches []models.Game
-		if mode != ImportModeReplace {
-			found, err := r.games.FindByTitle(ctx, title)
+			matches, err := r.games.FindByTitle(ctx, title)
 			if err != nil {
 				return err
 			}
-			matches = found
+			found[index] = matches
+			for _, match := range matches {
+				claims[match.ID]++
+			}
 		}
+	}
+
+	for index, entry := range entries {
+		title, problem := gameTitle(entry)
+		if problem != "" {
+			r.skip("games", index, title, problem)
+			continue
+		}
+		if repeated[index] {
+			r.skip("games", index, title, "the document already has this same game, with exactly the same data")
+			continue
+		}
+
+		matches := found[index]
 		if len(matches) > 1 {
 			r.skip("games", index, title, fmt.Sprintf(
 				"the library already holds %d games with this title, so there is no telling which one this entry means",
 				len(matches)))
+			continue
+		}
+		if len(matches) == 1 && claims[matches[0].ID] > 1 {
+			r.skip("games", index, title, fmt.Sprintf(
+				"the library already holds a game with this title and the document has %d, so there is no telling which one is that game",
+				claims[matches[0].ID]))
 			continue
 		}
 
@@ -493,6 +530,21 @@ func (r *importRun) importGames(ctx context.Context, entries []ImportGame, mode 
 	}
 
 	return nil
+}
+
+// gameTitle returns the title of an entry, and why the entry cannot be
+// imported when the title is missing or too long.
+func gameTitle(entry ImportGame) (title, problem string) {
+	if entry.Title != nil {
+		title = strings.TrimSpace(*entry.Title)
+	}
+	if title == "" {
+		return "", "an entry with no title cannot be imported"
+	}
+	if !titleLimit.fits(title) {
+		return title, fmt.Sprintf("a title can be at most %s long", titleLimit)
+	}
+	return title, ""
 }
 
 // buildGame turns one entry into the record to write.

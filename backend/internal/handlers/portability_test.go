@@ -539,6 +539,151 @@ func TestImportReplaceKeepsGamesThatShareATitle(t *testing.T) {
 	}
 }
 
+// TestImportMergeWithGamesThatShareATitle: a merge creates every entry whose
+// title is new, and skips the ones that could each be the game already in the
+// library. Titles that differ only in case or accents are the same title.
+func TestImportMergeWithGamesThatShareATitle(t *testing.T) {
+	tests := []struct {
+		name    string
+		library []string
+		titles  []string
+		created int
+		updated int
+		skipped int
+		message string
+	}{
+		{name: "none in the library, two in the document",
+			titles: []string{"Pokémon", "POKEMON"}, created: 2},
+		{name: "one in the library, one in the document",
+			library: []string{"Pokémon"}, titles: []string{"pokemon"}, updated: 1},
+		{name: "one in the library, two in the document",
+			library: []string{"Pokémon"}, titles: []string{"Pokémon", "POKEMON"}, skipped: 2,
+			message: "the library already holds a game with this title and the document has 2"},
+		{name: "two in the library, one in the document",
+			library: []string{"Pokémon", "Pokemon"}, titles: []string{"Pokémon"}, skipped: 1,
+			message: "the library already holds 2 games with this title"},
+		{name: "two in the library, two in the document",
+			library: []string{"Pokémon", "Pokemon"}, titles: []string{"Pokémon", "Pokemon"}, skipped: 2,
+			message: "the library already holds 2 games with this title"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			handler := newRouter(t, testsupport.NewDatabase(t), false)
+			for position, title := range test.library {
+				created := request(t, handler, http.MethodPost, "/api/games", map[string]any{
+					"title": title, "status": models.StatusPlayed, "position": position + 1, "score": 9,
+				})
+				expectStatus(t, created, http.StatusCreated, "creating a game")
+			}
+			before := listGames(t, handler)
+
+			// An entry with another title is imported whatever happens to the
+			// rest, and one with no title counts for nothing.
+			entries := []map[string]any{{"title": "Celeste"}, {"score": 5}}
+			for _, title := range test.titles {
+				entries = append(entries, map[string]any{"title": title, "score": 5})
+			}
+			document := map[string]any{"games": entries}
+
+			rehearsal := importLibrary(t, handler, "/api/import?mode=merge&dry_run=true", document)
+			if after := listGames(t, handler); !reflect.DeepEqual(before, after) {
+				t.Errorf("the rehearsal changed the library\nbefore: %+v\nafter:  %+v", before, after)
+			}
+
+			report := importLibrary(t, handler, "/api/import?mode=merge", document)
+			rehearsal.DryRun = false
+			if !reflect.DeepEqual(rehearsal, report) {
+				t.Errorf("the rehearsal reported %+v, want the same as the import: %+v", rehearsal, report)
+			}
+
+			if report.Created.Games != test.created+1 || report.Updated.Games != test.updated {
+				t.Errorf("created %d and updated %d games, want %d and %d",
+					report.Created.Games, report.Updated.Games, test.created+1, test.updated)
+			}
+			// The first note is the entry with no title.
+			if len(report.Skipped) != test.skipped+1 {
+				t.Fatalf("skipped = %+v, want %d entries besides the one with no title", report.Skipped, test.skipped)
+			}
+			for i, note := range report.Skipped[1:] {
+				if note.Index != i+2 || note.Entry != test.titles[i] || !strings.Contains(note.Message, test.message) {
+					t.Errorf("note = %+v, want entry %d, %q, saying %q", note, i+2, test.titles[i], test.message)
+				}
+			}
+
+			after := map[uint64]models.Game{}
+			for _, game := range listGames(t, handler) {
+				after[game.ID] = game
+			}
+			if want := len(test.library) + test.created + 1; len(after) != want {
+				t.Errorf("the library holds %d games, want %d", len(after), want)
+			}
+			for _, game := range before {
+				if test.updated == 0 && !reflect.DeepEqual(game, after[game.ID]) {
+					t.Errorf("a game no entry was written to changed\nbefore: %+v\nafter:  %+v", game, after[game.ID])
+				}
+				if test.updated == 1 && (after[game.ID].Score == nil || *after[game.ID].Score != 5) {
+					t.Errorf("score = %v, want the document's 5", after[game.ID].Score)
+				}
+			}
+		})
+	}
+}
+
+// Importing the same document twice makes no copies, also when two of its
+// games share a title: the second time, the library already has both.
+func TestImportMergeTwiceWithGamesThatShareATitle(t *testing.T) {
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+	document := map[string]any{
+		"games": []map[string]any{
+			{"title": "Resident Evil 4", "release_date": "2005-01-11"},
+			{"title": "Resident Evil 4", "release_date": "2023-03-24"},
+		},
+	}
+
+	first := importLibrary(t, handler, "/api/import", document)
+	if first.Created.Games != 2 || first.Updated.Games != 0 || len(first.Skipped) != 0 {
+		t.Errorf("first import: %+v, want 2 games created", first)
+	}
+	before := listGames(t, handler)
+	if len(before) != 2 {
+		t.Fatalf("the library holds %d games, want both", len(before))
+	}
+
+	second := importLibrary(t, handler, "/api/import", document)
+	if second.Created.Games != 0 || second.Updated.Games != 0 || len(second.Skipped) != 2 {
+		t.Errorf("second import: %+v, want both entries skipped", second)
+	}
+	if after := listGames(t, handler); !reflect.DeepEqual(before, after) {
+		t.Errorf("the second import changed the library\nbefore: %+v\nafter:  %+v", before, after)
+	}
+}
+
+// An entry identical to an earlier one is the same game written twice: a merge
+// counts it once, whether the library has the game or not.
+func TestImportMergeCountsARepeatedEntryOnce(t *testing.T) {
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+	entry := map[string]any{"title": "Celeste", "score": 9, "release_date": "2018-01-25", "genres": []string{"Platformer"}}
+	document := map[string]any{"games": []map[string]any{entry, entry}}
+
+	first := importLibrary(t, handler, "/api/import", document)
+	if first.Created.Games != 1 || first.Updated.Games != 0 || len(first.Skipped) != 1 || first.Skipped[0].Index != 1 {
+		t.Errorf("first import: %+v, want one game created and the second entry skipped", first)
+	}
+	second := importLibrary(t, handler, "/api/import", document)
+	if second.Created.Games != 0 || second.Updated.Games != 1 || len(second.Skipped) != 1 {
+		t.Errorf("second import: %+v, want the game updated and the second entry skipped", second)
+	}
+	if games := listGames(t, handler); len(games) != 1 {
+		t.Errorf("the library holds %d games, want 1", len(games))
+	}
+
+	// Replace keeps every entry, as a backup restore needs.
+	if replaced := importLibrary(t, handler, "/api/import?mode=replace", document); replaced.Created.Games != 2 {
+		t.Errorf("replace created %d games, want 2", replaced.Created.Games)
+	}
+}
+
 // A TBD release date travels in a backup, and an import that sets it on a game
 // with a date clears the date, unless it gives one too.
 func TestImportCarriesReleaseDateTBD(t *testing.T) {
