@@ -1,6 +1,7 @@
 import { useId, useMemo, useRef, useState } from 'react'
 
 import { COUNTRY_CODES, countryName } from '../lib/countries'
+import { usePressToChoose } from '../hooks/usePressToChoose'
 import { foldCase } from '../lib/fuzzy'
 import { compareNames } from '../lib/gameSort'
 import { CountryFlag } from './CountryFlag'
@@ -42,6 +43,8 @@ export function CountryField({ label, value, onChange }: CountryFieldProps) {
     setQuery('')
   }
 
+  const { panelRef, triggerProps: pressProps } = usePressToChoose({ open, onOpen: () => setOpen(true), onClose: close })
+
   function pick(next: string) {
     onChange(next)
     close()
@@ -60,7 +63,7 @@ export function CountryField({ label, value, onChange }: CountryFieldProps) {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${label}: ${value ? countryName(value) : 'none'}`}
-        onClick={() => (open ? close() : setOpen(true))}
+        {...pressProps}
         className="flex h-9 min-w-16 items-center justify-center rounded-control bg-field shadow-field px-2.5 text-sm transition-colors duration-75 enabled:hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
         {value ? (
@@ -73,6 +76,7 @@ export function CountryField({ label, value, onChange }: CountryFieldProps) {
       </button>
 
       <Popover
+        ref={panelRef}
         anchorRef={buttonRef}
         open={open}
         onClose={close}

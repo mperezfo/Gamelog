@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { usePreference } from '../queries/useSession'
 import { today as todayKey } from '../lib/dates'
 import { formatDate } from '../lib/format'
+import { usePressToChoose } from '../hooks/usePressToChoose'
 import { foldCase } from '../lib/fuzzy'
 import {
   changesPlatform,
@@ -564,6 +565,12 @@ function RecordChoice({
   const [query, setQuery] = useState('')
   const triggerRef = useRef<HTMLButtonElement>(null)
 
+  const { panelRef, triggerProps: pressProps } = usePressToChoose({
+    open,
+    onOpen: () => setOpen(true),
+    onClose: () => setOpen(false),
+  })
+
   const matchId = match?.id
   const foldedQuery = foldCase(query.trim())
   const ordered = [...records.filter((r) => r.id === matchId), ...records.filter((r) => r.id !== matchId)]
@@ -612,7 +619,7 @@ function RecordChoice({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        {...pressProps}
         className="group/trigger flex h-8 w-full items-center gap-1.5 rounded-control bg-surface px-2.5 text-left text-sm text-ink"
       >
         <span className="flex min-w-0 flex-1 items-center gap-1.5">{label}</span>
@@ -620,6 +627,7 @@ function RecordChoice({
       </button>
 
       <Popover
+        ref={panelRef}
         anchorRef={triggerRef}
         open={open}
         onClose={() => setOpen(false)}
