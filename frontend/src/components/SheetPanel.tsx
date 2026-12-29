@@ -1,7 +1,6 @@
 import { useEffect, useRef, type ComponentProps, type PointerEvent, type ReactNode, type Ref } from 'react'
 
 import { useSheetPlace } from '../hooks/useSheetPlace'
-import { keepTouch } from '../lib/keepTouch'
 import { EASE_MOVE, MOVE_MS } from '../lib/motion'
 
 /** How far down a sheet has to be dragged to close it, or how fast, in
@@ -57,7 +56,6 @@ interface SheetPanelProps extends Omit<ComponentProps<'div'>, 'ref'> {
  */
 export function SheetPanel({ closing, onClose, onClosed, rootRef, panelRef, header, className = '', children, ...props }: SheetPanelProps) {
   const boxRef = useRef<HTMLDivElement>(null)
-  const dimmedRef = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; time: number; dragging: boolean } | null>(null)
   const draggedRef = useRef(false)
   useSheetPlace(boxRef, closing)
@@ -97,8 +95,6 @@ export function SheetPanel({ closing, onClose, onClosed, rootRef, panelRef, head
       box.removeEventListener('touchmove', handleMove)
     }
   }, [])
-
-  useEffect(() => keepTouch(dimmedRef.current!), [])
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     draggedRef.current = false
@@ -161,7 +157,6 @@ export function SheetPanel({ closing, onClose, onClosed, rootRef, panelRef, head
   return (
     <div ref={rootRef} className="fixed inset-0 z-[70]" inert={closing}>
       <div
-        ref={dimmedRef}
         aria-hidden="true"
         onClick={onClose}
         // A finger that moved leaves too, though that is no click. The click

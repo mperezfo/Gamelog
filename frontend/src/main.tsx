@@ -9,6 +9,7 @@ import { lockZoomWhenInstalled } from './lib/display'
 import { installErrorReports, reportRenderError } from './lib/errorReports'
 import { installInlineValidation } from './lib/inlineValidation'
 import { installInputModality } from './lib/inputModality'
+import { keepIdleTouches } from './lib/keepTouch'
 import { installScrollbarFade } from './lib/scrollbarFade'
 import { registerServiceWorker } from './lib/serviceWorker'
 import { installTapFeedback } from './lib/tapFeedback'
@@ -39,6 +40,7 @@ installScrollbarFade()
 installTapFeedback()
 installInlineValidation()
 installInputModality()
+keepIdleTouches()
 
 const cjk = cjkStyle(navigator.languages)
 if (cjk) document.documentElement.dataset.cjk = cjk
