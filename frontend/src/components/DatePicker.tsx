@@ -37,7 +37,7 @@ export function DatePicker({ value, onPick, undated = false, onUndatedChange }: 
   const today = new Date()
 
   return (
-    <div className="flex flex-col gap-2 p-3">
+    <div className="flex flex-col gap-2 p-3 in-data-sheet:px-4 in-data-sheet:pt-0">
       <DayPicker
         mode="single"
         required
@@ -52,6 +52,7 @@ export function DatePicker({ value, onPick, undated = false, onUndatedChange }: 
         fixedWeeks
         autoFocus
         components={{ Chevron, Dropdown: CaptionDropdown }}
+        labels={{ labelMonthDropdown: () => 'Month', labelYearDropdown: () => 'Year' }}
         classNames={{
           root: 'text-sm text-ink',
           months: 'relative',
@@ -61,13 +62,13 @@ export function DatePicker({ value, onPick, undated = false, onUndatedChange }: 
           nav: 'absolute top-0 right-0 z-10 flex h-8 items-center gap-0.5',
           button_previous: NAV_BUTTON,
           button_next: NAV_BUTTON,
-          month_grid: 'border-collapse',
+          month_grid: 'border-collapse in-data-sheet:w-full',
           weekdays: '',
-          weekday: 'size-9 p-0 text-[11px] font-medium text-ink-faint',
+          weekday: 'size-9 p-0 text-[11px] font-medium text-ink-faint in-data-sheet:w-[calc(100%/7)]',
           week: '',
-          day: 'size-9 p-0 text-center',
+          day: 'size-9 p-0 text-center in-data-sheet:h-11',
           day_button: [
-            'size-9 rounded-control text-sm fade-after',
+            'size-9 rounded-control text-sm fade-after in-data-sheet:size-11 in-data-sheet:text-[15px]',
             'hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
           ].join(' '),
           // Like GameCalendar's: today's number in the accent colour.
@@ -105,13 +106,14 @@ export function DatePicker({ value, onPick, undated = false, onUndatedChange }: 
 }
 
 const NAV_BUTTON = [
-  'flex size-7 items-center justify-center rounded-control text-ink-muted transition-colors duration-75',
+  'flex size-7 items-center justify-center rounded-control text-ink-muted transition-colors duration-75 in-data-sheet:size-10',
   'enabled:hover:bg-hover enabled:hover:text-ink disabled:opacity-40',
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
 ].join(' ')
 
 const FOOTER_BUTTON = [
   'rounded-control px-2 py-1 text-xs font-medium text-ink-muted transition-colors duration-75',
+  'in-data-sheet:h-10 in-data-sheet:px-3 in-data-sheet:text-sm',
   'hover:bg-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
 ].join(' ')
 

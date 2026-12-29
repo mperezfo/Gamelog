@@ -141,6 +141,27 @@
 }
 
 /*
+ * A sheet's box and what scrolls in it (see SheetPanel and useSheetPlace).
+ * `--sheet-room` is the height of the screen, less the keyboard.
+ */
+@utility sheet-box {
+  --sheet-room: calc(100dvh - var(--lift, 0px));
+  bottom: var(--lift, 0px);
+}
+
+@utility sheet-panel {
+  max-height: calc(var(--sheet-room) * 0.8);
+  /* Only down at the edge of the screen. */
+  padding-bottom: max(0px, env(safe-area-inset-bottom) - max(0px, var(--lift, 0px)));
+}
+
+/* A list that scrolls by itself in a sheet, so that the title and the search
+   field over it stay in view. */
+@utility max-h-sheet-list {
+  max-height: min(var(--sheet-room) * 0.55, var(--sheet-room) * 0.8 - 7rem);
+}
+
+/*
  * The highlight of a row, for a list the pointer or the arrow keys run
  * along: a trace of a fade as it lights up, and a short one once left. Any
  * longer on the way in, a row would not be lit until after the pointer had
@@ -455,17 +476,17 @@
   }
 }
 
-/* A context menu's sheet rising from the bottom of the screen, and going
-   back down (see ContextMenu). */
+/* A sheet rising from the bottom of the screen, or from under the keyboard it
+   makes room for, and going back down (see SheetPanel). */
 @keyframes gl-sheet-in {
   from {
-    translate: 0 100%;
+    translate: 0 calc(100% + var(--from, 0px));
   }
 }
 
 @keyframes gl-sheet-out {
   to {
-    translate: 0 100%;
+    translate: 0 var(--out, 100%);
   }
 }
 

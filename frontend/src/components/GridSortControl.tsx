@@ -169,6 +169,7 @@ export function GridSortControl<T>({
         placement="bottom-end"
         role="dialog"
         aria-label="Sort"
+        title="Sort"
         onKeyDown={handleOptionKeys}
         className="w-48 p-1"
       >
@@ -195,7 +196,7 @@ export function GridSortControl<T>({
                     onClick={() => column.toggleSorting(!desc)}
                     aria-label={desc ? 'Descending: sort ascending' : 'Ascending: sort descending'}
                     data-tooltip={desc ? 'Descending' : 'Ascending'}
-                    className="flex size-7 shrink-0 items-center justify-center rounded-control text-accent transition-colors duration-75 hover:bg-hover"
+                    className="flex size-7 shrink-0 items-center justify-center rounded-control text-accent transition-colors duration-75 hover:bg-hover in-data-sheet:size-11"
                   >
                     <ChevronUpIcon
                       className={`size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none ${desc ? 'rotate-180' : ''}`}

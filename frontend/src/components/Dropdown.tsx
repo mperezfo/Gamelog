@@ -26,6 +26,8 @@ interface DropdownProps<T extends string> {
   /** Shown, dimmed, while `value` matches none of the options. */
   placeholder?: string
   'aria-label'?: string
+  /** What the list is about, over it on a phone (see Popover). */
+  title?: string
   disabled?: boolean
   /** Sizes and colours the trigger button; its layout is fixed. */
   className?: string
@@ -71,6 +73,7 @@ export function Dropdown<T extends string>({
   options,
   placeholder = '',
   'aria-label': ariaLabel,
+  title = ariaLabel,
   disabled,
   className = '',
   align = 'left',
@@ -190,12 +193,13 @@ export function Dropdown<T extends string>({
         role={onCreate ? 'dialog' : 'listbox'}
         id={onCreate ? undefined : listId}
         aria-label={ariaLabel}
+        title={title}
         onKeyDown={handleOptionKeys}
         className="w-max max-w-[min(20rem,80vw)] min-w-(--popover-anchor-width) overflow-hidden"
       >
         <EasedHeight>
           {/* The height is the popover's, less its border. */}
-          <div className="flex max-h-[calc(min(40vh,var(--popover-available-height,40vh))-2px)] flex-col">
+          <div className="flex max-h-[calc(min(40vh,var(--popover-available-height,40vh))-2px)] flex-col in-data-sheet:max-h-sheet-list">
             {onCreate && (
               <OptionSearch
                 value={query}

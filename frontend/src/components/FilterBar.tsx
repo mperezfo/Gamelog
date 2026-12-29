@@ -170,7 +170,7 @@ function FilterOptionList({
       <div
         ref={focusSearch ? undefined : focusOnMount}
         tabIndex={-1}
-        className="max-h-[40vh] overflow-y-auto p-1 outline-none"
+        className="max-h-[40vh] overflow-y-auto p-1 outline-none in-data-sheet:max-h-sheet-list"
       >
         {filtered.length === 0 && <NoMatches />}
         {filtered.map((option) => {
@@ -304,7 +304,7 @@ function FieldList({
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Search filters…"
       />
-      <div className="max-h-[40vh] overflow-y-auto p-1">
+      <div className="max-h-[40vh] overflow-y-auto p-1 in-data-sheet:max-h-sheet-list">
         {shown.length === 0 && <NoMatches />}
         {shown.map((f) => (
           <MenuStepRow
@@ -495,6 +495,7 @@ function FilterPill({
         open={open}
         onClose={() => setOpen(false)}
         aria-label={`${field.label} filter`}
+        title={field.label}
         className={POPOVER_CLASS}
       >
         <EasedHeight>

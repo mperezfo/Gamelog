@@ -162,6 +162,7 @@ export function MultiSelectDropdown({
         onClose={close}
         onKeyDown={handleOptionKeys}
         aria-label={`Pick ${label.toLowerCase()}`}
+        title={label}
         className="w-(--popover-anchor-width) overflow-hidden"
       >
         <OptionSearch
@@ -179,7 +180,7 @@ export function MultiSelectDropdown({
           maxLength={MAX_LOOKUP_NAME}
         />
         <EasedHeight>
-          <div className="max-h-52 overflow-y-auto p-1">
+          <div className="max-h-52 overflow-y-auto p-1 in-data-sheet:max-h-sheet-list">
             {filtered.length === 0 && !canCreate && <NoMatches />}
             {filtered.map((option) => (
               <OptionRow

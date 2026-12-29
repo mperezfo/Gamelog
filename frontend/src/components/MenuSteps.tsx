@@ -65,7 +65,7 @@ export function MenuSteps({ step, renderStep }: MenuStepsProps) {
   return (
     <div
       ref={boxRef}
-      className="relative overflow-hidden transition-[height] duration-100 ease-out motion-reduce:transition-none"
+      className="relative overflow-hidden transition-[height] duration-100 ease-out in-data-sheet:h-auto! motion-reduce:transition-none"
     >
       {leaving !== null && (
         <div
@@ -100,6 +100,7 @@ export function MenuStepRow({ children, className = '', ...props }: ComponentPro
       {...props}
       className={[
         'flex w-full items-center justify-between gap-2 rounded-control px-2 py-1.5 text-left text-sm text-ink-muted',
+        'in-data-sheet:min-h-11 in-data-sheet:px-3 in-data-sheet:text-[15px]',
         'fade-after hover:bg-hover hover:text-ink focus-visible:bg-hover focus-visible:text-ink focus-visible:outline-none',
         className,
       ].join(' ')}
@@ -116,7 +117,7 @@ export function MenuStepBack({ children, onClick }: { children: ReactNode; onCli
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-1 border-b border-line py-2.5 pr-2.5 pl-2 text-left text-[13px] font-medium text-ink-muted transition-colors duration-75 hover:text-ink"
+      className="flex w-full items-center gap-1 border-b border-line py-2.5 pr-2.5 pl-2 text-left text-[13px] font-medium text-ink-muted transition-colors duration-75 hover:text-ink in-data-sheet:h-10 in-data-sheet:pt-0 in-data-sheet:pl-3 in-data-sheet:text-[15px]"
     >
       <ChevronLeftIcon className="size-4 shrink-0" />
       {children}

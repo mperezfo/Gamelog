@@ -1,0 +1,82 @@
+import { isTypingTarget } from './keyboard'
+
+/**
+ * Where a phone's keyboard is, told from what it does to the window: Android
+ * makes the window shorter, all at once, and an iPhone leaves it as it is and
+ * covers the end of it.
+ */
+
+/** How tall it was the last time, by the width of the screen: it is another
+ * height with the phone on its side. */
+const KEY = 'gamelog.keyboard'
+/** Less than any keyboard, and more than a browser's own bars. */
+const MIN_HEIGHT = 120
+/** How long it has to stay the same height to count: some come up as one
+ * layout and change to another. */
+export const KEYBOARD_STEADY_MS = 250
+
+/** For how long after leaving a field the window can still get shorter for
+ * the keyboard it had called. */
+const LATE_MS = 500
+
+let width = window.innerWidth
+/** The window with no keyboard. */
+let height = window.innerHeight
+let steady = 0
+let left = -LATE_MS
+
+/** How much shorter the window is for it, 0 when it is away. */
+export function keyboardCut(): number {
+  return window.innerWidth === width ? Math.max(0, height - window.innerHeight) : 0
+}
+
+/** How much of the end of the window it covers, 0 where it makes it shorter. */
+export function keyboardCover(): number {
+  const view = window.visualViewport
+  if (!view || view.scale > 1.01) return 0
+  const cover = window.innerHeight - view.offsetTop - view.height
+  return cover > MIN_HEIGHT ? cover : 0
+}
+
+function read(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
+function remember(tall: number) {
+  localStorage.setItem(KEY, JSON.stringify({ ...read(), [window.innerWidth]: tall }))
+}
+
+window.addEventListener('focusout', (event) => {
+  if (isTypingTarget(event.target as Element)) left = performance.now()
+})
+
+window.addEventListener('resize', () => {
+  clearTimeout(steady)
+  const typing = isTypingTarget(document.activeElement)
+  // Shorter with nobody typing, or of another width, is another window.
+  if (!keyboardCut() || (!typing && performance.now() - left > LATE_MS)) {
+    width = window.innerWidth
+    height = window.innerHeight
+    return
+  }
+  if (typing) steady = window.setTimeout(() => keyboardCut() > MIN_HEIGHT && remember(keyboardCut()), KEYBOARD_STEADY_MS)
+})
+
+/** How much shorter it will make the window, 0 where it does not or none came
+ * the last time. Before it has been seen, a guess on Android, whose keyboards
+ * take about a third of the screen. */
+export function expectedKeyboard(): number {
+  if (!window.matchMedia('(pointer: coarse)').matches) return 0
+  const guess = 'virtualKeyboard' in navigator ? Math.round(window.innerHeight * 0.34) : 0
+  return read()[window.innerWidth] ?? guess
+}
+
+/** None came: there may be a real one connected. The next that does is
+ * remembered again. */
+export function noKeyboard() {
+  remember(0)
+}

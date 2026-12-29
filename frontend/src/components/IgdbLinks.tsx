@@ -71,6 +71,7 @@ export function IgdbLinks({ links }: { links: IgdbLinkSet }) {
         open={open}
         onClose={() => setOpen(false)}
         aria-label={`IGDB ${IGDB_NOUN[kind].many}`}
+        title={`IGDB ${IGDB_NOUN[kind].many}`}
         className="flex w-max max-w-[min(20rem,70vw)] flex-col p-1"
       >
         {ids.map((id) => (
@@ -80,7 +81,7 @@ export function IgdbLinks({ links }: { links: IgdbLinkSet }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => setOpen(false)}
-            className="flex items-center justify-between gap-3 rounded-control px-2 py-1.5 text-sm text-ink-muted fade-after hover:bg-hover hover:text-ink"
+            className="flex items-center justify-between gap-3 rounded-control px-2 py-1.5 text-sm text-ink-muted fade-after hover:bg-hover hover:text-ink in-data-sheet:min-h-11 in-data-sheet:px-3 in-data-sheet:text-[15px]"
           >
             <span className="truncate">
               {names.get(id) ?? `${IGDB_NOUN[kind].one} ${id}`}
