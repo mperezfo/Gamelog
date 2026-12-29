@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
 import { useContextMenu } from '../hooks/useContextMenu'
+import { usePinch } from '../hooks/usePinch'
 import { imageUrl } from '../lib/cover'
 import { CoverMenu } from './CoverMenu'
-import { CoverViewer, type Fingers } from './CoverViewer'
+import { CoverViewer } from './CoverViewer'
 
 interface CoverSheetProps {
   /** The cover, its shape (width / height) and its size, each once known. */
@@ -33,9 +34,7 @@ export function CoverSheet({ url, aspect, size, fileName, children, crop }: Cove
     menu,
   } = useContextMenu<HTMLButtonElement>(setWhole)
   const [viewing, setViewing] = useState<'tapped' | 'pinched' | null>(null)
-  // The fingers on the image: a second one opens it, and the pinch goes on
-  // there.
-  const fingersRef = useRef<Fingers>(new Map())
+  const { fingersRef, pinchProps } = usePinch(() => setViewing('pinched'))
   // Focus stays in the sheet once the crop, which had it, is gone.
   const cropping = crop !== null
   useEffect(() => {
@@ -50,20 +49,11 @@ export function CoverSheet({ url, aspect, size, fileName, children, crop }: Cove
       {url && aspect && (
         <button
           {...menuProps}
+          {...pinchProps}
           ref={setMenuAnchor}
           type="button"
           aria-label="View the whole cover"
           onClick={() => setViewing('tapped')}
-          onPointerDown={(event) => {
-            if (event.pointerType !== 'touch') return
-            fingersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
-            if (fingersRef.current.size === 2) setViewing('pinched')
-          }}
-          onPointerMove={(event) => {
-            const finger = fingersRef.current.get(event.pointerId)
-            if (finger) Object.assign(finger, { x: event.clientX, y: event.clientY })
-          }}
-          onLostPointerCapture={(event) => fingersRef.current.delete(event.pointerId)}
           // As tall as leaves room for every action.
           style={{ aspectRatio: aspect, width: `min(100% - 2rem, max(7rem, var(--sheet-room) * 0.8 - 18rem) * ${aspect})` }}
           className={`relative mx-auto mb-2 block overflow-hidden rounded-control bg-sunken ${cropping || viewing ? 'invisible' : ''}`}
@@ -89,11 +79,7 @@ export function CoverSheet({ url, aspect, size, fileName, children, crop }: Cove
           fromRef={wholeRef}
           pinched={viewing === 'pinched'}
           fingersRef={fingersRef}
-          onClosed={() => {
-            // It took them over, so the image was not told of their end.
-            fingersRef.current.clear()
-            setViewing(null)
-          }}
+          onClosed={() => setViewing(null)}
         />
       )}
     </div>

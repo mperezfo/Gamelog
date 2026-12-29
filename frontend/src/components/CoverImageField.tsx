@@ -16,6 +16,7 @@ import { genreArt } from '../lib/coverArt'
 import { SOURCE_NAMES } from '../lib/imageSources'
 import { useContextMenu } from '../hooks/useContextMenu'
 import { useHistoryLayer } from '../hooks/useHistoryLayer'
+import { usePinch } from '../hooks/usePinch'
 import { useImportImage, useOriginalSize, useUploadImage } from '../queries/useImages'
 import { downloadFile } from '../lib/download'
 import { Button } from './Button'
@@ -25,6 +26,7 @@ import { CoverImage } from './CoverImage'
 import { CoverMenu } from './CoverMenu'
 import { CoverOverlay } from './CoverOverlay'
 import { CoverSheet } from './CoverSheet'
+import { CoverViewer } from './CoverViewer'
 import { Dots } from './Dots'
 import { DraftCover } from './DraftCover'
 import type { CoverSubject } from './GeneratedCover'
@@ -212,6 +214,9 @@ export function CoverImageField({
   // start rather than jumping there once the larger one arrives.
   const [coverAspect, setCoverAspect] = useState<{ url: string; aspect: number } | null>(null)
   const [boxAspect, setBoxAspect] = useState<number | null>(null)
+  // A pinch on the small one shows the whole cover at once, without the sheet.
+  const [viewing, setViewing] = useState(false)
+  const { fingersRef, pinchProps } = usePinch(() => setViewing(coverAspect?.url === value))
 
   function readCoverAspect(image: HTMLImageElement) {
     setCoverAspect({ url: value, aspect: image.naturalWidth / image.naturalHeight })
@@ -462,7 +467,11 @@ export function CoverImageField({
         onChange={(event) => void handleFile(event.target.files?.[0])}
       />
 
-      <div className="relative" onPointerEnter={() => (doneHere.current = false)}>
+      <div
+        {...(small && value && !busy ? pinchProps : undefined)}
+        className={`relative ${viewing ? 'invisible' : ''}`}
+        onPointerEnter={() => (doneHere.current = false)}
+      >
         <div
           {...(value ? coverMenuProps : undefined)}
           ref={setCoverMenuAnchor}
@@ -515,7 +524,12 @@ export function CoverImageField({
                   style={coverStyle}
                 />
               )}
-              {small && <CoverOverlay />}
+              {small && (
+                // Comes back once the whole cover, which has none, is gone.
+                <span className={`absolute inset-0 transition-opacity duration-200 ${viewing ? 'opacity-0' : ''}`}>
+                  <CoverOverlay />
+                </span>
+              )}
               {/* With the buttons: on hover, or once a tap has brought them
                   out on a touch screen. */}
               {!small && coverNatural?.url === value && !uploading && (
@@ -681,6 +695,17 @@ export function CoverImageField({
       )}
 
       {/* Outside the box too, for the same reason. */}
+      {viewing && coverAspect?.url === value && (
+        <CoverViewer
+          url={value}
+          aspect={coverAspect.aspect}
+          fileName={fileName}
+          fromRef={coverBoxRef}
+          pinched
+          fingersRef={fingersRef}
+          onClosed={() => setViewing(false)}
+        />
+      )}
       {value && <CoverMenu menu={coverMenu} url={value} fileName={fileName} />}
     </div>
   )

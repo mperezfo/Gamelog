@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 
 import { useCloseWatcher } from '../hooks/useCloseWatcher'
 import { useContextMenu } from '../hooks/useContextMenu'
 import { useNestedPanel } from '../hooks/useNestedPanel'
 import { holdPage } from '../hooks/usePhone'
+import type { Fingers } from '../hooks/usePinch'
 import { clamp, imageUrl } from '../lib/cover'
 import { swallowNextClick } from '../lib/longPress'
 import { EASE_MOVE, MOVE_MS } from '../lib/motion'
@@ -39,15 +40,14 @@ interface Point {
  * and how many times the size it has when whole. */
 interface View extends Point {
   scale: number
+  /** How much of it shows, as a `clip-path`: all of it, unless said. */
+  clip?: string
 }
 
 const WHOLE: View = { x: 0, y: 0, scale: 1 }
 
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const between = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
-
-/** Where each finger down is, by its pointer's id. */
-export type Fingers = Map<number, Point>
 
 interface CoverViewerProps {
   url: string
@@ -90,19 +90,40 @@ export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRe
     const image = imageRef.current!
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     view.current = next
-    image.style.transition = ms && !still ? `transform ${ms}ms ${EASE_MOVE}` : ''
+    // The rest of a cropped one comes into view by itself, whatever the
+    // fingers do meanwhile.
+    const slides = ms ? `, transform ${ms}ms ${EASE_MOVE}` : ''
+    image.style.transition = still ? '' : `clip-path ${ms || MOVE_MS}ms ${EASE_MOVE}${slides}`
     image.style.transform = `translate(${next.x}px, ${next.y}px) scale(${next.scale})`
+    image.style.clipPath = next.clip ?? 'inset(0px round 0px)'
     rootRef.current!.style.setProperty('--shade', String(shade))
     if (next.scale > 1) setZoomed(true)
   }
 
-  /** Where the image it opens from is. */
+  /** Where the image it opens from is, and the part of it that shows there,
+   * which is not all of it where a cover is cropped. */
   function origin(): View {
-    const { left, top, width, height } = fromRef.current!.getBoundingClientRect()
+    const { offsetWidth: width, offsetHeight: height } = imageRef.current!
+    const shown = fromRef.current!.querySelector('img')!
+    const frame = fromRef.current!.getBoundingClientRect()
+    const box = shown.getBoundingClientRect()
+    // Sized and placed in its box as `object-fit: cover` does it.
+    const scale = Math.max(box.width / width, box.height / height)
+    const [across, down] = getComputedStyle(shown).objectPosition.split(' ').map((share) => parseFloat(share) / 100)
+    const left = box.left + (box.width - width * scale) * across
+    const top = box.top + (box.height - height * scale) * down
+    const hidden = [
+      frame.top - top,
+      left + width * scale - frame.right,
+      top + height * scale - frame.bottom,
+      frame.left - left,
+    ]
+    const radius = parseFloat(getComputedStyle(fromRef.current!).borderTopLeftRadius)
     return {
-      x: left + width / 2 - window.innerWidth / 2,
-      y: top + height / 2 - window.innerHeight / 2,
-      scale: width / imageRef.current!.offsetWidth,
+      x: left + (width * scale - window.innerWidth) / 2,
+      y: top + (height * scale - window.innerHeight) / 2,
+      scale,
+      clip: `inset(${hidden.map((side) => `${Math.max(0, side) / scale}px`).join(' ')} round ${radius / scale}px)`,
     }
   }
 
@@ -129,15 +150,17 @@ export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRe
         // A finger that is already gone.
       }
     }
+    // They are its own now, and that image is not told of their end.
+    fingersRef.current.clear()
     least.current = from.scale
-    place(from, 0)
+    place({ ...from, clip: undefined }, 0)
     // Once, as it opens.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // The browser would take a finger's moves for a scroll, and the first tap
-  // after a quick one for a way to stop it. A pinch from the sheet's image
-  // is still on that image, as far as touch events go.
+  // after a quick one for a way to stop it. A pinch that opened it is still
+  // on the image it began on, as far as touch events go.
   useEffect(() => {
     const touched = [rootRef.current!, fromRef.current!]
     function handleMove(event: TouchEvent) {
@@ -150,13 +173,21 @@ export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRe
   }, [fromRef])
 
   // After useNestedPanel's own effect, or the sheet would take it for focus
-  // that has left it, and close.
-  useEffect(() => rootRef.current!.focus({ preventScroll: true }), [])
+  // that has left it, and close. Once gone, it is back on the image, which
+  // is hidden until then.
+  useEffect(() => {
+    const from = fromRef.current
+    rootRef.current!.focus({ preventScroll: true })
+    return () => from?.focus({ preventScroll: true })
+  }, [fromRef])
 
   function leave() {
     if (leaving) return
-    setLeaving(true)
-    holdPage(false)
+    // Laid out for a phone that was turned meanwhile, before it is measured.
+    flushSync(() => {
+      setLeaving(true)
+      holdPage(false)
+    })
     place(origin(), MOVE_MS, 0)
   }
 
@@ -165,13 +196,7 @@ export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRe
   useEffect(() => {
     if (!leaving) return
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const timer = setTimeout(
-      () => {
-        fromRef.current?.focus({ preventScroll: true })
-        onClosed()
-      },
-      still ? 0 : MOVE_MS,
-    )
+    const timer = setTimeout(onClosed, still ? 0 : MOVE_MS)
     return () => clearTimeout(timer)
     // Once, as it goes.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -352,7 +377,10 @@ export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRe
       }}
       className="fixed inset-0 z-[70] grid touch-none place-items-center overflow-hidden outline-none select-none"
     >
-      <div aria-hidden="true" className="absolute inset-0 bg-canvas opacity-(--shade,0) transition-opacity duration-200 motion-reduce:transition-none" />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-canvas opacity-(--shade,0) transition-opacity duration-200 motion-reduce:transition-none"
+      />
       <div
         {...triggerProps}
         className="relative"
