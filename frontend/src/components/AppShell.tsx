@@ -78,7 +78,8 @@ const FOCUS_PARAM = 'focus'
  */
 function LibraryShell({ user, children }: AppShellProps) {
   const phone = usePhone()
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchBy, setSearchBy] = useState<'tap' | 'pull' | null>(null)
+  const searchOpen = searchBy !== null
   const [sectionsOpen, setSectionsOpen] = useState(false)
   const barRef = useRef<HTMLDivElement>(null)
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
@@ -90,8 +91,9 @@ function LibraryShell({ user, children }: AppShellProps) {
   const modal = useGameModal()
   const unsaved = useUnsavedChangesContext()
   const panelOpen = Boolean(modal.game || modal.creating)
-  const openSearch = useCallback(() => setSearchOpen(true), [])
-  const closeSearch = useCallback(() => setSearchOpen(false), [])
+  const openSearch = useCallback(() => setSearchBy('tap'), [])
+  const pullSearch = useCallback(() => setSearchBy('pull'), [])
+  const closeSearch = useCallback(() => setSearchBy(null), [])
   const topBar = useMemo(
     () => ({
       slot: barSlot,
@@ -189,7 +191,7 @@ function LibraryShell({ user, children }: AppShellProps) {
   if (focusSearch !== focusSearchSeen) {
     setFocusSearchSeen(focusSearch)
     if (focusSearch) {
-      if (phone) setSearchOpen(true)
+      if (phone) openSearch()
       else setSearchFocusRequest((count) => count + 1)
     }
   }
@@ -256,7 +258,7 @@ function LibraryShell({ user, children }: AppShellProps) {
           ref={columnRef}
           className={`flex h-dvh min-w-0 flex-col ${sidebarPinned ? 'sm:pl-64' : 'sm:pl-14'} ${phone ? 'phone-column relative' : ''}`}
         >
-          {phone && isInstalled() && <PullToSearch pageRef={pageRef} onOpen={openSearch} />}
+          {phone && isInstalled() && <PullToSearch pageRef={pageRef} onOpen={pullSearch} />}
 
           {/* All that moves as the page is pulled down. */}
           <div ref={pageRef} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
@@ -295,6 +297,7 @@ function LibraryShell({ user, children }: AppShellProps) {
         <SectionSheet anchorRef={barRef} open={phone && sectionsOpen} onClose={() => setSectionsOpen(false)} />
         <SearchScreen
           open={phone && searchOpen}
+          pulled={searchBy === 'pull'}
           covered={panelOpen}
           onClose={closeSearch}
           onSelectGame={modal.openGame}

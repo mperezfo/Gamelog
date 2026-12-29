@@ -20,6 +20,11 @@ import { SearchResultLabel } from './SearchResultLabel'
 
 const ROW = 'flex min-h-13 w-full items-center gap-3 px-4 py-2 text-left text-[15px] text-ink'
 
+const OPENING = {
+  tapped: 'animate-screen-in *:animate-screen-content-in',
+  // Its field is there already, and stays.
+  pulled: 'animate-screen-in *:not-first:animate-screen-content-in',
+}
 const CLOSING = {
   uncovered: 'animate-screen-out *:animate-screen-content-out',
   // Once the panel has slid all the way over it.
@@ -28,6 +33,8 @@ const CLOSING = {
 
 interface SearchScreenProps {
   open: boolean
+  /** Whether it was opened by pulling the page down (see PullToSearch). */
+  pulled: boolean
   /** Whether the game panel is over it. */
   covered: boolean
   onClose: () => void
@@ -37,7 +44,7 @@ interface SearchScreenProps {
 /** The search over the whole library on a phone: a screen of its own, over
  * the bars, which one Back closes, the keyboard up or not. Before anything is
  * typed it lists the games being played. */
-export function SearchScreen({ open, covered, onClose, onSelectGame }: SearchScreenProps) {
+export function SearchScreen({ open, pulled, covered, onClose, onSelectGame }: SearchScreenProps) {
   const [closing, closed] = useClosing(open)
   useBackCloses(open, onClose)
   const navigate = useNavigate()
@@ -79,7 +86,7 @@ export function SearchScreen({ open, covered, onClose, onSelectGame }: SearchScr
       onAnimationEnd={(event) => closing && event.target === event.currentTarget && closed()}
       className={[
         'pad-top-safe fixed inset-0 z-40 flex flex-col bg-canvas',
-        closing ? CLOSING[covered ? 'covered' : 'uncovered'] : 'animate-layer-in',
+        closing ? CLOSING[covered ? 'covered' : 'uncovered'] : OPENING[pulled ? 'pulled' : 'tapped'],
       ].join(' ')}
     >
       <Search onClose={onClose} onSelect={select} onShowInGames={showInGames} />

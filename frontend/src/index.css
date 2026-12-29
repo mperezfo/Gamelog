@@ -103,6 +103,8 @@
   --animate-layer-out: gl-disappear 150ms ease-in forwards;
   /* One screen for another: what is on this one goes first, then the screen
      itself, so that the two are never read one through the other. */
+  --animate-screen-in: gl-appear 60ms ease-out;
+  --animate-screen-content-in: gl-appear 130ms ease-out 60ms backwards;
   --animate-screen-out: gl-disappear 130ms ease-out 60ms forwards;
   --animate-screen-content-out: gl-disappear 60ms ease-out forwards;
   --animate-sheet-in: gl-sheet-in 200ms var(--ease-move);
@@ -122,6 +124,8 @@
   :root {
     --animate-appear: none;
     --animate-layer-in: none;
+    --animate-screen-in: none;
+    --animate-screen-content-in: none;
     --animate-sheet-in: gl-appear 150ms ease-out;
     --animate-notice-in: none;
     --animate-notice-failed: none;
