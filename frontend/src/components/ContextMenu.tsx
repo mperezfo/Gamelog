@@ -334,20 +334,9 @@ function Sheet({
   const [contains] = useState(() => (node: Node) => Boolean(rootRef.current?.contains(node)))
   useNestedPanel(menu.open, contains)
   const history = useBackCloses(menu.open, menu.close)
-  // A sheet it was opened from is asked to close first (see useCloseWatcher),
-  // so the menu has to ask as well, and only once the finger that held it is
-  // up: until then the browser takes both for one, and closes both.
-  const [released, setReleased] = useState(false)
-  useCloseWatcher(menu.open && released, menu.close)
-  useEffect(() => {
-    if (!menu.open) return
-    const release = () => setReleased(true)
-    window.addEventListener('touchend', release, true)
-    return () => {
-      window.removeEventListener('touchend', release, true)
-      setReleased(false)
-    }
-  }, [menu.open])
+  // As well, for a menu held open over a sheet, which would be asked to
+  // close before a step in history is.
+  useCloseWatcher(menu.open, menu.close, true)
   if (!menu.open && !closing) return null
 
   const actions: MenuActions = {

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useCloseWatcher } from '../hooks/useCloseWatcher'
 import { useContextMenu } from '../hooks/useContextMenu'
 import { useNestedPanel } from '../hooks/useNestedPanel'
+import { holdPage } from '../hooks/usePhone'
 import { clamp, imageUrl } from '../lib/cover'
 import { swallowNextClick } from '../lib/longPress'
 import { EASE_MOVE, MOVE_MS } from '../lib/motion'
@@ -24,9 +25,8 @@ const DISMISS_PX = 90
 const FLICK_SPEED = 0.5
 const DOUBLE_TAP_MS = 300
 const DOUBLE_TAP_PX = 40
-/** A pinch can make it a little smaller than whole, which it springs back
- * from. */
-const MIN_PINCH = 0.7
+/** Pinched smaller than this, it closes; from there up, it springs back. */
+const LEAST = 0.85
 const MAX_ZOOM = 4
 const DOUBLE_TAP_ZOOM = 2.5
 
@@ -46,6 +46,9 @@ const WHOLE: View = { x: 0, y: 0, scale: 1 }
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const between = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
+/** Where each finger down is, by its pointer's id. */
+export type Fingers = Map<number, Point>
+
 interface CoverViewerProps {
   url: string
   /** Its shape: width / height. */
@@ -53,19 +56,22 @@ interface CoverViewerProps {
   fileName: string
   /** The image it opens from, and goes back to. */
   fromRef: RefObject<HTMLElement | null>
+  /** Opened by a pinch, which goes on here with the fingers on that image. */
+  pinched: boolean
+  fingersRef: RefObject<Fingers>
   onClosed: () => void
 }
 
 /**
  * A cover over the whole screen, to look at it closely: a pinch or a double
  * tap makes it larger, and a finger moves it around. Dragged down or up while
- * whole, tapped beside it, or left with Back, it goes back to where it was
- * opened from.
+ * whole, pinched smaller, tapped beside it, or left with Back, it goes back
+ * to where it was opened from.
  *
  * Only the image's transform changes, set by hand rather than through a
  * render, so that it keeps up with the finger.
  */
-export function CoverViewer({ url, aspect, fileName, fromRef, onClosed }: CoverViewerProps) {
+export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRef, onClosed }: CoverViewerProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const { triggerProps, menu } = useContextMenu<HTMLDivElement>(undefined, { hint: false })
   const imageRef = menu.anchorRef
@@ -100,14 +106,48 @@ export function CoverViewer({ url, aspect, fileName, fromRef, onClosed }: CoverV
     }
   }
 
+  // The fingers down, one to drag or two to pinch.
+  const pointers = useRef<Fingers>(new Map())
+  const gesture = useRef({ from: { x: 0, y: 0 }, tap: false, moving: false, onImage: false, speed: { x: 0, y: 0 }, time: 0 })
+  const lastTap = useRef<{ at: Point; time: number } | null>(null)
+  const least = useRef(LEAST)
+
   useLayoutEffect(() => {
-    place(origin(), 0, 0)
+    const from = origin()
+    place(from, 0, 0)
     // Drawn there first, for it to slide from.
     imageRef.current!.getBoundingClientRect()
-    place(WHOLE, OPEN_MS)
+    if (!pinched) {
+      place(WHOLE, OPEN_MS)
+      return
+    }
+    for (const [id, at] of fingersRef.current) {
+      try {
+        rootRef.current!.setPointerCapture(id)
+        pointers.current.set(id, { ...at })
+      } catch {
+        // A finger that is already gone.
+      }
+    }
+    least.current = from.scale
+    place(from, 0)
     // Once, as it opens.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // The browser would take a finger's moves for a scroll, and the first tap
+  // after a quick one for a way to stop it. A pinch from the sheet's image
+  // is still on that image, as far as touch events go.
+  useEffect(() => {
+    const touched = [rootRef.current!, fromRef.current!]
+    function handleMove(event: TouchEvent) {
+      if (event.cancelable) event.preventDefault()
+    }
+    for (const element of touched) element.addEventListener('touchmove', handleMove, { passive: false })
+    return () => {
+      for (const element of touched) element.removeEventListener('touchmove', handleMove)
+    }
+  }, [fromRef])
 
   // After useNestedPanel's own effect, or the sheet would take it for focus
   // that has left it, and close.
@@ -116,8 +156,11 @@ export function CoverViewer({ url, aspect, fileName, fromRef, onClosed }: CoverV
   function leave() {
     if (leaving) return
     setLeaving(true)
+    holdPage(false)
     place(origin(), MOVE_MS, 0)
   }
+
+  useEffect(() => () => holdPage(false), [])
 
   useEffect(() => {
     if (!leaving) return
@@ -134,7 +177,7 @@ export function CoverViewer({ url, aspect, fileName, fromRef, onClosed }: CoverV
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [leaving])
 
-  useCloseWatcher(!leaving, leave)
+  useCloseWatcher(!leaving, leave, pinched)
 
   useEffect(() => {
     if (leaving || menu.open) return
@@ -146,6 +189,7 @@ export function CoverViewer({ url, aspect, fileName, fromRef, onClosed }: CoverV
     }
     // Turned, the phone has another whole size for it.
     function handleResize() {
+      holdPage(true)
       place(WHOLE, 0)
     }
     document.addEventListener('keydown', handleKey, true)
@@ -199,11 +243,6 @@ export function CoverViewer({ url, aspect, fileName, fromRef, onClosed }: CoverV
     place({ x: now.e, y: now.f, scale: now.a }, 0)
   }
 
-  // The fingers down, one to drag or two to pinch.
-  const pointers = useRef(new Map<number, Point>())
-  const gesture = useRef({ from: { x: 0, y: 0 }, tap: false, moving: false, onImage: false, speed: { x: 0, y: 0 }, time: 0 })
-  const lastTap = useRef<{ at: Point; time: number } | null>(null)
-
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     const target = event.target as Element
     // Not from its menu, which React passes on too.
@@ -223,14 +262,14 @@ export function CoverViewer({ url, aspect, fileName, fromRef, onClosed }: CoverV
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
     const from = pointers.current.get(event.pointerId)
-    if (!from || menu.open) return
+    if (!from || menu.open || leaving) return
     const to = { x: event.clientX, y: event.clientY }
     pointers.current.set(event.pointerId, to)
     const now = gesture.current
     const other = Array.from(pointers.current).find(([id]) => id !== event.pointerId)?.[1]
     if (other) {
       const grown = apart(to, other) / Math.max(apart(from, other), 1)
-      const scale = clamp(view.current.scale * grown, MIN_PINCH, Math.max(MAX_ZOOM, filling() * 1.5))
+      const scale = clamp(view.current.scale * grown, least.current * 0.8, Math.max(MAX_ZOOM, filling() * 1.5))
       place(scaled(scale, between(from, other), between(to, other)), 0)
       return
     }
@@ -256,7 +295,9 @@ export function CoverViewer({ url, aspect, fileName, fromRef, onClosed }: CoverV
     if (left) {
       now.from = left
       now.moving = false
-      settle()
+      if (view.current.scale < least.current) leave()
+      else settle()
+      least.current = LEAST
     } else if (menu.open) {
       settle()
     } else if (now.tap) {
