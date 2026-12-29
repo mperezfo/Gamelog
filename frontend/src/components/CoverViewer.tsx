@@ -1,0 +1,341 @@
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+
+import { useCloseWatcher } from '../hooks/useCloseWatcher'
+import { useContextMenu } from '../hooks/useContextMenu'
+import { useNestedPanel } from '../hooks/useNestedPanel'
+import { clamp, imageUrl } from '../lib/cover'
+import { swallowNextClick } from '../lib/longPress'
+import { EASE_MOVE, MOVE_MS } from '../lib/motion'
+import { BarButton } from './BarButton'
+import { CoverMenu } from './CoverMenu'
+import { XIcon } from './icons'
+
+const OPEN_MS = 280
+/** How long it goes on by itself once let go while moving, and how far, in
+ * milliseconds at the speed it had. */
+const GLIDE_MS = 400
+const GLIDE_REACH = 160
+/** How far a finger moves before a tap becomes a drag, how far down or up
+ * the whole image has to be dragged to close, and how fast, in pixels per
+ * millisecond, for a flick. */
+const DRAG_SLOP = 6
+const DISMISS_PX = 90
+const FLICK_SPEED = 0.5
+const DOUBLE_TAP_MS = 300
+const DOUBLE_TAP_PX = 40
+/** A pinch can make it a little smaller than whole, which it springs back
+ * from. */
+const MIN_PINCH = 0.7
+const MAX_ZOOM = 4
+const DOUBLE_TAP_ZOOM = 2.5
+
+interface Point {
+  x: number
+  y: number
+}
+
+/** Where the image is: how far from the middle of the screen, in pixels,
+ * and how many times the size it has when whole. */
+interface View extends Point {
+  scale: number
+}
+
+const WHOLE: View = { x: 0, y: 0, scale: 1 }
+
+const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+const between = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+
+interface CoverViewerProps {
+  url: string
+  /** Its shape: width / height. */
+  aspect: number
+  fileName: string
+  /** The image it opens from, and goes back to. */
+  fromRef: RefObject<HTMLElement | null>
+  onClosed: () => void
+}
+
+/**
+ * A cover over the whole screen, to look at it closely: a pinch or a double
+ * tap makes it larger, and a finger moves it around. Dragged down or up while
+ * whole, tapped beside it, or left with Back, it goes back to where it was
+ * opened from.
+ *
+ * Only the image's transform changes, set by hand rather than through a
+ * render, so that it keeps up with the finger.
+ */
+export function CoverViewer({ url, aspect, fileName, fromRef, onClosed }: CoverViewerProps) {
+  const rootRef = useRef<HTMLDivElement>(null)
+  const { triggerProps, menu } = useContextMenu<HTMLDivElement>(undefined, { hint: false })
+  const imageRef = menu.anchorRef
+  const view = useRef(WHOLE)
+  const [leaving, setLeaving] = useState(false)
+  // The original, once zoomed in, over the thumbnail it opens with.
+  const [zoomed, setZoomed] = useState(false)
+  const [sharp, setSharp] = useState(false)
+
+  const [contains] = useState(() => (node: Node) => Boolean(rootRef.current?.contains(node)))
+  useNestedPanel(true, contains)
+
+  /** Puts the image there, sliding for `ms`. The page behind shows through
+   * as `shade` goes from 1 to 0. */
+  function place(next: View, ms: number, shade = 1) {
+    const image = imageRef.current!
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    view.current = next
+    image.style.transition = ms && !still ? `transform ${ms}ms ${EASE_MOVE}` : ''
+    image.style.transform = `translate(${next.x}px, ${next.y}px) scale(${next.scale})`
+    rootRef.current!.style.setProperty('--shade', String(shade))
+    if (next.scale > 1) setZoomed(true)
+  }
+
+  /** Where the image it opens from is. */
+  function origin(): View {
+    const { left, top, width, height } = fromRef.current!.getBoundingClientRect()
+    return {
+      x: left + width / 2 - window.innerWidth / 2,
+      y: top + height / 2 - window.innerHeight / 2,
+      scale: width / imageRef.current!.offsetWidth,
+    }
+  }
+
+  useLayoutEffect(() => {
+    place(origin(), 0, 0)
+    // Drawn there first, for it to slide from.
+    imageRef.current!.getBoundingClientRect()
+    place(WHOLE, OPEN_MS)
+    // Once, as it opens.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // After useNestedPanel's own effect, or the sheet would take it for focus
+  // that has left it, and close.
+  useEffect(() => rootRef.current!.focus({ preventScroll: true }), [])
+
+  function leave() {
+    if (leaving) return
+    setLeaving(true)
+    place(origin(), MOVE_MS, 0)
+  }
+
+  useEffect(() => {
+    if (!leaving) return
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const timer = setTimeout(
+      () => {
+        fromRef.current?.focus({ preventScroll: true })
+        onClosed()
+      },
+      still ? 0 : MOVE_MS,
+    )
+    return () => clearTimeout(timer)
+    // Once, as it goes.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaving])
+
+  useCloseWatcher(!leaving, leave)
+
+  useEffect(() => {
+    if (leaving || menu.open) return
+    function handleKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      event.preventDefault()
+      leave()
+    }
+    // Turned, the phone has another whole size for it.
+    function handleResize() {
+      place(WHOLE, 0)
+    }
+    document.addEventListener('keydown', handleKey, true)
+    window.addEventListener('resize', handleResize)
+    return () => {
+      document.removeEventListener('keydown', handleKey, true)
+      window.removeEventListener('resize', handleResize)
+    }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaving, menu.open])
+
+  /** How many times larger it fills the screen, with no bands beside it. */
+  function filling(): number {
+    const { offsetWidth, offsetHeight } = imageRef.current!
+    return Math.max(window.innerWidth / offsetWidth, window.innerHeight / offsetHeight)
+  }
+
+  /** The same, no farther than the image's own edges. */
+  function inside({ x, y, scale }: View): View {
+    const { offsetWidth, offsetHeight } = imageRef.current!
+    const across = Math.max(0, (offsetWidth * scale - window.innerWidth) / 2)
+    const down = Math.max(0, (offsetHeight * scale - window.innerHeight) / 2)
+    return { x: clamp(x, -across, across), y: clamp(y, -down, down), scale }
+  }
+
+  /** Larger or smaller around a point of the screen, which moves to `to`. */
+  function scaled(scale: number, around: Point, to = around): View {
+    const now = view.current
+    const grown = scale / now.scale
+    const middle = { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+    return {
+      x: to.x - middle.x - (around.x - middle.x - now.x) * grown,
+      y: to.y - middle.y - (around.y - middle.y - now.y) * grown,
+      scale,
+    }
+  }
+
+  /** Lets it go: on a little way at the speed it had, and back within its
+   * limits. */
+  function settle(speed: Point = { x: 0, y: 0 }) {
+    const { x, y, scale } = view.current
+    place(
+      inside({ x: x + speed.x * GLIDE_REACH, y: y + speed.y * GLIDE_REACH, scale: Math.max(1, scale) }),
+      speed.x || speed.y ? GLIDE_MS : MOVE_MS,
+    )
+  }
+
+  /** Stops it wherever it is on its way. */
+  function grab() {
+    const now = new DOMMatrix(getComputedStyle(imageRef.current!).transform)
+    place({ x: now.e, y: now.f, scale: now.a }, 0)
+  }
+
+  // The fingers down, one to drag or two to pinch.
+  const pointers = useRef(new Map<number, Point>())
+  const gesture = useRef({ from: { x: 0, y: 0 }, tap: false, moving: false, onImage: false, speed: { x: 0, y: 0 }, time: 0 })
+  const lastTap = useRef<{ at: Point; time: number } | null>(null)
+
+  function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
+    const target = event.target as Element
+    // Not from its menu, which React passes on too.
+    if (!event.currentTarget.contains(target) || target.closest('button')) return
+    if (event.button !== 0 || pointers.current.size === 2) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const at = { x: event.clientX, y: event.clientY }
+    if (pointers.current.size === 0) {
+      const onImage = imageRef.current!.contains(target)
+      gesture.current = { from: at, tap: true, moving: false, onImage, speed: { x: 0, y: 0 }, time: event.timeStamp }
+    } else {
+      gesture.current.tap = false
+    }
+    pointers.current.set(event.pointerId, at)
+    grab()
+  }
+
+  function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
+    const from = pointers.current.get(event.pointerId)
+    if (!from || menu.open) return
+    const to = { x: event.clientX, y: event.clientY }
+    pointers.current.set(event.pointerId, to)
+    const now = gesture.current
+    const other = Array.from(pointers.current).find(([id]) => id !== event.pointerId)?.[1]
+    if (other) {
+      const grown = apart(to, other) / Math.max(apart(from, other), 1)
+      const scale = clamp(view.current.scale * grown, MIN_PINCH, Math.max(MAX_ZOOM, filling() * 1.5))
+      place(scaled(scale, between(from, other), between(to, other)), 0)
+      return
+    }
+    if (!now.moving) {
+      if (apart(now.from, to) <= DRAG_SLOP) return
+      now.moving = true
+      now.tap = false
+      grab()
+    }
+    const elapsed = event.timeStamp - now.time
+    if (elapsed > 0) now.speed = { x: (to.x - from.x) / elapsed, y: (to.y - from.y) / elapsed }
+    now.time = event.timeStamp
+    const { x, y, scale } = view.current
+    const next = { x: x + to.x - from.x, y: y + to.y - from.y, scale }
+    if (scale > 1) place(inside(next), 0)
+    else place(next, 0, Math.max(0.3, 1 - Math.abs(next.y) / window.innerHeight))
+  }
+
+  function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
+    if (!pointers.current.delete(event.pointerId)) return
+    const now = gesture.current
+    const left = Array.from(pointers.current.values())[0]
+    if (left) {
+      now.from = left
+      now.moving = false
+      settle()
+    } else if (menu.open) {
+      settle()
+    } else if (now.tap) {
+      tap({ x: event.clientX, y: event.clientY }, event.timeStamp)
+    } else if (now.moving) {
+      // Not one that had come to rest before it was let go.
+      const speed = event.timeStamp - now.time < 60 ? now.speed : { x: 0, y: 0 }
+      const { y, scale } = view.current
+      if (scale <= 1 && (Math.abs(y) > DISMISS_PX || Math.abs(speed.y) > FLICK_SPEED)) letGo()
+      else settle(speed)
+    }
+  }
+
+  /** Let go, it leaves at once, and the click that is still to come would
+   * land on the sheet under it. */
+  function letGo() {
+    swallowNextClick()
+    leave()
+  }
+
+  function tap(at: Point, time: number) {
+    if (!gesture.current.onImage) {
+      letGo()
+      return
+    }
+    const before = lastTap.current
+    lastTap.current = null
+    if (!before || time - before.time > DOUBLE_TAP_MS || apart(before.at, at) > DOUBLE_TAP_PX) {
+      lastTap.current = { at, time }
+      settle()
+    } else if (view.current.scale > 1.01) {
+      place(WHOLE, OPEN_MS)
+    } else {
+      place(inside(scaled(Math.max(DOUBLE_TAP_ZOOM, filling()), at)), OPEN_MS)
+    }
+  }
+
+  return createPortal(
+    <div
+      ref={rootRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Cover"
+      tabIndex={-1}
+      inert={leaving}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={() => {
+        pointers.current.clear()
+        settle()
+      }}
+      className="fixed inset-0 z-[70] grid touch-none place-items-center overflow-hidden outline-none select-none"
+    >
+      <div aria-hidden="true" className="absolute inset-0 bg-canvas opacity-(--shade,0) transition-opacity duration-200 motion-reduce:transition-none" />
+      <div
+        {...triggerProps}
+        className="relative"
+        style={{ aspectRatio: aspect, width: `min(100%, 100dvh * ${aspect})` }}
+      >
+        <img src={imageUrl(url, 'lg')} alt="" draggable={false} className="size-full" />
+        {zoomed && (
+          <img
+            src={url}
+            alt=""
+            draggable={false}
+            decoding="async"
+            onLoad={() => setSharp(true)}
+            className={`absolute inset-0 size-full ${sharp ? '' : 'opacity-0'}`}
+          />
+        )}
+      </div>
+      <div className="absolute top-[calc(0.5rem+env(safe-area-inset-top))] right-3 rounded-full bg-canvas/70 opacity-(--shade,0) transition-opacity duration-200 motion-reduce:transition-none">
+        <BarButton aria-label="Close" onClick={leave}>
+          <XIcon />
+        </BarButton>
+      </div>
+      <CoverMenu menu={menu} url={url} fileName={fileName} />
+    </div>,
+    document.body,
+  )
+}

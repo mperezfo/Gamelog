@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react'
 
-/** An icon in a phone's top bar. */
+/** An icon in a phone's top bar, or over a picture that fills the screen. */
 export function BarButton({ className = '', ...props }: ComponentProps<'button'>) {
   return (
     <button
