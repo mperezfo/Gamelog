@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 
@@ -8,6 +8,7 @@ import { useClosing } from '../hooks/useClosing'
 import { useBackCloses } from '../hooks/useHistoryLayer'
 import { useLibrarySearch, type SearchResult } from '../hooks/useLibrarySearch'
 import { fuzzyMatch } from '../lib/fuzzy'
+import { onKeyboardDismissed } from '../lib/phoneKeyboard'
 import { useGames } from '../queries/useGames'
 import type { Game } from '../types/game'
 import { lookupGamesPath } from '../types/lookup'
@@ -28,8 +29,8 @@ interface SearchScreenProps {
 }
 
 /** The search over the whole library on a phone: a screen of its own, over
- * the bars, which Back closes. Before anything is typed it lists the games
- * being played. */
+ * the bars, which one Back closes, the keyboard up or not. Before anything is
+ * typed it lists the games being played. */
 export function SearchScreen({ open, covered, onClose, onSelectGame }: SearchScreenProps) {
   const [closing, closed] = useClosing(open)
   useBackCloses(open, onClose)
@@ -113,6 +114,9 @@ function Search({
   // As it is drawn, in the tap's own event: an iPhone keeps its keyboard
   // down for a field that takes focus any later.
   useLayoutEffect(() => inputRef.current?.focus({ preventScroll: true }), [])
+  // Back puts only the keyboard away while it is up. To see more of the
+  // results, dragging them does it.
+  useEffect(() => onKeyboardDismissed(inputRef.current!, onClose), [onClose])
 
   return (
     <>
@@ -152,7 +156,7 @@ function Search({
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div onTouchMove={() => inputRef.current?.blur()} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="pad-bottom-safe py-1.5">
           {text && results.length === 0 && (
             <div className="px-4">

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 
 import { COMMANDS } from '../commands/catalogue'
@@ -87,6 +87,7 @@ function LibraryShell({ user, children }: AppShellProps) {
   const modal = useGameModal()
   const unsaved = useUnsavedChangesContext()
   const panelOpen = Boolean(modal.game || modal.creating)
+  const closeSearch = useCallback(() => setSearchOpen(false), [])
   const topBar = useMemo(
     () => ({
       slot: barSlot,
@@ -275,7 +276,7 @@ function LibraryShell({ user, children }: AppShellProps) {
         <SearchScreen
           open={phone && searchOpen}
           covered={panelOpen}
-          onClose={() => setSearchOpen(false)}
+          onClose={closeSearch}
           onSelectGame={modal.openGame}
         />
       </div>
