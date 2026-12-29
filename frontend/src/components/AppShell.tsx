@@ -113,8 +113,8 @@ function LibraryShell({ user, children }: AppShellProps) {
   useSectionCommands(user)
   // The sidebar's box has them otherwise.
   useCommands([
-    { command: COMMANDS.search, run: topBar.openSearch, enabled: phone },
-    { command: COMMANDS.searchFromDashboard, run: topBar.openSearch, enabled: phone && pathname === '/' },
+    { command: COMMANDS.search, run: openSearch, enabled: phone },
+    { command: COMMANDS.searchFromDashboard, run: openSearch, enabled: phone && pathname === '/' },
   ])
 
   // What the panel showed last while open, and on which page, to keep
