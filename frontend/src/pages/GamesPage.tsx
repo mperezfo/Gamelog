@@ -16,6 +16,7 @@ import { GamesStats } from '../components/GamesStats'
 import { GridSortControl } from '../components/GridSortControl'
 import { DownloadIcon, GridIcon, SectionsIcon, StarIcon, TableIcon } from '../components/icons'
 import { NewGameButton } from '../components/NewGameButton'
+import { PhoneHeader } from '../components/PageHeader'
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { SearchBox } from '../components/SearchBox'
@@ -406,6 +407,7 @@ export function GamesPage() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
+      <PhoneHeader title="Games" />
       {/* Over the first pixel of the list: on a screen whose pixels do not
           line up with it, the covers would show in a hairline between this
           and a section's heading. */}
@@ -462,7 +464,7 @@ export function GamesPage() {
             />
           </div>
 
-          <NewGameButton short />
+          <NewGameButton className="max-sm:hidden" />
         </div>
       </div>
 

@@ -27,6 +27,7 @@ export function ApiTokensGroup() {
   return (
     <>
       <Section
+        asPage
         title="API tokens"
         description="Lets a script or another service read or change the library through the API. A token works until it is revoked."
       >

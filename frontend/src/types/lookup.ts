@@ -84,3 +84,11 @@ export function seeGamesOf(kind: LookupKind, name: string): string {
       return `See games on ${name}`
   }
 }
+
+/** One record of a kind, for the copy around it. */
+export const KIND_NOUN: Record<LookupKind, string> = {
+  genres: 'genre',
+  developers: 'developer',
+  publishers: 'publisher',
+  platforms: 'platform',
+}

@@ -16,6 +16,7 @@ import { LookupIcon } from '../components/LookupIcon'
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
+import { PageHeader } from '../components/PageHeader'
 import { PlatformBadge } from '../components/PlatformBadge'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
@@ -37,16 +38,8 @@ import { compareNames } from '../lib/gameSort'
 import { focusAtEnd } from '../lib/keyboard'
 import { showFailure } from '../lib/notice'
 import type { Game } from '../types/game'
-import { COUNTRY_FILTER_PARAM, isCompanyKind, lookupGamesPath, seeGamesOf, type Lookup, type LookupKind } from '../types/lookup'
+import { COUNTRY_FILTER_PARAM, isCompanyKind, KIND_NOUN, lookupGamesPath, seeGamesOf, type Lookup, type LookupKind } from '../types/lookup'
 import { MenuLink } from '../components/MenuLink'
-
-/** One record of a kind, for the copy around it. */
-const KIND_NOUN: Record<LookupKind, string> = {
-  genres: 'genre',
-  developers: 'developer',
-  publishers: 'publisher',
-  platforms: 'platform',
-}
 
 type SortMode = 'count' | 'name'
 
@@ -193,8 +186,7 @@ export function LookupPage({ kind, title }: LookupPageProps) {
   // The page scrolls the shell's own `main` (see AppShell), found from
   // inside it. The order of the list depends on the games as well, when it
   // is by count.
-  const pageRef = useRef<HTMLHeadingElement>(null)
-  useReloadScroll(() => pageRef.current?.closest('main'), list.data != null && games.data != null)
+  useReloadScroll(() => searchRef.current?.closest('main'), list.data != null && games.data != null)
 
   // The arrow keys move through the list.
   const listRef = useRef<HTMLElement>(null)
@@ -215,11 +207,10 @@ export function LookupPage({ kind, title }: LookupPageProps) {
 
   return (
     <PageContainer>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h1 ref={pageRef} className="text-lg font-semibold tracking-tight text-ink">{title}</h1>
+      <PageHeader title={title} className="mb-3">
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-medium text-ink-faint select-none">Sort by</span>
+            <span className="text-xs font-medium text-ink-faint select-none max-sm:hidden">Sort by</span>
             <SegmentedControl
               aria-label="Sort by"
               options={SORT_OPTIONS}
@@ -233,13 +224,14 @@ export function LookupPage({ kind, title }: LookupPageProps) {
             onClick={() => switchTo('new')}
             disabled={offline}
             data-tooltip={`Create a ${KIND_NOUN[kind]}`}
+            className="max-sm:hidden"
             {...newEntryKey}
           >
             <PlusIcon className="-ml-0.75 size-4" />
             New
           </Button>
         </div>
-      </div>
+      </PageHeader>
 
       {/* Kept in reach at the top of a long list as it scrolls. */}
       <div className="sticky top-0 z-10 -mx-(--page-pad) mb-3 bg-canvas px-(--page-pad) py-2">

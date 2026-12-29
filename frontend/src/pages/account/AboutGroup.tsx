@@ -15,7 +15,7 @@ export function AboutGroup() {
   const version = health?.version === 'dev' ? 'Development' : health?.version
 
   return (
-    <Section title="About">
+    <Section asPage title="About">
       <dl className="grid w-fit grid-cols-[auto_auto] items-center gap-x-6 gap-y-3 text-sm">
         <dt className="text-ink-muted">Version</dt>
         <dd className="min-w-0 text-ink">

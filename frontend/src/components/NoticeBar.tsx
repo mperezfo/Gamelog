@@ -42,7 +42,7 @@ export function NoticeBar() {
     <div
       role="status"
       className="pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-4"
-      style={{ bottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}
+      style={{ bottom: 'calc(env(safe-area-inset-bottom) + var(--bottom-bar, 0px) + 1rem)' }}
     >
       {/* Keyed, so that a new notice starts afresh: its own time, its own
           way in. */}

@@ -1,10 +1,8 @@
-import { useEffect, useRef, type MouseEvent } from 'react'
+import type { MouseEvent } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 
 import { useHealth, useOffline } from '../queries/useOffline'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
-import { useBackCloses } from '../hooks/useHistoryLayer'
-import { useMediaQuery } from '../hooks/useMediaQuery'
 import { COMMANDS } from '../commands/catalogue'
 import { alternatives, steps } from '../commands/keys'
 import { useCommands, usePendingKeys } from '../commands/registry'
@@ -55,16 +53,9 @@ const NAV_ROW_CLASS = 'h-8 w-full items-center gap-2 rounded-control px-2'
 
 interface SidebarProps {
   user: User
-  open: boolean
-  /** Opens the drawer below `sm`, for the keys `G` shows. */
-  onOpen: () => void
-  onClose: () => void
   onSelectGame: (game: Game) => void
-  /** Whether the sidebar stays fully open (today's behaviour) or collapses
-   * to an icon rail that expands on hover/focus: see useSidebarPinned.
-   * Only affects `sm` and up: the mobile drawer (`open`, toggled from
-   * AppShell's top bar) always shows the full sidebar regardless, since
-   * there is nothing beside it for a rail to save room from. */
+  /** Whether the sidebar stays fully open or collapses to an icon rail that
+   * expands on hover/focus: see useSidebarPinned. */
   pinned: boolean
   onTogglePinned: () => void
   /** Grows by one each time the search box should take focus (see
@@ -73,16 +64,12 @@ interface SidebarProps {
 }
 
 /**
- * The permanent left rail: where every view lives.
+ * The permanent left rail: where every view lives. From `sm` up only: a
+ * phone has its own bars for it (see BottomBar).
  *
- * Fixed and overlaying on a phone (toggled from the top bar in AppShell),
- * static and always visible from `sm` up: a sidebar with nothing to hide
- * behind a hamburger on a screen wide enough for it.
- *
- * From `sm` up it also has two modes: pinned (always the full 16rem) or
- * collapsed to a narrow icon rail that expands back to the full width on
- * hover or keyboard focus, the same pattern most apps with a persistent left
- * nav use.
+ * It has two modes: pinned (always the full 16rem) or collapsed to a narrow
+ * icon rail that expands back to the full width on hover or keyboard focus,
+ * the same pattern most apps with a persistent left nav use.
  *
  * Every row's padding is a *constant* (see NAV_ROW_CLASS), deliberately
  * never conditioned on whether the rail is collapsed. The collapsed rail's
@@ -97,60 +84,18 @@ interface SidebarProps {
  * (toggling `justify-center` instead would be a discrete change, which
  * cannot be animated and flickers).
  */
-export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onTogglePinned, searchFocusRequest }: SidebarProps) {
-  const isDesktop = useMediaQuery('(min-width: 640px)')
-  // `G`'s keys beside the links, in a sidebar that opens for them: the
-  // rail widens as on hover, and a closed drawer comes out, to go back in
-  // if nothing is picked (picking a link closes it anyway).
+export function Sidebar({ user, onSelectGame, pinned, onTogglePinned, searchFocusRequest }: SidebarProps) {
+  // `G`'s keys beside the links, in a rail that widens for them as on hover.
   const showingKeys = usePendingKeys() === SECTIONS_PREFIX
-  const drawerForKeys = useRef(false)
-  useEffect(() => {
-    if (showingKeys) {
-      if (isDesktop || open) return
-      drawerForKeys.current = true
-      onOpen()
-    } else if (drawerForKeys.current) {
-      drawerForKeys.current = false
-      onClose()
-    }
-    // Not on `onOpen` and `onClose`, new on every render of the shell.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showingKeys, isDesktop, open])
-  // The phone's drawer closes like a sheet: Back closes it rather than
-  // leaving the page under it, and so does Escape, from anywhere but a
-  // field, where it has a use of its own.
-  const drawerOpen = open && !isDesktop
-  const drawerHistory = useBackCloses(drawerOpen, onClose)
-  // Closes it on the way to a page, or to the game panel. A link to the
-  // page already open goes nowhere, and closes it as Back would, leaving
-  // no step behind for Back to stop on.
-  function closeToGo(stays = false) {
-    if (!stays) drawerHistory.forget()
-    onClose()
-  }
-  useEffect(() => {
-    if (!drawerOpen) return
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      if (event.target instanceof HTMLElement && event.target.closest('input, textarea, [data-popover]')) return
-      onClose()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [drawerOpen, onClose])
   const { asideRef, expanded: railExpanded, railHandlers, onMenuOpenChange: handleMenuOpenChange, collapse } =
     useRailExpansion()
   const expanded = pinned || railExpanded || showingKeys
-  // Mobile's drawer has nothing beside it to save room from, so it always
-  // shows full content regardless of the desktop pin/collapse preference.
-  const showFull = !isDesktop || expanded
-
   const unsaved = useUnsavedChangesContext()
   const navigate = useNavigate()
 
   useCommands([
-    { command: COMMANDS.collapseSidebar, run: onTogglePinned, enabled: isDesktop && pinned },
-    { command: COMMANDS.expandSidebar, run: onTogglePinned, enabled: isDesktop && !pinned },
+    { command: COMMANDS.collapseSidebar, run: onTogglePinned, enabled: pinned },
+    { command: COMMANDS.expandSidebar, run: onTogglePinned, enabled: !pinned },
   ])
 
   /** Collapsing has to clear the hover and focus the click itself just
@@ -165,143 +110,104 @@ export function Sidebar({ user, open, onOpen, onClose, onSelectGame, pinned, onT
     onTogglePinned()
   }
 
+  // Always fixed to the viewport, never a flex sibling of the page
+  // content: that is what keeps its own height independent of how tall
+  // the page is, so a long dashboard never drags the sidebar's scroll
+  // along with it. AppShell offsets the content by its collapsed-or-not
+  // resting width instead: the wider hover/focus reveal is
+  // deliberately not reserved, so it overlaps the page like a flyout
+  // rather than shoving content sideways every time the pointer
+  // crosses it.
   return (
-    <>
-      {/* Always mounted so that it can fade in and out with the drawer;
-          pointer-events-none keeps it from swallowing taps while closed. */}
-      <div
-        className={[
-          'fixed inset-0 z-30 bg-black/30 transition-opacity duration-150 ease-out motion-reduce:transition-none sm:hidden',
-          open ? 'opacity-100' : 'pointer-events-none opacity-0',
-        ].join(' ')}
-        onClick={onClose}
-        aria-hidden="true"
-      />
+    <aside
+      ref={asideRef}
+      {...railHandlers}
+      className={[
+        // An *outset* shadow rather than a real `border-r`, and rather
+        // than an inset one: a real border is part of the box model even
+        // under border-box sizing (it quietly ate 1px off the content
+        // width), while an inset line is painted over the last pixel of
+        // the sidebar's own surface, so the surface a centred icon can
+        // actually sit in was 55px wide while everything was centred in
+        // 56px, leaving every icon a pixel closer to the divider than to
+        // the left edge. Painted outside the box, the full 56px is
+        // surface and the divider sits on the page's own margin.
+        'fixed inset-y-0 left-0 z-40 flex shrink-0 flex-col overflow-hidden bg-chrome pad-top-safe pad-bottom-safe',
+        'shadow-[1px_0_0_0_var(--color-line)] transition-[width] duration-150 ease-out motion-reduce:transition-none',
+        expanded ? 'w-64' : 'w-14',
+      ].join(' ')}
+    >
+      <div className="flex h-12 shrink-0 items-center gap-2 px-5 text-ink">
+        {/* The version tag stays outside, a link of its own. This link's
+            4px of padding is taken back by its margin, so the logo sits
+            exactly where it did and the focus ring has room around it. It
+            never gets narrower than the logo (min-w-6): while the rail
+            widens, only the name gives way, and the version tag cannot
+            slide over the logo and take the click meant for it. */}
+        <HomeLink className="-m-1 min-w-6 p-1">
+          <Logo className="size-4 shrink-0" />
+          {expanded && <span className="truncate text-sm font-semibold tracking-tight">Gamelog</span>}
+        </HomeLink>
+        {expanded && <VersionTag />}
+      </div>
 
-      {/*
-        Always fixed to the viewport, never a flex sibling of the page
-        content: that is what keeps its own height independent of how tall
-        the page is, so a long dashboard never drags the sidebar's scroll
-        along with it. AppShell offsets the content by its collapsed-or-not
-        resting width instead: the wider hover/focus reveal is
-        deliberately not reserved, so it overlaps the page like a flyout
-        rather than shoving content sideways every time the pointer
-        crosses it.
-      */}
-      <aside
-        ref={asideRef}
-        {...railHandlers}
-        // A closed drawer is only off screen: out of reach of Tab and of a
-        // screen reader too.
-        inert={!isDesktop && !open}
-        className={[
-          // An *outset* shadow rather than a real `border-r`, and rather
-          // than an inset one: a real border is part of the box model even
-          // under border-box sizing (it quietly ate 1px off the content
-          // width), while an inset line is painted over the last pixel of
-          // the sidebar's own surface, so the surface a centred icon can
-          // actually sit in was 55px wide while everything was centred in
-          // 56px, leaving every icon a pixel closer to the divider than to
-          // the left edge. Painted outside the box, the full 56px is
-          // surface and the divider sits on the page's own margin.
-          //
-          // The shadow is only there while the sidebar is on screen. A
-          // closed mobile drawer is parked at -translate-x-full, which ends
-          // exactly at x=0, so its outset shadow would be the 1px line left
-          // showing on the viewport's left edge.
-          'pad-top-safe pad-bottom-safe fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col overflow-hidden bg-chrome sm:shadow-[1px_0_0_0_var(--color-line)]',
-          // `translate`, not `transform`: Tailwind v4 implements
-          // translate-x-* with the standalone `translate` property, which a
-          // `transform` transition does not cover. Listing the wrong one is
-          // what made the mobile drawer jump instead of sliding.
-          'transition-[translate,width] duration-150 ease-out motion-reduce:transition-none sm:translate-x-0',
-          open ? 'translate-x-0 shadow-[1px_0_0_0_var(--color-line)]' : '-translate-x-full',
-          pinned ? '' : expanded ? 'sm:w-64' : 'sm:w-14',
-        ].join(' ')}
-      >
-        <div className="flex h-12 shrink-0 items-center gap-2 px-5 text-ink">
-          {/* The version tag stays outside, a link of its own. This link's
-              4px of padding is taken back by its margin, so the logo sits
-              exactly where it did and the focus ring has room around it. It
-              never gets narrower than the logo (min-w-6): while the rail
-              widens, only the name gives way, and the version tag cannot
-              slide over the logo and take the click meant for it. */}
-          <HomeLink className="-m-1 min-w-6 p-1" onNavigate={closeToGo}>
-            <Logo className="size-4 shrink-0" />
-            {showFull && <span className="truncate text-sm font-semibold tracking-tight">Gamelog</span>}
-          </HomeLink>
-          {showFull && <VersionTag />}
+      {/* The real search box can never actually shrink down to icon
+          size: its own left/right padding (for the icon and the text)
+          already adds up to more than the whole collapsed rail, so
+          nothing could make it fit there no matter how this is styled.
+          It stays mounted and in its normal place regardless (only
+          faded to invisible), so the page's "f" shortcut can still
+          focus it; the icon shown in its place is purely decorative
+          (`pointer-events-none`), so a click anywhere on it passes
+          straight through to the real, currently-invisible input
+          underneath rather than needing a separate click handler of its
+          own to hand focus off. That matters here specifically: hovering
+          the rail to reach the icon already starts expanding the
+          sidebar, which would have unmounted a real button mid-click
+          before its own onClick ever ran. */}
+      <div className="relative shrink-0 px-3 pt-2">
+        <div className={expanded ? '' : 'opacity-0'}>
+          <GlobalSearch
+            focusRequest={searchFocusRequest}
+            onSelect={onSelectGame}
+            // The Games page filtered to it, the address its filter bar
+            // builds, asking first like the links below when that leaves
+            // changes behind.
+            onSelectLookup={(kind, item) => unsaved.requestLeave(() => navigate(lookupGamesPath(kind, item)))}
+          />
         </div>
-
-        {/* The real search box can never actually shrink down to icon
-            size: its own left/right padding (for the icon and the text)
-            already adds up to more than the whole collapsed rail, so
-            nothing could make it fit there no matter how this is styled.
-            It stays mounted and in its normal place regardless (only
-            faded to invisible), so the page's "f" shortcut can still
-            focus it; the icon shown in its place is purely decorative
-            (`pointer-events-none`), so a click anywhere on it passes
-            straight through to the real, currently-invisible input
-            underneath rather than needing a separate click handler of its
-            own to hand focus off. That matters here specifically: hovering
-            the rail to reach the icon already starts expanding the
-            sidebar, which would have unmounted a real button mid-click
-            before its own onClick ever ran. */}
-        <div className="relative shrink-0 px-3 pt-2">
-          <div className={showFull ? '' : 'opacity-0'}>
-            <GlobalSearch
-              focusRequest={searchFocusRequest}
-              onReveal={onOpen}
-              onSelect={(game) => {
-                onSelectGame(game)
-                closeToGo()
-              }}
-              // The Games page filtered to it, the address its filter bar
-              // builds, asking first like the links below when that leaves
-              // changes behind.
-              onSelectLookup={(kind, item) => {
-                closeToGo()
-                unsaved.requestLeave(() => navigate(lookupGamesPath(kind, item)))
-              }}
-            />
+        {!expanded && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-ink-faint" aria-hidden="true">
+            <SearchIcon className="size-4" />
           </div>
-          {!showFull && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-ink-faint" aria-hidden="true">
-              <SearchIcon className="size-4" />
-            </div>
-          )}
-        </div>
+        )}
+      </div>
 
-        <nav className="scrollbar-persistent flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-2">
-          <NavGroup
-            sections={MAIN_SECTIONS}
-            onNavigate={closeToGo}
-            showFull={showFull}
-            showKeys={showingKeys}
-            onMenuOpenChange={handleMenuOpenChange}
-          />
-          <NavGroup
-            label="Library"
-            sections={LIBRARY_SECTIONS}
-            onNavigate={closeToGo}
-            showFull={showFull}
-            showKeys={showingKeys}
-            onMenuOpenChange={handleMenuOpenChange}
-          />
-        </nav>
-
-        <SidebarFooter
-          user={user}
-          showFull={showFull}
-          showKey={showingKeys}
-          showToggle={isDesktop}
-          pinned={pinned}
-          onTogglePinned={handleTogglePinned}
-          onNavigate={closeToGo}
+      <nav className="scrollbar-persistent flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-2">
+        <NavGroup
+          sections={MAIN_SECTIONS}
+          showFull={expanded}
+          showKeys={showingKeys}
           onMenuOpenChange={handleMenuOpenChange}
         />
-      </aside>
-    </>
+        <NavGroup
+          label="Library"
+          sections={LIBRARY_SECTIONS}
+          showFull={expanded}
+          showKeys={showingKeys}
+          onMenuOpenChange={handleMenuOpenChange}
+        />
+      </nav>
+
+      <SidebarFooter
+        user={user}
+        showFull={expanded}
+        showKey={showingKeys}
+        pinned={pinned}
+        onTogglePinned={handleTogglePinned}
+        onMenuOpenChange={handleMenuOpenChange}
+      />
+    </aside>
   )
 }
 
@@ -343,15 +249,12 @@ function VersionTag() {
 function NavGroup({
   label,
   sections,
-  onNavigate,
   showFull,
   showKeys,
   onMenuOpenChange,
 }: {
   label?: string
   sections: Section[]
-  /** Closes the drawer on a phone. */
-  onNavigate: (stays: boolean) => void
   showFull: boolean
   showKeys: boolean
   onMenuOpenChange: (open: boolean) => void
@@ -379,7 +282,6 @@ function NavGroup({
           section={section}
           showFull={showFull}
           showKey={showKeys}
-          onNavigate={onNavigate}
           onMenuOpenChange={onMenuOpenChange}
         />
       ))}
@@ -393,13 +295,11 @@ function NavRow({
   section,
   showFull,
   showKey,
-  onNavigate,
   onMenuOpenChange,
 }: {
   section: Section
   showFull: boolean
   showKey: boolean
-  onNavigate: (stays: boolean) => void
   onMenuOpenChange: (open: boolean) => void
 }) {
   const { label, icon: Icon } = section.command
@@ -411,7 +311,7 @@ function NavRow({
         {...linkMenu.triggerProps}
         to={section.to}
         end={section.end}
-        {...linkHandlers(section.to, onNavigate)}
+        {...linkHandlers(section.to)}
         data-tooltip={showFull ? undefined : label}
         aria-label={showFull ? undefined : label}
         className={({ isActive }) =>
@@ -435,20 +335,15 @@ function SidebarFooter({
   user,
   showFull,
   showKey,
-  showToggle,
   pinned,
   onTogglePinned,
-  onNavigate,
   onMenuOpenChange,
 }: {
   user: User
   showFull: boolean
   showKey: boolean
-  showToggle: boolean
   pinned: boolean
   onTogglePinned: (event: MouseEvent<HTMLElement>) => void
-  /** Closes the drawer on a phone, as the other links do. */
-  onNavigate: (stays: boolean) => void
   onMenuOpenChange: (open: boolean) => void
 }) {
   const signOut = useLogout()
@@ -464,7 +359,7 @@ function SidebarFooter({
         <NavLink
           {...linkMenu.triggerProps}
           to={ACCOUNT_SECTION.to}
-          {...linkHandlers(ACCOUNT_SECTION.to, onNavigate)}
+          {...linkHandlers(ACCOUNT_SECTION.to)}
           data-tooltip={showFull ? undefined : user.name}
           aria-label={showFull ? undefined : user.name}
           className="flex min-w-0 flex-1 items-center gap-2 rounded-control px-0.5 py-1.5 text-sm text-ink-muted transition-colors duration-75 hover:bg-hover hover:text-ink"
@@ -486,7 +381,7 @@ function SidebarFooter({
           )}
         </NavLink>
         {linkMenu.menu}
-        {showFull && showToggle && (
+        {showFull && (
           <Button
             variant="ghost"
             className="px-2!"

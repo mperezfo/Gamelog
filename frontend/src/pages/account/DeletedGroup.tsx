@@ -58,6 +58,7 @@ export function DeletedGroup() {
 
   return (
     <Section
+      asPage
       title="Deleted"
       description={
         days > 0

@@ -89,8 +89,8 @@
 
 /*
  * Motion. Three lengths, each with a class of Tailwind's: 100 ms for a fade
- * in place (a menu, a tooltip), 150 for a layer over the page (a dialog, the
- * drawer) and 200 for what moves or makes room (a panel, a sheet, a notice).
+ * in place (a menu, a tooltip), 150 for a layer over the page (a dialog, a
+ * phone's search) and 200 for what moves or makes room (a panel, a sheet, a notice).
  * A hover's colour takes 75. lib/motion.ts has them for what is animated
  * from code. Anything else says why where it is.
  */
@@ -691,6 +691,13 @@
     inset: -6px;
     z-index: -1;
     border-radius: calc(var(--radius-control) + 6px) !important;
+  }
+
+  /* An icon in the middle of a wide slot, such as the bottom bar's: around
+   * the icon, not the slot. */
+  [data-tap-icon] > .tap-ink {
+    inset: calc(50% - 24px);
+    border-radius: 999px !important;
   }
 
   /* A pressed table row takes the hover tint itself. */

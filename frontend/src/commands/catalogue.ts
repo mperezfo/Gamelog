@@ -92,7 +92,7 @@ export const GROUPS = ['game', 'page', 'goto', 'app'] as const
 export const COMMANDS = defineCommands({
   // Everywhere.
   palette: { where: 'everywhere', label: 'Show the commands', keys: ['Ctrl+K', 'Ctrl+P'], palette: 'never' },
-  search: { where: 'everywhere', label: 'Search the library', icon: SearchIcon, keys: 'F' },
+  search: { where: 'everywhere', label: 'Search everything', icon: SearchIcon, keys: 'F' },
   guide: { where: 'everywhere', label: 'User guide', icon: InfoIcon },
   collapseSidebar: { where: 'everywhere', label: 'Collapse the sidebar', icon: SidebarIcon },
   expandSidebar: { where: 'everywhere', label: 'Expand the sidebar', icon: SidebarIcon },
@@ -131,7 +131,7 @@ export const COMMANDS = defineCommands({
   // The Dashboard, which has no search of its own: `/` goes to the
   // sidebar's, as it goes to the page's elsewhere.
   newGame: { where: ['dashboard', 'games'], label: 'New game', icon: PlusIcon, keys: 'N' },
-  searchFromDashboard: { where: 'dashboard', label: 'Search the library', keys: '/', palette: 'never' },
+  searchFromDashboard: { where: 'dashboard', label: 'Search everything', keys: '/', palette: 'never' },
   // The calendar's controls, found by typing their name.
   calendarToday: { where: 'dashboard', label: 'Today', guideLabel: 'Back to this month', icon: CalendarIcon, palette: 'typed' },
   calendarNext: { where: 'dashboard', label: 'Next month', icon: ChevronRightIcon, palette: 'typed' },

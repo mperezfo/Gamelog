@@ -10,6 +10,7 @@ import { Fade } from '../components/Fade'
 import { ChevronDownIcon, ChevronLeftIcon, WarningIcon, XIcon } from '../components/icons'
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
+import { PageHeader } from '../components/PageHeader'
 import { PlayedChart } from '../components/PlayedChart'
 import { ScoreHistogram } from '../components/ScoreHistogram'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
@@ -206,8 +207,7 @@ export function Stats() {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-(--page-pad) py-5 sm:py-6">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold tracking-tight text-ink">Stats</h1>
+      <PageHeader title="Stats">
         {years.length > 0 && (
           <Dropdown
             ref={periodRef}
@@ -219,7 +219,7 @@ export function Stats() {
             className="h-8 rounded-control px-2 text-sm font-medium text-ink transition-colors duration-75 enabled:hover:bg-hover"
           />
         )}
-      </div>
+      </PageHeader>
 
       {!offline && <ErrorNotice error={games.error} />}
 
