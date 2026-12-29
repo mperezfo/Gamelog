@@ -29,6 +29,7 @@ export function useHealth() {
     queryKey: queryKeys.health,
     queryFn: getHealth,
     refetchInterval: offline ? 10_000 : 30_000,
+    refetchOnReconnect: 'always',
   })
 }
 

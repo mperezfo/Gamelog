@@ -72,6 +72,9 @@ export const TRANSFER_TIMEOUT_MS = 10 * 60_000
 /** How long a request may take before the console mentions it. */
 const SLOW_MS = 2_000
 
+/** When the server last answered. */
+let answeredAt = 0
+
 /** Performs a request, telling an unreachable server apart from any answer
  * it gave, and throws an ApiError for an answer outside the 2xx range. */
 async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOUT_MS): Promise<Response> {
@@ -96,7 +99,9 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
       signal: controller.signal,
     })
   } catch {
-    setServerReachable(false)
+    // Unless it has answered since: this one was left waiting on a network
+    // the phone is no longer on.
+    if (started > answeredAt) setServerReachable(false)
     throw new UnreachableError()
   } finally {
     clearTimeout(timer)
@@ -106,6 +111,7 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
     setServerReachable(false)
     throw new UnreachableError()
   }
+  answeredAt = performance.now()
   setServerReachable(true)
 
   const elapsed = Math.round(performance.now() - started)

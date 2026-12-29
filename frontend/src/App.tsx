@@ -44,7 +44,11 @@ const queryClient = new QueryClient({
     },
   }),
   defaultOptions: {
+    // Asked even when the device says it has no network: it can be wrong, and
+    // what counts is whether the server answers (see lib/connectivity.ts).
+    mutations: { networkMode: 'always' },
     queries: {
+      networkMode: 'always',
       // Data only changes when the user edits it, so there is no need to
       // revalidate on window focus.
       refetchOnWindowFocus: false,
