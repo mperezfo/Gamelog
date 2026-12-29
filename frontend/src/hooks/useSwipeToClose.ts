@@ -11,9 +11,6 @@ const SLOP = 8
 const CLOSE_SHARE = 0.25
 const CLOSE_SPEED = 0.4
 
-/** A swipe the wrong way only moves the panel this share of the way. */
-const WRONG_WAY = 0.15
-
 /** Where a swipe does not start: what has a drag of its own. A field
  * selects text with it, a slider moves, the cover's crop pans. */
 const OWN_DRAG = 'input, textarea, select, [contenteditable="true"], [role="slider"], [data-own-drag]'
@@ -136,7 +133,8 @@ export function useSwipeToClose(
     if (elapsed > 0) current.speed = (event.clientX - current.lastX) / elapsed
     current.lastX = event.clientX
     current.lastT = event.timeStamp
-    current.x = dx > 0 ? dx : dx * WRONG_WAY
+    // Never the other way, which would show the page behind it.
+    current.x = Math.max(0, dx)
     place(current.x, 'none')
   }
 
