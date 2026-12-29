@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ComponentProps, type PointerEvent, type ReactNode, type Ref } from 'react'
 
 import { useSheetPlace } from '../hooks/useSheetPlace'
+import { keepTouch } from '../lib/keepTouch'
 import { EASE_MOVE, MOVE_MS } from '../lib/motion'
 
 /** How far down a sheet has to be dragged to close it, or how fast, in
@@ -17,6 +18,15 @@ const EASE_THROWN = 'cubic-bezier(0.3, 0.2, 0.7, 1)'
  * search field has none downwards, except with a mouse, which selects its
  * text. */
 const OWN_DRAG = 'textarea, select, input[type="range"], [role="slider"], [data-own-drag]'
+
+/** Whether what is there has been scrolled down, in something within `box`:
+ * a finger that moves down from it scrolls it back up. */
+function isScrolled(target: Element, box: Element): boolean {
+  for (let element: Element | null = target; element && element !== box; element = element.parentElement) {
+    if (element.scrollTop > 0) return true
+  }
+  return false
+}
 
 interface SheetPanelProps extends Omit<ComponentProps<'div'>, 'ref'> {
   closing: boolean
@@ -38,7 +48,7 @@ interface SheetPanelProps extends Omit<ComponentProps<'div'>, 'ref'> {
  * and list on a phone (see Popover). Dragged down from anywhere on it, it
  * follows the finger, and closes once let go far enough down or flicked;
  * short of that, it springs back. A drag that starts on an entry does not
- * also choose it.
+ * also choose it. A touch on the page behind it, moved or not, closes it.
  *
  * It is always as tall as what is in it, up to a share of the screen, and
  * slides to its new height rather than growing to it, which would lay the
@@ -47,6 +57,7 @@ interface SheetPanelProps extends Omit<ComponentProps<'div'>, 'ref'> {
  */
 export function SheetPanel({ closing, onClose, onClosed, rootRef, panelRef, header, className = '', children, ...props }: SheetPanelProps) {
   const boxRef = useRef<HTMLDivElement>(null)
+  const dimmedRef = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; time: number; dragging: boolean } | null>(null)
   const draggedRef = useRef(false)
   useSheetPlace(boxRef, closing)
@@ -67,11 +78,9 @@ export function SheetPanel({ closing, onClose, onClosed, rootRef, panelRef, head
     function handleStart(event: TouchEvent) {
       const target = event.target as Element
       const touch = event.touches[0]
+      const drags = event.touches.length === 1 && !target.closest(OWN_DRAG) && !isScrolled(target, box)
       mine = false
-      from = event.touches.length === 1 && !target.closest(OWN_DRAG) ? { x: touch.clientX, y: touch.clientY } : null
-      for (let element: Element | null = target; from && element && element !== box; element = element.parentElement) {
-        if (element.scrollTop > 0) from = null
-      }
+      from = drags ? { x: touch.clientX, y: touch.clientY } : null
     }
     function handleMove(event: TouchEvent) {
       if (!from) return
@@ -89,12 +98,21 @@ export function SheetPanel({ closing, onClose, onClosed, rootRef, panelRef, head
     }
   }, [])
 
+  useEffect(() => keepTouch(dimmedRef.current!), [])
+
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     draggedRef.current = false
     // Not from a sheet opened over this one, which React passes on too.
     const target = event.target as Element
     if (!event.currentTarget.contains(target) || target.closest(OWN_DRAG)) return
     if (event.pointerType === 'mouse' && target.closest('input')) return
+    // With a second finger it is no drag, but a pinch of something in it.
+    if (!event.isPrimary) {
+      if (drag.current?.dragging) place(0, true)
+      drag.current = null
+      return
+    }
+    if (isScrolled(target, event.currentTarget)) return
     drag.current = { x: event.clientX, y: event.clientY, time: performance.now(), dragging: false }
   }
 
@@ -143,8 +161,15 @@ export function SheetPanel({ closing, onClose, onClosed, rootRef, panelRef, head
   return (
     <div ref={rootRef} className="fixed inset-0 z-[70]" inert={closing}>
       <div
+        ref={dimmedRef}
         aria-hidden="true"
         onClick={onClose}
+        // A finger that moved leaves too, though that is no click. The click
+        // of one that did not would reach the page, now within reach.
+        onTouchEnd={(event) => {
+          event.preventDefault()
+          onClose()
+        }}
         className={`absolute inset-0 touch-none bg-black/40 ${closing ? 'animate-layer-out' : 'animate-layer-in'}`}
       />
       <div
