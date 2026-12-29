@@ -1,5 +1,7 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 
+import { useStepBack } from './useStepBack'
+
 /** What a parameter keeps in the history entry that set it: the names of
  * the parameters this entry added, alongside whatever else its state holds
  * (see useHistoryLayer). */
@@ -23,6 +25,7 @@ interface ParamState {
 export function useHistoryParam(key: string) {
   const location = useLocation()
   const navigate = useNavigate()
+  const stepBack = useStepBack()
   const state = location.state as ParamState | null
   const value = new URLSearchParams(location.search).get(key)
 
@@ -48,7 +51,7 @@ export function useHistoryParam(key: string) {
   function clear() {
     if (value === null) return
     if (state?.params?.includes(key)) {
-      navigate(-1)
+      stepBack()
       return
     }
     navigate(

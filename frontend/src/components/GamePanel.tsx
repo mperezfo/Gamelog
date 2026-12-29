@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useCommands } from '../commands/registry'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameActions } from '../hooks/useGameActions'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
 import { useOffline } from '../queries/useOffline'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
@@ -51,6 +52,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
   const navigate = useNavigate()
   const offline = useOffline()
   const unsaved = useUnsavedChangesContext()
+  const phone = !useMediaQuery('(min-width: 640px)')
   useDocumentTitle(game ? game.title : 'New game')
 
   // Starts off-screen and slides in on the next frame: starting `visible`
@@ -135,7 +137,8 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
   // A finger swipes it to the right to close it, as the ×, asking first
   // when changes would be lost.
   const backdropRef = useRef<HTMLDivElement>(null)
-  const swipeHandlers = useSwipeToClose(panelRef, backdropRef, {
+  useSwipeToClose(panelRef, backdropRef, {
+    closing,
     mayClose: () => {
       if (pendingDiscard) return false
       if (dirty) {
@@ -144,7 +147,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
       }
       return true
     },
-    onGone: closeNow,
+    onClose: closeNow,
   })
 
   function requestClose() {
@@ -190,7 +193,9 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
       <div
         ref={backdropRef}
         className={`absolute inset-0 bg-black/30 transition-opacity duration-200 motion-reduce:transition-none ${shown ? 'opacity-100' : 'opacity-0'}`}
-        onClick={requestClose}
+        // On a phone it only shows as the panel slides in, where a second tap
+        // on the game would close it again.
+        onClick={phone ? undefined : requestClose}
         aria-hidden="true"
       />
 
@@ -209,7 +214,6 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
       )}
       <div
         ref={panelRef}
-        {...swipeHandlers}
         role="dialog"
         data-game-panel=""
         aria-modal="true"
