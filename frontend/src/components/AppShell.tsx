@@ -7,7 +7,7 @@ import { useCommands } from '../commands/registry'
 import { useConsoleGreeting } from '../hooks/useConsoleGreeting'
 import { GAME_PARAM, useGameModal } from '../hooks/useGameModal'
 import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
-import { useMediaQuery } from '../hooks/useMediaQuery'
+import { usePhone } from '../hooks/usePhone'
 import { usePageKeyboard } from '../hooks/usePageKeyboard'
 import { useScrollToTop } from '../hooks/useScrollToTop'
 import { useSectionCommands } from '../hooks/useSectionCommands'
@@ -74,7 +74,7 @@ const FOCUS_PARAM = 'focus'
  * the bottom.
  */
 function LibraryShell({ user, children }: AppShellProps) {
-  const phone = !useMediaQuery('(min-width: 640px)')
+  const phone = usePhone()
   const [searchOpen, setSearchOpen] = useState(false)
   const [sectionsOpen, setSectionsOpen] = useState(false)
   const barRef = useRef<HTMLDivElement>(null)

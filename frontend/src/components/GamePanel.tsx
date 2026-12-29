@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useCommands } from '../commands/registry'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameActions } from '../hooks/useGameActions'
-import { useMediaQuery } from '../hooks/useMediaQuery'
+import { usePhone } from '../hooks/usePhone'
 import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
 import { useOffline } from '../queries/useOffline'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
@@ -52,7 +52,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
   const navigate = useNavigate()
   const offline = useOffline()
   const unsaved = useUnsavedChangesContext()
-  const phone = !useMediaQuery('(min-width: 640px)')
+  const phone = usePhone()
   useDocumentTitle(game ? game.title : 'New game')
 
   // Starts off-screen and slides in on the next frame: starting `visible`
@@ -220,7 +220,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
         aria-label={game ? game.title : 'New game'}
         tabIndex={-1}
         className={[
-          'relative flex h-full w-full flex-col bg-surface outline-none',
+          'relative flex h-full w-full flex-col bg-canvas outline-none sm:bg-surface',
           'shadow-panel transition-transform duration-200 ease-out sm:w-[760px]',
           // With reduced motion it fades in place rather than sliding.
           'motion-reduce:translate-x-0 motion-reduce:transition-opacity',
@@ -229,15 +229,16 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
       >
         <div
           ref={scrollRef}
-          className="min-h-0 flex-1 overflow-y-auto pt-[calc(1.5rem+env(safe-area-inset-top))] pb-5"
+          className="min-h-0 flex-1 overflow-y-auto pt-[calc(0.5rem+env(safe-area-inset-top))] pb-5 sm:pt-[calc(1.5rem+env(safe-area-inset-top))]"
         >
           <div ref={contentRef} className="pr-[max(0px,calc(1.5rem-var(--scrollbar,0px)))] pl-6">
-            <div className="mb-4 flex items-center justify-between gap-2">
+            <div className="mb-2 flex h-10 items-center justify-between gap-2 sm:mb-4 sm:h-auto">
               <div className="flex items-baseline gap-2">
-                <h2 className="text-base font-semibold tracking-tight text-ink">
+                <h2 className="text-lg font-semibold tracking-tight text-ink sm:text-base">
                   {game ? (offline ? 'Game' : 'Edit game') : 'New game'}
                 </h2>
-                {game && (
+                {/* On a phone this is as large as the page. */}
+                {game && !phone && (
                   <MenuLink
                     to={`/games/${game.slug}`}
                     label={game.title}
@@ -248,7 +249,12 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
                   </MenuLink>
                 )}
               </div>
-              <Button variant="ghost" className="px-2" onClick={requestClose} aria-label="Close">
+              <Button
+                variant="ghost"
+                className="px-2 max-sm:-mr-3 max-sm:size-10 max-sm:rounded-full"
+                onClick={requestClose}
+                aria-label="Close"
+              >
                 <XIcon />
               </Button>
             </div>

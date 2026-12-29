@@ -17,7 +17,7 @@ import { autoUpdate, flip, offset, shift, size, useFloating, type Placement } fr
 import { useCloseWatcher } from '../hooks/useCloseWatcher'
 import { useClosing } from '../hooks/useClosing'
 import { useFocusReturn } from '../hooks/useFocusReturn'
-import { useMediaQuery } from '../hooks/useMediaQuery'
+import { usePhone } from '../hooks/usePhone'
 import { NestedPanels, useNestedPanel } from '../hooks/useNestedPanel'
 import { SheetPanel } from './SheetPanel'
 
@@ -131,7 +131,7 @@ export function Popover({
 }: PopoverProps) {
   const panelRef = useRef<HTMLDivElement | null>(null)
   const [closing, closed] = useClosing(open)
-  const phone = useMediaQuery('(width < 40rem)')
+  const phone = usePhone()
   // One or the other from opening until it is gone, even if the phone turns.
   const fitsSheet = phone && sheet && !hover && !keepFocus
   const [asSheet, setAsSheet] = useState(fitsSheet)

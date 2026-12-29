@@ -10,6 +10,7 @@ import {
 } from 'react'
 
 import type { ContextMenuState } from '../hooks/useContextMenu'
+import { useFitHeight } from '../hooks/useFitHeight'
 import { hasLinks, splitLinks, type TextPart } from '../lib/links'
 import { openInNewTab } from '../lib/newTab'
 import { Emoji } from './Emoji'
@@ -74,36 +75,7 @@ export function Textarea({
     point: { x: 0, y: 0 },
   })
 
-  // Measured from `auto`, which falls back to `rows`, so that it shrinks
-  // again as text is deleted. Before paint, so it never shows a frame at
-  // the old height. A change of width rewraps the text, so that is
-  // measured again too.
-  useLayoutEffect(() => {
-    const textarea = ref.current
-    if (!textarea) return
-    function fit() {
-      if (!textarea) return
-      // Collapsing it for a moment can shorten whatever scrolls around it,
-      // which would pull a form scrolled to its end back up.
-      const scrolled: [Element, number][] = []
-      for (let element = textarea.parentElement; element; element = element.parentElement) {
-        if (element.scrollTop > 0) scrolled.push([element, element.scrollTop])
-      }
-      textarea.style.height = 'auto'
-      const border = textarea.offsetHeight - textarea.clientHeight
-      textarea.style.height = `${textarea.scrollHeight + border}px`
-      for (const [element, top] of scrolled) element.scrollTop = top
-    }
-    fit()
-    let width = textarea.offsetWidth
-    const observer = new ResizeObserver(() => {
-      if (textarea.offsetWidth === width) return
-      width = textarea.offsetWidth
-      fit()
-    })
-    observer.observe(textarea)
-    return () => observer.disconnect()
-  }, [props.value])
+  useFitHeight(ref, props.value)
 
   // The view scrolled as far as the field, which is what scrolls.
   useLayoutEffect(() => {

@@ -10,6 +10,7 @@ import { BarButton } from './BarButton'
 import { ChevronUpIcon, DownloadIcon, SlidersIcon } from './icons'
 import { Popover } from './Popover'
 import { SegmentedControl, type SegmentedOption } from './SegmentedControl'
+import { SheetAction } from './SheetAction'
 
 /** Held upright, a phone has no room for the table. */
 const VIEWS: SegmentedOption<GamesView>[] = [
@@ -120,18 +121,16 @@ export function GamesViewButton({
           </Group>
         </div>
         <div className="border-t border-line p-1">
-          <button
-            type="button"
+          <SheetAction
+            icon={<DownloadIcon />}
             disabled={!onDownload}
             onClick={() => {
               onDownload?.()
               setOpen(false)
             }}
-            className="flex h-12 w-full items-center gap-3 rounded-control px-3 text-left text-[15px] text-ink-muted disabled:opacity-45"
           >
-            <DownloadIcon />
             Download as CSV
-          </button>
+          </SheetAction>
         </div>
       </Popover>
     </>

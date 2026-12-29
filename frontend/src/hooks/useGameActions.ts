@@ -10,6 +10,7 @@ import { showFailure } from '../lib/notice'
 import type { Game } from '../types/game'
 import { useDeleteGame } from '../queries/useGames'
 import { useOffline } from '../queries/useOffline'
+import { usePhone } from './usePhone'
 
 /** One thing that can be done with a game, from its menu or the palette:
  * what it is called and drawn with is its command's (see the catalogue). */
@@ -42,9 +43,11 @@ export function useGameActions(
   const remove = useDeleteGame()
   const navigate = useNavigate()
   const installed = isInstalled()
+  const phone = usePhone()
 
   const actions: (GameAction | false)[] = [
-    {
+    // On a phone the panel is as large as the page.
+    !phone && {
       command: COMMANDS.openFullPage,
       section: 'open',
       to: path,

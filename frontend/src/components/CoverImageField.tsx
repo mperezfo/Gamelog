@@ -7,6 +7,7 @@ import {
   type DragEvent,
   type MouseEvent,
   type PointerEvent,
+  type RefObject,
 } from 'react'
 
 import { IMAGE_ACCEPT } from '../api/images'
@@ -23,14 +24,20 @@ import { ContextMenu, MenuItem } from './ContextMenu'
 import type { GameImage, ImageSource } from '../types/metadata'
 import { CoverCropEditor } from './CoverCropEditor'
 import { CoverImage } from './CoverImage'
+import { CoverSheet } from './CoverSheet'
 import { Dots } from './Dots'
 import { DraftCover } from './DraftCover'
 import type { CoverSubject } from './GeneratedCover'
 import { CropIcon, DownloadIcon, ExternalLinkIcon, ImageIcon, SearchIcon, TrashIcon, UploadIcon } from './icons'
 import { ImageSearch } from './ImageSearch'
 import { ErrorNotice } from './Notice'
+import { SheetAction } from './SheetAction'
 
 interface CoverImageFieldProps {
+  /** A small one, cropped as the library shows it, for the narrow form of a
+   * phone. Its actions are in a sheet (see CoverSheet), and its errors in a
+   * row of their own of the grid it goes in. */
+  small?: boolean
   /** The stored path (e.g. `/api/images/…`), or empty for no cover. */
   value: string
   onChange: (url: string) => void
@@ -104,6 +111,7 @@ function CoverButton({ label, ...props }: ComponentProps<typeof Button> & { labe
  * from (see DraftCover).
  */
 export function CoverImageField({
+  small = false,
   value,
   onChange,
   focalX,
@@ -167,6 +175,9 @@ export function CoverImageField({
   const dragCounter = useRef(0)
 
   const [cropping, setCropping] = useState(false)
+  // The small one's sheet.
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const buttonRef = useRef<HTMLButtonElement>(null)
   // A step in history of its own, so that Back closes the search alone
   // rather than the panel or page under it.
   const search = useHistoryLayer()
@@ -218,14 +229,14 @@ export function CoverImageField({
   // Without a header to tell, the original itself, once wanted.
   const sizeUnknown = headerSize.data === null
   useEffect(() => {
-    if (!value || !sizeUnknown || !(pointed || showOverlay) || loadedSize?.url === value) return
+    if (!value || !sizeUnknown || !(pointed || showOverlay || sheetOpen) || loadedSize?.url === value) return
     const original = new Image()
     original.onload = () => setLoadedSize({ url: value, w: original.naturalWidth, h: original.naturalHeight })
     original.src = value
     return () => {
       original.onload = null
     }
-  }, [value, sizeUnknown, pointed, showOverlay, loadedSize])
+  }, [value, sizeUnknown, pointed, showOverlay, sheetOpen, loadedSize])
 
   const coverStyle =
     coverAspect?.url === value && boxAspect
@@ -256,6 +267,12 @@ export function CoverImageField({
     }
     if (!imageSearch.title) return "Search for an image (type the game's title first)"
     return `Search for an image on ${imageSearch.sources.map((source) => SOURCE_NAMES[source]).join(' or ')}`
+  }
+
+  function searchImages() {
+    upload.reset()
+    importer.reset()
+    search.show()
   }
 
   /** Makes url the cover. A new image starts uncropped: the old crop was
@@ -322,6 +339,10 @@ export function CoverImageField({
   /** A tap brings the buttons out, or puts them away. A mouse has them by
    * moving, so its click does nothing here. */
   function handleClick(event: MouseEvent<HTMLDivElement>) {
+    if (small) {
+      if (!busy && (value || !readOnly)) setSheetOpen(true)
+      return
+    }
     if (!covered || readOnly || (event.nativeEvent as globalThis.PointerEvent).pointerType === 'mouse') return
     setShowOverlay((shown) => !shown)
   }
@@ -381,11 +402,7 @@ export function CoverImageField({
         variant="ghost"
         label={searchLabel()}
         disabled={busy || !canSearch}
-        onClick={() => {
-          upload.reset()
-          importer.reset()
-          search.show()
-        }}
+        onClick={searchImages}
       >
         <SearchIcon />
       </CoverButton>
@@ -401,20 +418,40 @@ export function CoverImageField({
         variant="danger"
         label="Remove the cover"
         disabled={busy || !value}
-        onClick={() => {
-          onChange('')
-          onFocalChange(null, null)
-          onZoomChange(null)
-          setShowOverlay(false)
-        }}
+        onClick={() => applyImage('')}
       >
         <TrashIcon />
       </CoverButton>
     </div>
   )
 
+  function cropEditor(wholeRef?: RefObject<HTMLElement | null>) {
+    return (
+      <CoverCropEditor
+        src={value}
+        aspect={coverAspect!.aspect}
+        crop={{ focalX, focalY, zoom }}
+        onChange={(crop) => {
+          onFocalChange(crop.focalX, crop.focalY)
+          onZoomChange(crop.zoom)
+        }}
+        onClosed={() => {
+          doneHere.current = true
+          setCropping(false)
+        }}
+        wholeRef={wholeRef}
+      />
+    )
+  }
+
+  /** Something the sheet does out of it. */
+  function leaveSheet(run: () => void) {
+    setSheetOpen(false)
+    run()
+  }
+
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={small ? 'contents' : 'flex flex-col gap-1.5'}>
       <input
         ref={inputRef}
         type="file"
@@ -427,8 +464,8 @@ export function CoverImageField({
         <div
           {...(value ? coverMenuProps : undefined)}
           ref={setCoverMenuAnchor}
-          inert={cropping}
-          className="group relative h-96 w-full overflow-hidden rounded-control bg-sunken"
+          inert={cropping && !small}
+          className={`group relative overflow-hidden rounded-control bg-sunken ${small ? 'aspect-3/4' : 'h-96'} w-full`}
           onClick={handleClick}
           onPointerMove={handlePointerMove}
           onPointerLeave={forgetPointer}
@@ -478,7 +515,7 @@ export function CoverImageField({
               )}
               {/* With the buttons: on hover, or once a tap has brought them
                   out on a touch screen. */}
-              {coverNatural?.url === value && !uploading && (
+              {!small && coverNatural?.url === value && !uploading && (
                 <span
                   className={[
                     'pointer-events-none absolute right-2 bottom-2 rounded-[4px] bg-black/60 px-1.5 py-0.5 text-[11px] font-medium text-white transition-opacity duration-75',
@@ -493,7 +530,18 @@ export function CoverImageField({
             <DraftCover game={game} />
           )}
 
-          {readOnly ? (
+          {small && !readOnly ? (
+            <button
+              ref={buttonRef}
+              type="button"
+              aria-label="Cover"
+              aria-haspopup="dialog"
+              aria-expanded={sheetOpen}
+              className="absolute inset-0 flex items-center justify-center text-ink-faint"
+            >
+              {!covered && <ImageIcon className="size-6" />}
+            </button>
+          ) : readOnly ? (
             !covered && <ImageIcon className="absolute inset-0 m-auto size-5 text-ink-faint" />
           ) : (
             <div
@@ -556,24 +604,59 @@ export function CoverImageField({
         </div>
 
         {/* Over the banner, whose image it starts from and goes back to. */}
-        {cropping && coverAspect && (
-          <CoverCropEditor
-            src={value}
-            aspect={coverAspect.aspect}
-            crop={{ focalX, focalY, zoom }}
-            onChange={(crop) => {
-              onFocalChange(crop.focalX, crop.focalY)
-              onZoomChange(crop.zoom)
-            }}
-            onClosed={() => {
-              doneHere.current = true
-              setCropping(false)
-            }}
-          />
-        )}
+        {cropping && !small && coverAspect && cropEditor()}
       </div>
 
-      <ErrorNotice error={upload.error ?? importer.error} />
+      <div className={small ? 'col-span-full empty:hidden' : 'contents'}>
+        <ErrorNotice error={upload.error ?? importer.error} />
+      </div>
+
+      {small && (
+        <CoverSheet
+          anchorRef={buttonRef}
+          // A crop begun before the phone was turned upright goes on here.
+          open={sheetOpen || cropping}
+          onClose={() => {
+            setSheetOpen(false)
+            setCropping(false)
+          }}
+          url={value}
+          aspect={coverAspect?.url === value ? coverAspect.aspect : undefined}
+          size={coverNatural?.url === value ? `${coverNatural.w} × ${coverNatural.h}` : null}
+          crop={cropping && coverAspect ? cropEditor : null}
+        >
+          {!readOnly && (
+            <>
+              <SheetAction
+                icon={<SearchIcon />}
+                note={imageSearch?.sources.length === 0 ? 'No credentials' : imageSearch?.title === '' ? 'Needs a title' : null}
+                disabled={!canSearch}
+                onClick={() => leaveSheet(searchImages)}
+              >
+                Search for an image
+              </SheetAction>
+              <SheetAction icon={<UploadIcon />} onClick={() => leaveSheet(() => inputRef.current?.click())}>
+                Upload an image
+              </SheetAction>
+            </>
+          )}
+          {value && !readOnly && (
+            <SheetAction icon={<CropIcon />} disabled={coverAspect?.url !== value} onClick={() => setCropping(true)}>
+              Crop
+            </SheetAction>
+          )}
+          {value && (
+            <SheetAction icon={<DownloadIcon />} onClick={() => leaveSheet(() => downloadFile(value, fileName))}>
+              Save cover
+            </SheetAction>
+          )}
+          {value && !readOnly && (
+            <SheetAction icon={<TrashIcon />} tone="danger" onClick={() => leaveSheet(() => applyImage(''))}>
+              Remove cover
+            </SheetAction>
+          )}
+        </CoverSheet>
+      )}
 
       {/* Outside the cover box: the dialog is drawn elsewhere, but its
           events still bubble through here, and a click in it would toggle
