@@ -6,6 +6,7 @@ import { useConsoleGreeting } from '../hooks/useConsoleGreeting'
 import { GAME_PARAM, useGameModal } from '../hooks/useGameModal'
 import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
 import { useScrollToTop } from '../hooks/useScrollToTop'
+import { useSectionCommands } from '../hooks/useSectionCommands'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
 import { useGames } from '../queries/useGames'
 import { useOffline } from '../queries/useOffline'
@@ -78,6 +79,7 @@ function LibraryShell({ user, children }: AppShellProps) {
   const navigationType = useNavigationType()
   const games = useGames()
   useConsoleGreeting(user, games.data?.length)
+  useSectionCommands(user)
 
   // What the panel showed last while open, and on which page, to keep
   // showing as it slides out once its `?modal=` has gone: Back takes it out

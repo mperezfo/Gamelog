@@ -53,5 +53,15 @@ export function useSectionLink() {
     }
   }
 
-  return { guardLeave, linkHandlers }
+  /** Goes to a section as a click on its link does, for its keys. */
+  function go(to: string) {
+    if (to === pathname) {
+      requestScrollToTop()
+      if (search) navigate(to)
+    } else {
+      unsaved.requestLeave(() => navigate(to))
+    }
+  }
+
+  return { guardLeave, linkHandlers, go }
 }
