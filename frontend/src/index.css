@@ -601,6 +601,14 @@
     }
   }
 
+  /* A pull down is for searching there, not for reloading (see
+     PullToSearch). */
+  @media (display-mode: standalone) and (width < 40rem) {
+    html {
+      overscroll-behavior-y: contain;
+    }
+  }
+
   @media (pointer: coarse) {
     html {
       -webkit-user-select: none;
