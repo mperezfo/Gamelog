@@ -17,6 +17,7 @@ import { useSession } from './queries/useSession'
 import { useSetupStatus } from './queries/useSetup'
 import { debug } from './lib/console'
 import { installConsoleHelpers } from './lib/consoleHelpers'
+import { isInstalled } from './lib/display'
 import { ago } from './lib/format'
 import { clearNotice } from './lib/notice'
 import { clearOfflineCache, persistOptions } from './lib/offlineCache'
@@ -50,8 +51,10 @@ const queryClient = new QueryClient({
     queries: {
       networkMode: 'always',
       // Data only changes when the user edits it, so there is no need to
-      // revalidate on window focus.
-      refetchOnWindowFocus: false,
+      // revalidate on window focus. The installed app stays open for days,
+      // with no way to reload it, and may have been left behind by an edit
+      // on another device.
+      refetchOnWindowFocus: isInstalled(),
       staleTime: 30_000,
       // A server that cannot be reached will not be reached a second later
       // either; the app shows what it has and checks back (see useReconnect).
