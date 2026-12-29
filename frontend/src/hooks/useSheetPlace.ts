@@ -87,8 +87,10 @@ export function useSheetPlace(boxRef: RefObject<HTMLDivElement | null>, closing:
     }
     /** Makes room for the keyboard a field is about to call. */
     const handleField = (event: Event) => {
-      const up = holdRef.current ?? keyboardCut()
-      if (!up && isTypingTarget(event.target as Element) && expectedKeyboard()) hold(expectedKeyboard())
+      const field = event.target as Element
+      if (holdRef.current ?? keyboardCut()) return
+      const tall = isTypingTarget(field) ? expectedKeyboard(field) : 0
+      if (tall) hold(tall)
     }
     /** Goes back down along with it. */
     const handleLeave = (event: FocusEvent) => {
@@ -106,10 +108,10 @@ export function useSheetPlace(boxRef: RefObject<HTMLDivElement | null>, closing:
 
     top = box.offsetTop
     const field = document.activeElement
-    if (field instanceof HTMLElement && box.contains(field) && isTypingTarget(field) && expectedKeyboard()) {
+    if (field instanceof HTMLElement && box.contains(field) && isTypingTarget(field) && expectedKeyboard(field)) {
       // Straight there from out of sight, which is not a slide of its own.
       const cut = keyboardCut()
-      holdRef.current = expectedKeyboard()
+      holdRef.current = expectedKeyboard(field)
       box.style.setProperty('--below', 'var(--gl-canvas)')
       box.style.setProperty('--from', `${holdRef.current - cut}px`)
       box.style.setProperty('--lift', `${holdRef.current - cut}px`)

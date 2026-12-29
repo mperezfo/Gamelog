@@ -7,8 +7,9 @@ import { store } from './storage'
  * covers the end of it.
  */
 
-/** How tall it was the last time, by the width of the screen: it is another
- * height with the phone on its side. */
+/** How tall it was the last time, by the width of the screen and by what the
+ * field asks for: it is another height with the phone on its side, for a
+ * number, or with no suggestions. By the width alone, that of any field. */
 const KEY = 'gamelog.keyboard'
 /** Less than any keyboard, and more than a browser's own bars. */
 const MIN_HEIGHT = 120
@@ -47,8 +48,11 @@ function read(): Record<string, number> {
   }
 }
 
-function remember(tall: number) {
-  store(KEY, JSON.stringify({ ...read(), [window.innerWidth]: tall }))
+const keyOf = (field: Element) =>
+  [window.innerWidth, field.getAttribute('autocomplete'), field.getAttribute('inputmode')].join()
+
+function remember(field: Element, tall: number) {
+  store(KEY, JSON.stringify({ ...read(), [window.innerWidth]: tall, [keyOf(field)]: tall }))
 }
 
 window.addEventListener('focusout', (event) => {
@@ -57,27 +61,29 @@ window.addEventListener('focusout', (event) => {
 
 window.addEventListener('resize', () => {
   clearTimeout(steady)
-  const typing = isTypingTarget(document.activeElement)
+  const field = document.activeElement
+  const typing = isTypingTarget(field)
   // Shorter with nobody typing, or of another width, is another window.
   if (!keyboardCut() || (!typing && performance.now() - left > LATE_MS)) {
     width = window.innerWidth
     height = window.innerHeight
     return
   }
-  if (typing) steady = window.setTimeout(() => keyboardCut() > MIN_HEIGHT && remember(keyboardCut()), KEYBOARD_STEADY_MS)
+  if (typing) steady = window.setTimeout(() => keyboardCut() > MIN_HEIGHT && remember(field!, keyboardCut()), KEYBOARD_STEADY_MS)
 })
 
-/** How much shorter it will make the window, 0 where it does not or none came
- * the last time. Before it has been seen, a guess on Android, whose keyboards
- * take about a third of the screen. */
-export function expectedKeyboard(): number {
+/** How much shorter it will make the window for `field`, 0 where it does not
+ * or none came the last time. Before it has been seen, a guess on Android,
+ * whose keyboards take about a third of the screen. */
+export function expectedKeyboard(field: Element): number {
   if (!window.matchMedia('(pointer: coarse)').matches) return 0
   const guess = 'virtualKeyboard' in navigator ? Math.round(window.innerHeight * 0.34) : 0
-  return read()[window.innerWidth] ?? guess
+  const seen = read()
+  return seen[keyOf(field)] ?? seen[window.innerWidth] ?? guess
 }
 
 /** None came: there may be a real one connected. The next that does is
  * remembered again. */
 export function noKeyboard() {
-  remember(0)
+  store(KEY, JSON.stringify({ [window.innerWidth]: 0 }))
 }
