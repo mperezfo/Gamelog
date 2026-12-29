@@ -35,7 +35,8 @@ export function keyboardCut(): number {
 /** Runs `then` once it is put away with `field` still in use, as Back does.
  * Returns what undoes it. */
 export function onKeyboardDismissed(field: HTMLElement, then: () => void): () => void {
-  let upSince = Infinity
+  // Up already for another field, whose place this one has taken.
+  let upSince = keyboardCut() > MIN_HEIGHT ? -Infinity : Infinity
   let across = window.innerWidth
   function handleResize() {
     const now = performance.now()
