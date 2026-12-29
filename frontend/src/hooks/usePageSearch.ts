@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { LAYER_MS } from '../lib/motion'
 import { useCloseWatcher } from './useCloseWatcher'
 import { useTopBar } from './useTopBar'
 
@@ -40,6 +41,14 @@ export function usePageSearch({ label, text, setText, shown, scroller }: PageSea
     lastShown.current = shown
     if (bar) scroller()?.scrollTo(0, 0)
   })
+  // Left empty, it closes behind the search over everything, once that has
+  // covered it: there is nothing in it to come back to.
+  const left = opened && !text && Boolean(bar?.searching)
+  useEffect(() => {
+    if (!left) return
+    const timer = setTimeout(() => setOpened(false), LAYER_MS)
+    return () => clearTimeout(timer)
+  }, [left])
   useCloseWatcher(opened && bar !== null && !bar.covered, close)
   return { label, text, setText, active: opened || text !== '', opened, open: () => setOpened(true), close }
 }

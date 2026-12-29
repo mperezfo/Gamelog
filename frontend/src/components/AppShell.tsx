@@ -95,6 +95,7 @@ function LibraryShell({ user, children }: AppShellProps) {
       openSearch: () => setSearchOpen(true),
       openSections: () => setSectionsOpen(true),
       sectionsOpen,
+      searching: searchOpen,
       covered: panelOpen || searchOpen,
     }),
     [barSlot, barBelow, sectionsOpen, panelOpen, searchOpen],

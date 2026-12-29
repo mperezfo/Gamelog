@@ -10,6 +10,8 @@ export interface TopBar {
   /** The list of the library's sections, opened from the title of one. */
   openSections: () => void
   sectionsOpen: boolean
+  /** Whether the search over everything is open. */
+  searching: boolean
   /** Whether something is open over the page and its bar. */
   covered: boolean
 }
