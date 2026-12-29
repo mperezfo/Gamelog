@@ -54,10 +54,12 @@ export function useSheetPlace(boxRef: RefObject<HTMLDivElement | null>, closing:
       top = place
       // Unless a finger has it, or it is on its way out.
       if (Math.abs(risen) < 2 || box.style.translate || box.closest('[inert]')) return
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      // At once with reduced motion, though not before the next frame: the tap
+      // that leaves a field has yet to reach the button it is on.
+      const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : MOVE_MS
       // No lower than out of sight, or it would take a while to show at all.
       const from = Math.min(box.getBoundingClientRect().top - place + risen, box.offsetHeight)
-      box.animate({ translate: [`0 ${from}px`, '0 0'] }, { duration: MOVE_MS, easing: EASE_MOVE })
+      box.animate({ translate: [`0 ${from}px`, '0 0'] }, { duration, easing: EASE_MOVE, fill: 'backwards' })
     }
 
     /** The keyboard is where it is going to be. */
