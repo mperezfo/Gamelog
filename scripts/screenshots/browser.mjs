@@ -50,8 +50,9 @@ export async function startBrowser(dir) {
   }
 
   return {
-    /** Opens a page of `width` by `height`, drawn at twice the scale. */
-    async open({ width, height, phone = false, dark = false, now, cookie }) {
+    /** Opens a page of `width` by `height`, drawn at twice the scale. `insets`
+     * is what the system draws over at its `top` and its `bottom`. */
+    async open({ width, height, phone = false, insets, dark = false, now, cookie }) {
       const { browserContextId } = await send('Target.createBrowserContext')
       const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId })
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
@@ -59,6 +60,7 @@ export async function startBrowser(dir) {
       await page.send('Page.enable')
       await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: phone })
       await page.send('Emulation.setTouchEmulationEnabled', { enabled: phone })
+      if (insets) await page.send('Emulation.setSafeAreaInsetsOverride', { insets })
       await page.send('Emulation.setTimezoneOverride', { timezoneId: 'UTC' })
       await page.send('Emulation.setLocaleOverride', { locale: 'en-GB' })
       await page.send('Emulation.setEmulatedMedia', {
