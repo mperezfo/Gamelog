@@ -2,24 +2,21 @@ import { useLayoutEffect, type RefObject } from 'react'
 import { useLocation } from 'react-router-dom'
 
 import { isTypingTarget } from '../lib/keyboard'
-
-/** How far back up a page goes, in pixels, before the bar starts to return:
- * a small correction while reading does not bring it. */
-const SHOW_AFTER = 40
+import { EASE_MOVE, MOVE_MS } from '../lib/motion'
 
 const TOUCHES = ['pointerdown', 'wheel', 'keydown'] as const
 
 /**
  * Lets the bar at the top of a phone leave along with the page as it scrolls
- * down, and come back with it on the way up, as if it were part of the page
- * a little further up. Let go halfway, it goes on to the nearer end. Anything new in it brings it
+ * down, and come back with it on the way up, as if it were part of the page.
+ * Let go halfway, it goes on to the nearer end. Anything new in it brings it
  * back too.
  *
- * The bar lies over the page, which leaves it its room (`--top-bar`), so
- * that nothing is laid out again as it moves. At rest, `data-bar-away` on
- * the column says that it is out of sight. In between, how far it has gone
- * (`--bar-away`) is set on what moves alone (see `.phone-column` in
- * index.css).
+ * The bar lies over the page, which leaves it its room (`--top-bar`). At
+ * rest, `data-bar-away` on the column says that it is out of sight, and
+ * index.css puts it there (see `.phone-column`). In between, it is tied to
+ * the scroll itself: the browser moves both at once, however busy the app
+ * is, and a bar moved from here would always be a frame behind.
  *
  * With `held` it stays: it is asking something.
  */
@@ -38,60 +35,104 @@ export function useHidingBar(
     // What scrolls the page, known once it is touched: a page put back where
     // it was left keeps the bar. A small region of a page is none of it.
     let scroller: HTMLElement | null = null
+    let timeline: AnimationTimeline | undefined
     let top = 0
-    let moving = false
-    // Out of sight, how much of the way up is left before it starts to return.
-    let slack = SHOW_AFTER
+    /** How far the bar goes. */
+    let travel = 0
+    /** Tied to the scroll, how far down it is that the bar is still whole. */
+    let whole: number | null = null
+    let moves: Animation[] = []
 
-    // The headings at the top of the page go along with the bar.
-    const style = (css: string) => {
-      bar.style.cssText = css
-      for (const heading of column.querySelectorAll<HTMLElement>('.pinned-heading')) heading.style.cssText = css
-    }
+    const headings = () => Array.from(column.querySelectorAll<HTMLElement>('.pinned-heading'))
+
     function rest(away: boolean) {
-      moving = false
+      whole = null
       column!.toggleAttribute('data-bar-away', away)
-      style('')
+      for (const move of moves) move.cancel()
+      moves = []
     }
-    const show = () => rest(false)
-    function measure() {
-      const computed = getComputedStyle(bar!)
-      const length = (name: string) => parseFloat(computed.getPropertyValue(name))
-      return { away: length('--bar-away'), travel: length('--bar-travel') }
+
+    /** At rest, sliding there from wherever it is. */
+    function slide(away: boolean) {
+      const pieces = [bar!, ...headings()]
+      const before = pieces.map((piece) => piece.getBoundingClientRect().top)
+      rest(away)
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      const after = pieces.map((piece) => piece.getBoundingClientRect().top)
+      pieces.forEach((piece, index) => {
+        const by = before[index] - after[index]
+        const to = piece === bar && away ? -travel : 0
+        // Chrome may start it a little after the frame it is made in, which
+        // would show the piece already there: hence the fill.
+        const timing = { duration: MOVE_MS, easing: EASE_MOVE, fill: 'backwards' } as const
+        if (by) moves.push(piece.animate({ translate: [`0 ${to + by}px`, `0 ${to}px`] }, timing))
+      })
+    }
+    function show() {
+      if (whole !== null || column!.hasAttribute('data-bar-away')) slide(false)
+    }
+
+    /** Ties the bar to the scroll, whole at `from`. All is put where it goes
+     * out of sight, and held down from there by what is left of the way. */
+    function follow(from: number) {
+      rest(true)
+      whole = from
+      const gone = from + travel
+      function hold(piece: HTMLElement, by: number, to: number) {
+        moves.push(
+          piece.animate(
+            { translate: [`0 ${to + by}px`, `0 ${to}px`] },
+            { duration: by, fill: 'both', timeline, rangeStart: `${gone - by}px`, rangeEnd: `${gone}px` },
+          ),
+        )
+      }
+      hold(bar!, travel, -travel)
+      // The heading at the top of the page, and any that the bar is over.
+      for (const heading of headings().reverse()) {
+        const by = Math.min(travel, gone - pinnedFrom(heading, scroller!))
+        if (by > 0) hold(heading, by, 0)
+        if (by === travel) break
+      }
+    }
+
+    /** Moves them by hand where the browser cannot tie them itself: Firefox,
+     * and an older iPhone. Their time is counted in pixels. */
+    function moveTo(now: number) {
+      for (const move of moves) {
+        move.pause()
+        move.currentTime = now - whole! - travel + Number(move.effect!.getTiming().duration)
+      }
     }
 
     function handleTouch(event: Event) {
       const touched = (event.target as Element).closest<HTMLElement>('main, [data-page-scroll]')
       if (!touched || touched === scroller) return
       scroller = touched
+      timeline = 'ScrollTimeline' in window ? new ScrollTimeline({ source: touched }) : undefined
       top = touched.scrollTop
     }
     function handleScroll(event: Event) {
       if (!scroller || event.target !== scroller) return
       // Not past either end, where an iPhone bounces.
       const now = Math.max(0, Math.min(scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight))
-      let step = now - top
+      const before = top
       top = now
       // Not away from its search while it is typed in.
-      if (isTypingTarget(document.activeElement) && bar!.contains(document.activeElement)) return
-      const { away, travel } = measure()
-      if (away < travel) {
-        slack = SHOW_AFTER
-      } else {
-        const left = slack + step
-        slack = Math.max(0, Math.min(left, SHOW_AFTER))
-        step = Math.min(0, left)
+      if (now === before || (isTypingTarget(document.activeElement) && bar!.contains(document.activeElement))) return
+      if (whole === null) {
+        travel = parseFloat(getComputedStyle(bar!).getPropertyValue('--bar-travel'))
+        const away = -bar!.getBoundingClientRect().top
+        if (now > before ? away > travel - 0.5 : away < 0.5) return
+        follow(Math.max(0, before - away))
       }
-      const next = Math.max(0, Math.min(away + step, travel, now))
-      if (next === away) return
-      moving = true
-      style(`--bar-away: ${next}px; transition: none`)
+      if (now <= whole!) rest(false)
+      else if (now >= whole! + travel) rest(true)
+      else if (!timeline) moveTo(now)
     }
     function handleScrollEnd() {
-      if (!moving) return
-      const { away, travel } = measure()
+      if (whole === null) return
       // Near the top of the page, there would be nothing in its place.
-      rest(away > travel / 2 && top >= travel)
+      slide(top - whole > travel / 2 && top >= travel)
     }
 
     // Taller, it has something to say, such as that the server is away.
@@ -115,4 +156,12 @@ export function useHidingBar(
       show()
     }
   }, [columnRef, barRef, phone, held, pathname])
+}
+
+/** How far down the page is when `heading` gets to the top of it. Told from
+ * what comes right after it, as the heading itself may be held there already. */
+function pinnedFrom(heading: HTMLElement, scroller: HTMLElement): number {
+  const place = heading.nextElementSibling!.getBoundingClientRect().top - heading.getBoundingClientRect().height
+  const pinnedAt = parseFloat(getComputedStyle(scroller).paddingTop) + parseFloat(getComputedStyle(heading).top)
+  return scroller.scrollTop + place - scroller.getBoundingClientRect().top - pinnedAt
 }
