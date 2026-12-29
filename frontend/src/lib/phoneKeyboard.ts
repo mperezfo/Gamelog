@@ -1,4 +1,5 @@
 import { isTypingTarget } from './keyboard'
+import { store } from './storage'
 
 /**
  * Where a phone's keyboard is, told from what it does to the window: Android
@@ -47,7 +48,7 @@ function read(): Record<string, number> {
 }
 
 function remember(tall: number) {
-  localStorage.setItem(KEY, JSON.stringify({ ...read(), [window.innerWidth]: tall }))
+  store(KEY, JSON.stringify({ ...read(), [window.innerWidth]: tall }))
 }
 
 window.addEventListener('focusout', (event) => {
