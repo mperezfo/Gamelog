@@ -7,6 +7,7 @@ import { useNestedPanel } from '../hooks/useNestedPanel'
 import { holdPage } from '../hooks/usePhone'
 import type { Fingers } from '../hooks/usePinch'
 import { clamp, imageUrl } from '../lib/cover'
+import { keepTouch } from '../lib/keepTouch'
 import { swallowNextClick } from '../lib/longPress'
 import { EASE_MOVE, MOVE_MS } from '../lib/motion'
 import { BarButton } from './BarButton'
@@ -20,9 +21,9 @@ const GLIDE_MS = 400
 const GLIDE_REACH = 160
 /** How long a phone takes to turn its screen, and a little more. */
 const TURN_MS = 500
-/** How far a finger moves before a tap becomes a drag, how far down or up
- * the whole image has to be dragged to close, and how fast, in pixels per
- * millisecond, for a flick. */
+/** How far a finger moves before a tap becomes a drag, or two before it is
+ * clear which way they pinch; how far down or up the whole image has to be
+ * dragged to close, and how fast, in pixels per millisecond, for a flick. */
 const DRAG_SLOP = 6
 const DISMISS_PX = 90
 const FLICK_SPEED = 0.5
@@ -47,6 +48,8 @@ interface Point {
  * and how many times the size it has when whole. */
 interface View extends Point {
   scale: number
+  /** How far it is turned, in radians: not at all, unless said. */
+  turn?: number
   /** How much of it shows, as a `clip-path`: all of it, unless said. */
   clip?: string
 }
@@ -56,10 +59,19 @@ const WHOLE: View = { x: 0, y: 0, scale: 1 }
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const between = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
+/** How far a finger has gone around another one, in radians. */
+function turned(from: Point, to: Point, other: Point): number {
+  const was = { x: from.x - other.x, y: from.y - other.y }
+  const is = { x: to.x - other.x, y: to.y - other.y }
+  return Math.atan2(was.x * is.y - was.y * is.x, was.x * is.x + was.y * is.y)
+}
+
 interface CoverViewerProps {
   url: string
   /** Its shape: width / height. */
   aspect: number
+  /** Its size in pixels, once known. */
+  size: string | null
   fileName: string
   /** The image it opens from, and goes back to. */
   fromRef: RefObject<HTMLElement | null>
@@ -73,13 +85,17 @@ interface CoverViewerProps {
  * A cover over the whole screen, to look at it closely: a pinch or a double
  * tap makes it larger, and a finger moves it around. Dragged down or up while
  * whole, pinched smaller, tapped beside it, or left with Back, it goes back
- * to where it was opened from. A pinch that has it larger stops at the whole
- * image on its way back: closing it takes another one.
+ * to where it was opened from.
+ *
+ * What a pinch does is decided as it begins. One that makes the image larger,
+ * or finds it so, never closes it: it stops at the whole image. One that makes
+ * the whole image smaller has it in hand, turning with the fingers too, and
+ * let go, it closes or is whole again.
  *
  * Only the image's transform changes, set by hand rather than through a
  * render, so that it keeps up with the finger.
  */
-export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRef, onClosed }: CoverViewerProps) {
+export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fingersRef, onClosed }: CoverViewerProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const { triggerProps, menu } = useContextMenu<HTMLDivElement>(undefined, { hint: false })
   const imageRef = menu.anchorRef
@@ -102,10 +118,12 @@ export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRe
     // fingers do meanwhile.
     const slides = ms ? `, transform ${ms}ms ${EASE_MOVE}` : ''
     image.style.transition = still ? '' : `clip-path ${ms || MOVE_MS}ms ${EASE_MOVE}${slides}`
-    image.style.transform = `translate(${next.x}px, ${next.y}px) scale(${next.scale})`
+    image.style.transform = `translate(${next.x}px, ${next.y}px) rotate(${next.turn ?? 0}rad) scale(${next.scale})`
     image.style.clipPath = next.clip ?? 'inset(0px round 0px)'
-    rootRef.current!.style.setProperty('--shade', String(shade))
-    rootRef.current!.style.setProperty('--shade-ms', `${ms}ms`)
+    const root = rootRef.current!
+    root.style.setProperty('--shade', String(shade))
+    root.style.setProperty('--shade-ms', `${ms}ms`)
+    root.dataset.view = shade < 1 ? 'in-hand' : next.scale > ABOUT_WHOLE ? 'larger' : 'whole'
     if (next.scale > 1) setZoomed(true)
   }
 
@@ -139,10 +157,14 @@ export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRe
   // The fingers down, one to drag or two to pinch.
   const pointers = useRef<Fingers>(new Map())
   const gesture = useRef({ from: { x: 0, y: 0 }, tap: false, moving: false, onImage: false, speed: { x: 0, y: 0 }, time: 0 })
-  // Whether these fingers have pinched it, and had it larger than whole.
-  const pinch = useRef({ done: pinched, larger: false })
+  // What two of them do with it, or have done, and how far apart they began.
+  const pinch = useRef<{ kind: 'zoom' | 'carry' | 'either' | null; spread: number }>({
+    kind: pinched ? 'carry' : null,
+    spread: 0,
+  })
+  // Its size as the pinch that opens it began, until it is let go.
+  const openedAt = useRef<number | null>(null)
   const lastTap = useRef<{ at: Point; time: number } | null>(null)
-  const limits = useRef({ least: LEAST, clear: CLEAR })
 
   useLayoutEffect(() => {
     const from = origin()
@@ -163,26 +185,16 @@ export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRe
     }
     // They are its own now, and that image is not told of their end.
     fingersRef.current.clear()
-    // This one starts smaller than whole, with all of the page in sight.
-    limits.current = { least: from.scale, clear: Math.max(CLEAR, from.scale) }
+    openedAt.current = from.scale
     place({ ...from, clip: undefined }, 0)
     // Once, as it opens.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // The browser would take a finger's moves for a scroll, and the first tap
-  // after a quick one for a way to stop it. A pinch that opened it is still
-  // on the image it began on, as far as touch events go.
-  useEffect(() => {
-    const touched = [rootRef.current!, fromRef.current!]
-    function handleMove(event: TouchEvent) {
-      if (event.cancelable) event.preventDefault()
-    }
-    for (const element of touched) element.addEventListener('touchmove', handleMove, { passive: false })
-    return () => {
-      for (const element of touched) element.removeEventListener('touchmove', handleMove)
-    }
-  }, [fromRef])
+  useEffect(() => keepTouch(rootRef.current!), [])
+  // A pinch that opened it is still on the image it began on, as far as touch
+  // events go.
+  useEffect(() => keepTouch(fromRef.current!), [fromRef])
 
   // After useNestedPanel's own effect, or the sheet would take it for focus
   // that has left it, and close. Once gone, it is back on the image, which
@@ -276,20 +288,28 @@ export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRe
   /** How much the page behind is hidden: less the smaller the image is than
    * whole, and the farther up or down from its place. */
   function shadeFor(next: View): number {
-    const smaller = Math.max(0, 1 - next.scale) / (1 - limits.current.clear)
+    // One that a pinch opens begins with all of the page in sight.
+    const clear = Math.max(CLEAR, openedAt.current ?? 0)
+    const smaller = Math.max(0, 1 - next.scale) / (1 - clear)
     const away = Math.max(0, Math.abs(next.y) - reach(next.scale).y) / window.innerHeight
     return clamp(1 - smaller - away, 0, 1)
   }
 
-  /** Larger or smaller around a point of the screen, which moves to `to`. */
-  function scaled(scale: number, around: Point, to = around): View {
+  /** Larger or smaller, and turned by `by`, around a point of the screen,
+   * which moves to `to`. */
+  function scaled(scale: number, around: Point, to = around, by = 0): View {
     const now = view.current
-    const grown = scale / now.scale
-    const middle = { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+    const across = around.x - window.innerWidth / 2 - now.x
+    const down = around.y - window.innerHeight / 2 - now.y
+    const cos = (Math.cos(by) * scale) / now.scale
+    const sin = (Math.sin(by) * scale) / now.scale
+    const turn = (now.turn ?? 0) + by
     return {
-      x: to.x - middle.x - (around.x - middle.x - now.x) * grown,
-      y: to.y - middle.y - (around.y - middle.y - now.y) * grown,
+      x: to.x - window.innerWidth / 2 - (across * cos - down * sin),
+      y: to.y - window.innerHeight / 2 - (across * sin + down * cos),
       scale,
+      // Within half a turn, for the shortest way back.
+      turn: Math.atan2(Math.sin(turn), Math.cos(turn)),
     }
   }
 
@@ -306,7 +326,7 @@ export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRe
   /** Stops it wherever it is on its way. */
   function grab() {
     const now = new DOMMatrix(getComputedStyle(imageRef.current!).transform)
-    place({ x: now.e, y: now.f, scale: now.a }, 0)
+    place({ x: now.e, y: now.f, scale: Math.hypot(now.a, now.b), turn: Math.atan2(now.b, now.a) }, 0)
   }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
@@ -316,16 +336,23 @@ export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRe
     if (event.button !== 0 || pointers.current.size === 2) return
     event.currentTarget.setPointerCapture(event.pointerId)
     const at = { x: event.clientX, y: event.clientY }
-    if (pointers.current.size === 0) {
+    const first = Array.from(pointers.current.values())[0]
+    grab()
+    if (!first) {
       const onImage = imageRef.current!.contains(target)
       gesture.current = { from: at, tap: true, moving: false, onImage, speed: { x: 0, y: 0 }, time: event.timeStamp }
-      pinch.current.done = false
+      pinch.current.kind = null
+      openedAt.current = null
     } else {
+      const { scale, turn } = view.current
       gesture.current.tap = false
-      pinch.current = { done: true, larger: false }
+      pinch.current = {
+        // One on its way back is still in hand.
+        kind: scale < 1 || turn ? 'carry' : scale > ABOUT_WHOLE ? 'zoom' : 'either',
+        spread: apart(first, at),
+      }
     }
     pointers.current.set(event.pointerId, at)
-    grab()
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -336,16 +363,22 @@ export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRe
     const now = gesture.current
     const other = Array.from(pointers.current).find(([id]) => id !== event.pointerId)?.[1]
     if (other) {
-      const grown = apart(to, other) / Math.max(apart(from, other), 1)
-      pinch.current.larger ||= view.current.scale > ABOUT_WHOLE
-      const smallest = pinch.current.larger ? 1 : SMALLEST
-      const scale = clamp(view.current.scale * grown, smallest, Math.max(MAX_ZOOM, filling() * 1.5))
-      const next = scaled(scale, between(from, other), between(to, other))
-      place(scale < 1 ? next : inside(next, view.current), 0)
+      const spread = apart(to, other)
+      if (pinch.current.kind === 'either') {
+        if (Math.abs(spread - pinch.current.spread) <= DRAG_SLOP) return
+        pinch.current.kind = spread > pinch.current.spread ? 'zoom' : 'carry'
+      }
+      const zooms = pinch.current.kind === 'zoom'
+      const grown = spread / Math.max(apart(from, other), 1)
+      const scale = clamp(view.current.scale * grown, zooms ? 1 : SMALLEST, Math.max(MAX_ZOOM, filling() * 1.5))
+      const around = between(from, other)
+      const middle = between(to, other)
+      if (zooms) place(inside(scaled(scale, around, middle), view.current), 0)
+      else place(scaled(scale, around, middle, turned(from, to, other)), 0)
       return
     }
-    // What is left of a pinch does not close it.
-    if (pinch.current.done && view.current.scale <= 1) return
+    // What is left of a pinch only moves a larger image.
+    if (pinch.current.kind === 'carry' || (pinch.current.kind && view.current.scale <= 1)) return
     if (!now.moving) {
       if (apart(now.from, to) <= DRAG_SLOP) return
       now.moving = true
@@ -367,9 +400,10 @@ export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRe
     if (left) {
       now.from = left
       now.moving = false
-      if (view.current.scale < limits.current.least) leave()
+      if (view.current.scale < (openedAt.current ?? LEAST)) leave()
+      else if (pinch.current.kind === 'carry' && openedAt.current === null) place(WHOLE, MOVE_MS)
       else settle()
-      limits.current = { least: LEAST, clear: CLEAR }
+      openedAt.current = null
     } else if (menu.open) {
       settle()
     } else if (now.tap) {
@@ -422,7 +456,7 @@ export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRe
         pointers.current.clear()
         settle()
       }}
-      className="fixed inset-0 z-[70] grid touch-none place-items-center overflow-hidden outline-none select-none"
+      className="group fixed inset-0 z-[70] grid touch-none place-items-center overflow-hidden outline-none select-none"
     >
       <div
         aria-hidden="true"
@@ -445,7 +479,14 @@ export function CoverViewer({ url, aspect, fileName, fromRef, pinched, fingersRe
           />
         )}
       </div>
-      <div className="absolute top-[calc(0.5rem+env(safe-area-inset-top))] right-3 rounded-full bg-canvas/70 opacity-(--shade,0) transition-opacity duration-(--shade-ms) motion-reduce:transition-none">
+      {/* Both leave as the image is dragged or pinched away, with the page
+          showing under them, and its size as it covers the screen too. */}
+      {size && (
+        <div className="pointer-events-none absolute top-[calc(1.125rem+env(safe-area-inset-top))] left-3 rounded-full bg-canvas/70 px-2 text-sm text-ink-muted tabular-nums opacity-0 transition-opacity duration-150 group-data-[view=whole]:opacity-100 group-data-[view=whole]:delay-150 motion-reduce:transition-none">
+          {size}
+        </div>
+      )}
+      <div className="absolute top-[calc(0.5rem+env(safe-area-inset-top))] right-3 rounded-full bg-canvas/70 transition-opacity duration-150 group-data-[view=in-hand]:opacity-0 motion-reduce:transition-none">
         <BarButton aria-label="Close" onClick={leave}>
           <XIcon />
         </BarButton>

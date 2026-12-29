@@ -75,6 +75,7 @@ export function CoverSheet({ url, aspect, size, fileName, children, crop }: Cove
         <CoverViewer
           url={url}
           aspect={aspect}
+          size={size}
           fileName={fileName}
           fromRef={wholeRef}
           pinched={viewing === 'pinched'}

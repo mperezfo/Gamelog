@@ -195,11 +195,8 @@ export function CoverImageField({
   // is pointed at or tapped, and never decoded.
   const headerSize = useOriginalSize(value)
   const [loadedSize, setLoadedSize] = useState<{ url: string; w: number; h: number } | null>(null)
-  const coverNatural = headerSize.data
-    ? { url: value, ...headerSize.data }
-    : loadedSize?.url === value
-      ? loadedSize
-      : null
+  const coverNatural = headerSize.data ?? (loadedSize?.url === value ? loadedSize : null)
+  const coverSize = coverNatural && `${coverNatural.w} × ${coverNatural.h}`
   // Which large thumbnail has finished loading. Until the current one has,
   // the smaller one (usually already cached by the card that opened this
   // panel) stands in for it, so the cover never shows up as an empty box.
@@ -233,14 +230,14 @@ export function CoverImageField({
   // Without a header to tell, the original itself, once wanted.
   const sizeUnknown = headerSize.data === null
   useEffect(() => {
-    if (!value || !sizeUnknown || !(pointed || showOverlay || sheetOpen) || loadedSize?.url === value) return
+    if (!value || !sizeUnknown || !(pointed || showOverlay || sheetOpen || viewing) || loadedSize?.url === value) return
     const original = new Image()
     original.onload = () => setLoadedSize({ url: value, w: original.naturalWidth, h: original.naturalHeight })
     original.src = value
     return () => {
       original.onload = null
     }
-  }, [value, sizeUnknown, pointed, showOverlay, sheetOpen, loadedSize])
+  }, [value, sizeUnknown, pointed, showOverlay, sheetOpen, viewing, loadedSize])
 
   // The small one is the portrait crop itself, as everywhere in the library.
   const saved = { cover_focal_x: focalX, cover_focal_y: focalY, cover_zoom: zoom }
@@ -532,14 +529,14 @@ export function CoverImageField({
               )}
               {/* With the buttons: on hover, or once a tap has brought them
                   out on a touch screen. */}
-              {!small && coverNatural?.url === value && !uploading && (
+              {!small && coverSize && !uploading && (
                 <span
                   className={[
                     'pointer-events-none absolute right-2 bottom-2 rounded-[4px] bg-black/60 px-1.5 py-0.5 text-[11px] font-medium text-white transition-opacity duration-75',
                     showOverlay ? 'opacity-100' : pointed ? 'opacity-0 group-hover:opacity-100' : 'opacity-0',
                   ].join(' ')}
                 >
-                  {coverNatural.w} × {coverNatural.h}
+                  {coverSize}
                 </span>
               )}
             </>
@@ -643,7 +640,7 @@ export function CoverImageField({
         <CoverSheet
           url={value}
           aspect={coverAspect?.url === value ? coverAspect.aspect : undefined}
-          size={coverNatural?.url === value ? `${coverNatural.w} × ${coverNatural.h}` : null}
+          size={coverSize}
           fileName={fileName}
           crop={cropping && coverAspect ? cropEditor : null}
         >
@@ -699,6 +696,7 @@ export function CoverImageField({
         <CoverViewer
           url={value}
           aspect={coverAspect.aspect}
+          size={coverSize}
           fileName={fileName}
           fromRef={coverBoxRef}
           pinched
