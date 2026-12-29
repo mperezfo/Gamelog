@@ -66,6 +66,10 @@ function turned(from: Point, to: Point, other: Point): number {
   return Math.atan2(was.x * is.y - was.y * is.x, was.x * is.x + was.y * is.y)
 }
 
+/** What lies over the image, its size and the ×. */
+const FLOATING =
+  'absolute rounded-full transition-[opacity,background-color] duration-150 data-over:bg-canvas/70 motion-reduce:transition-none'
+
 interface CoverViewerProps {
   url: string
   /** Its shape: width / height. */
@@ -124,6 +128,16 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
     root.style.setProperty('--shade', String(shade))
     root.style.setProperty('--shade-ms', `${ms}ms`)
     root.dataset.view = shade < 1 ? 'in-hand' : next.scale > ABOUT_WHOLE ? 'larger' : 'whole'
+    // Only over the image do they need something behind them.
+    for (const node of root.querySelectorAll<HTMLElement>('[data-floating]')) {
+      const across = Math.abs(node.offsetLeft + (node.offsetWidth - window.innerWidth) / 2 - next.x)
+      const down = Math.abs(node.offsetTop + (node.offsetHeight - window.innerHeight) / 2 - next.y)
+      node.toggleAttribute(
+        'data-over',
+        across < (image.offsetWidth * next.scale + node.offsetWidth) / 2 &&
+          down < (image.offsetHeight * next.scale + node.offsetHeight) / 2,
+      )
+    }
     if (next.scale > 1) setZoomed(true)
   }
 
@@ -482,11 +496,17 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
       {/* Both leave as the image is dragged or pinched away, with the page
           showing under them, and its size as it covers the screen too. */}
       {size && (
-        <div className="pointer-events-none absolute top-[calc(1.125rem+env(safe-area-inset-top))] left-3 rounded-full bg-canvas/70 px-2 text-sm text-ink-muted tabular-nums opacity-0 transition-opacity duration-150 group-data-[view=whole]:opacity-100 group-data-[view=whole]:delay-150 motion-reduce:transition-none">
+        <div
+          data-floating=""
+          className={`pointer-events-none top-[calc(1.125rem+env(safe-area-inset-top))] left-3 px-2 text-sm text-ink-muted tabular-nums opacity-0 group-data-[view=whole]:opacity-100 group-data-[view=whole]:delay-150 ${FLOATING}`}
+        >
           {size}
         </div>
       )}
-      <div className="absolute top-[calc(0.5rem+env(safe-area-inset-top))] right-3 rounded-full bg-canvas/70 transition-opacity duration-150 group-data-[view=in-hand]:opacity-0 motion-reduce:transition-none">
+      <div
+        data-floating=""
+        className={`top-[calc(0.5rem+env(safe-area-inset-top))] right-3 group-data-[view=in-hand]:opacity-0 ${FLOATING}`}
+      >
         <BarButton aria-label="Close" onClick={leave}>
           <XIcon />
         </BarButton>
