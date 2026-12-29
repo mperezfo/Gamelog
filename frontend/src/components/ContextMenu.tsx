@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type PointerEvent,
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -13,9 +12,11 @@ import { useNavigate } from 'react-router-dom'
 
 import type { ContextMenuState } from '../hooks/useContextMenu'
 import { useBackCloses } from '../hooks/useHistoryLayer'
+import { useCloseWatcher } from '../hooks/useCloseWatcher'
 import { useClosing } from '../hooks/useClosing'
 import { Popover } from './Popover'
 import { PressShield } from './PressShield'
+import { SheetPanel } from './SheetPanel'
 import { useNestedPanel } from '../hooks/useNestedPanel'
 import { FADE_MS, LAYER_MS } from '../lib/motion'
 
@@ -272,6 +273,7 @@ function AtPointer({
         placement="bottom-start"
         aria-label={label}
         keepFocus={keepFocus}
+        sheet={false}
         className="w-64 overflow-hidden"
       >
         <CloseMenu.Provider value={actions}>{children}</CloseMenu.Provider>
@@ -292,6 +294,8 @@ function useModalPanel(menu: ContextMenuState) {
     function handleKey(event: globalThis.KeyboardEvent) {
       if (event.key !== 'Escape') return
       event.stopPropagation()
+      // Or the browser would ask a sheet under it to close too.
+      event.preventDefault()
       close()
       anchorRef.current?.focus({ preventScroll: true })
     }
@@ -304,26 +308,8 @@ function useModalPanel(menu: ContextMenuState) {
   return panelRef
 }
 
-/** How far down a sheet has to be dragged to close it, or how fast, in
- * pixels per millisecond, for a flick; and how far a finger moves down
- * before a press becomes a drag rather than a tap. */
-const DISMISS_PX = 80
-const FLICK_SPEED = 0.5
-const DRAG_SLOP = 6
-
-interface DragStart {
-  x: number
-  y: number
-  time: number
-  dragging: boolean
-}
-
 /**
- * A sheet that rises from the bottom of the screen, within a thumb's
- * reach, over a dimmed page. Dragged down from anywhere on it, it follows
- * the finger, and closes once
- * let go far enough down or flicked; short of that, it springs back. A
- * drag that starts on an entry does not also choose it.
+ * The menu as a sheet rising from the bottom of the screen (see SheetPanel).
  *
  * Opened from inside a popover (a row of the calendar's list), it counts as
  * part of that popover, which stays open under it.
@@ -344,13 +330,24 @@ function Sheet({
 }) {
   const [closing, closed] = useClosing(menu.open)
   const panelRef = useModalPanel(menu)
-  const [drag, setDrag] = useState<number | null>(null)
-  const [start, setStart] = useState<DragStart | null>(null)
-  const draggedRef = useRef(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const [contains] = useState(() => (node: Node) => Boolean(rootRef.current?.contains(node)))
   useNestedPanel(menu.open, contains)
   const history = useBackCloses(menu.open, menu.close)
+  // A sheet it was opened from is asked to close first (see useCloseWatcher),
+  // so the menu has to ask as well, and only once the finger that held it is
+  // up: until then the browser takes both for one, and closes both.
+  const [released, setReleased] = useState(false)
+  useCloseWatcher(menu.open && released, menu.close)
+  useEffect(() => {
+    if (!menu.open) return
+    const release = () => setReleased(true)
+    window.addEventListener('touchend', release, true)
+    return () => {
+      window.removeEventListener('touchend', release, true)
+      setReleased(false)
+    }
+  }, [menu.open])
   if (!menu.open && !closing) return null
 
   const actions: MenuActions = {
@@ -365,97 +362,19 @@ function Sheet({
     },
   }
 
-  function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
-    draggedRef.current = false
-    setStart({ x: event.clientX, y: event.clientY, time: performance.now(), dragging: false })
-  }
-
-  function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
-    if (!start) return
-    const dx = event.clientX - start.x
-    const dy = event.clientY - start.y
-    if (!start.dragging) {
-      // Down, and more down than sideways: a drag. Anything else is a tap
-      // that wobbled, or a scroll, and no longer a drag at all.
-      if (dy > DRAG_SLOP && dy > Math.abs(dx)) {
-        event.currentTarget.setPointerCapture(event.pointerId)
-        setStart({ ...start, dragging: true })
-      } else if (Math.abs(dx) > DRAG_SLOP || dy < -DRAG_SLOP) {
-        setStart(null)
-      }
-      return
-    }
-    setDrag(Math.max(0, dy))
-  }
-
-  function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
-    if (!start) return
-    setStart(null)
-    if (!start.dragging) return
-    draggedRef.current = true
-    const distance = Math.max(0, event.clientY - start.y)
-    const speed = distance / Math.max(1, performance.now() - start.time)
-    if (distance > DISMISS_PX || speed > FLICK_SPEED) {
-      // It goes on down from where it was let go (see gl-sheet-out).
-      menu.close()
-    } else {
-      setDrag(null)
-    }
-  }
-
-  const dragHandlers = {
-    onPointerDown: handlePointerDown,
-    onPointerMove: handlePointerMove,
-    onPointerUp: handlePointerUp,
-    onPointerCancel: () => {
-      setStart(null)
-      setDrag(null)
-    },
-  }
-
   return createPortal(
-    <div ref={rootRef} className="fixed inset-0 z-[70]" inert={closing}>
-      <div
-        aria-hidden="true"
-        onClick={menu.close}
-        className={`absolute inset-0 touch-none bg-black/40 ${
-          closing ? 'animate-layer-out' : 'animate-layer-in'
-        }`}
-      />
-      <div
-        ref={panelRef}
-        tabIndex={-1}
-        {...dragHandlers}
-        onClickCapture={(event) => {
-          if (!draggedRef.current) return
-          draggedRef.current = false
-          event.preventDefault()
-          event.stopPropagation()
-        }}
-        onAnimationEnd={(event) => {
-          if (event.target !== event.currentTarget || event.animationName !== 'gl-sheet-out') return
-          setDrag(null)
-          closed()
-        }}
-        className={`absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-dialog outline-none sm:mx-auto sm:w-96 ${
-          closing
-            ? 'animate-sheet-out'
-            : `animate-sheet-in ${start?.dragging ? '' : 'transition-[translate] duration-200 ease-out motion-reduce:transition-none'}`
-        }`}
-        style={drag ? { translate: `0 ${drag}px` } : undefined}
-      >
-        {/* The handle and the header drag the sheet down, and only they keep
-            the browser's own gestures off: the entries scroll with a finger
-            when there are more than fit. */}
-        <div aria-hidden="true" className="flex h-6 touch-none items-center justify-center">
-          <div className="h-1 w-9 rounded-full bg-line-strong" />
-        </div>
-        <CloseMenu.Provider value={actions}>
-          {header && <div className="touch-none border-b border-line px-3 pt-0.5 pb-2.5">{header}</div>}
-          <MenuBody label={label}>{children}</MenuBody>
-        </CloseMenu.Provider>
-      </div>
-    </div>,
+    <SheetPanel
+      rootRef={rootRef}
+      panelRef={panelRef}
+      closing={closing}
+      onClose={menu.close}
+      onClosed={closed}
+      header={header && <div className="border-b border-line px-3 pt-0.5 pb-2.5">{header}</div>}
+    >
+      <CloseMenu.Provider value={actions}>
+        <MenuBody label={label}>{children}</MenuBody>
+      </CloseMenu.Provider>
+    </SheetPanel>,
     document.body,
   )
 }

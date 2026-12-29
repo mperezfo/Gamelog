@@ -73,7 +73,8 @@ export function MonthPicker({ month, onChange }: MonthPickerProps) {
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
         aria-label="Pick the month"
-        className="flex items-center gap-1.5 p-2"
+        title="Go to month"
+        className="flex items-center gap-1.5 p-2 in-data-sheet:gap-2 in-data-sheet:px-4 in-data-sheet:pt-0 in-data-sheet:pb-4"
       >
         <Dropdown
           aria-label="Month"
@@ -85,9 +86,9 @@ export function MonthPicker({ month, onChange }: MonthPickerProps) {
             setYearInvalid(false)
           }}
           options={MONTH_OPTIONS}
-          className="h-8 rounded-control bg-field shadow-field px-2 text-sm text-ink"
+          className="h-8 rounded-control bg-field shadow-field px-2 text-sm text-ink in-data-sheet:h-11 in-data-sheet:flex-1 in-data-sheet:px-3 in-data-sheet:text-base"
         />
-        <div className="relative flex">
+        <div className="relative flex in-data-sheet:flex-1">
           <input
             aria-label="Year"
             type="text"
@@ -112,6 +113,7 @@ export function MonthPicker({ month, onChange }: MonthPickerProps) {
             onBlur={commitYearDraft}
             className={[
               'h-8 w-20 rounded-control bg-field shadow-field py-0 pl-2 pr-6 text-sm text-ink outline-none pointer-coarse:text-base',
+              'in-data-sheet:h-11 in-data-sheet:w-full in-data-sheet:pl-3',
               yearInvalid ? 'ring-1 ring-danger' : '',
             ].join(' ')}
           />
@@ -125,7 +127,7 @@ export function MonthPicker({ month, onChange }: MonthPickerProps) {
               onClick={() => stepYear(1)}
               // Wider and taller to a finger than it looks, each into its
               // own half.
-              className="relative flex h-3.5 w-4 items-center justify-center text-ink-faint before:absolute before:-inset-x-2 before:-top-2 before:bottom-0 hover:text-ink disabled:pointer-events-none disabled:opacity-30"
+              className="relative flex h-3.5 w-4 items-center in-data-sheet:h-5 in-data-sheet:w-7 justify-center text-ink-faint before:absolute before:-inset-x-2 before:-top-2 before:bottom-0 hover:text-ink disabled:pointer-events-none disabled:opacity-30"
             >
               <ChevronUpIcon className="size-3" />
             </button>
@@ -136,7 +138,7 @@ export function MonthPicker({ month, onChange }: MonthPickerProps) {
               disabled={!isValidYear(yearDraft)}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => stepYear(-1)}
-              className="relative flex h-3.5 w-4 items-center justify-center text-ink-faint before:absolute before:-inset-x-2 before:top-0 before:-bottom-2 hover:text-ink disabled:pointer-events-none disabled:opacity-30"
+              className="relative flex h-3.5 w-4 items-center in-data-sheet:h-5 in-data-sheet:w-7 justify-center text-ink-faint before:absolute before:-inset-x-2 before:top-0 before:-bottom-2 hover:text-ink disabled:pointer-events-none disabled:opacity-30"
             >
               <ChevronDownIcon className="size-3" />
             </button>

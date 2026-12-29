@@ -10,7 +10,8 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react'
  * `interpolate-size` to animate to `auto`. What is in it has its full height
  * at once, up to a maximum of its own if it scrolls: it never shows a
  * scrollbar it does not need while the box catches up. With reduced motion
- * the box simply follows it.
+ * the box simply follows it, and in a sheet too, which slides instead (see
+ * SheetPanel).
  */
 export function EasedHeight({ children }: { children: ReactNode }) {
   const boxRef = useRef<HTMLDivElement>(null)
@@ -37,7 +38,7 @@ export function EasedHeight({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <div ref={boxRef} className="overflow-clip transition-[height] duration-100 ease-out motion-reduce:h-auto!">
+    <div ref={boxRef} className="overflow-clip transition-[height] duration-100 ease-out in-data-sheet:h-auto! motion-reduce:h-auto!">
       <div ref={contentRef}>{children}</div>
     </div>
   )

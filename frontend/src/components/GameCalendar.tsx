@@ -84,6 +84,7 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
   // A phone's day is too narrow for a title: there it is the first game's
   // cover alone, and a day of several opens a list of them in full.
   const isPhone = !useMediaQuery('(min-width: 640px)')
+  const dateFormat = usePreference('date_format')
   const [openDay, setOpenDay] = useState<string | null>(null)
   const [dayAnchor, setDayAnchor] = useState<HTMLElement | null>(null)
   const dayAnchorRef = useMemo(() => ({ current: dayAnchor }), [dayAnchor])
@@ -286,7 +287,8 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
         open={isPhone && openGames.length > 0}
         onClose={() => setOpenDay(null)}
         aria-label="Games of the day"
-        className="flex w-64 flex-col gap-1 p-1.5"
+        title={openDay ? formatDate(openDay, dateFormat) : undefined}
+        className="flex w-64 flex-col gap-1 p-1.5 in-data-sheet:pt-0"
       >
         {openGames.map((game) => (
           <DayRow key={game.id} game={game} onSelect={() => openGame(game)} />
@@ -483,7 +485,7 @@ function DayRow({ game, onSelect }: { game: Game; onSelect: () => void }) {
       type="button"
       onClick={onSelect}
       onPointerEnter={() => preloadImage(game.cover_image_url)}
-      className={`flex w-full items-center gap-2 rounded-control py-1 pr-2 pl-1 text-left fade-after hover:bg-hover ${isUnreleased(game) ? UNRELEASED_RING : ''}`}
+      className={`flex w-full items-center gap-2 rounded-control py-1 pr-2 pl-1 text-left fade-after hover:bg-hover in-data-sheet:gap-3 in-data-sheet:px-2.5 in-data-sheet:py-1.5 ${isUnreleased(game) ? UNRELEASED_RING : ''}`}
     >
       <CoverImage
         url={game.cover_image_url}

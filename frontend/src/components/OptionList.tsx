@@ -10,7 +10,10 @@ import { Empty } from './Empty'
  * pickers, Identify's choices), so that they all read and feel the same:
  * a search field on top, the rows, and a quiet line when nothing matches. */
 
-const ROW = 'flex w-full items-center rounded-control px-2 py-1.5 text-left text-sm fade-after'
+const ROW = [
+  'flex w-full items-center rounded-control px-2 py-1.5 text-left text-sm fade-after',
+  'in-data-sheet:min-h-11 in-data-sheet:px-3 in-data-sheet:text-[15px]',
+].join(' ')
 
 interface OptionRowProps extends Omit<ComponentProps<'button'>, 'children'> {
   label: string
@@ -66,7 +69,7 @@ export function OptionSearch({ placeholder = 'Search…', ...props }: ComponentP
       data-autofocus={touch ? undefined : ''}
       placeholder={placeholder}
       aria-label={placeholder.replace(/…$/, '')}
-      className="w-full shrink-0 border-b border-line bg-transparent px-2.5 py-2 text-sm text-ink outline-none placeholder:text-ink-faint pointer-coarse:text-base"
+      className="w-full shrink-0 border-b border-line bg-transparent px-2.5 py-2 text-sm text-ink outline-none placeholder:text-ink-faint pointer-coarse:text-base in-data-sheet:h-11 in-data-sheet:px-4"
       {...props}
     />
   )

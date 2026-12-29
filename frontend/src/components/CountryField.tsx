@@ -83,6 +83,7 @@ export function CountryField({ label, value, onChange }: CountryFieldProps) {
         onClose={close}
         onKeyDown={handleOptionKeys}
         aria-label={`Pick the ${label.toLowerCase()}`}
+        title={label}
         className="flex w-64 flex-col overflow-hidden"
       >
         <OptionSearch
@@ -91,7 +92,7 @@ export function CountryField({ label, value, onChange }: CountryFieldProps) {
           placeholder="Search countries…"
         />
         <EasedHeight>
-          <div className="max-h-[min(18rem,calc(var(--popover-available-height,100vh)-5rem))] overflow-y-auto p-1">
+          <div className="max-h-[min(18rem,calc(var(--popover-available-height,100vh)-5rem))] overflow-y-auto p-1 in-data-sheet:max-h-sheet-list">
             {matches.length === 0 && <NoMatches />}
             {matches.map(({ code, name }) => (
               <OptionRow

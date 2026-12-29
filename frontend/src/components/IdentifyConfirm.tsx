@@ -640,11 +640,12 @@ function RecordChoice({
         onKeyDown={handleOptionKeys}
         placement="bottom-end"
         aria-label="Where it goes in the library"
+        title="Where it goes in the library"
         className="w-56 overflow-hidden"
       >
         <OptionSearch value={query} onChange={(event) => setQuery(event.target.value)} />
         <EasedHeight>
-          <div className="max-h-52 overflow-y-auto p-1">
+          <div className="max-h-52 overflow-y-auto p-1 in-data-sheet:max-h-sheet-list">
             <OptionRow
               fixed
               tabIndex={-1}

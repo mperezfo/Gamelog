@@ -104,9 +104,10 @@ export function IconField({ label, value, color, onChange, onColorChange }: Icon
         open={open}
         onClose={() => setOpen(false)}
         aria-label={`Pick the ${label.toLowerCase()}`}
+        title={label}
       >
         {/* As tall on either tab, so that switching does not move it. */}
-        <div className="flex h-[24rem] w-[19rem] flex-col">
+        <div className="flex h-[24rem] w-[19rem] flex-col in-data-sheet:mx-auto in-data-sheet:h-[min(24rem,var(--sheet-room)*0.8-3.5rem)]">
           <div className={`${COLUMN_WIDTH} flex gap-1 pt-2`} role="tablist" aria-label="Kind of icon">
             {(['icons', 'emoji'] as const).map((option) => (
               <button

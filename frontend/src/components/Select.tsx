@@ -44,6 +44,7 @@ export function Select<T extends string>({
           options={options}
           align={align}
           onCreate={onCreate}
+          title={label}
           triggerProps={triggerProps}
           ref={triggerProps?.ref}
           className="h-9 w-full rounded-control bg-field shadow-field px-2.5 text-sm text-ink transition-colors duration-75"

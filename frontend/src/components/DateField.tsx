@@ -379,6 +379,7 @@ export function DateField({
         open={picking}
         onClose={() => setPicking(false)}
         aria-label={`Pick the ${label.toLowerCase()}`}
+        title={label}
       >
         <DatePicker
           value={undated ? '' : value}

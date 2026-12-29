@@ -14,16 +14,12 @@ import { createPortal } from 'react-dom'
 
 import { autoUpdate, flip, offset, shift, size, useFloating, type Placement } from '@floating-ui/react-dom'
 
+import { useCloseWatcher } from '../hooks/useCloseWatcher'
 import { useClosing } from '../hooks/useClosing'
 import { useFocusReturn } from '../hooks/useFocusReturn'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { NestedPanels, useNestedPanel } from '../hooks/useNestedPanel'
-
-declare global {
-  interface Window {
-    /** Not in every browser, nor in TypeScript's own types yet. */
-    CloseWatcher?: new () => { onclose: (() => void) | null; destroy: () => void }
-  }
-}
+import { SheetPanel } from './SheetPanel'
 
 interface PopoverProps {
   /** What the popover hangs off. */
@@ -61,6 +57,12 @@ interface PopoverProps {
    * opened from a field that should stay the one typed into (see
    * GlobalSearch). */
   keepFocus?: boolean
+  /** On a phone it is a sheet, unless this is false: for a menu that opens at
+   * the pointer. */
+  sheet?: boolean
+  /** What a sheet is about, over its contents: it covers whatever it was
+   * opened from. */
+  title?: string
   /** For a hover popover whose content is not a child of what opened it in
    * React's tree, to tell when the pointer is over it. */
   onPointerEnter?: (event: PointerEvent<HTMLDivElement>) => void
@@ -92,6 +94,11 @@ const TABBABLE = 'a[href], button, input, select, textarea, [tabindex]'
  * its contents: `--popover-anchor-width`, for a list as wide as its trigger,
  * and `--popover-available-height`, the room left on the side it opened on.
  *
+ * On a phone it is a sheet from the bottom of the screen instead (see
+ * SheetPanel), with `title` over what it holds and room for a finger in it:
+ * its contents tell with `in-data-sheet:`. One opened by pointing, or that
+ * leaves focus where it is, still hangs off its anchor.
+ *
  * Focus moves into it on opening. Escape, a press outside it or Tab out of
  * it close it; Escape goes no further, so the modal underneath stays open,
  * and Tab carries on from its trigger, as if the panel sat right after it.
@@ -115,6 +122,8 @@ export function Popover({
   className = '',
   hover = false,
   keepFocus = false,
+  sheet = true,
+  title,
   onPointerEnter,
   onPointerLeave,
   ref,
@@ -122,9 +131,16 @@ export function Popover({
 }: PopoverProps) {
   const panelRef = useRef<HTMLDivElement | null>(null)
   const [closing, closed] = useClosing(open)
-  // What it showed last while open, to keep showing as it fades out.
-  const [shown, setShown] = useState(children)
-  if (open && shown !== children) setShown(children)
+  const phone = useMediaQuery('(width < 40rem)')
+  // One or the other from opening until it is gone, even if the phone turns.
+  const fitsSheet = phone && sheet && !hover && !keepFocus
+  const [asSheet, setAsSheet] = useState(fitsSheet)
+  if (!open && !closing && asSheet !== fitsSheet) setAsSheet(fitsSheet)
+  /** The sheet along with the dimmed page. */
+  const rootRef = useRef<HTMLDivElement>(null)
+  // What it showed last while open, to keep showing as it goes.
+  const [shown, setShown] = useState({ title, children })
+  if (open && (shown.children !== children || shown.title !== title)) setShown({ title, children })
 
   const onCloseRef = useRef(onClose)
   useEffect(() => {
@@ -134,7 +150,8 @@ export function Popover({
   // The panel and every popover opened from inside it.
   const [nested] = useState(() => new Set<(node: Node) => boolean>())
   const [contains] = useState(
-    () => (node: Node) => Boolean(panelRef.current?.contains(node)) || [...nested].some((inside) => inside(node)),
+    () => (node: Node) =>
+      Boolean((rootRef.current ?? panelRef.current)?.contains(node)) || [...nested].some((inside) => inside(node)),
   )
   useNestedPanel(open, contains)
 
@@ -179,11 +196,11 @@ export function Popover({
   const setPanel = useCallback(
     (node: HTMLDivElement | null) => {
       panelRef.current = node
-      refs.setFloating(node)
+      if (!asSheet) refs.setFloating(node)
       if (typeof ref === 'function') ref(node)
       else if (ref) ref.current = node
     },
-    [refs, ref],
+    [refs, ref, asSheet],
   )
 
   useLayoutEffect(() => {
@@ -194,12 +211,12 @@ export function Popover({
   // goes away along with it, which makes the page, and so the list, taller.
   useLayoutEffect(() => {
     const panel = panelRef.current
-    if (!closing || !panel) return
+    if (!closing || !panel || asSheet) return
     panel.style.height = `${panel.offsetHeight}px`
     return () => {
       panel.style.height = ''
     }
-  }, [closing])
+  }, [closing, asSheet])
 
   useEffect(() => {
     if (!open || !(hover || keepFocus)) return
@@ -244,15 +261,7 @@ export function Popover({
     }
   }, [open, hover, keepFocus, triggerRef, contains])
 
-  // A phone's back button or gesture closes it alone, and not what is under
-  // it. Not with an entry in history, as for a dialog (see useBackCloses): a
-  // filter changes the address while its list is open.
-  useEffect(() => {
-    if (!open || !window.CloseWatcher || !window.matchMedia('(pointer: coarse)').matches) return
-    const watcher = new window.CloseWatcher()
-    watcher.onclose = () => onCloseRef.current()
-    return () => watcher.destroy()
-  }, [open])
+  useCloseWatcher(open, onClose)
 
   /** Tab past either end of the panel. The panel sits at the end of the
    * page, so the browser would carry on from there: focus goes back to the
@@ -272,39 +281,71 @@ export function Popover({
     onClose()
   }
 
+  function dismiss() {
+    onClose()
+    returnFocus(triggerRef.current)
+  }
+
+  function handleKey(event: KeyboardEvent<HTMLDivElement>) {
+    onKeyDown?.(event)
+    // A key from a popover opened inside this one is that one's.
+    if (!event.currentTarget.contains(event.target as Node)) return
+    if (event.key === 'Tab') handleTab(event)
+    if (event.key !== 'Escape') return
+    event.stopPropagation()
+    // Or the browser would ask the popover under this one to close too.
+    event.preventDefault()
+    dismiss()
+  }
+
   if (!open && !closing) return null
+
+  const common = {
+    id,
+    role: closing ? undefined : role,
+    'data-popover': closing ? undefined : '',
+    'aria-label': ariaLabel,
+    onKeyDown: handleKey,
+  }
+
+  if (asSheet) {
+    return createPortal(
+      <NestedPanels.Provider value={nested}>
+        <SheetPanel
+          {...common}
+          rootRef={rootRef}
+          panelRef={setPanel}
+          closing={closing}
+          onClose={dismiss}
+          onClosed={closed}
+          header={shown.title && <p className="px-4 pb-2 text-[13px] font-medium text-ink-faint">{shown.title}</p>}
+        >
+          {/* As wide as the sheet, whatever it is beside its trigger. */}
+          <div className={`${className} w-full! max-w-none! min-w-0!`}>{shown.children}</div>
+        </SheetPanel>
+      </NestedPanels.Provider>,
+      document.body,
+    )
+  }
 
   const box = [BOX, closing ? CLOSING : OPENING, className].join(' ')
 
   return createPortal(
     <NestedPanels.Provider value={nested}>
       <div
+        {...common}
         ref={setPanel}
-        id={id}
-        role={closing ? undefined : role}
-        data-popover={closing ? undefined : ''}
         inert={closing}
-        aria-label={ariaLabel}
         tabIndex={-1}
         onPointerEnter={onPointerEnter}
         onPointerLeave={onPointerLeave}
-        onKeyDown={(event) => {
-          onKeyDown?.(event)
-          // A key from a popover opened inside this one is that one's.
-          if (!event.currentTarget.contains(event.target as Node)) return
-          if (event.key === 'Tab') handleTab(event)
-          if (event.key !== 'Escape') return
-          event.stopPropagation()
-          onClose()
-          returnFocus(triggerRef.current)
-        }}
         onAnimationEnd={(event) => {
           if (event.animationName === 'gl-disappear') closed()
         }}
         className={hover ? 'z-[70] outline-none' : box}
         style={hover ? { ...floatingStyles, padding: GAP } : floatingStyles}
       >
-        {hover ? <div className={box}>{shown}</div> : shown}
+        {hover ? <div className={box}>{shown.children}</div> : shown.children}
       </div>
     </NestedPanels.Provider>,
     document.body,

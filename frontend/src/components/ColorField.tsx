@@ -55,8 +55,8 @@ export function ColorField({ label, value, onChange, name }: ColorFieldProps) {
         )}
       </button>
 
-      <Popover anchorRef={buttonRef} open={open} onClose={() => setOpen(false)} aria-label={`Pick the ${label.toLowerCase()}`}>
-        <div className="w-[17rem] p-3">
+      <Popover anchorRef={buttonRef} open={open} onClose={() => setOpen(false)} aria-label={`Pick the ${label.toLowerCase()}`} title={label}>
+        <div className="w-[17rem] p-3 in-data-sheet:w-full in-data-sheet:px-4 in-data-sheet:pt-0">
           <ColorSliders
             value={value}
             onChange={onChange}
