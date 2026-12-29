@@ -136,6 +136,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
   // when changes would be lost.
   const backdropRef = useRef<HTMLDivElement>(null)
   const swipeHandlers = useSwipeToClose(panelRef, backdropRef, {
+    closing,
     mayClose: () => {
       if (pendingDiscard) return false
       if (dirty) {
@@ -144,7 +145,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
       }
       return true
     },
-    onGone: closeNow,
+    onClose: closeNow,
   })
 
   function requestClose() {

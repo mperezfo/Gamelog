@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type PointerEvent, type RefObject } from 'react'
 
 import { EASE_MOVE, MOVE_MS } from '../lib/motion'
 
@@ -46,13 +46,14 @@ function rowScrollsBack(target: Element, panel: Element): boolean {
  * text.
  *
  * `mayClose` is asked as the finger lets go of a swipe that would close the
- * panel: false keeps it (unsaved changes, say), and it slides back. Once it
- * is out of sight, `onGone` closes it for good.
+ * panel: false keeps it (unsaved changes, say), and it slides back. Otherwise
+ * `onClose` closes it there and then, as it starts to slide out: it is all but
+ * out of sight long before it stops, and the page is to answer by then.
  */
 export function useSwipeToClose(
   panelRef: RefObject<HTMLElement | null>,
   backdropRef: RefObject<HTMLElement | null>,
-  { mayClose, onGone }: { mayClose: () => boolean; onGone: () => void },
+  { closing, mayClose, onClose }: { closing: boolean; mayClose: () => boolean; onClose: () => void },
 ) {
   const swipe = useRef<Swipe | null>(null)
   // A swipe ends in a click on whatever it started on, which must not count.
@@ -74,6 +75,16 @@ export function useSwipeToClose(
       backdrop.style.opacity = x > 0 ? String(Math.max(0, 1 - x / (panel?.offsetWidth || 1))) : ''
     }
   }
+
+  // Opened again before it was gone: from where it had got to.
+  useLayoutEffect(() => {
+    if (closing || !leaving.current) return
+    leaving.current = false
+    place(0, '')
+    panelRef.current?.style.removeProperty('translate')
+    // `place` reads refs only.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [closing, panelRef])
 
   // Once a swipe has started, the panel must not scroll under it. Touch
   // events are the only way to say so mid-gesture, and React only listens to
@@ -152,17 +163,16 @@ export function useSwipeToClose(
     const far = current.x > current.width * CLOSE_SHARE
     const flicked = current.speed > CLOSE_SPEED && current.x > 0
     if (event.type === 'pointerup' && (far || flicked) && mayClose()) {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        onGone()
-        return
-      }
+      onClose()
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
       // Out at the speed it was let go at, never slower than a brisk 140 ms
       // for what is left of the way.
       const rest = current.width - current.x
       const duration = Math.min(MOVE_MS, Math.max(140, rest / Math.max(current.speed, 0.01)))
       leaving.current = true
-      afterSlide(onGone)
       place(current.width, `transform ${duration}ms ${EASE_MOVE}`)
+      // Not the way out it has when closed otherwise, from its place.
+      panelRef.current?.style.setProperty('translate', '0')
       return
     }
     place(0, `transform ${MOVE_MS}ms ${EASE_MOVE}`)
