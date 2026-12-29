@@ -6,7 +6,8 @@
  * good connection is offline too when the server it runs on is at home and
  * the phone is not. So it follows the outcome of real requests (see
  * `apiFetch`), with the browser's own online/offline events on top for when
- * the device itself has no network.
+ * the device itself has no network. An answer from the server overrules those:
+ * a phone may say it has none when it does, on a VPN say.
  */
 
 import { info, warn } from './console'
@@ -31,8 +32,9 @@ function notify() {
  * it back, is said in the console once, when it happens, rather than for
  * every request while it is gone. */
 export function setServerReachable(reachable: boolean) {
-  if (reachable === serverReachable) return
+  if (reachable === serverReachable && (deviceOnline || !reachable)) return
   serverReachable = reachable
+  if (reachable) deviceOnline = true
   if (!reachable) {
     warn(
       'The server cannot be reached',
