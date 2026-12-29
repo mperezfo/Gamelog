@@ -5,6 +5,7 @@ import { useCommands } from '../commands/registry'
 import { useCoverFit } from '../hooks/useCoverFit'
 import { useGameMenu } from '../hooks/useGameMenu'
 import { useMediaQuery } from '../hooks/useMediaQuery'
+import { usePhone } from '../hooks/usePhone'
 import { useSwipePager } from '../hooks/useSwipePager'
 import { useToday } from '../hooks/useToday'
 import { usePreference } from '../queries/useSession'
@@ -83,7 +84,7 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
   const [centre, setCentre] = useState(month)
   // A phone's day is too narrow for a title: there it is the first game's
   // cover alone, and a day of several opens a list of them in full.
-  const isPhone = !useMediaQuery('(min-width: 640px)')
+  const isPhone = usePhone()
   const dateFormat = usePreference('date_format')
   const [openDay, setOpenDay] = useState<string | null>(null)
   const [dayAnchor, setDayAnchor] = useState<HTMLElement | null>(null)

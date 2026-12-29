@@ -1,4 +1,5 @@
-import { useNavigate, useParams } from 'react-router-dom'
+import { useState } from 'react'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 
 import { errorMessage, isNotFound } from '../api/client'
 import { GameForm } from '../components/GameForm'
@@ -9,6 +10,8 @@ import { PageContainer } from '../components/PageContainer'
 import { PageHeader } from '../components/PageHeader'
 import { useConsoleSummary } from '../hooks/useConsoleSummary'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { GAME_PARAM } from '../hooks/useGameModal'
+import { usePhone } from '../hooks/usePhone'
 import { useGame } from '../queries/useGames'
 import { Emoji } from '../components/Emoji'
 
@@ -23,6 +26,10 @@ export function GameDetail() {
   const params = useParams<{ id: string }>()
   const navigate = useNavigate()
 
+  // Opened on a phone, it is the panel over the games, as large as a page
+  // and the same as from anywhere else. Not for one that is only turned
+  // upright here, which would lose what has been changed.
+  const [asPanel] = useState(usePhone())
   const game = useGame(params.id)
   useDocumentTitle(game.data?.title)
   useConsoleSummary(game.data ? String(game.data.id) : null, 'Showing a game', {
@@ -50,6 +57,8 @@ export function GameDetail() {
       </PageContainer>
     )
   }
+
+  if (asPanel) return <Navigate to={`/games?${GAME_PARAM}=${game.data.slug}`} replace />
 
   return (
     <PageContainer>

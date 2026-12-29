@@ -5,7 +5,9 @@ import { COMMANDS } from '../commands/catalogue'
 import { useCommand, useKeyHint } from '../commands/registry'
 import { useGameModal } from '../hooks/useGameModal'
 import { useGamesLink } from '../hooks/useGamesLink'
+import { useFitHeight } from '../hooks/useFitHeight'
 import { useKeyboardScroll } from '../hooks/useKeyboardScroll'
+import { usePhone } from '../hooks/usePhone'
 import { useUnsavedChanges } from '../hooks/unsavedChanges'
 import { useCreateGame, useDeleteGame, useGames, useUpdateGame } from '../queries/useGames'
 import { useLookups } from '../queries/useLookups'
@@ -27,6 +29,7 @@ import { MultiSelectDropdown } from './MultiSelectDropdown'
 import { NewMark } from './NewMark'
 import { Reveal } from './Reveal'
 import { ErrorNotice, Notice } from './Notice'
+import { SegmentedControl } from './SegmentedControl'
 import { Select } from './Select'
 import { Textarea } from './Textarea'
 import { Emoji } from './Emoji'
@@ -48,6 +51,8 @@ function dateValue(iso: string | null | undefined): string {
 function toApiDate(value: string): string | null {
   return value ? `${value}T00:00:00Z` : null
 }
+
+const STATUS_OPTIONS = GAME_STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] }))
 
 /** The fields' values for a game, or for a new one. */
 function formValues(game: Game | undefined) {
@@ -117,6 +122,7 @@ export function GameForm({
   actionsNotice,
   focusTitle = false,
 }: GameFormProps) {
+  const phone = usePhone()
   // Ties the Save button to the form when it is drawn in actionsTarget.
   const formId = useId()
   const genres = useLookups('genres')
@@ -132,7 +138,10 @@ export function GameForm({
   // whether anything changed.
   const [initial] = useState(() => formValues(game))
   const [title, setTitle] = useState(initial.title)
-  const titleRef = useRef<HTMLInputElement>(null)
+  // Beside the cover on a phone, where it takes as many lines as it needs.
+  const TitleField = phone ? 'textarea' : 'input'
+  const titleRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
+  useFitHeight(titleRef, phone && title)
   const formRef = useRef<HTMLFormElement>(null)
   const [status, setStatus] = useState<GameStatus>(initial.status)
   const [score, setScore] = useState(initial.score)
@@ -408,7 +417,7 @@ export function GameForm({
   // the button is off. With it off, a Ctrl+Enter in a field does not submit
   // either: a form whose submit button is disabled is not submitted by a
   // key.
-  const canSave = !(saving || coverBusy || offline || duplicateGame || !title.trim())
+  const canSave = !(saving || coverBusy || offline || duplicateGame || !title.trim() || (phone && game && !isDirty))
   useCommand(COMMANDS.saveGame, {
     run: () => formRef.current?.requestSubmit(),
     enabled: canSave,
@@ -429,96 +438,105 @@ export function GameForm({
           disabled fieldset disables every control inside it at once, and
           keeps whatever was being typed for when the server is back. */}
       <fieldset disabled={offline} className="contents">
-        <CoverImageField
-          readOnly={offline}
-          value={coverImageUrl}
-          onChange={setCoverImageUrl}
-          focalX={coverFocalX}
-          focalY={coverFocalY}
-          onFocalChange={(x, y) => {
-            setCoverFocalX(x)
-            setCoverFocalY(y)
-          }}
-          zoom={coverZoom}
-          onZoomChange={setCoverZoom}
-          imageSearch={
-            capabilities.data
-              ? { title: title.trim(), igdbId, sources: capabilities.data.image_sources }
-              : undefined
-          }
-          onBusyChange={setCoverBusy}
-          fileName={title.trim() || undefined}
-          // The game's own genres until the list is in, for its cover to be
-          // there from the start.
-          game={{ title, genres: (genres.data ?? game?.genres)?.filter((genre) => genreIds.includes(genre.id)) }}
-        />
+        <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 sm:flex sm:flex-col sm:items-stretch sm:gap-5">
+          <CoverImageField
+            small={phone}
+            readOnly={offline}
+            value={coverImageUrl}
+            onChange={setCoverImageUrl}
+            focalX={coverFocalX}
+            focalY={coverFocalY}
+            onFocalChange={(x, y) => {
+              setCoverFocalX(x)
+              setCoverFocalY(y)
+            }}
+            zoom={coverZoom}
+            onZoomChange={setCoverZoom}
+            imageSearch={
+              capabilities.data
+                ? { title: title.trim(), igdbId, sources: capabilities.data.image_sources }
+                : undefined
+            }
+            onBusyChange={setCoverBusy}
+            fileName={title.trim() || undefined}
+            // The game's own genres until the list is in, for its cover to be
+            // there from the start.
+            game={{ title, genres: (genres.data ?? game?.genres)?.filter((genre) => genreIds.includes(genre.id)) }}
+          />
 
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <input
-              ref={titleRef}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="Untitled"
-              aria-label="Title"
-              // Game titles are proper names, which a spellchecker only
-              // underlines in red.
-              spellCheck={false}
-              maxLength={MAX_TITLE}
-              // Enter looks the title up, where Identify is available: it is
-              // the one thing worth doing straight from the title. The form
-              // itself never saves on Enter (see guardEnter). Ctrl+Enter
-              // saves instead.
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
-                if (event.ctrlKey || event.metaKey) return
-                if (capabilities.data?.identify && title.trim()) openIdentify()
-              }}
-              required
-              aria-invalid={duplicateGame ? true : undefined}
-              className={[
-                'min-w-0 flex-1 bg-transparent text-xl font-semibold tracking-tight outline-none placeholder:text-ink-faint',
-                duplicateGame ? 'text-danger' : 'text-ink',
-              ].join(' ')}
-            />
-            {/* Shown even without IGDB credentials, but disabled, with the
-                reason in its tooltip: the feature exists, the server is
-                just not set up for it. Left out until the capabilities are
-                known, so as not to blame a missing configuration that is
-                not missing. */}
-            {capabilities.data && (
-              <Button
-                variant="ghost"
-                className="shrink-0 px-2"
-                data-tooltip={
-                  capabilities.data.identify
-                    ? 'Fill in the title, release date, platform, developers and publishers from IGDB'
-                    : 'Fill in the details from IGDB (this server has no IGDB credentials)'
-                }
-                disabled={!capabilities.data.identify || !title.trim()}
-                onClick={openIdentify}
-              >
-                <SearchIcon className="-ml-0.5 size-4" />
-                Identify
-              </Button>
+          <div className="flex flex-col gap-1 max-sm:col-start-2 max-sm:row-start-1 max-sm:pt-1">
+            <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-1">
+              <TitleField
+                ref={titleRef}
+                rows={phone ? 1 : undefined}
+                enterKeyHint={capabilities.data?.identify ? 'search' : 'done'}
+                value={title}
+                // On one line however it is written, a pasted title included.
+                onChange={(event) => setTitle(event.target.value.replace(/\s*\n\s*/g, ' '))}
+                placeholder="Untitled"
+                aria-label="Title"
+                // Game titles are proper names, which a spellchecker only
+                // underlines in red.
+                spellCheck={false}
+                maxLength={MAX_TITLE}
+                // Enter looks the title up, where Identify is available: it is
+                // the one thing worth doing straight from the title. The form
+                // itself never saves on Enter (see guardEnter). Ctrl+Enter
+                // saves instead.
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+                  if (event.ctrlKey || event.metaKey) return
+                  event.preventDefault()
+                  if (phone) event.currentTarget.blur()
+                  if (capabilities.data?.identify && title.trim()) openIdentify()
+                }}
+                required
+                aria-invalid={duplicateGame ? true : undefined}
+                className={[
+                  'min-w-0 flex-1 bg-transparent text-xl font-semibold tracking-tight outline-none placeholder:text-ink-faint',
+                  'max-sm:w-full max-sm:flex-none max-sm:resize-none max-sm:overflow-hidden',
+                  duplicateGame ? 'text-danger' : 'text-ink',
+                ].join(' ')}
+              />
+              {/* Shown even without IGDB credentials, but disabled, with the
+                  reason in its tooltip: the feature exists, the server is
+                  just not set up for it. Left out until the capabilities are
+                  known, so as not to blame a missing configuration that is
+                  not missing. */}
+              {capabilities.data && (
+                <Button
+                  variant="ghost"
+                  className="shrink-0 px-2 max-sm:-ml-3"
+                  data-tooltip={
+                    capabilities.data.identify
+                      ? 'Fill in the title, release date, platform, developers and publishers from IGDB'
+                      : 'Fill in the details from IGDB (this server has no IGDB credentials)'
+                  }
+                  disabled={!capabilities.data.identify || !title.trim()}
+                  onClick={openIdentify}
+                >
+                  <SearchIcon className="-ml-0.5 size-4" />
+                  Identify
+                </Button>
+              )}
+            </div>
+
+            {shownIgdbId !== null && (
+              <IgdbGameLink
+                id={shownIgdbId}
+                name={shownIgdbName}
+                unlinked={igdbId === null}
+                onUnlink={() => {
+                  setUnlinkedIgdbId(igdbId)
+                  setIgdbId(null)
+                }}
+                onUndo={() => {
+                  setIgdbId(unlinkedIgdbId)
+                  setUnlinkedIgdbId(null)
+                }}
+              />
             )}
           </div>
-
-          {shownIgdbId !== null && (
-            <IgdbGameLink
-              id={shownIgdbId}
-              name={shownIgdbName}
-              unlinked={igdbId === null}
-              onUnlink={() => {
-                setUnlinkedIgdbId(igdbId)
-                setIgdbId(null)
-              }}
-              onUndo={() => {
-                setIgdbId(unlinkedIgdbId)
-                setUnlinkedIgdbId(null)
-              }}
-            />
-          )}
         </div>
 
         {identifyTitle !== null && (
@@ -566,15 +584,19 @@ export function GameForm({
           </Notice>
         )}
 
-        {/* On the narrowest phones the score, a number, gives up room for
-            the status and the platform, whose names would be cut short. */}
-        <div className="grid grid-cols-[1fr_4rem_1fr] gap-3 min-[400px]:grid-cols-3">
-          <Select
-            label="Status"
-            value={status}
-            onChange={setStatus}
-            options={GAME_STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] }))}
-          />
+        <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-3">
+          {phone ? (
+            <SegmentedControl
+              aria-label="Status"
+              value={status}
+              onChange={setStatus}
+              options={STATUS_OPTIONS}
+              fill
+              className="col-span-full"
+            />
+          ) : (
+            <Select label="Status" value={status} onChange={setStatus} options={STATUS_OPTIONS} />
+          )}
 
           <Field
             label="Score"
@@ -639,15 +661,18 @@ export function GameForm({
         </div>
 
         <div className="flex flex-col gap-3">
-          <ChipMultiSelect
-            label="Genres"
-            options={genres.data ?? []}
-            selectedIds={genreIds}
-            onChange={setGenreIds}
-            pending={pendingGenres}
-            onPendingChange={setPendingGenres}
-            newLabel="New genre"
-          />
+          {/* Last on a phone, where they take up the most room. */}
+          <div className="max-sm:order-last max-sm:mt-2">
+            <ChipMultiSelect
+              label="Genres"
+              options={genres.data ?? []}
+              selectedIds={genreIds}
+              onChange={setGenreIds}
+              pending={pendingGenres}
+              onPendingChange={setPendingGenres}
+              newLabel="New genre"
+            />
+          </div>
           <MultiSelectDropdown
             kind="developers"
             label="Developers"
@@ -688,11 +713,12 @@ export function GameForm({
         {actionsNotice}
 
         <div className="flex items-center justify-between gap-2">
-          <div className="flex gap-2">
+          <div className="flex gap-2 max-sm:flex-1">
             <Button
               type="submit"
               form={formId}
               variant="primary"
+              className="max-sm:h-11 max-sm:flex-1 max-sm:text-[15px]"
               // A cover still being stored is part of what is saved.
               pending={saving || coverBusy}
               disabled={!canSave}
@@ -701,14 +727,17 @@ export function GameForm({
             >
               {game ? 'Save' : 'Create'}
             </Button>
-            <Button onClick={onCancel}>Cancel</Button>
+            {/* A phone has the ×, its own Back and a swipe. */}
+            <Button onClick={onCancel} className="max-sm:hidden">
+              Cancel
+            </Button>
           </div>
 
           {/* At once: the notice it leaves undoes it (see useDeleteGame). */}
           {game && (
             <Button
               variant="danger"
-              className="px-2"
+              className="px-2 max-sm:size-11"
               data-tooltip="Delete this game"
               aria-label="Delete this game"
               onClick={() => remove.mutate(game, { onSuccess: onDeleted })}

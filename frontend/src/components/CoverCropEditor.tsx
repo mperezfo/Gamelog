@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
+import { useCloseWatcher } from '../hooks/useCloseWatcher'
 import { MIN_ZOOM, useCrop, windowSize, type Box, type Point } from '../hooks/useCrop'
 import { PORTRAIT_ASPECT, clamp, coverFit, imageUrl } from '../lib/cover'
 import { CropControls } from './CropControls'
@@ -56,6 +57,9 @@ interface CoverCropEditorProps {
   onChange: (crop: Crop) => void
   /** It has gone back to the banner, whether saved or not. */
   onClosed: () => void
+  /** The whole image, which it opens from and goes back to in place of the
+   * banner (see CoverSheet). */
+  wholeRef?: RefObject<HTMLElement | null>
 }
 
 /**
@@ -65,7 +69,7 @@ interface CoverCropEditorProps {
  * dragged, or moved with the arrow keys, and the slider, the wheel or a
  * pinch make it larger around what is framed.
  */
-export function CoverCropEditor({ src, aspect, crop, onChange, onClosed }: CoverCropEditorProps) {
+export function CoverCropEditor({ src, aspect, crop, onChange, onClosed, wholeRef }: CoverCropEditorProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const imageRef = useRef<HTMLImageElement>(null)
   const [leaving, setLeaving] = useState(false)
@@ -101,8 +105,13 @@ export function CoverCropEditor({ src, aspect, crop, onChange, onClosed }: Cover
   function moveImage(from: Crop, back: boolean): Animation | undefined {
     const root = rootRef.current!
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const banner = bannerImage(from, aspect, { width: root.clientWidth, height: root.clientHeight })
-    const there = `translate(${banner.left - image.left}px, ${banner.top - image.top}px) scale(${banner.width / image.width})`
+    let at = bannerImage(from, aspect, { width: root.clientWidth, height: root.clientHeight })
+    if (wholeRef?.current) {
+      const box = root.getBoundingClientRect()
+      const whole = wholeRef.current.getBoundingClientRect()
+      at = { left: whole.left - box.left, top: whole.top - box.top, width: whole.width, height: whole.height }
+    }
+    const there = `translate(${at.left - image.left}px, ${at.top - image.top}px) scale(${at.width / image.width})`
     return imageRef.current!.animate(
       { transform: back ? ['none', there] : [there, 'none'] },
       { duration: back ? LEAVE_MS : ENTER_MS, easing: EASE, fill: back ? 'forwards' : 'none' },
@@ -131,6 +140,9 @@ export function CoverCropEditor({ src, aspect, crop, onChange, onClosed }: Cover
     leave(before)
   }
 
+  // A phone's Back leaves the crop alone, as Escape does.
+  useCloseWatcher(!leaving, cancel)
+
   // Once the image is nearly in its place.
   const fade = leaving ? 'opacity-0 transition-opacity duration-150' : 'animate-[gl-appear_200ms_ease-out_150ms_both] motion-reduce:animate-none'
 
@@ -145,7 +157,7 @@ export function CoverCropEditor({ src, aspect, crop, onChange, onClosed }: Cover
         cancel()
       }}
       inert={leaving}
-      className="absolute inset-0 flex flex-col overflow-hidden rounded-control bg-sunken"
+      className={`absolute inset-0 flex flex-col overflow-hidden rounded-control ${wholeRef ? '' : 'bg-sunken'}`}
     >
       <div
         {...cropping.areaProps}
