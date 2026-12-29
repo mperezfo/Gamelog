@@ -20,6 +20,12 @@ import { SearchResultLabel } from './SearchResultLabel'
 
 const ROW = 'flex min-h-13 w-full items-center gap-3 px-4 py-2 text-left text-[15px] text-ink'
 
+const CLOSING = {
+  uncovered: 'animate-screen-out *:animate-screen-content-out',
+  // Once the panel has slid all the way over it.
+  covered: 'animate-layer-out [animation-delay:300ms]',
+}
+
 interface SearchScreenProps {
   open: boolean
   /** Whether the game panel is over it. */
@@ -73,9 +79,7 @@ export function SearchScreen({ open, covered, onClose, onSelectGame }: SearchScr
       onAnimationEnd={(event) => closing && event.target === event.currentTarget && closed()}
       className={[
         'pad-top-safe fixed inset-0 z-40 flex flex-col bg-canvas',
-        closing ? 'animate-layer-out' : 'animate-layer-in',
-        // Until the panel has slid all the way over it.
-        closing && covered ? '[animation-delay:300ms]' : '',
+        closing ? CLOSING[covered ? 'covered' : 'uncovered'] : 'animate-layer-in',
       ].join(' ')}
     >
       <Search onClose={onClose} onSelect={select} onShowInGames={showInGames} />
