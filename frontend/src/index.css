@@ -1015,6 +1015,86 @@
 }
 
 /*
+ * The bar at the top of a phone, with its line of filters, lies over the
+ * page: `--page-top` is the room that it takes, which what scrolls the page
+ * leaves at its top. The bar goes up out of sight along with the page:
+ * `--bar-away` is how far it has gone, out of `--bar-travel`. Nothing else
+ * moves but the headings that stay under it (see useHidingBar).
+ *
+ * Only what needs that room is told, and `:has()` does not ask for the line:
+ * either way, the first filter would have the style of every game in a long
+ * list worked out again.
+ */
+@property --page-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --bar-away {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --bar-travel {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.phone-column :is(.top-bar, .pinned-heading, main, [data-page-scroll]) {
+  --page-top: var(--top-bar, 0px);
+}
+
+.phone-column[data-filtered] :is(.top-bar, .pinned-heading, main, [data-page-scroll]) {
+  --page-top: calc(var(--top-bar, 0px) + 2.875rem);
+}
+
+.phone-column main {
+  padding-top: var(--page-top);
+}
+
+/* A page that scrolls a region of its own leaves the room in there. */
+.phone-column main:has([data-page-scroll]) {
+  padding-top: 0;
+}
+
+.phone-column :is(main, [data-page-scroll]) {
+  scroll-padding-top: var(--page-top);
+}
+
+.phone-column :is(main, [data-page-scroll])::-webkit-scrollbar-track {
+  --page-top: inherit;
+  margin-top: var(--page-top);
+}
+
+.phone-column :is(.top-bar, .pinned-heading) {
+  --bar-travel: calc(var(--page-top) - env(safe-area-inset-top));
+  transition: --bar-away 200ms var(--ease-move);
+}
+
+.phone-column[data-bar-away] :is(.top-bar, .pinned-heading) {
+  --bar-away: var(--bar-travel);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-column :is(.top-bar, .pinned-heading) {
+    transition: none;
+  }
+}
+
+.top-bar {
+  translate: 0 calc(-1 * var(--bar-away));
+}
+
+/* A pixel under the bar, whose height is rarely a whole number of the
+   screen's own: the page would show in between. */
+.phone-column .pinned-heading {
+  top: calc(-0.75rem - 1px - var(--bar-away));
+}
+
+/*
  * The colour sliders of a genre's icon and a platform (see ColorSliders): a
  * gradient track, and a thumb in the colour picked.
  */

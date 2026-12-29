@@ -7,6 +7,7 @@ import { useCommands } from '../commands/registry'
 import { useConsoleGreeting } from '../hooks/useConsoleGreeting'
 import { GAME_PARAM, useGameModal } from '../hooks/useGameModal'
 import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
+import { useHidingBar } from '../hooks/useHidingBar'
 import { usePhone } from '../hooks/usePhone'
 import { usePageKeyboard } from '../hooks/usePageKeyboard'
 import { useScrollToTop } from '../hooks/useScrollToTop'
@@ -134,6 +135,11 @@ function LibraryShell({ user, children }: AppShellProps) {
   const columnRef = useRef<HTMLDivElement>(null)
   useScrollbarWidth(mainRef, '--gutter', columnRef)
   const keyboardUp = usePageKeyboard(columnRef)
+  // Asked from a section's link on its way out of another, or for the
+  // browser's Back (see unsavedChanges). The game panel asks in its own
+  // place while it covers the page.
+  const asksFirst = unsaved.leaving && !panelOpen
+  useHidingBar(columnRef, barRef, { phone, held: asksFirst })
   // Read as it scrolls: by the time a page is left, `main` holds the next.
   const mainTop = useRef(0)
   useEffect(() => {
@@ -213,10 +219,7 @@ function LibraryShell({ user, children }: AppShellProps) {
   const notices = (
     <>
       <OfflineBanner />
-      {/* Asked from a section's link on its way out of another, or for the
-          browser's Back (see unsavedChanges). The game panel asks in its
-          own place while it covers the page. */}
-      {unsaved.leaving && !panelOpen && (
+      {asksFirst && (
         <div className="page-pad-x shrink-0 pt-3 max-sm:py-3">
           <DiscardPrompt onDiscard={unsaved.discard} onKeep={unsaved.keep} />
         </div>
@@ -245,15 +248,22 @@ function LibraryShell({ user, children }: AppShellProps) {
             hover/focus reveal a collapsed sidebar gets is deliberately not
             reserved, so it overlaps the page like a flyout instead of
             shoving content sideways every time the pointer crosses it. */}
-        <div ref={columnRef} className={`flex h-dvh min-w-0 flex-col ${sidebarPinned ? 'sm:pl-64' : 'sm:pl-14'}`}>
+        <div
+          ref={columnRef}
+          className={`flex h-dvh min-w-0 flex-col ${sidebarPinned ? 'sm:pl-64' : 'sm:pl-14'} ${phone ? 'phone-column relative' : ''}`}
+        >
           {phone ? (
-            <header ref={barRef} className="relative z-20 shrink-0 border-b border-line">
-              <div className="pad-top-safe relative z-10 bg-canvas">
-                <div ref={setBarSlot} className="page-pad-x flex h-13 items-center" />
-                {notices}
-              </div>
-              <div ref={setBarBelow} />
-            </header>
+            <>
+              <header ref={barRef} className="top-bar absolute inset-x-0 top-0 z-20 border-b border-line">
+                <div className="pad-top-safe relative z-10 bg-canvas">
+                  <div ref={setBarSlot} className="page-pad-x flex h-13 items-center" />
+                  {notices}
+                </div>
+                <div ref={setBarBelow} />
+              </header>
+              {/* Under the clock and the battery, with or without the bar. */}
+              <div className="absolute inset-x-0 top-0 z-20 h-[env(safe-area-inset-top)] bg-canvas" />
+            </>
           ) : (
             notices
           )}
