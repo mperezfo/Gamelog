@@ -73,6 +73,8 @@ function formValues(game: Game | undefined) {
 
 interface GameFormProps {
   game?: Game
+  /** In the panel over a page, rather than a page of its own. */
+  inPanel?: boolean
   onSaved: (game: Game) => void
   onDeleted: () => void
   onCancel: () => void
@@ -106,6 +108,7 @@ function sameIds(a: number[], b: number[]): boolean {
  */
 export function GameForm({
   game,
+  inPanel = false,
   onSaved,
   onDeleted,
   onCancel,
@@ -322,7 +325,7 @@ export function GameForm({
 
   // Warns on a tab close or reload, and asks before the sidebar leaves the
   // section. Closing the game panel asks on its own (see GamePanel).
-  useUnsavedChanges(isDirty, onDirtyChange)
+  useUnsavedChanges(isDirty, onDirtyChange, inPanel)
 
   const remove = useDeleteGame()
 
