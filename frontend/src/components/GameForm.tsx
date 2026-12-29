@@ -712,7 +712,7 @@ export function GameForm({
         <ErrorNotice error={remove.error} />
         {actionsNotice}
 
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 max-sm:gap-2.5">
           <div className="flex gap-2 max-sm:flex-1">
             <Button
               type="submit"
@@ -737,7 +737,9 @@ export function GameForm({
           {game && (
             <Button
               variant="danger"
-              className="px-2 max-sm:size-11"
+              // On a phone, halfway between Save and the edge of the screen,
+              // and under the panel's ×.
+              className="px-2 max-sm:-mr-3.5 max-sm:size-11 max-sm:rounded-full"
               data-tooltip="Delete this game"
               aria-label="Delete this game"
               onClick={() => remove.mutate(game, { onSuccess: onDeleted })}

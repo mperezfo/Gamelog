@@ -11,26 +11,29 @@ import {
 } from 'react'
 
 import { IMAGE_ACCEPT } from '../api/images'
-import { coverFitStyle, imageUrl } from '../lib/cover'
+import { coverFitStyle, coverFocalStyle, imageUrl } from '../lib/cover'
 import { genreArt } from '../lib/coverArt'
 import { SOURCE_NAMES } from '../lib/imageSources'
 import { useContextMenu } from '../hooks/useContextMenu'
 import { useHistoryLayer } from '../hooks/useHistoryLayer'
+import { usePinch } from '../hooks/usePinch'
 import { useImportImage, useOriginalSize, useUploadImage } from '../queries/useImages'
-import { isInstalled } from '../lib/display'
 import { downloadFile } from '../lib/download'
 import { Button } from './Button'
-import { ContextMenu, MenuItem } from './ContextMenu'
 import type { GameImage, ImageSource } from '../types/metadata'
 import { CoverCropEditor } from './CoverCropEditor'
 import { CoverImage } from './CoverImage'
+import { CoverMenu } from './CoverMenu'
+import { CoverOverlay } from './CoverOverlay'
 import { CoverSheet } from './CoverSheet'
+import { CoverViewer } from './CoverViewer'
 import { Dots } from './Dots'
 import { DraftCover } from './DraftCover'
 import type { CoverSubject } from './GeneratedCover'
-import { CropIcon, DownloadIcon, ExternalLinkIcon, ImageIcon, SearchIcon, TrashIcon, UploadIcon } from './icons'
+import { CropIcon, DownloadIcon, ImageIcon, SearchIcon, TrashIcon, UploadIcon } from './icons'
 import { ImageSearch } from './ImageSearch'
 import { ErrorNotice } from './Notice'
+import { Popover } from './Popover'
 import { SheetAction } from './SheetAction'
 
 interface CoverImageFieldProps {
@@ -127,8 +130,6 @@ export function CoverImageField({
 }: CoverImageFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const coverBoxRef = useRef<HTMLDivElement>(null)
-  // Held or right-clicked, the cover offers to save it: the browser's own
-  // menu for a picture is held back (see ContextMenuGuard).
   const setCoverBox = useCallback((node: HTMLDivElement | null) => {
     coverBoxRef.current = node
   }, [])
@@ -194,11 +195,8 @@ export function CoverImageField({
   // is pointed at or tapped, and never decoded.
   const headerSize = useOriginalSize(value)
   const [loadedSize, setLoadedSize] = useState<{ url: string; w: number; h: number } | null>(null)
-  const coverNatural = headerSize.data
-    ? { url: value, ...headerSize.data }
-    : loadedSize?.url === value
-      ? loadedSize
-      : null
+  const coverNatural = headerSize.data ?? (loadedSize?.url === value ? loadedSize : null)
+  const coverSize = coverNatural && `${coverNatural.w} × ${coverNatural.h}`
   // Which large thumbnail has finished loading. Until the current one has,
   // the smaller one (usually already cached by the card that opened this
   // panel) stands in for it, so the cover never shows up as an empty box.
@@ -213,6 +211,9 @@ export function CoverImageField({
   // start rather than jumping there once the larger one arrives.
   const [coverAspect, setCoverAspect] = useState<{ url: string; aspect: number } | null>(null)
   const [boxAspect, setBoxAspect] = useState<number | null>(null)
+  // A pinch on the small one shows the whole cover at once, without the sheet.
+  const [viewing, setViewing] = useState(false)
+  const { fingersRef, pinchProps } = usePinch(() => setViewing(coverAspect?.url === value))
 
   function readCoverAspect(image: HTMLImageElement) {
     setCoverAspect({ url: value, aspect: image.naturalWidth / image.naturalHeight })
@@ -229,18 +230,21 @@ export function CoverImageField({
   // Without a header to tell, the original itself, once wanted.
   const sizeUnknown = headerSize.data === null
   useEffect(() => {
-    if (!value || !sizeUnknown || !(pointed || showOverlay || sheetOpen) || loadedSize?.url === value) return
+    if (!value || !sizeUnknown || !(pointed || showOverlay || sheetOpen || viewing) || loadedSize?.url === value) return
     const original = new Image()
     original.onload = () => setLoadedSize({ url: value, w: original.naturalWidth, h: original.naturalHeight })
     original.src = value
     return () => {
       original.onload = null
     }
-  }, [value, sizeUnknown, pointed, showOverlay, sheetOpen, loadedSize])
+  }, [value, sizeUnknown, pointed, showOverlay, sheetOpen, viewing, loadedSize])
 
-  const coverStyle =
-    coverAspect?.url === value && boxAspect
-      ? coverFitStyle({ cover_focal_x: focalX, cover_focal_y: focalY, cover_zoom: zoom }, coverAspect.aspect, boxAspect)
+  // The small one is the portrait crop itself, as everywhere in the library.
+  const saved = { cover_focal_x: focalX, cover_focal_y: focalY, cover_zoom: zoom }
+  const coverStyle = small
+    ? coverFocalStyle(saved)
+    : coverAspect?.url === value && boxAspect
+      ? coverFitStyle(saved, coverAspect.aspect, boxAspect)
       : undefined
 
   const importing = preview !== null && preview.stored === null
@@ -460,7 +464,11 @@ export function CoverImageField({
         onChange={(event) => void handleFile(event.target.files?.[0])}
       />
 
-      <div className="relative" onPointerEnter={() => (doneHere.current = false)}>
+      <div
+        {...(small && value && !busy ? pinchProps : undefined)}
+        className={`relative ${viewing ? 'invisible' : ''}`}
+        onPointerEnter={() => (doneHere.current = false)}
+      >
         <div
           {...(value ? coverMenuProps : undefined)}
           ref={setCoverMenuAnchor}
@@ -513,16 +521,22 @@ export function CoverImageField({
                   style={coverStyle}
                 />
               )}
+              {small && (
+                // Comes back once the whole cover, which has none, is gone.
+                <span className={`absolute inset-0 transition-opacity duration-200 ${viewing ? 'opacity-0' : ''}`}>
+                  <CoverOverlay />
+                </span>
+              )}
               {/* With the buttons: on hover, or once a tap has brought them
                   out on a touch screen. */}
-              {!small && coverNatural?.url === value && !uploading && (
+              {!small && coverSize && !uploading && (
                 <span
                   className={[
                     'pointer-events-none absolute right-2 bottom-2 rounded-[4px] bg-black/60 px-1.5 py-0.5 text-[11px] font-medium text-white transition-opacity duration-75',
                     showOverlay ? 'opacity-100' : pointed ? 'opacity-0 group-hover:opacity-100' : 'opacity-0',
                   ].join(' ')}
                 >
-                  {coverNatural.w} × {coverNatural.h}
+                  {coverSize}
                 </span>
               )}
             </>
@@ -581,7 +595,8 @@ export function CoverImageField({
                 // clears, to land where the cover underneath is.
                 style={{ filter: revealing ? 'blur(0px)' : 'blur(12px)' }}
                 className={[
-                  'absolute -top-px -left-px h-[calc(100%+2px)] w-[calc(100%+2px)] max-w-none object-cover object-top select-none',
+                  'absolute -top-px -left-px h-[calc(100%+2px)] w-[calc(100%+2px)] max-w-none object-cover select-none',
+                  small ? '' : 'object-top',
                   'transition-[filter,scale] duration-500 ease-out motion-reduce:duration-0',
                   revealing ? 'scale-100' : 'scale-110',
                 ].join(' ')}
@@ -604,25 +619,29 @@ export function CoverImageField({
         </div>
 
         {/* Over the banner, whose image it starts from and goes back to. */}
-        {cropping && !small && coverAspect && cropEditor()}
+        {cropping && !small && !sheetOpen && coverAspect && cropEditor()}
       </div>
 
       <div className={small ? 'col-span-full empty:hidden' : 'contents'}>
         <ErrorNotice error={upload.error ?? importer.error} />
       </div>
 
-      {small && (
+      {/* It stays a sheet if the phone is turned on its side. */}
+      <Popover
+        anchorRef={buttonRef}
+        // A crop begun before the phone was turned upright goes on here.
+        open={sheetOpen || (small && cropping)}
+        onClose={() => {
+          setSheetOpen(false)
+          setCropping(false)
+        }}
+        aria-label="Cover"
+      >
         <CoverSheet
-          anchorRef={buttonRef}
-          // A crop begun before the phone was turned upright goes on here.
-          open={sheetOpen || cropping}
-          onClose={() => {
-            setSheetOpen(false)
-            setCropping(false)
-          }}
           url={value}
           aspect={coverAspect?.url === value ? coverAspect.aspect : undefined}
-          size={coverNatural?.url === value ? `${coverNatural.w} × ${coverNatural.h}` : null}
+          size={coverSize}
+          fileName={fileName}
           crop={cropping && coverAspect ? cropEditor : null}
         >
           {!readOnly && (
@@ -656,7 +675,7 @@ export function CoverImageField({
             </SheetAction>
           )}
         </CoverSheet>
-      )}
+      </Popover>
 
       {/* Outside the cover box: the dialog is drawn elsewhere, but its
           events still bubble through here, and a click in it would toggle
@@ -673,19 +692,19 @@ export function CoverImageField({
       )}
 
       {/* Outside the box too, for the same reason. */}
-      {value && (
-        <ContextMenu menu={coverMenu} label="Cover">
-          {/* The installed app has no tabs. */}
-          {!isInstalled() && (
-            <MenuItem icon={<ExternalLinkIcon />} onSelect={() => window.open(value, '_blank', 'noopener')}>
-              Open image in new tab
-            </MenuItem>
-          )}
-          <MenuItem icon={<DownloadIcon />} onSelect={() => downloadFile(value, fileName)}>
-            Save cover
-          </MenuItem>
-        </ContextMenu>
+      {viewing && coverAspect?.url === value && (
+        <CoverViewer
+          url={value}
+          aspect={coverAspect.aspect}
+          size={coverSize}
+          fileName={fileName}
+          fromRef={coverBoxRef}
+          pinched
+          fingersRef={fingersRef}
+          onClosed={() => setViewing(false)}
+        />
       )}
+      {value && <CoverMenu menu={coverMenu} url={value} fileName={fileName} />}
     </div>
   )
 }
