@@ -158,11 +158,12 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
 
   // Leaving for the full page needs no close of its own: its URL carries no
   // `?modal=`, so the panel unmounts as soon as the route changes. It only
-  // has to wait for the same confirmation a close would, unless it opens in
-  // another tab and leaves this one, edits included, where it is.
+  // has to wait for the same confirmation a close would, also for changes in
+  // the page under the panel, unless it opens in another tab and leaves this
+  // one, edits included, where it is.
   function openFullPage(event: MouseEvent) {
     const newTab = event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
-    if (!dirty || newTab) return
+    if (!unsaved.dirty || newTab) return
     event.preventDefault()
     setPendingDiscard('fullPage')
   }
@@ -200,7 +201,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
         <GameCommands
           game={game}
           openFullPage={() => {
-            if (dirty) setPendingDiscard('fullPage')
+            if (unsaved.dirty) setPendingDiscard('fullPage')
             else navigate(`/games/${game.slug}`)
           }}
           onDeleted={closeNow}
@@ -249,6 +250,7 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
             </div>
 
             <GameForm
+              inPanel
               // Keyed by which game this is: GameForm seeds its fields from
               // `game` only once, via useState, so swapping to a different game
               // (or from the blank "new game" form to an existing one, as the

@@ -4,8 +4,9 @@ interface UnsavedChanges {
   /** Whether any form on screen holds changes that have not been saved. */
   dirty: boolean
   /** Marks one more form as holding changes, until the returned function is
-   * called. */
-  hold: () => () => void
+   * called: one of the page, or the game panel's, which closing the panel
+   * takes off screen by itself. */
+  hold: (inPanel: boolean) => () => void
   /** Asks before `leave` runs, which is expected to take the forms holding
    * changes off screen (a navigation to another section, say). */
   requestLeave: (leave: () => void) => void
@@ -45,16 +46,17 @@ export function useUnsavedChangesContext(): UnsavedChanges {
  * the sidebar or the browser's Back leaves them behind, to the browser, which
  * warns before the tab is closed or reloaded, and to `onDirtyChange`, for a
  * panel or page that asks before closing the form itself. That one hears of
- * them for as long as the form holds them and is on screen.
+ * them for as long as the form holds them and is on screen. `inPanel` is for
+ * the form of the game panel.
  */
-export function useUnsavedChanges(dirty: boolean, onDirtyChange?: (dirty: boolean) => void) {
+export function useUnsavedChanges(dirty: boolean, onDirtyChange?: (dirty: boolean) => void, inPanel = false) {
   const context = use(UnsavedChangesContext)
   const hold = context?.hold
 
   useEffect(() => {
     if (!dirty || !hold) return
-    return hold()
-  }, [dirty, hold])
+    return hold(inPanel)
+  }, [dirty, hold, inPanel])
 
   useEffect(() => {
     if (!dirty || !onDirtyChange) return
