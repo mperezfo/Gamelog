@@ -502,7 +502,8 @@ export function FilterBar(props: FilterBarProps) {
   )
 }
 
-/** The active filters. */
+/** The active filters, in the order they were picked: a new one goes at the
+ * end, and moves none of the others. */
 export function FilterPills({
   fields,
   values,
@@ -514,14 +515,18 @@ export function FilterPills({
 }) {
   // Filters that take the place of others do so at once: with a fade, the
   // old ones would still be there next to the new.
-  const active = fields.filter((field) => values[field.key]).map((field) => `${field.key}=${values[field.key]}`)
-  const [last, setLast] = useState({ active, replaced: false })
+  const keys = Object.keys(values).filter((key) => values[key] && fields.some((field) => field.key === key))
+  const active = keys.map((key) => `${key}=${values[key]}`)
+  // One that is gone keeps its place for as long as it fades out.
+  const [last, setLast] = useState({ active, order: keys, replaced: false })
   if (active.join() !== last.active.join()) {
     const replaced = active.some((filter) => !last.active.includes(filter)) && last.active.some((filter) => !active.includes(filter))
-    setLast({ active, replaced })
+    const added = keys.filter((key) => !last.active.some((filter) => filter.startsWith(`${key}=`)))
+    setLast({ active, order: [...last.order.filter((key) => !added.includes(key)), ...added], replaced })
   }
 
-  return fields.map((field) => (
+  const ordered = [...fields].sort((a, b) => last.order.indexOf(a.key) - last.order.indexOf(b.key))
+  return ordered.map((field) => (
     <Fade
       key={field.key}
       instant={last.replaced}

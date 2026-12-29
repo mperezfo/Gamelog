@@ -37,7 +37,7 @@ export function PhoneFilters({
   const [step, setStep] = useState<string | null>(null)
   // Opened from a filter of the line, that one is all there is to change.
   const [single, setSingle] = useState(false)
-  const active = fields.filter((field) => values[field.key]).map((field) => field.key)
+  const active = fields.filter((field) => values[field.key]).length
 
   useCommand(COMMANDS.addFilter, { run: () => open('') })
   // Back from the values of a field goes to the fields.
@@ -49,17 +49,14 @@ export function PhoneFilters({
   }
   const close = () => setStep(null)
 
-  // The one just picked is brought into sight, in a line too long to fit.
+  // The one just picked, at the end, is brought into sight.
   const lineRef = useRef<HTMLDivElement>(null)
   const lastActive = useRef(active)
   useEffect(() => {
     const line = lineRef.current
-    const added = active.findIndex((key) => !lastActive.current.includes(key))
+    if (line && active > lastActive.current) line.scrollTo({ left: line.scrollWidth, behavior: 'smooth' })
     lastActive.current = active
-    const pill = line?.children[added]
-    if (!line || !(pill instanceof HTMLElement)) return
-    line.scrollTo({ left: pill.offsetLeft - (line.clientWidth - pill.offsetWidth) / 2, behavior: 'smooth' })
-  })
+  }, [active])
 
   function renderStep(key: string) {
     const field = fields.find((f) => f.key === key)
@@ -68,7 +65,7 @@ export function PhoneFilters({
         <>
           <div className="flex h-9 items-center justify-between px-4 text-[13px] text-ink-faint tabular-nums">
             {summary}
-            {active.length > 0 && (
+            {active > 0 && (
               <button type="button" onClick={onClear} className="-mr-2 h-9 rounded-control px-2 font-medium text-accent">
                 Clear all
               </button>
@@ -113,11 +110,11 @@ export function PhoneFilters({
       {bar?.below &&
         createPortal(
           <div
-            inert={active.length === 0}
+            inert={active === 0}
             className={[
               'absolute inset-x-0 top-full border-b border-line bg-canvas',
               'transition-[translate] duration-200 ease-move motion-reduce:transition-none',
-              active.length === 0 ? '-translate-y-full' : '',
+              active === 0 ? '-translate-y-full' : '',
             ].join(' ')}
           >
             <div

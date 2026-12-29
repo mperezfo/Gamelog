@@ -10,6 +10,9 @@ import { useLocation, useSearchParams } from 'react-router-dom'
  * default is dropped rather than written out, so a page's URL stays as
  * plain as what is actually non-default about it.
  *
+ * The keys in the URL come last in the returned object, in the order they
+ * were set, which is the order the page shows its filters in.
+ *
  * Writes replace history instead of pushing it: a filter changes on every
  * keystroke or select, and none of those deserve their own Back-button stop.
  * They keep the entry's state, which says what it opened (see
@@ -25,9 +28,10 @@ export function useFilterParams<T extends Record<string, string>>(
 
   const values = useMemo(() => {
     const out = { ...defaults }
-    for (const key of Object.keys(defaults) as (keyof T)[]) {
-      const raw = searchParams.get(key as string)
-      if (raw != null) out[key] = raw as T[typeof key]
+    for (const [key, raw] of searchParams) {
+      if (!(key in defaults)) continue
+      delete out[key]
+      out[key as keyof T] = raw as T[keyof T]
     }
     return out
     // `defaults` is deliberately left out: it is a fresh object every render
