@@ -36,7 +36,9 @@ export const scenes = [
       page.evaluate(() => {
         const main = document.querySelector('main')
         const heading = [...main.querySelectorAll('h2')].find((h2) => h2.textContent === 'Calendar')
-        main.scrollTop += heading.getBoundingClientRect().top - main.getBoundingClientRect().top - 16
+        // Clear of the bar over the top of the page.
+        const bar = document.querySelector('.top-bar').offsetHeight
+        main.scrollTop += heading.getBoundingClientRect().top - main.getBoundingClientRect().top - bar - 16
       }),
   },
   { name: 'mobile/stats', path: '/stats' },

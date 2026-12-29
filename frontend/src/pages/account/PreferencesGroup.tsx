@@ -164,7 +164,7 @@ export function PreferencesGroup() {
 
       <Section
         title="Search"
-        description="What the search box in the sidebar looks through. Saved to the account, like the other settings."
+        description="What the search over the whole library looks through. Saved to the account, like the other settings."
       >
         <SearchKindsField
           hidden={searchHidden}

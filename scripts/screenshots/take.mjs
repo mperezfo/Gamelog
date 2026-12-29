@@ -12,12 +12,12 @@ import { dirname, join, relative } from 'node:path'
 
 import { loadLibrary, startApp } from './app.mjs'
 import { startBrowser } from './browser.mjs'
-import { hero, phoneMockup } from './mockups.mjs'
+import { hero, phoneMockup, SYSTEM_BARS } from './mockups.mjs'
 import { NOW, scenes } from './scenes.mjs'
 
 const OUT = join(import.meta.dirname, '../../docs/screenshots')
 const DESKTOP = { width: 1760, height: 1100 }
-const PHONE = { width: 390, height: 844, phone: true }
+const PHONE = { width: 390, height: 844, phone: true, insets: SYSTEM_BARS }
 
 /** The two screenshots the README's image is made of. */
 const HERO = { desktop: 'desktop/dashboard', phone: 'mobile/games-grid' }
@@ -57,7 +57,7 @@ for (const dark of [false, true]) {
     await page.settle()
     screens[name] = await page.capture()
     await page.close()
-    if (wanted(name)) await save(`${name}-${theme}`, phone ? await compose(phoneMockup(screens[name])) : screens[name])
+    if (wanted(name)) await save(`${name}-${theme}`, phone ? await compose(phoneMockup(screens[name], dark)) : screens[name])
   }
   if (wanted('hero')) await save(`hero-${theme}`, await compose(hero(screens[HERO.desktop], screens[HERO.phone], dark)))
 }
