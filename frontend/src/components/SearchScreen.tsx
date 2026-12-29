@@ -12,12 +12,12 @@ import { onKeyboardDismissed } from '../lib/phoneKeyboard'
 import { useGames } from '../queries/useGames'
 import type { Game } from '../types/game'
 import { lookupGamesPath } from '../types/lookup'
+import { BarSearchField } from './BarSearchField'
 import { Empty } from './Empty'
 import { GameMenuTrigger } from './GameContextMenu'
-import { ChevronLeftIcon, GridIcon, XIcon } from './icons'
+import { GridIcon } from './icons'
 import { SearchResultLabel } from './SearchResultLabel'
 
-const BUTTON = 'flex size-10 shrink-0 items-center justify-center rounded-full'
 const ROW = 'flex min-h-13 w-full items-center gap-3 px-4 py-2 text-left text-[15px] text-ink'
 
 interface SearchScreenProps {
@@ -114,46 +114,23 @@ function Search({
   // As it is drawn, in the tap's own event: an iPhone keeps its keyboard
   // down for a field that takes focus any later.
   useLayoutEffect(() => inputRef.current?.focus({ preventScroll: true }), [])
-  // Back puts only the keyboard away while it is up. To see more of the
-  // results, dragging them does it.
+  // While the keyboard is up, a phone's Back only puts it away: it closes the
+  // search too. Dragging the results puts the keyboard away alone.
   useEffect(() => onKeyboardDismissed(inputRef.current!, onClose), [onClose])
 
   return (
     <>
       <div className="flex h-13 shrink-0 items-center border-b border-line pr-2 pl-1.5">
-        <button type="button" onClick={onClose} aria-label="Back" className={`${BUTTON} text-ink-muted`}>
-          <ChevronLeftIcon className="size-5" />
-        </button>
-        <input
+        <BarSearchField
           ref={inputRef}
-          type="text"
-          enterKeyHint="search"
-          autoComplete="off"
-          spellCheck={false}
+          label={COMMANDS.search.label}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={setQuery}
+          onBack={onClose}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing && results[0]) onSelect(results[0])
           }}
-          placeholder={`${COMMANDS.search.label}…`}
-          aria-label={COMMANDS.search.label}
-          className="h-full min-w-0 flex-1 bg-transparent px-1 text-[17px] text-ink outline-none placeholder:text-ink-faint"
         />
-        {query && (
-          <button
-            type="button"
-            // The field keeps the focus, and the keyboard up.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              setQuery('')
-              inputRef.current?.focus()
-            }}
-            aria-label="Clear search"
-            className={`${BUTTON} text-ink-faint`}
-          >
-            <XIcon className="size-4" />
-          </button>
-        )}
       </div>
 
       <div onTouchMove={() => inputRef.current?.blur()} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">

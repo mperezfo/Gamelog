@@ -8,7 +8,8 @@ import { useSectionLink } from '../hooks/useSectionLink'
 import { useTopBar } from '../hooks/useTopBar'
 import { LIBRARY_SECTIONS } from '../lib/sections'
 import { BarButton } from './BarButton'
-import { ChevronDownIcon, ChevronLeftIcon, SearchIcon, XIcon } from './icons'
+import { BarSearchField } from './BarSearchField'
+import { ChevronDownIcon, ChevronLeftIcon, SearchIcon } from './icons'
 
 interface PageHeaderProps {
   title: ReactNode
@@ -98,48 +99,24 @@ function SearchField({ search, extra }: { search: PageSearch; extra?: ReactNode 
   const inputRef = useRef<HTMLInputElement>(null)
   const { label, text, setText, opened, open, close } = search
   return (
-    <div className="flex h-10 min-w-0 flex-1 animate-appear items-center">
-      <BarButton onClick={close} aria-label="Back" className="-ml-2.5">
-        <ChevronLeftIcon className="size-5" />
-      </BarButton>
-      <input
+    <div className="-ml-2.5 flex h-10 min-w-0 flex-1 animate-appear items-center">
+      <BarSearchField
         ref={inputRef}
-        type="text"
-        enterKeyHint="search"
-        autoComplete="off"
-        spellCheck={false}
+        label={label}
+        value={text}
+        onChange={setText}
+        onBack={close}
+        extra={extra}
         autoFocus={opened}
         // With a text that came in the address, it is opened by this.
         onFocus={open}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return
           // The page has narrowed already: only the keyboard is in the way.
           if (event.key === 'Enter') event.currentTarget.blur()
           if (event.key === 'Escape') close()
         }}
-        placeholder={`${label}…`}
-        aria-label={label}
-        className="h-full min-w-0 flex-1 bg-transparent pl-1 text-[17px] text-ink outline-none placeholder:text-ink-faint"
       />
-      {text && (
-        <>
-          {extra}
-          <BarButton
-            // The field keeps the focus, and the keyboard up.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              setText('')
-              inputRef.current?.focus()
-            }}
-            aria-label="Clear search"
-            className="text-ink-faint!"
-          >
-            <XIcon className="size-4" />
-          </BarButton>
-        </>
-      )}
     </div>
   )
 }
