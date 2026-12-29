@@ -14,8 +14,21 @@ const SCROLL_GRACE_MS = 110
  * a drag (such as swiping between the Library's tabs), which the browser
  * does not cancel the way it cancels a scroll. */
 const TAP_SLOP_PX = 10
-const GROW_MS = 380
-const FADE_MS = 300
+/** The wave takes this long to reach the farthest corner, and starts at this
+ * share of its size: it is there under the finger from the first moment. */
+const GROW_MS = 280
+const GROW_FROM = 0.35
+const GROW_EASING = 'cubic-bezier(0, 0, 0.2, 1)'
+/** How much of the wave's radius is its soft edge (see .tap-wave). */
+const EDGE = 0.14
+/** How long the whole ripple takes to come in, how long a quick tap keeps it,
+ * and how long it takes to go. */
+const APPEAR_MS = 60
+const SHOW_MS = 240
+const FADE_MS = 220
+/** A round button up to this size has a ripple a little larger than itself. */
+const SMALL_PX = 44
+const SMALL_SPREAD_PX = 4
 
 interface Press {
   element: HTMLElement
@@ -23,7 +36,7 @@ interface Press {
   y: number
   started: boolean
   startedAt: number
-  grow: number
+  ink: HTMLElement | undefined
   startTimer: ReturnType<typeof setTimeout> | undefined
   endTimer: ReturnType<typeof setTimeout> | undefined
 }
@@ -34,8 +47,13 @@ interface Press {
  * Tailwind gates every `hover:` utility behind `@media (hover: hover)`, so on
  * a phone the hover styles that make a button feel alive on a desktop never
  * apply, and a tap changes nothing until the next screen. This puts a ripple
- * in their place: it marks the pressed element with `data-tap`, and
- * index.css draws and animates it.
+ * in their place: a faint tint over the whole element, and a wave that grows
+ * over it from the finger.
+ *
+ * Both are elements of their own, laid over the pressed one while it lasts
+ * (see .tap-ink in index.css), and only their opacity and their transform
+ * change. The browser moves those by itself, so a tap that opens something
+ * heavy does not make its own ripple stutter.
  *
  * Like installScrollbarFade, this is one delegated listener on `document` rather
  * than a prop on every button. A mouse is ignored on purpose: it has the
@@ -47,42 +65,62 @@ export function installTapFeedback(): void {
 
   function start(current: Press, x: number, y: number) {
     const { element } = current
-    const rect = element.getBoundingClientRect()
-    const originX = x - rect.left
-    const originY = y - rect.top
-
-    element.style.setProperty('--tap-x', `${originX}px`)
-    element.style.setProperty('--tap-y', `${originY}px`)
-    // The radius that just reaches the farthest corner, so the ripple
-    // covers the whole element wherever it was touched.
-    element.style.setProperty('--tap-max', `${Math.hypot(Math.max(originX, rect.width - originX), Math.max(originY, rect.height - originY))}px`)
-    element.style.setProperty('--tap-grow', `${current.grow}ms`)
-    element.style.setProperty('--tap-fade', `${FADE_MS}ms`)
-    element.dataset.tap = 'down'
+    element.dataset.tap = ''
     current.started = true
     current.startedAt = performance.now()
+    // Nothing can be laid over a table's row, which changes its own colour.
+    if (element.tagName === 'TR') return
+
+    const ink = document.createElement('span')
+    ink.className = 'tap-ink'
+    ink.ariaHidden = 'true'
+    const corners = getComputedStyle(element).borderRadius
+    // Rounded over a link or a row with no box of its own.
+    if (corners === '0px') ink.style.borderRadius = 'var(--radius-control)'
+    const { offsetWidth: width, offsetHeight: height } = element
+    if (width === height && width <= SMALL_PX && parseFloat(corners) >= width / 2) ink.style.inset = `-${SMALL_SPREAD_PX}px`
+    element.append(ink)
+    current.ink = ink
+    ink.animate({ opacity: [0, 1] }, { duration: APPEAR_MS, easing: 'ease-out' })
+    if (reducedMotion.matches) return
+
+    const rect = ink.getBoundingClientRect()
+    const originX = x - rect.left
+    const originY = y - rect.top
+    // The part of it before its soft edge just reaches the farthest corner,
+    // so the wave covers the whole element wherever it was touched.
+    const reach = Math.hypot(Math.max(originX, rect.width - originX), Math.max(originY, rect.height - originY))
+    const radius = reach / (1 - EDGE)
+    const wave = document.createElement('span')
+    wave.className = 'tap-wave'
+    Object.assign(wave.style, {
+      left: `${originX - radius}px`,
+      top: `${originY - radius}px`,
+      width: `${2 * radius}px`,
+      height: `${2 * radius}px`,
+    })
+    ink.append(wave)
+    wave.animate({ transform: [`scale(${GROW_FROM})`, 'none'] }, { duration: GROW_MS, easing: GROW_EASING })
   }
 
-  function clear(element: HTMLElement) {
+  function clear({ element, ink }: Press) {
+    ink?.remove()
     delete element.dataset.tap
-    for (const name of ['--tap-x', '--tap-y', '--tap-max', '--tap-grow', '--tap-fade']) {
-      element.style.removeProperty(name)
-    }
   }
 
   function abandon(current: Press) {
     clearTimeout(current.startTimer)
     clearTimeout(current.endTimer)
-    clear(current.element)
+    clear(current)
   }
 
-  /** Lets the ripple finish growing, then fades it out and tidies up. A
-   * quick tap would otherwise jump straight to the faded-out state. */
+  /** Lets the ripple show for a moment, then fades it out and tidies up. */
   function release(current: Press) {
-    const remaining = Math.max(0, current.grow - (performance.now() - current.startedAt))
+    const remaining = Math.max(0, SHOW_MS - (performance.now() - current.startedAt))
     current.endTimer = setTimeout(() => {
-      current.element.dataset.tap = 'up'
-      current.endTimer = setTimeout(() => clear(current.element), FADE_MS)
+      delete current.element.dataset.tap
+      current.ink?.animate({ opacity: [1, 0] }, { duration: FADE_MS, easing: 'ease-out', fill: 'forwards' })
+      current.endTimer = setTimeout(() => clear(current), FADE_MS)
     }, remaining)
   }
 
@@ -101,7 +139,7 @@ export function installTapFeedback(): void {
       y: event.clientY,
       started: false,
       startedAt: 0,
-      grow: reducedMotion.matches ? 0 : GROW_MS,
+      ink: undefined,
       startTimer: undefined,
       endTimer: undefined,
     }

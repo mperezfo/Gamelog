@@ -427,17 +427,6 @@
 }
 
 /*
- * The radius of the tap ripple (see installTapFeedback). Registered so that it can
- * be animated: an unregistered custom property would jump from 0 to its end
- * value instead of growing.
- */
-@property --gl-tap-r {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
-/*
  * The colour of a scrollbar's thumb (see the scrollbar rules in the base
  * layer). Registered so that it fades: neither Chromium nor Safari animate
  * anything on a ::-webkit-scrollbar-thumb itself, so the thumb only reads
@@ -547,24 +536,6 @@
   }
 }
 
-@keyframes gl-tap-grow {
-  from {
-    --gl-tap-r: 0px;
-  }
-  to {
-    --gl-tap-r: calc(var(--tap-max) + 1.42 * var(--tap-spread, 0px));
-  }
-}
-
-@keyframes gl-tap-fade {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
 @layer base {
   body {
     background-color: var(--gl-canvas);
@@ -657,29 +628,35 @@
   }
 
   /* Tap feedback. Tailwind only applies `hover:` where a real pointer can
-   * hover, so on a phone a tap would otherwise change nothing. installTapFeedback
-   * marks the pressed element with data-tap and sets where it was touched
-   * (--tap-x/--tap-y), how far the ripple has to reach (--tap-max) and its
-   * timings; this draws it. The ripple lives on a pseudo-element laid over
-   * the element, so it follows the element's own radius and needs neither
-   * overflow: hidden nor any wrapper. It takes its colour from the text, which
-   * is dark on a light button and white on the primary one. */
-  [data-tap]:not(tr) {
+   * hover, so on a phone a tap would otherwise change nothing. While an
+   * element is pressed, installTapFeedback lays this over it and moves it. It
+   * takes its colour from the text, which is dark on a light button and white
+   * on the primary one. */
+  :has(> .tap-ink) {
     position: relative;
   }
 
-  [data-tap]:not(tr)::after {
-    content: '';
+  .tap-ink {
     position: absolute;
-    /* --tap-spread lets the ripple reach past the element on every side. */
-    inset: calc(-1 * var(--tap-spread, 0px));
+    inset: 0;
+    overflow: hidden;
     border-radius: inherit;
     pointer-events: none;
-    background: radial-gradient(
-      circle at calc(var(--tap-x) + var(--tap-spread, 0px)) calc(var(--tap-y) + var(--tap-spread, 0px)),
-      color-mix(in srgb, currentColor 16%, transparent) var(--gl-tap-r),
-      transparent calc(var(--gl-tap-r) + 1px)
-    );
+    background: color-mix(in srgb, currentColor 2%, transparent);
+    will-change: opacity;
+  }
+
+  .tap-wave {
+    position: absolute;
+    background: radial-gradient(closest-side, color-mix(in srgb, currentColor 13%, transparent) 86%, transparent);
+    will-change: transform;
+  }
+
+  /* With no wave, the tint is all there is. */
+  @media (prefers-reduced-motion: reduce) {
+    .tap-ink {
+      background: color-mix(in srgb, currentColor 9%, transparent);
+    }
   }
 
   /* A portrait game card: the ripple spreads a few pixels past the card,
@@ -689,28 +666,18 @@
     isolation: isolate;
   }
 
-  [data-tap-halo][data-tap]::after {
-    --tap-spread: 6px;
+  [data-tap-halo] > .tap-ink {
+    inset: -6px;
     z-index: -1;
-    border-radius: calc(var(--radius-control) + var(--tap-spread));
+    border-radius: calc(var(--radius-control) + 6px) !important;
   }
 
-  [data-tap='down']::after {
-    animation: gl-tap-grow var(--tap-grow) cubic-bezier(0.2, 0, 0, 1) forwards;
-  }
-
-  [data-tap='up']::after {
-    --gl-tap-r: calc(var(--tap-max) + 1.42 * var(--tap-spread, 0px));
-    animation: gl-tap-fade var(--tap-fade) ease-out forwards;
-  }
-
-  /* A table row is too wide for a ripple to read well, and a pseudo-element
-   * on a <tr> is not reliable, so a pressed row just takes the hover tint. */
+  /* A pressed table row takes the hover tint itself. */
   tr[data-tap-target] {
-    transition: background-color var(--tap-fade, 300ms) ease-out;
+    transition: background-color 220ms ease-out;
   }
 
-  tr[data-tap='down'] {
+  tr[data-tap] {
     background-color: var(--gl-hover);
   }
 
