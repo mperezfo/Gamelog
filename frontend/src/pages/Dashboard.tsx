@@ -241,7 +241,7 @@ export function Dashboard() {
                   <GameCoverCard
                     key={game.id}
                     game={game}
-                    onClick={() => modal.openGame(game)}
+                    onClick={modal.openGame}
                     variant="top"
                     className="w-40 shrink-0"
                   />
@@ -257,7 +257,7 @@ export function Dashboard() {
                   <GameCoverCard
                     key={name}
                     game={game}
-                    onClick={() => modal.openGame(game)}
+                    onClick={modal.openGame}
                     caption={name}
                     variant="genre"
                     className="w-28 shrink-0"

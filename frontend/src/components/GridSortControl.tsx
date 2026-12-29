@@ -107,7 +107,7 @@ export function GridSortControl<T>({
         inert={hidden}
         className={[
           last.animated ? 'transition-[opacity,translate] duration-100 ease-out motion-reduce:transition-none' : '',
-          hidden ? '-ml-17 opacity-0 sm:-ml-20' : inTable ? 'translate-x-8.5 sm:translate-x-10' : '',
+          hidden ? '-ml-20 opacity-0' : inTable ? 'translate-x-10' : '',
         ].join(' ')}
       >
         <div

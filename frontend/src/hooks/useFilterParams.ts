@@ -19,7 +19,7 @@ import { useLocation, useSearchParams } from 'react-router-dom'
  */
 export function useFilterParams<T extends Record<string, string>>(
   defaults: T,
-): [T, (key: keyof T, value: string) => void, (patch: Partial<T>) => void] {
+): [T, (key: keyof T, value: string, inEffect?: boolean) => void, (patch: Partial<T>, inEffect?: boolean) => void] {
   const [searchParams, setSearchParams] = useSearchParams()
   const { state } = useLocation()
 
@@ -40,7 +40,11 @@ export function useFilterParams<T extends Record<string, string>>(
   // whatever `prev` it closed over, so the second call can clobber the
   // first instead of building on it. Folding a whole patch into one
   // `setSearchParams` call keeps that atomic.
-  function setFilters(patch: Partial<T>) {
+  //
+  // Shown at once, where the router would draw the whole page again first:
+  // what is pressed answers right away. Except from an effect, where React
+  // cannot.
+  function setFilters(patch: Partial<T>, inEffect = false) {
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -54,12 +58,12 @@ export function useFilterParams<T extends Record<string, string>>(
         }
         return next
       },
-      { replace: true, state },
+      { replace: true, state, flushSync: !inEffect },
     )
   }
 
-  function setFilter(key: keyof T, value: string) {
-    setFilters({ [key]: value } as Partial<T>)
+  function setFilter(key: keyof T, value: string, inEffect = false) {
+    setFilters({ [key]: value } as Partial<T>, inEffect)
   }
 
   return [values, setFilter, setFilters]

@@ -4,10 +4,14 @@ import { createContext, use } from 'react'
 export interface TopBar {
   /** Where a page draws its title and what goes with it (see PageHeader). */
   slot: HTMLElement | null
+  /** Under it, for a line of the page's own that slides out from there. */
+  below: HTMLElement | null
   openSearch: () => void
   /** The list of the library's sections, opened from the title of one. */
   openSections: () => void
   sectionsOpen: boolean
+  /** Whether something is open over the page and its bar. */
+  covered: boolean
 }
 
 export const TopBarContext = createContext<TopBar | null>(null)

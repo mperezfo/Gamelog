@@ -22,6 +22,7 @@ export function LookupForm({
   onCancel,
   onDirtyChange,
   prompt,
+  inSheet = false,
 }: {
   kind: LookupKind
   item?: Lookup
@@ -36,6 +37,8 @@ export function LookupForm({
   /** The page's question before discarding the changes, in place of the
    * action row. */
   prompt: ReactNode
+  /** In a phone's sheet, which has its own ways to close it. */
+  inSheet?: boolean
 }) {
   const [name, setName] = useState(item?.name ?? '')
   const [icon, setIcon] = useState(item?.icon ?? '')
@@ -101,7 +104,7 @@ export function LookupForm({
         event.preventDefault()
         onCancel()
       }}
-      className="flex flex-col gap-3 sm:max-w-[360px]"
+      className={inSheet ? 'flex flex-col gap-5 px-4 pt-1 pb-4' : 'flex flex-col gap-3 sm:max-w-[360px]'}
     >
       <div className="flex gap-3">
         <Field
@@ -109,7 +112,9 @@ export function LookupForm({
           value={name}
           spellCheck={false}
           onChange={(event) => setName(event.target.value)}
-          autoFocus
+          // An existing one may be opened for its icon or its country, which
+          // the keyboard would only be in the way of.
+          autoFocus={!inSheet || !item}
           required
           maxLength={MAX_LOOKUP_NAME}
           className="flex-1"
@@ -180,10 +185,16 @@ export function LookupForm({
       <div ref={actionsRef} className="scroll-mt-16">
         {prompt || (
           <div className="flex gap-2">
-            <Button type="submit" variant="primary" pending={saving} disabled={offline || !name.trim()}>
+            <Button
+              type="submit"
+              variant="primary"
+              pending={saving}
+              disabled={offline || !name.trim() || (inSheet && !dirty)}
+              className={inSheet ? 'h-11 flex-1 text-[15px]' : ''}
+            >
               {item ? 'Save' : 'Create'}
             </Button>
-            <Button onClick={onCancel}>Cancel</Button>
+            {!inSheet && <Button onClick={onCancel}>Cancel</Button>}
           </div>
         )}
       </div>

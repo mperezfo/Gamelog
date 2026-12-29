@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, type ReactElement } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, type ReactElement } from 'react'
 
 import { getCoreRowModel, getSortedRowModel, useReactTable, type SortingState } from '@tanstack/react-table'
 
@@ -8,15 +8,18 @@ import { CoverSizeButton } from '../components/CoverSizeButton'
 import { DataTable } from '../components/DataTable'
 import { Emoji } from '../components/Emoji'
 import { Empty } from '../components/Empty'
-import { FilterBar, type FilterField } from '../components/FilterBar'
+import { FilterBar } from '../components/FilterBar'
 import { FilterLinks } from '../components/FilterLinks'
 import { GameMenuTrigger } from '../components/GameContextMenu'
 import { GameCoverCard } from '../components/GameCoverCard'
+import { GamesFigures } from '../components/GamesFigures'
 import { GamesStats } from '../components/GamesStats'
+import { GamesViewButton } from '../components/GamesViewButton'
 import { GridSortControl } from '../components/GridSortControl'
 import { DownloadIcon, GridIcon, SectionsIcon, StarIcon, TableIcon } from '../components/icons'
 import { NewGameButton } from '../components/NewGameButton'
 import { PhoneHeader } from '../components/PageHeader'
+import { PhoneFilters } from '../components/PhoneFilters'
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { SearchBox } from '../components/SearchBox'
@@ -30,16 +33,18 @@ import { useFilterParams } from '../hooks/useFilterParams'
 import { useGameModal } from '../hooks/useGameModal'
 import { useGames } from '../queries/useGames'
 import { COVER_MIN_WIDTH, PHONE_COVER_COLUMNS, useGridCoverSize } from '../hooks/useGridCoverSize'
-import { useMediaQuery } from '../hooks/useMediaQuery'
+import { usePageSearch } from '../hooks/usePageSearch'
 import { useLookups } from '../queries/useLookups'
 import { useOffline } from '../queries/useOffline'
 import { useReloadScroll } from '../hooks/useReloadScroll'
 import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
 import { useScrollToTop } from '../hooks/useScrollToTop'
 import { useSearchText } from '../hooks/useSearchText'
+import { useTopBar } from '../hooks/useTopBar'
 import { usePreference } from '../queries/useSession'
 import { preloadImage } from '../lib/cover'
-import { dateRange, dateRangeSpan, formatDate } from '../lib/format'
+import { dateRange, dateRangeSpan, formatDate, pluralize } from '../lib/format'
+import type { FilterField } from '../lib/filterFields'
 import { MISSING_FIELDS, countryOptions, filterGames, uniqueYears } from '../lib/gameFilters'
 import { gameSections, NO_SCORE } from '../lib/gameSections'
 import { downloadGamesCsv } from '../lib/gamesCsv'
@@ -103,6 +108,7 @@ const VIEW_OPTIONS: SegmentedOption<GamesView>[] = [
  */
 export function GamesPage() {
   useDocumentTitle('Games')
+  const phone = useTopBar() !== null
   const games = useGames()
   const genres = useLookups('genres')
   const developers = useLookups('developers')
@@ -118,7 +124,7 @@ export function GamesPage() {
   // rather than to a concrete layout: an empty URL is what falls back to the
   // signed-in account's own preference below, while an explicit `?view=`
   // (typed by hand or set by clicking a toggle) always wins.
-  const [filters, setFilter, setFilters] = useFilterParams({
+  const [chosen, setFilter, setFilters] = useFilterParams({
     q: '',
     exact: '',
     status: '',
@@ -136,6 +142,9 @@ export function GamesPage() {
     sort: '',
     sortDir: '',
   })
+  // The controls show what is chosen at once, and the games follow as soon
+  // as they are drawn, without holding up anything that moves meanwhile.
+  const filters = useDeferredValue(chosen)
   const {
     status,
     genre,
@@ -150,7 +159,14 @@ export function GamesPage() {
     playedAfter,
   } = filters
   const exactMatch = filters.exact === '1'
-  const view = VIEW_OPTIONS.find((option) => option.value === filters.view)?.value ?? defaultView
+  /** The view an address asks for, or the account's own. A phone has no room
+   * for the table, held upright: it shows the covers. */
+  function viewOf(value: string) {
+    const asked = VIEW_OPTIONS.find((option) => option.value === value)?.value ?? defaultView
+    return phone && asked === 'table' ? 'grid' : asked
+  }
+  const view = viewOf(filters.view)
+  const chosenView = viewOf(chosen.view)
 
   // Sorting lives in the URL rather than component state, same as every
   // other filter here, so that it survives a switch between table and grid
@@ -179,20 +195,37 @@ export function GamesPage() {
   )
 
   const modal = useGameModal()
+  // The same function every time, for the covers not to be drawn again.
+  const openGameRef = useRef(modal.openGame)
+  useEffect(() => {
+    openGameRef.current = modal.openGame
+  })
+  const openGame = useCallback((game: Game) => openGameRef.current(game), [])
   const offline = useOffline()
+  // On a phone, the + of the bottom bar is this page's button.
+  useCommand(COMMANDS.newGame, { run: modal.openNew, enabled: phone && !offline })
+  const search = useSearchText(chosen.q, (q) => setFilter('q', q, true))
+  const debouncedSearch = useDeferredValue(search.debounced)
+  const phoneSearch = usePageSearch({
+    label: 'Search games',
+    text: search.text,
+    setText: search.setText,
+    shown: debouncedSearch,
+    scroller: () => listRef.current,
+  })
+
   // / puts the cursor in the search box, after what is written in it.
   const searchRef = useRef<HTMLDivElement>(null)
-  useCommand(COMMANDS.searchGames, { run: () => focusAtEnd(searchRef.current?.querySelector('input')) })
+  useCommand(COMMANDS.searchGames, {
+    run: () => (phone ? phoneSearch.open() : focusAtEnd(searchRef.current?.querySelector('input'))),
+  })
   const searchKey = useKeyHint(COMMANDS.searchGames)
   // The other layouts, as the switch beside the New game button offers them.
   useCommands([
     { command: COMMANDS.showAsGrid, run: () => setFilter('view', 'grid'), enabled: view !== 'grid' },
-    { command: COMMANDS.showAsTable, run: () => setFilter('view', 'table'), enabled: view !== 'table' },
+    { command: COMMANDS.showAsTable, run: () => setFilter('view', 'table'), enabled: view !== 'table' && !phone },
     { command: COMMANDS.showAsSections, run: () => setFilter('view', 'sections'), enabled: view !== 'sections' },
   ])
-
-  const search = useSearchText(filters.q, (q) => setFilter('q', q))
-  const debouncedSearch = search.debounced
 
   const releaseYears = useMemo(
     () => uniqueYears((games.data ?? []).map((g) => g.release_date)),
@@ -340,19 +373,19 @@ export function GamesPage() {
   const sections = view === 'sections' ? gameSections(sortedGames, sortField) : null
   const shownGames = sections ? sections.flatMap((section) => section.games) : sortedGames
   const [coverSize, setCoverSize] = useGridCoverSize()
-  const phone = !useMediaQuery('(min-width: 640px)')
 
   // The toolbar's smaller controls, found by typing in the palette (the
   // sort's, the cover size's and "+ Filter" bind their own): the search
   // box's "Aa" while there is a search, every filter at once, and the
   // download.
-  const filtered = filterFields.some((field) => filters[field.key as keyof typeof filters])
+  const filtered = filterFields.some((field) => chosen[field.key as keyof typeof chosen])
+  const clearFilters = () => setFilters(Object.fromEntries(filterFields.map((field) => [field.key, ''])))
   useCommands([
     { command: COMMANDS.exactMatchOn, run: () => setFilter('exact', '1'), enabled: !exactMatch && search.text !== '' },
     { command: COMMANDS.exactMatchOff, run: () => setFilter('exact', ''), enabled: exactMatch && search.text !== '' },
     {
       command: COMMANDS.clearFilters,
-      run: () => setFilters(Object.fromEntries(filterFields.map((field) => [field.key, '']))),
+      run: clearFilters,
       enabled: filtered,
     },
     { command: COMMANDS.downloadCsv, run: () => downloadGamesCsv(shownGames), enabled: shownGames.length > 0 },
@@ -395,7 +428,7 @@ export function GamesPage() {
         <GameCoverCard
           key={game.id}
           game={game}
-          onClick={() => modal.openGame(game)}
+          onClick={openGame}
           caption={gridCaption(game, sortField, dateFormat)}
           // Under a section's heading, which stays at the top.
           className={sections ? 'w-full scroll-mt-14 scroll-mb-3' : 'w-full scroll-my-3'}
@@ -405,73 +438,108 @@ export function GamesPage() {
     </div>
   )
 
+  const filterProps = {
+    fields: filterFields,
+    values: chosen,
+    onChange: (key: string, value: string) => setFilter(key as keyof typeof chosen, value),
+  }
+  const exactMatchButton = (
+    <button
+      type="button"
+      onClick={() => setFilter('exact', chosen.exact ? '' : '1')}
+      aria-label="Exact match"
+      aria-pressed={chosen.exact === '1'}
+      data-tooltip="Exact match"
+      className={[
+        'relative flex h-5 items-center justify-center rounded-[4px] px-1 text-[10px] font-semibold transition-colors duration-75',
+        // As easy to press as the icons beside it.
+        'max-sm:text-xs max-sm:before:absolute max-sm:before:-inset-2.5',
+        chosen.exact ? 'bg-accent-soft text-accent' : 'text-ink-faint hover:bg-hover hover:text-ink-muted',
+      ].join(' ')}
+    >
+      Aa
+    </button>
+  )
+  const total = games.data?.length ?? 0
+  const summary = rows.length === total ? pluralize(total, 'game') : `${rows.length} of ${pluralize(total, 'game')}`
+
+  const phoneHeader = (
+    <PhoneHeader title="Games" search={phoneSearch} searchExtra={exactMatchButton}>
+      <GamesViewButton
+        table={table}
+        sort={chosen.sort ? { id: chosen.sort, desc: chosen.sortDir === 'desc' } : defaultSort}
+        defaultSort={defaultSort}
+        view={chosenView}
+        onView={(next) => setFilter('view', next)}
+        coverSize={coverSize}
+        onCoverSize={setCoverSize}
+        onDownload={shownGames.length > 0 ? () => downloadGamesCsv(shownGames) : undefined}
+      />
+      <PhoneFilters {...filterProps} onClear={clearFilters} summary={summary} />
+    </PhoneHeader>
+  )
+
+  // Over the first pixel of the list: on a screen whose pixels do not line up
+  // with it, the covers would show in a hairline between this and a section's
+  // heading.
+  const toolbar = (
+    <div className="relative z-20 -mb-px flex shrink-0 flex-wrap items-center gap-2 bg-canvas px-(--page-pad) py-3">
+      <SearchBox
+        ref={searchRef}
+        label="Search games"
+        value={search.text}
+        onChange={search.setText}
+        aria-keyshortcuts={searchKey['aria-keyshortcuts']}
+        className="min-w-0"
+        fieldClassName="sm:w-56"
+        extra={exactMatchButton}
+      />
+
+      <FilterBar {...filterProps} />
+
+      {/* These and "New game" go to another line together. */}
+      <div className="ml-auto flex items-center gap-2">
+        <GridSortControl table={table} defaultSort={defaultSort} inTable={view === 'table'} />
+        <CoverSizeButton size={coverSize} onChange={setCoverSize} hidden={view === 'table'} />
+        {/* What the view shows, as it shows it: built here, so offline too. */}
+        <button
+          type="button"
+          onClick={() => downloadGamesCsv(shownGames)}
+          disabled={shownGames.length === 0}
+          aria-label="Download these games as CSV"
+          data-tooltip="Download as CSV"
+          className="flex size-8 items-center justify-center rounded-control text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink-muted disabled:pointer-events-none disabled:opacity-45"
+        >
+          <DownloadIcon className="size-4" />
+        </button>
+        <SegmentedControl
+          aria-label="View"
+          options={VIEW_OPTIONS}
+          value={chosenView}
+          onChange={(next) => setFilter('view', next)}
+          className="h-8"
+        />
+        <NewGameButton />
+      </div>
+    </div>
+  )
+
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <PhoneHeader title="Games" />
-      {/* Over the first pixel of the list: on a screen whose pixels do not
-          line up with it, the covers would show in a hairline between this
-          and a section's heading. */}
-      <div className="relative z-20 -mb-px flex shrink-0 flex-wrap items-center gap-2 bg-canvas px-(--page-pad) py-3">
-        <SearchBox
-          ref={searchRef}
-          label="Search games"
-          value={search.text}
-          onChange={search.setText}
-          aria-keyshortcuts={searchKey['aria-keyshortcuts']}
-          className="order-1 min-w-0 flex-1 sm:order-none sm:flex-none"
-          fieldClassName="sm:w-56"
-          extra={
-            <button
-              type="button"
-              onClick={() => setFilter('exact', exactMatch ? '' : '1')}
-              aria-label="Exact match"
-              aria-pressed={exactMatch}
-              data-tooltip="Exact match"
-              className={[
-                'flex h-5 items-center justify-center rounded-[4px] px-1 text-[10px] font-semibold transition-colors duration-75',
-                exactMatch ? 'bg-accent-soft text-accent' : 'text-ink-faint hover:bg-hover hover:text-ink-muted',
-              ].join(' ')}
-            >
-              Aa
-            </button>
-          }
-        />
-
-        <FilterBar fields={filterFields} values={filters} onChange={(key, value) => setFilter(key as keyof typeof filters, value)} />
-
-        {/* These and "New game" go to another line together. */}
-        <div className="order-5 ml-auto flex items-center gap-2 sm:order-none">
-          <div className="flex items-center gap-0.5 sm:gap-2">
-            <GridSortControl table={table} defaultSort={defaultSort} inTable={view === 'table'} />
-            <CoverSizeButton size={coverSize} onChange={setCoverSize} hidden={view === 'table'} />
-            {/* What the view shows, as it shows it: built here, so offline too. */}
-            <button
-              type="button"
-              onClick={() => downloadGamesCsv(shownGames)}
-              disabled={shownGames.length === 0}
-              aria-label="Download these games as CSV"
-              data-tooltip="Download as CSV"
-              className="flex size-8 items-center justify-center rounded-control text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink-muted disabled:pointer-events-none disabled:opacity-45"
-            >
-              <DownloadIcon className="size-4" />
-            </button>
-            <SegmentedControl
-              aria-label="View"
-              options={VIEW_OPTIONS}
-              value={view}
-              onChange={(next) => setFilter('view', next)}
-              className="h-8"
-            />
-          </div>
-
-          <NewGameButton className="max-sm:hidden" />
-        </div>
-      </div>
+      {phone ? phoneHeader : toolbar}
 
       {/* Never sideways: in a narrow window the room for the selection's ring
           is wider than the page's edge. */}
-      <div ref={listRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-persistent py-3">
+      <div
+        ref={listRef}
+        className={[
+          'min-h-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-persistent pb-3',
+          // Clear of the line of filters laid over it (see PhoneFilters).
+          phone && filtered ? 'pt-14.5 [&::-webkit-scrollbar-track]:mt-11.5' : 'pt-3',
+        ].join(' ')}
+      >
         <div className="pl-(--page-pad) pr-[max(0px,calc(var(--page-pad)-var(--scrollbar,0px)))]">
+          {phone && total > 0 && <GamesFigures stats={stats} total={total} summary={summary} />}
           {!offline && <ErrorNotice error={games.error} />}
           {games.isPending && <Loading />}
           {/* A library with no games at all is not one the filters emptied. */}
@@ -491,7 +559,7 @@ export function GamesPage() {
           )}
           {view === 'grid' && shownGames.length > 0 && <div ref={setItems}>{covers(shownGames)}</div>}
           {sections && (
-            <div ref={setItems} className="-mt-8">
+            <div ref={setItems} className="-mt-8 max-sm:-mt-5">
               {sections.map(({ label, games }) => (
                 // No box of its own, so that its heading stays at the top
                 // until the next one covers it. Pushed out by the end of its
@@ -514,7 +582,7 @@ export function GamesPage() {
         </div>
       </div>
 
-      <GamesStats stats={stats} total={games.data?.length ?? 0} dateFormat={dateFormat} />
+      {!phone && <GamesStats stats={stats} total={total} dateFormat={dateFormat} />}
     </div>
   )
 }

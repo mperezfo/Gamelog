@@ -79,15 +79,7 @@ function LibraryShell({ user, children }: AppShellProps) {
   const [sectionsOpen, setSectionsOpen] = useState(false)
   const barRef = useRef<HTMLDivElement>(null)
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
-  const topBar = useMemo(
-    () => ({
-      slot: barSlot,
-      openSearch: () => setSearchOpen(true),
-      openSections: () => setSectionsOpen(true),
-      sectionsOpen,
-    }),
-    [barSlot, sectionsOpen],
-  )
+  const [barBelow, setBarBelow] = useState<HTMLElement | null>(null)
   const [sidebarPinned, setSidebarPinned] = useSidebarPinned()
   // The single instance of the game panel for the whole shell: every page
   // and the sidebar search open it through the same `?modal=` state (see
@@ -95,6 +87,17 @@ function LibraryShell({ user, children }: AppShellProps) {
   const modal = useGameModal()
   const unsaved = useUnsavedChangesContext()
   const panelOpen = Boolean(modal.game || modal.creating)
+  const topBar = useMemo(
+    () => ({
+      slot: barSlot,
+      below: barBelow,
+      openSearch: () => setSearchOpen(true),
+      openSections: () => setSectionsOpen(true),
+      sectionsOpen,
+      covered: panelOpen || searchOpen,
+    }),
+    [barSlot, barBelow, sectionsOpen, panelOpen, searchOpen],
+  )
   const { pathname, key } = useLocation()
   const navigationType = useNavigationType()
   const games = useGames()
@@ -205,6 +208,20 @@ function LibraryShell({ user, children }: AppShellProps) {
     )
   }, [gameMissing, setSearchParams])
 
+  const notices = (
+    <>
+      <OfflineBanner />
+      {/* Asked from a section's link on its way out of another, or for the
+          browser's Back (see unsavedChanges). The game panel asks in its
+          own place while it covers the page. */}
+      {unsaved.leaving && !panelOpen && (
+        <div className="page-pad-x shrink-0 pt-3 max-sm:py-3">
+          <DiscardPrompt onDiscard={unsaved.discard} onKeep={unsaved.keep} />
+        </div>
+      )}
+    </>
+  )
+
   return (
     <div className="h-dvh overflow-hidden max-sm:[--bottom-bar:3.25rem]">
       {/* Out of reach while the game panel covers it, so that Tab stays in
@@ -227,21 +244,16 @@ function LibraryShell({ user, children }: AppShellProps) {
             reserved, so it overlaps the page like a flyout instead of
             shoving content sideways every time the pointer crosses it. */}
         <div ref={columnRef} className={`flex h-dvh min-w-0 flex-col ${sidebarPinned ? 'sm:pl-64' : 'sm:pl-14'}`}>
-          {phone && (
-            <header ref={barRef} className="pad-top-safe shrink-0 border-b border-line">
-              <div ref={setBarSlot} className="page-pad-x flex h-13 items-center" />
+          {phone ? (
+            <header ref={barRef} className="relative z-20 shrink-0 border-b border-line">
+              <div className="pad-top-safe relative z-10 bg-canvas">
+                <div ref={setBarSlot} className="page-pad-x flex h-13 items-center" />
+                {notices}
+              </div>
+              <div ref={setBarBelow} />
             </header>
-          )}
-
-          <OfflineBanner />
-
-          {/* Asked from a section's link on its way out of another, or for the
-              browser's Back (see unsavedChanges). The game panel asks in its
-              own place while it covers the page. */}
-          {unsaved.leaving && !panelOpen && (
-            <div className="page-pad-x shrink-0 pt-3">
-              <DiscardPrompt onDiscard={unsaved.discard} onKeep={unsaved.keep} />
-            </div>
+          ) : (
+            notices
           )}
 
           {/* min-h-0 is what lets a flex item actually shrink to this bounded

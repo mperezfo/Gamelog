@@ -1,6 +1,6 @@
 /** The Games page's filters: their options, and the games they leave. */
 
-import type { FilterOption } from '../components/FilterBar'
+import type { FilterOption } from './filterFields'
 import type { Game } from '../types/game'
 import type { Lookup } from '../types/lookup'
 import { UNKNOWN_COUNTRY, countryName, countryOrUnknown } from './countries'
