@@ -158,8 +158,8 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
   const pointers = useRef<Fingers>(new Map())
   const gesture = useRef({ from: { x: 0, y: 0 }, tap: false, moving: false, onImage: false, speed: { x: 0, y: 0 }, time: 0 })
   // What two of them do with it, or have done, and how far apart they began.
-  const pinch = useRef<{ kind: 'zoom' | 'carry' | 'either' | null; spread: number }>({
-    kind: pinched ? 'carry' : null,
+  const pinch = useRef<{ kind: 'open' | 'zoom' | 'carry' | 'either' | null; spread: number }>({
+    kind: pinched ? 'open' : null,
     spread: 0,
   })
   // Its size as the pinch that opens it began, until it is let go.
@@ -368,17 +368,17 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
         if (Math.abs(spread - pinch.current.spread) <= DRAG_SLOP) return
         pinch.current.kind = spread > pinch.current.spread ? 'zoom' : 'carry'
       }
-      const zooms = pinch.current.kind === 'zoom'
+      const { kind } = pinch.current
       const grown = spread / Math.max(apart(from, other), 1)
-      const scale = clamp(view.current.scale * grown, zooms ? 1 : SMALLEST, Math.max(MAX_ZOOM, filling() * 1.5))
-      const around = between(from, other)
-      const middle = between(to, other)
-      if (zooms) place(inside(scaled(scale, around, middle), view.current), 0)
-      else place(scaled(scale, around, middle, turned(from, to, other)), 0)
+      const smallest = kind === 'zoom' ? 1 : SMALLEST
+      const scale = clamp(view.current.scale * grown, smallest, Math.max(MAX_ZOOM, filling() * 1.5))
+      const by = kind === 'carry' ? turned(from, to, other) : 0
+      const next = scaled(scale, between(from, other), between(to, other), by)
+      place(kind === 'zoom' ? inside(next, view.current) : next, 0)
       return
     }
     // What is left of a pinch only moves a larger image.
-    if (pinch.current.kind === 'carry' || (pinch.current.kind && view.current.scale <= 1)) return
+    if (pinch.current.kind && view.current.scale <= 1) return
     if (!now.moving) {
       if (apart(now.from, to) <= DRAG_SLOP) return
       now.moving = true
@@ -401,7 +401,7 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
       now.from = left
       now.moving = false
       if (view.current.scale < (openedAt.current ?? LEAST)) leave()
-      else if (pinch.current.kind === 'carry' && openedAt.current === null) place(WHOLE, MOVE_MS)
+      else if (pinch.current.kind === 'carry') place(WHOLE, MOVE_MS)
       else settle()
       openedAt.current = null
     } else if (menu.open) {
