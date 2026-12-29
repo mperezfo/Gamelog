@@ -498,7 +498,7 @@ export function GamesPage() {
       <FilterBar {...filterProps} />
 
       {/* These and "New game" go to another line together. */}
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-1.5 md:gap-2">
         <GridSortControl table={table} defaultSort={defaultSort} inTable={view === 'table'} />
         <CoverSizeButton size={coverSize} onChange={setCoverSize} hidden={view === 'table'} />
         {/* What the view shows, as it shows it: built here, so offline too. */}
