@@ -172,7 +172,7 @@ Only do this for your own server.
 
 When the server cannot be reached, Gamelog still opens, in **read-only** mode. Each device keeps a copy of the library: the games, their covers, and the genres, developers, publishers and platforms. The copy is from the last time the server answered. A strip at the top says that the app is offline.
 
-Everything that would save a change is disabled: editing, creating, deleting, reordering, the account settings and signing out. Changes cannot be made offline and sent later. The app checks every few seconds whether the server answers again.
+Everything that would save a change is disabled: editing, creating, deleting, reordering, the account settings and signing out. Changes cannot be made offline and sent later. The app checks every few seconds whether the server answers again. Press the strip to check at once.
 
 Offline mode works in a browser tab and in the installed app, on a phone or a computer. There are a few conditions:
 

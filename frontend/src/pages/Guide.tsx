@@ -151,6 +151,11 @@ export function Guide() {
             opens, with options to show the games here or in a new tab. <Key>Ctrl</Key>+click shows them here without
             the menu. Developers, publishers and platforms work the same way.
           </P>
+          <P>
+            On a phone, tap the cover to see the whole image. The buttons to search for an image, upload one or crop it
+            are under it. Tap the image there to see it on the full screen, where it can be zoomed. Swipe the image up
+            or down to go back.
+          </P>
           <P>On a phone, swipe a game's panel to the right to close it.</P>
         </GuideSection>
 
@@ -180,11 +185,19 @@ export function Guide() {
 
         <GuideSection id="finding">
           <P>
-            The search box in the sidebar finds games, genres, developers, publishers and platforms from any page.
-            Picking a game opens it. Picking a genre opens the Games page with the games of that genre. Developers,
-            publishers and platforms work the same way.
+            <B>Search everything</B> finds games, genres, developers, publishers and platforms. Picking a game opens it.
+            Picking a genre opens the Games page with the games of that genre. Developers, publishers and platforms work
+            the same way.
           </P>
-          <P>The Games page shows the whole library in one of three views:</P>
+          <P>
+            On a computer, Search everything is the search box in the sidebar. On a phone, press{' '}
+            <InlineIcon icon={SearchIcon} /> at the top of the Dashboard, Stats or Account. In the installed app, it
+            also opens by pulling down from the top of any page.
+          </P>
+          <P>
+            The Games page shows the whole library in one of three views. The table needs a wide screen, so a phone held
+            upright only has the other two.
+          </P>
           <List>
             <li>
               <B>Table</B>: a row for each game. Click a column header to sort by that column. Click it again to reverse
@@ -209,6 +222,10 @@ export function Guide() {
             developer, the publisher, the country, the year of release and the year played. Two more filters are the
             time between the release and the day a game was played, and a missing field, such as the cover. <B>Sort</B>{' '}
             changes the order of the covers.
+          </P>
+          <P>
+            On a phone, these controls are three buttons at the top of the page. They open the search box, the filters,
+            and a menu with the view, the size of the covers and their order.
           </P>
           <P>
             The games shown can be downloaded as a CSV file.{' '}
@@ -244,9 +261,12 @@ export function Guide() {
 
         <GuideSection id="records">
           <P>
-            Genres, developers, publishers and platforms have a page each. In this guide, a genre, a developer, a
-            publisher or a platform is called an item. Every item shows how many games have it. Click the number to see
-            those games.
+            Genres, developers, publishers and platforms have a page each. On a phone, tap the title at the top of the
+            Games page to go to them.
+          </P>
+          <P>
+            In this guide, a genre, a developer, a publisher or a platform is called an item. Every item shows how many
+            games have it. Click the number to see those games.
           </P>
           <P>
             A genre can have an icon with a colour, or an emoji. A platform can have a colour. A developer or a
@@ -373,7 +393,8 @@ export function Guide() {
           <P>
             Right-click a game anywhere to open its menu. From the menu, open the game as a full page or in a new tab,
             copy its title or its link, save its cover, or delete the game. Right-click a link to open it in a new tab
-            or copy it. On a phone, touch and hold the game or the link instead.
+            or copy it. On a phone, touch and hold the game or the link instead. A game already fills the screen there,
+            so its menu does not offer the full page.
           </P>
           <P>On a phone, touch and hold a button to see its tooltip.</P>
           <P>
@@ -390,8 +411,12 @@ export function Guide() {
           </P>
           <P>
             Gamelog also opens when the server cannot be reached. This works in the installed app and in the browser.
-            The library is then shown as it was the last time the server answered, and a strip at the top says that the
-            app is offline. Nothing can be changed until the server answers again.
+            The library is then shown as it was the last time the server answered. Nothing can be changed until the
+            server answers again.
+          </P>
+          <P>
+            While the app is offline, a strip at the top says so. The app checks every few seconds whether the server
+            answers. Press the strip to check at once.
           </P>
           <P>
             To work without the server, each device keeps a copy of the library. The copy is first made after signing

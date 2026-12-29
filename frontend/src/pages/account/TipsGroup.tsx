@@ -144,6 +144,7 @@ const TIPS: Tip[] = [
   },
   { on: 'pointer', text: 'A notice appears after a deletion. Right-click the notice to close it.' },
 
+  { on: 'touch', text: 'In the app installed on a phone, pull down from the top of any page to search everything.', more: 'finding' },
   { on: 'touch', text: 'Touch and hold a game anywhere to open its menu.' },
   {
     on: 'touch',
@@ -151,6 +152,11 @@ const TIPS: Tip[] = [
   },
   { on: 'touch', text: 'Touch and hold a button to see its tooltip.' },
   { on: 'touch', text: "Swipe a game's panel to the right to close it." },
+  {
+    on: 'touch',
+    text: "On a phone, pinch the cover in a game's panel to see it on the full screen. Swipe it up or down to go back.",
+    more: 'details',
+  },
   { on: 'touch', text: 'While cropping a cover or a profile picture, pinch to zoom.' },
   { on: 'touch', text: 'On the Dashboard, swipe the board to move between the status tabs.' },
   { on: 'touch', text: 'On Stats, swipe the breakdown to move between its tabs.' },
@@ -169,8 +175,7 @@ const TIPS: Tip[] = [
     text: (
       <>
         To find a cover online, press <SearchIcon className="inline size-3.5 align-[-2px]" /> Search for an image. To
-        choose the part of it shown in the grid, press <CropIcon className="inline size-3.5 align-[-2px]" /> Set the
-        portrait crop.
+        choose the part of it shown in the grid, press <CropIcon className="inline size-3.5 align-[-2px]" />.
       </>
     ),
     needs: 'images',
@@ -185,7 +190,11 @@ const TIPS: Tip[] = [
     on: 'both',
     text: 'Generate recovery codes in Account → Security. They give access to the account if the password is lost.',
   },
-  { on: 'both', text: 'Without a connection, the app still opens in read-only mode.', more: 'app' },
+  {
+    on: 'both',
+    text: 'Without a connection, the app still opens in read-only mode. Press the strip at the top to try to connect again.',
+    more: 'app',
+  },
 ]
 
 /** The tips for this device and those for every device, then the way to

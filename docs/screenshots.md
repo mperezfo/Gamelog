@@ -85,7 +85,7 @@ Genres, developers, publishers and platforms have a page each. Each page lists i
         <source media="(prefers-color-scheme: dark)" srcset="screenshots/mobile/games-grid-dark.webp">
         <img src="screenshots/mobile/games-grid-light.webp" alt="The games list as a cover grid on a phone">
       </picture>
-      <p><b>Games.</b> The sidebar folds into a menu. The cover grid fits three games per row.</p>
+      <p><b>Games.</b> The sections are in a bar at the bottom. The cover grid fits three games per row.</p>
     </td>
     <td width="25%" valign="top">
       <picture>
