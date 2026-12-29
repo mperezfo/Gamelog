@@ -99,15 +99,15 @@ export function GridSortControl<T>({
 
   return (
     <>
-      {/* The cover size button to its right keeps its room in the table, 34px
-          with the gap or 40 from `sm` up, which this moves into: the toolbar
+      {/* The cover size button to its right keeps its room in the table, 38px
+          with the gap or 40 from `md` up, which this moves into: the toolbar
           breaks into lines the same way in both views, so nothing else moves.
           With this hidden too, neither takes any room. */}
       <div
         inert={hidden}
         className={[
           last.animated ? 'transition-[opacity,translate] duration-100 ease-out motion-reduce:transition-none' : '',
-          hidden ? '-ml-20 opacity-0' : inTable ? 'translate-x-10' : '',
+          hidden ? '-ml-19 opacity-0 md:-ml-20' : inTable ? 'translate-x-9.5 md:translate-x-10' : '',
         ].join(' ')}
       >
         <div
@@ -169,7 +169,6 @@ export function GridSortControl<T>({
         placement="bottom-end"
         role="dialog"
         aria-label="Sort"
-        title="Sort"
         onKeyDown={handleOptionKeys}
         className="w-48 p-1"
       >
@@ -196,7 +195,7 @@ export function GridSortControl<T>({
                     onClick={() => column.toggleSorting(!desc)}
                     aria-label={desc ? 'Descending: sort ascending' : 'Ascending: sort descending'}
                     data-tooltip={desc ? 'Descending' : 'Ascending'}
-                    className="flex size-7 shrink-0 items-center justify-center rounded-control text-accent transition-colors duration-75 hover:bg-hover in-data-sheet:size-11"
+                    className="flex size-7 shrink-0 items-center justify-center rounded-control text-accent transition-colors duration-75 hover:bg-hover"
                   >
                     <ChevronUpIcon
                       className={`size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none ${desc ? 'rotate-180' : ''}`}

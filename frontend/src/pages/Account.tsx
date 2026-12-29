@@ -107,8 +107,8 @@ function useSummaries(user: User | null | undefined): Record<GroupId, string> {
  * preferences, its password, its backups, and what it runs on.
  *
  * On a phone, `/account` lists the groups, with the way out of the account
- * after them, and each opens on its own. From `sm` up, the groups sit in a column beside the
- * open one, and `/account` opens the first.
+ * after them, and each opens on its own. From `sm` up, the groups sit in a
+ * column beside the open one, and `/account` opens the first.
  */
 export function Account() {
   const { group: param } = useParams()

@@ -443,18 +443,19 @@ export function GamesPage() {
     values: chosen,
     onChange: (key: string, value: string) => setFilter(key as keyof typeof chosen, value),
   }
+  const exactChosen = chosen.exact === '1'
   const exactMatchButton = (
     <button
       type="button"
-      onClick={() => setFilter('exact', chosen.exact ? '' : '1')}
+      onClick={() => setFilter('exact', exactChosen ? '' : '1')}
       aria-label="Exact match"
-      aria-pressed={chosen.exact === '1'}
+      aria-pressed={exactChosen}
       data-tooltip="Exact match"
       className={[
         'relative flex h-5 items-center justify-center rounded-[4px] px-1 text-[10px] font-semibold transition-colors duration-75',
         // As easy to press as the icons beside it.
         'max-sm:text-xs max-sm:before:absolute max-sm:before:-inset-2.5',
-        chosen.exact ? 'bg-accent-soft text-accent' : 'text-ink-faint hover:bg-hover hover:text-ink-muted',
+        exactChosen ? 'bg-accent-soft text-accent' : 'text-ink-faint hover:bg-hover hover:text-ink-muted',
       ].join(' ')}
     >
       Aa

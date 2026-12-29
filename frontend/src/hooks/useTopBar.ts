@@ -1,7 +1,7 @@
 import { createContext, use } from 'react'
 
 /** The bar at the top of the shell on a phone, which each page fills in. */
-export interface TopBar {
+interface TopBar {
   /** Where a page draws its title and what goes with it (see PageHeader). */
   slot: HTMLElement | null
   /** Under it, for a line of the page's own that slides out from there. */
