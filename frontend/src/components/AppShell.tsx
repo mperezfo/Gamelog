@@ -7,6 +7,7 @@ import { useCommands } from '../commands/registry'
 import { useConsoleGreeting } from '../hooks/useConsoleGreeting'
 import { GAME_PARAM, useGameModal } from '../hooks/useGameModal'
 import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
+import { useHidingBar } from '../hooks/useHidingBar'
 import { usePhone } from '../hooks/usePhone'
 import { usePageKeyboard } from '../hooks/usePageKeyboard'
 import { useScrollToTop } from '../hooks/useScrollToTop'
@@ -17,6 +18,7 @@ import { useOffline } from '../queries/useOffline'
 import { useSidebarPinned } from '../hooks/useSidebarPinned'
 import { TopBarContext } from '../hooks/useTopBar'
 import { useLogout } from '../queries/useSession'
+import { isInstalled } from '../lib/display'
 import { showFailure } from '../lib/notice'
 import { recalledScroll, rememberScroll, restoreScroll } from '../lib/scrollMemory'
 import { useThemeChoice } from '../theme/themeContext'
@@ -30,6 +32,7 @@ import { GameMenuHost } from './GameContextMenu'
 import { NoticeBar } from './NoticeBar'
 import { GamePanel } from './GamePanel'
 import { OfflineBanner } from './OfflineBanner'
+import { PullToSearch } from './PullToSearch'
 import { SearchScreen } from './SearchScreen'
 import { SectionSheet } from './SectionSheet'
 import { Sidebar } from './Sidebar'
@@ -75,7 +78,8 @@ const FOCUS_PARAM = 'focus'
  */
 function LibraryShell({ user, children }: AppShellProps) {
   const phone = usePhone()
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchBy, setSearchBy] = useState<'tap' | 'pull' | null>(null)
+  const searchOpen = searchBy !== null
   const [sectionsOpen, setSectionsOpen] = useState(false)
   const barRef = useRef<HTMLDivElement>(null)
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
@@ -87,18 +91,20 @@ function LibraryShell({ user, children }: AppShellProps) {
   const modal = useGameModal()
   const unsaved = useUnsavedChangesContext()
   const panelOpen = Boolean(modal.game || modal.creating)
-  const closeSearch = useCallback(() => setSearchOpen(false), [])
+  const openSearch = useCallback(() => setSearchBy('tap'), [])
+  const pullSearch = useCallback(() => setSearchBy('pull'), [])
+  const closeSearch = useCallback(() => setSearchBy(null), [])
   const topBar = useMemo(
     () => ({
       slot: barSlot,
       below: barBelow,
-      openSearch: () => setSearchOpen(true),
+      openSearch,
       openSections: () => setSectionsOpen(true),
       sectionsOpen,
       searching: searchOpen,
       covered: panelOpen || searchOpen,
     }),
-    [barSlot, barBelow, sectionsOpen, panelOpen, searchOpen],
+    [barSlot, barBelow, openSearch, sectionsOpen, panelOpen, searchOpen],
   )
   const { pathname, key } = useLocation()
   const navigationType = useNavigationType()
@@ -107,8 +113,8 @@ function LibraryShell({ user, children }: AppShellProps) {
   useSectionCommands(user)
   // The sidebar's box has them otherwise.
   useCommands([
-    { command: COMMANDS.search, run: topBar.openSearch, enabled: phone },
-    { command: COMMANDS.searchFromDashboard, run: topBar.openSearch, enabled: phone && pathname === '/' },
+    { command: COMMANDS.search, run: openSearch, enabled: phone },
+    { command: COMMANDS.searchFromDashboard, run: openSearch, enabled: phone && pathname === '/' },
   ])
 
   // What the panel showed last while open, and on which page, to keep
@@ -132,8 +138,14 @@ function LibraryShell({ user, children }: AppShellProps) {
   const mainRef = useRef<HTMLElement>(null)
   // On the column around `main`, which the prompt above it reads too.
   const columnRef = useRef<HTMLDivElement>(null)
+  const pageRef = useRef<HTMLDivElement>(null)
   useScrollbarWidth(mainRef, '--gutter', columnRef)
   const keyboardUp = usePageKeyboard(columnRef)
+  // Asked from a section's link on its way out of another, or for the
+  // browser's Back (see unsavedChanges). The game panel asks in its own
+  // place while it covers the page.
+  const asksFirst = unsaved.leaving && !panelOpen
+  useHidingBar(columnRef, barRef, { phone, held: asksFirst })
   // Read as it scrolls: by the time a page is left, `main` holds the next.
   const mainTop = useRef(0)
   useEffect(() => {
@@ -179,7 +191,7 @@ function LibraryShell({ user, children }: AppShellProps) {
   if (focusSearch !== focusSearchSeen) {
     setFocusSearchSeen(focusSearch)
     if (focusSearch) {
-      if (phone) setSearchOpen(true)
+      if (phone) openSearch()
       else setSearchFocusRequest((count) => count + 1)
     }
   }
@@ -213,10 +225,7 @@ function LibraryShell({ user, children }: AppShellProps) {
   const notices = (
     <>
       <OfflineBanner />
-      {/* Asked from a section's link on its way out of another, or for the
-          browser's Back (see unsavedChanges). The game panel asks in its
-          own place while it covers the page. */}
-      {unsaved.leaving && !panelOpen && (
+      {asksFirst && (
         <div className="page-pad-x shrink-0 pt-3 max-sm:py-3">
           <DiscardPrompt onDiscard={unsaved.discard} onKeep={unsaved.keep} />
         </div>
@@ -245,30 +254,42 @@ function LibraryShell({ user, children }: AppShellProps) {
             hover/focus reveal a collapsed sidebar gets is deliberately not
             reserved, so it overlaps the page like a flyout instead of
             shoving content sideways every time the pointer crosses it. */}
-        <div ref={columnRef} className={`flex h-dvh min-w-0 flex-col ${sidebarPinned ? 'sm:pl-64' : 'sm:pl-14'}`}>
-          {phone ? (
-            <header ref={barRef} className="relative z-20 shrink-0 border-b border-line">
-              <div className="pad-top-safe relative z-10 bg-canvas">
-                <div ref={setBarSlot} className="page-pad-x flex h-13 items-center" />
-                {notices}
-              </div>
-              <div ref={setBarBelow} />
-            </header>
-          ) : (
-            notices
-          )}
+        <div
+          ref={columnRef}
+          className={`flex h-dvh min-w-0 flex-col ${sidebarPinned ? 'sm:pl-64' : 'sm:pl-14'} ${phone ? 'phone-column relative' : ''}`}
+        >
+          {phone && isInstalled() && <PullToSearch pageRef={pageRef} onOpen={pullSearch} />}
 
-          {/* min-h-0 is what lets a flex item actually shrink to this bounded
-              height instead of growing to fit its content; without it, a tall
-              page silently pushes main past the viewport instead of scrolling
-              inside it. A page like GamesPage that manages its own internal
-              scroll region sets h-full and never triggers this one at all.
-              The scrollbar's room is kept on both sides, so that a page does
-              not shift when it starts to scroll and sits as far from either
-              edge. */}
-          <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto page-scroll scrollbar-persistent sm:pad-bottom-safe [scrollbar-gutter:stable_both-edges]">
-            <TopBarContext value={phone ? topBar : null}>{children}</TopBarContext>
-          </main>
+          {/* All that moves as the page is pulled down. */}
+          <div ref={pageRef} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            {phone ? (
+              <>
+                <header ref={barRef} className="top-bar absolute inset-x-0 top-0 z-20 border-b border-line">
+                  <div className="pad-top-safe relative z-10 bg-canvas">
+                    <div ref={setBarSlot} className="page-pad-x flex h-13 items-center" />
+                    {notices}
+                  </div>
+                  <div ref={setBarBelow} />
+                </header>
+                {/* Under the clock and the battery, with or without the bar. */}
+                <div className="absolute inset-x-0 top-0 z-20 h-[env(safe-area-inset-top)] bg-canvas" />
+              </>
+            ) : (
+              notices
+            )}
+
+            {/* min-h-0 is what lets a flex item actually shrink to this bounded
+                height instead of growing to fit its content; without it, a tall
+                page silently pushes main past the viewport instead of scrolling
+                inside it. A page like GamesPage that manages its own internal
+                scroll region sets h-full and never triggers this one at all.
+                The scrollbar's room is kept on both sides, so that a page does
+                not shift when it starts to scroll and sits as far from either
+                edge. */}
+            <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto page-scroll scrollbar-persistent sm:pad-bottom-safe [scrollbar-gutter:stable_both-edges]">
+              <TopBarContext value={phone ? topBar : null}>{children}</TopBarContext>
+            </main>
+          </div>
 
           {phone && !keyboardUp && <BottomBar user={user} />}
         </div>
@@ -276,6 +297,7 @@ function LibraryShell({ user, children }: AppShellProps) {
         <SectionSheet anchorRef={barRef} open={phone && sectionsOpen} onClose={() => setSectionsOpen(false)} />
         <SearchScreen
           open={phone && searchOpen}
+          pulled={searchBy === 'pull'}
           covered={panelOpen}
           onClose={closeSearch}
           onSelectGame={modal.openGame}

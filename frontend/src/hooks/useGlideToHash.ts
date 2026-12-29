@@ -95,7 +95,8 @@ function glide(main: HTMLElement, section: HTMLElement, onArrive: () => void) {
     }
     // Measured on every frame, as something above may still be loading.
     const margin = parseFloat(getComputedStyle(section).scrollMarginTop)
-    const top = main.scrollTop + section.getBoundingClientRect().top - main.getBoundingClientRect().top - margin
+    const clear = parseFloat(getComputedStyle(main).scrollPaddingTop) || 0
+    const top = main.scrollTop + section.getBoundingClientRect().top - main.getBoundingClientRect().top - margin - clear
     const to = Math.max(0, Math.min(top, main.scrollHeight - main.clientHeight))
     main.scrollTop = from + (to - from) * ease(progress)
     frame = requestAnimationFrame(step)

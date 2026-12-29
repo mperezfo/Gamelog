@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { COMMANDS } from '../commands/catalogue'
@@ -18,7 +18,7 @@ import { Popover } from './Popover'
  * their own, which slides out from under the bar.
  *
  * The line is laid over the page, which leaves its room at once (see
- * GamesPage): only the bar moves.
+ * `.phone-column` in index.css): only the bar moves.
  */
 export function PhoneFilters({
   fields,
@@ -48,6 +48,16 @@ export function PhoneFilters({
     setStep(key)
   }
   const close = () => setStep(null)
+
+  // Its room at the top of the page (see `.phone-column` in index.css).
+  const below = bar?.below
+  const filtered = active > 0
+  useLayoutEffect(() => {
+    const column = below?.closest('.phone-column')
+    if (!filtered || !column) return
+    column.setAttribute('data-filtered', '')
+    return () => column.removeAttribute('data-filtered')
+  }, [below, filtered])
 
   // The one just picked, at the end, is brought into sight.
   const lineRef = useRef<HTMLDivElement>(null)
@@ -107,14 +117,14 @@ export function PhoneFilters({
       <Popover anchorRef={buttonRef} open={step !== null} onClose={close} aria-label="Filters">
         <MenuSteps step={step ?? ''} renderStep={renderStep} />
       </Popover>
-      {bar?.below &&
+      {below &&
         createPortal(
           <div
-            inert={active === 0}
+            inert={!filtered}
             className={[
               'absolute inset-x-0 top-full border-b border-line bg-canvas',
               'transition-[translate] duration-200 ease-move motion-reduce:transition-none',
-              active === 0 ? '-translate-y-full' : '',
+              filtered ? '' : '-translate-y-full',
             ].join(' ')}
           >
             <div
@@ -124,7 +134,7 @@ export function PhoneFilters({
               <FilterPills fields={fields} values={values} onChange={onChange} onOpen={open} />
             </div>
           </div>,
-          bar.below,
+          below,
         )}
     </>
   )

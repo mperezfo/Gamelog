@@ -314,13 +314,14 @@ function isOnScreen(scroller: HTMLElement, item: HTMLElement): boolean {
 }
 
 /** Where `item` is along what `scroller` scrolls, its scroll margin
- * included. */
+ * included, and what the scroller keeps clear at its top. */
 function placeIn(scroller: HTMLElement, item: HTMLElement) {
   const offset = scroller.scrollTop - scroller.getBoundingClientRect().top
   const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(item)
+  const clear = parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0
   const { top, bottom } = item.getBoundingClientRect()
   return {
-    top: top + offset - parseFloat(scrollMarginTop),
+    top: top + offset - parseFloat(scrollMarginTop) - clear,
     bottom: bottom + offset + parseFloat(scrollMarginBottom),
     height: bottom - top,
   }

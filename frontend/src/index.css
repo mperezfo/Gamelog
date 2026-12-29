@@ -103,6 +103,8 @@
   --animate-layer-out: gl-disappear 150ms ease-in forwards;
   /* One screen for another: what is on this one goes first, then the screen
      itself, so that the two are never read one through the other. */
+  --animate-screen-in: gl-appear 60ms ease-out;
+  --animate-screen-content-in: gl-appear 130ms ease-out 60ms backwards;
   --animate-screen-out: gl-disappear 130ms ease-out 60ms forwards;
   --animate-screen-content-out: gl-disappear 60ms ease-out forwards;
   --animate-sheet-in: gl-sheet-in 200ms var(--ease-move);
@@ -122,6 +124,8 @@
   :root {
     --animate-appear: none;
     --animate-layer-in: none;
+    --animate-screen-in: none;
+    --animate-screen-content-in: none;
     --animate-sheet-in: gl-appear 150ms ease-out;
     --animate-notice-in: none;
     --animate-notice-failed: none;
@@ -601,6 +605,14 @@
     }
   }
 
+  /* A pull down is for searching there, not for reloading (see
+     PullToSearch). */
+  @media (display-mode: standalone) and (width < 40rem) {
+    html {
+      overscroll-behavior-y: contain;
+    }
+  }
+
   @media (pointer: coarse) {
     html {
       -webkit-user-select: none;
@@ -1012,6 +1024,78 @@
   .page-pad-x {
     padding-inline: calc(1rem + var(--gutter, 0px) / 2);
   }
+}
+
+/*
+ * The bar at the top of a phone, with its line of filters, lies over the
+ * page: `--page-top` is the room that it takes, which what scrolls the page
+ * leaves at its top. The bar goes up out of sight along with the page, by
+ * `--bar-travel`, and nothing else moves but the headings that stay under it
+ * (see useHidingBar).
+ *
+ * Only what needs that room is told, and `:has()` does not ask for the line:
+ * either way, the first filter would have the style of every game in a long
+ * list worked out again.
+ */
+@property --page-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --bar-travel {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.phone-column :is(.top-bar, .pinned-heading, main, [data-page-scroll]) {
+  --page-top: var(--top-bar, 0px);
+}
+
+.phone-column[data-filtered] :is(.top-bar, .pinned-heading, main, [data-page-scroll]) {
+  --page-top: calc(var(--top-bar, 0px) + 2.875rem);
+}
+
+.phone-column main {
+  padding-top: var(--page-top);
+}
+
+/* A page that scrolls a region of its own leaves the room in there. */
+.phone-column main:has([data-page-scroll]) {
+  padding-top: 0;
+}
+
+.phone-column :is(main, [data-page-scroll]) {
+  scroll-padding-top: var(--page-top);
+}
+
+.phone-column :is(main, [data-page-scroll])::-webkit-scrollbar-track {
+  --page-top: inherit;
+  margin-top: var(--page-top);
+}
+
+.phone-column :is(.top-bar, .pinned-heading) {
+  --bar-travel: calc(var(--page-top) - env(safe-area-inset-top));
+}
+
+/* On a layer of its own, for it to start moving at once. */
+.top-bar {
+  will-change: translate;
+}
+
+.phone-column[data-bar-away] .top-bar {
+  translate: 0 calc(-1 * var(--bar-travel));
+}
+
+/* A pixel under the bar, whose height is rarely a whole number of the
+   screen's own: the page would show in between. */
+.phone-column .pinned-heading {
+  top: calc(-0.75rem - 1px);
+}
+
+.phone-column[data-bar-away] .pinned-heading {
+  top: calc(-0.75rem - 1px - var(--bar-travel));
 }
 
 /*

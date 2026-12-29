@@ -533,11 +533,8 @@ export function GamesPage() {
           is wider than the page's edge. */}
       <div
         ref={listRef}
-        className={[
-          'min-h-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-persistent pb-3',
-          // Clear of the line of filters laid over it (see PhoneFilters).
-          phone && filtered ? 'pt-14.5 [&::-webkit-scrollbar-track]:mt-11.5' : 'pt-3',
-        ].join(' ')}
+        data-page-scroll=""
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-persistent pt-[calc(var(--page-top)+0.75rem)] pb-3"
       >
         <div className="pl-(--page-pad) pr-[max(0px,calc(var(--page-pad)-var(--scrollbar,0px)))]">
           {phone && total > 0 && <GamesFigures stats={stats} total={total} summary={summary} />}
@@ -568,7 +565,7 @@ export function GamesPage() {
                 <section key={label} aria-label={label} className="contents">
                   {/* Over the covers that scroll under it, and the ring of
                       a selected one, which is a little wider. */}
-                  <h2 className="sticky -top-3 z-10 -mx-2 mt-5 flex items-center gap-1.5 bg-canvas px-2 pt-3 pb-2.5 text-base font-semibold tracking-tight text-ink">
+                  <h2 className="pinned-heading sticky -top-3 z-10 -mx-2 mt-5 flex items-center gap-1.5 bg-canvas px-2 pt-3 pb-2.5 text-base font-semibold tracking-tight text-ink">
                     {/* A score alone could be anything. */}
                     {sortField === 'score' && label !== NO_SCORE && <StarIcon className="size-4 text-ink-faint" />}
                     <Emoji value={label} />
