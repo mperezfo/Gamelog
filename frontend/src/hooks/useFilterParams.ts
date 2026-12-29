@@ -10,6 +10,9 @@ import { useLocation, useSearchParams } from 'react-router-dom'
  * default is dropped rather than written out, so a page's URL stays as
  * plain as what is actually non-default about it.
  *
+ * The keys in the URL come last in the returned object, in the order they
+ * were set, which is the order the page shows its filters in.
+ *
  * Writes replace history instead of pushing it: a filter changes on every
  * keystroke or select, and none of those deserve their own Back-button stop.
  * They keep the entry's state, which says what it opened (see
@@ -19,15 +22,16 @@ import { useLocation, useSearchParams } from 'react-router-dom'
  */
 export function useFilterParams<T extends Record<string, string>>(
   defaults: T,
-): [T, (key: keyof T, value: string) => void, (patch: Partial<T>) => void] {
+): [T, (key: keyof T, value: string, inEffect?: boolean) => void, (patch: Partial<T>, inEffect?: boolean) => void] {
   const [searchParams, setSearchParams] = useSearchParams()
   const { state } = useLocation()
 
   const values = useMemo(() => {
     const out = { ...defaults }
-    for (const key of Object.keys(defaults) as (keyof T)[]) {
-      const raw = searchParams.get(key as string)
-      if (raw != null) out[key] = raw as T[typeof key]
+    for (const [key, raw] of searchParams) {
+      if (!(key in defaults)) continue
+      delete out[key]
+      out[key as keyof T] = raw as T[keyof T]
     }
     return out
     // `defaults` is deliberately left out: it is a fresh object every render
@@ -40,7 +44,11 @@ export function useFilterParams<T extends Record<string, string>>(
   // whatever `prev` it closed over, so the second call can clobber the
   // first instead of building on it. Folding a whole patch into one
   // `setSearchParams` call keeps that atomic.
-  function setFilters(patch: Partial<T>) {
+  //
+  // Shown at once, where the router would draw the whole page again first:
+  // what is pressed answers right away. Except from an effect, where React
+  // cannot.
+  function setFilters(patch: Partial<T>, inEffect = false) {
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -54,12 +62,12 @@ export function useFilterParams<T extends Record<string, string>>(
         }
         return next
       },
-      { replace: true, state },
+      { replace: true, state, flushSync: !inEffect },
     )
   }
 
-  function setFilter(key: keyof T, value: string) {
-    setFilters({ [key]: value } as Partial<T>)
+  function setFilter(key: keyof T, value: string, inEffect = false) {
+    setFilters({ [key]: value } as Partial<T>, inEffect)
   }
 
   return [values, setFilter, setFilters]

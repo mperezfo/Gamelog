@@ -32,6 +32,27 @@ export function keyboardCut(): number {
   return window.innerWidth === width ? Math.max(0, height - window.innerHeight) : 0
 }
 
+/** Runs `then` once it is put away with `field` still in use, as Back does.
+ * Returns what undoes it. */
+export function onKeyboardDismissed(field: HTMLElement, then: () => void): () => void {
+  // Up already for another field, whose place this one has taken.
+  let upSince = keyboardCut() > MIN_HEIGHT ? -Infinity : Infinity
+  let across = window.innerWidth
+  function handleResize() {
+    const now = performance.now()
+    const up = keyboardCut() > MIN_HEIGHT
+    // Back in the app from the list of the open ones, it only flashes by.
+    const dismissed = !up && now - upSince > KEYBOARD_STEADY_MS
+    // It also goes with the phone turned on its side, or another app opened.
+    const same = window.innerWidth === across && document.hasFocus()
+    upSince = up ? Math.min(upSince, now) : Infinity
+    across = window.innerWidth
+    if (dismissed && same && document.activeElement === field) then()
+  }
+  window.addEventListener('resize', handleResize)
+  return () => window.removeEventListener('resize', handleResize)
+}
+
 /** How much of the end of the window it covers, 0 where it makes it shorter. */
 export function keyboardCover(): number {
   const view = window.visualViewport

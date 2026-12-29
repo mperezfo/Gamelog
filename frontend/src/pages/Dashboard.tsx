@@ -11,6 +11,7 @@ import { MenuLink } from '../components/MenuLink'
 import { UpcomingRelease } from '../components/UpcomingRelease'
 import { Welcome } from '../components/Welcome'
 import { NewGameButton } from '../components/NewGameButton'
+import { PageHeader, PhoneHeader } from '../components/PageHeader'
 import { useConsoleSummary } from '../hooks/useConsoleSummary'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGameModal } from '../hooks/useGameModal'
@@ -139,11 +140,12 @@ export function Dashboard() {
     <div className="mx-auto flex w-full max-w-[1880px] flex-col gap-8 px-(--page-pad) py-5 sm:py-6">
       {/* The Welcome is the whole page while the library is empty: the title
           would only frame it, and it holds its own New game button. */}
-      {!empty && (
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-lg font-semibold tracking-tight text-ink">Dashboard</h1>
-          <NewGameButton />
-        </div>
+      {empty ? (
+        <PhoneHeader title="Dashboard" />
+      ) : (
+        <PageHeader title="Dashboard">
+          <NewGameButton className="max-sm:hidden" />
+        </PageHeader>
       )}
 
       {!offline && <ErrorNotice error={games.error} />}
@@ -239,7 +241,7 @@ export function Dashboard() {
                   <GameCoverCard
                     key={game.id}
                     game={game}
-                    onClick={() => modal.openGame(game)}
+                    onClick={modal.openGame}
                     variant="top"
                     className="w-40 shrink-0"
                   />
@@ -255,7 +257,7 @@ export function Dashboard() {
                   <GameCoverCard
                     key={name}
                     game={game}
-                    onClick={() => modal.openGame(game)}
+                    onClick={modal.openGame}
                     caption={name}
                     variant="genre"
                     className="w-28 shrink-0"

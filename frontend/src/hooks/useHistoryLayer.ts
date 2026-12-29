@@ -91,7 +91,7 @@ export function useBackCloses(open: boolean, close: () => void) {
       } else if (layer.open) {
         entry.current = 'shown'
       } else if (entry.current === 'shown') {
-        // Back.
+        // Back, or on to another page from it, which is there by now.
         entry.current = 'none'
         close()
       }
@@ -100,8 +100,8 @@ export function useBackCloses(open: boolean, close: () => void) {
       layer.hide()
     } else if (layer.open && navigationType === 'POP') {
       // Its entry, left behind as it closed for a page or the game panel
-      // opened over it (see `forget`), and reached again by Back: gone back
-      // over, so that Back does not stop on it with nothing open.
+      // opened from it, and reached again by Back: gone back over, so that
+      // Back does not stop on it with nothing open.
       layer.hide()
     }
   })
@@ -112,12 +112,5 @@ export function useBackCloses(open: boolean, close: () => void) {
     navigate(to, { replace })
   }
 
-  /** For a close that goes along with a navigation of its own, such as a
-   * link's: its entry is left where it is, rather than gone back over,
-   * which would undo that navigation before it lands. */
-  function forget() {
-    entry.current = 'none'
-  }
-
-  return { leave, forget }
+  return { leave }
 }

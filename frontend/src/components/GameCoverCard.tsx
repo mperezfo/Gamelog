@@ -1,3 +1,5 @@
+import { memo } from 'react'
+
 import { useGameMenu } from '../hooks/useGameMenu'
 import { coverFocalStyle, preloadImage } from '../lib/cover'
 import { isPictured } from '../lib/coverArt'
@@ -12,7 +14,7 @@ import { WishlistCoverMark } from './WishlistMark'
 
 interface GameCoverCardProps {
   game: Game
-  onClick: () => void
+  onClick: (game: Game) => void
   /** A small line under the title, such as a platform. */
   caption?: string
   /** How the score and the text are laid out. `grid`: both under the cover.
@@ -29,8 +31,16 @@ interface GameCoverCardProps {
 
 /** A poster: cover art first, everything else underneath in small text.
  * The gallery unit for "Top rated" and "Best of each genre", the first one
- * larger so that it stands out, and the Games page's grid view. */
-export function GameCoverCard({ game, onClick, caption, variant = 'grid', className, small = false }: GameCoverCardProps) {
+ * larger so that it stands out, and the Games page's grid view. There it is
+ * one of hundreds, so it is only drawn again for something of its own. */
+export const GameCoverCard = memo(function GameCoverCard({
+  game,
+  onClick,
+  caption,
+  variant = 'grid',
+  className,
+  small = false,
+}: GameCoverCardProps) {
   const unreleased = isUnreleased(game)
   const triggerProps = useGameMenu(game)
   const onCover = variant !== 'grid'
@@ -39,7 +49,7 @@ export function GameCoverCard({ game, onClick, caption, variant = 'grid', classN
     <button
       {...triggerProps}
       type="button"
-      onClick={onClick}
+      onClick={() => onClick(game)}
       // The tap ripple spreads a little past the card, behind it, rather
       // than filling the card edge to edge (see index.css).
       data-tap-halo=""
@@ -79,7 +89,7 @@ export function GameCoverCard({ game, onClick, caption, variant = 'grid', classN
       </div>
     </button>
   )
-}
+})
 
 /** The score, in the bottom left corner of a cover. */
 function CoverScore({ score, pictured, small }: { score: number; pictured: boolean; small: boolean }) {

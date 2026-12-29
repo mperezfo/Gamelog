@@ -1,29 +1,37 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 
+import { COMMANDS } from '../commands/catalogue'
 import { CommandsProvider } from '../commands/CommandsProvider'
+import { useCommands } from '../commands/registry'
 import { useConsoleGreeting } from '../hooks/useConsoleGreeting'
 import { GAME_PARAM, useGameModal } from '../hooks/useGameModal'
 import { useScrollbarWidth } from '../hooks/useScrollbarWidth'
+import { useMediaQuery } from '../hooks/useMediaQuery'
+import { usePageKeyboard } from '../hooks/usePageKeyboard'
 import { useScrollToTop } from '../hooks/useScrollToTop'
+import { useSectionCommands } from '../hooks/useSectionCommands'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
 import { useGames } from '../queries/useGames'
 import { useOffline } from '../queries/useOffline'
 import { useSidebarPinned } from '../hooks/useSidebarPinned'
+import { TopBarContext } from '../hooks/useTopBar'
 import { useLogout } from '../queries/useSession'
 import { showFailure } from '../lib/notice'
 import { recalledScroll, rememberScroll, restoreScroll } from '../lib/scrollMemory'
 import { useThemeChoice } from '../theme/themeContext'
 import type { User } from '../types/auth'
 import type { Game } from '../types/game'
+import { BottomBar } from './BottomBar'
 import { Button } from './Button'
 import { CommandPalette } from './CommandPalette'
 import { DiscardPrompt } from './DiscardPrompt'
 import { GameMenuHost } from './GameContextMenu'
 import { NoticeBar } from './NoticeBar'
 import { GamePanel } from './GamePanel'
-import { MenuIcon } from './icons'
 import { OfflineBanner } from './OfflineBanner'
+import { SearchScreen } from './SearchScreen'
+import { SectionSheet } from './SectionSheet'
 import { Sidebar } from './Sidebar'
 import { ThemeSwitch } from './ThemeSwitch'
 import { UnsavedChangesProvider } from './UnsavedChangesProvider'
@@ -61,12 +69,17 @@ export function AppShell({ user, children }: AppShellProps) {
 const FOCUS_PARAM = 'focus'
 
 /**
- * The sidebar is static from `sm` up. Below that it overlays, opened from a
- * slim top bar that exists on mobile only: there is nothing to make room for
- * on desktop, so the bar does not render there at all.
+ * From `sm` up, the sidebar, fixed beside the page. On a phone, a bar above
+ * the page, which the page fills in (see PageHeader), and the sections along
+ * the bottom.
  */
 function LibraryShell({ user, children }: AppShellProps) {
-  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const phone = !useMediaQuery('(min-width: 640px)')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [sectionsOpen, setSectionsOpen] = useState(false)
+  const barRef = useRef<HTMLDivElement>(null)
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
+  const [barBelow, setBarBelow] = useState<HTMLElement | null>(null)
   const [sidebarPinned, setSidebarPinned] = useSidebarPinned()
   // The single instance of the game panel for the whole shell: every page
   // and the sidebar search open it through the same `?modal=` state (see
@@ -74,10 +87,29 @@ function LibraryShell({ user, children }: AppShellProps) {
   const modal = useGameModal()
   const unsaved = useUnsavedChangesContext()
   const panelOpen = Boolean(modal.game || modal.creating)
+  const closeSearch = useCallback(() => setSearchOpen(false), [])
+  const topBar = useMemo(
+    () => ({
+      slot: barSlot,
+      below: barBelow,
+      openSearch: () => setSearchOpen(true),
+      openSections: () => setSectionsOpen(true),
+      sectionsOpen,
+      searching: searchOpen,
+      covered: panelOpen || searchOpen,
+    }),
+    [barSlot, barBelow, sectionsOpen, panelOpen, searchOpen],
+  )
   const { pathname, key } = useLocation()
   const navigationType = useNavigationType()
   const games = useGames()
   useConsoleGreeting(user, games.data?.length)
+  useSectionCommands(user)
+  // The sidebar's box has them otherwise.
+  useCommands([
+    { command: COMMANDS.search, run: topBar.openSearch, enabled: phone },
+    { command: COMMANDS.searchFromDashboard, run: topBar.openSearch, enabled: phone && pathname === '/' },
+  ])
 
   // What the panel showed last while open, and on which page, to keep
   // showing as it slides out once its `?modal=` has gone: Back takes it out
@@ -101,6 +133,7 @@ function LibraryShell({ user, children }: AppShellProps) {
   // On the column around `main`, which the prompt above it reads too.
   const columnRef = useRef<HTMLDivElement>(null)
   useScrollbarWidth(mainRef, '--gutter', columnRef)
+  const keyboardUp = usePageKeyboard(columnRef)
   // Read as it scrolls: by the time a page is left, `main` holds the next.
   const mainTop = useRef(0)
   useEffect(() => {
@@ -130,14 +163,14 @@ function LibraryShell({ user, children }: AppShellProps) {
     mainTop.current = main.scrollTop
   }, [key, pathname, navigationType])
 
-  // And back to the top when the sidebar's link to this very page is
-  // clicked (see Sidebar). A page that scrolls a region of its own instead,
+  // And back to the top when a link to this very page is clicked (see
+  // useSectionLink). A page that scrolls a region of its own instead,
   // like Games, does the same for it.
   useScrollToTop(() => mainRef.current)
 
   // `?focus=search`, the address of the installed app's Search shortcut
-  // (see manifest.webmanifest): the search box, focused, in the drawer on a
-  // phone. Taken out of the address at once, so that a reload or Back does
+  // (see manifest.webmanifest): the search box, focused, or a phone's search
+  // screen. Taken out of the address at once, so that a reload or Back does
   // not focus it again.
   const [searchParams, setSearchParams] = useSearchParams()
   const focusSearch = searchParams.get(FOCUS_PARAM) === 'search'
@@ -146,8 +179,8 @@ function LibraryShell({ user, children }: AppShellProps) {
   if (focusSearch !== focusSearchSeen) {
     setFocusSearchSeen(focusSearch)
     if (focusSearch) {
-      setSearchFocusRequest((count) => count + 1)
-      if (!window.matchMedia('(min-width: 640px)').matches) setSidebarOpen(true)
+      if (phone) setSearchOpen(true)
+      else setSearchFocusRequest((count) => count + 1)
     }
   }
   useEffect(() => {
@@ -177,21 +210,34 @@ function LibraryShell({ user, children }: AppShellProps) {
     )
   }, [gameMissing, setSearchParams])
 
+  const notices = (
+    <>
+      <OfflineBanner />
+      {/* Asked from a section's link on its way out of another, or for the
+          browser's Back (see unsavedChanges). The game panel asks in its
+          own place while it covers the page. */}
+      {unsaved.leaving && !panelOpen && (
+        <div className="page-pad-x shrink-0 pt-3 max-sm:py-3">
+          <DiscardPrompt onDiscard={unsaved.discard} onKeep={unsaved.keep} />
+        </div>
+      )}
+    </>
+  )
+
   return (
-    <div className="h-dvh overflow-hidden">
+    <div className="h-dvh overflow-hidden max-sm:[--bottom-bar:3.25rem]">
       {/* Out of reach while the game panel covers it, so that Tab stays in
           the panel, as it does in a dialog. */}
       <div className="contents" inert={panelOpen}>
-        <Sidebar
-          user={user}
-          open={sidebarOpen}
-          onOpen={() => setSidebarOpen(true)}
-          onClose={() => setSidebarOpen(false)}
-          onSelectGame={modal.openGame}
-          pinned={sidebarPinned}
-          onTogglePinned={() => setSidebarPinned(!sidebarPinned)}
-          searchFocusRequest={searchFocusRequest}
-        />
+        {!phone && (
+          <Sidebar
+            user={user}
+            onSelectGame={modal.openGame}
+            pinned={sidebarPinned}
+            onTogglePinned={() => setSidebarPinned(!sidebarPinned)}
+            searchFocusRequest={searchFocusRequest}
+          />
+        )}
 
         {/* The sidebar is fixed and out of flow, so its width is reserved
             here by hand instead of by a flex row sharing height with it.
@@ -200,27 +246,16 @@ function LibraryShell({ user, children }: AppShellProps) {
             reserved, so it overlaps the page like a flyout instead of
             shoving content sideways every time the pointer crosses it. */}
         <div ref={columnRef} className={`flex h-dvh min-w-0 flex-col ${sidebarPinned ? 'sm:pl-64' : 'sm:pl-14'}`}>
-          <div className="pad-top-safe shrink-0 border-b border-line sm:hidden">
-            <div className="flex h-12 items-center px-3">
-              <Button variant="ghost" className="px-2" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
-                <MenuIcon />
-              </Button>
-              {/* Plain text, not a link to the dashboard like the drawer's own
-                  name: right next to the menu button, a tap that just misses
-                  the button would leave the page. */}
-              <span className="ml-1 text-sm font-semibold tracking-tight text-ink">Gamelog</span>
-            </div>
-          </div>
-
-          <OfflineBanner />
-
-          {/* Asked from the sidebar on its way out of a section, or for the
-              browser's Back (see unsavedChanges). The game panel asks in its
-              own place while it covers the page. */}
-          {unsaved.leaving && !panelOpen && (
-            <div className="page-pad-x shrink-0 pt-3">
-              <DiscardPrompt onDiscard={unsaved.discard} onKeep={unsaved.keep} />
-            </div>
+          {phone ? (
+            <header ref={barRef} className="relative z-20 shrink-0 border-b border-line">
+              <div className="pad-top-safe relative z-10 bg-canvas">
+                <div ref={setBarSlot} className="page-pad-x flex h-13 items-center" />
+                {notices}
+              </div>
+              <div ref={setBarBelow} />
+            </header>
+          ) : (
+            notices
           )}
 
           {/* min-h-0 is what lets a flex item actually shrink to this bounded
@@ -231,10 +266,20 @@ function LibraryShell({ user, children }: AppShellProps) {
               The scrollbar's room is kept on both sides, so that a page does
               not shift when it starts to scroll and sits as far from either
               edge. */}
-          <main ref={mainRef} className="pad-bottom-safe min-h-0 min-w-0 flex-1 overflow-y-auto page-scroll scrollbar-persistent [scrollbar-gutter:stable_both-edges]">
-            {children}
+          <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto page-scroll scrollbar-persistent sm:pad-bottom-safe [scrollbar-gutter:stable_both-edges]">
+            <TopBarContext value={phone ? topBar : null}>{children}</TopBarContext>
           </main>
+
+          {phone && !keyboardUp && <BottomBar user={user} />}
         </div>
+
+        <SectionSheet anchorRef={barRef} open={phone && sectionsOpen} onClose={() => setSectionsOpen(false)} />
+        <SearchScreen
+          open={phone && searchOpen}
+          covered={panelOpen}
+          onClose={closeSearch}
+          onSelectGame={modal.openGame}
+        />
       </div>
 
       {(panelOpen || panelExiting) && (

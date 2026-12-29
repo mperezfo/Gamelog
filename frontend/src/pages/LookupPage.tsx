@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+import { BarButton } from '../components/BarButton'
 import { Button } from '../components/Button'
 import { CountryFlag } from '../components/CountryFlag'
 import { DiscardPrompt } from '../components/DiscardPrompt'
@@ -9,18 +10,22 @@ import { IgdbLinks } from '../components/IgdbLinks'
 import { igdbLinksOf } from '../lib/igdbLinks'
 import { LookupForm } from '../components/LookupForm'
 import { Empty } from '../components/Empty'
-import { PencilIcon, PlusIcon, TrashIcon } from '../components/icons'
+import { PencilIcon, PlusIcon, SlidersIcon, TrashIcon } from '../components/icons'
 import { SearchBox } from '../components/SearchBox'
 import { RowActions } from '../components/RowActions'
 import { LookupIcon } from '../components/LookupIcon'
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
+import { OptionRow } from '../components/OptionList'
 import { PageContainer } from '../components/PageContainer'
+import { PageHeader, PhoneHeader } from '../components/PageHeader'
 import { PlatformBadge } from '../components/PlatformBadge'
+import { Popover } from '../components/Popover'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
 import { useUnsavedChangesContext } from '../hooks/unsavedChanges'
 import { useArrowSelection } from '../hooks/useArrowSelection'
 import { useConsoleSummary } from '../hooks/useConsoleSummary'
+import { usePageSearch } from '../hooks/usePageSearch'
 import { useSearchText } from '../hooks/useSearchText'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useFilterParams } from '../hooks/useFilterParams'
@@ -29,6 +34,7 @@ import { useDeleteLookup, useLookups } from '../queries/useLookups'
 import { useOffline } from '../queries/useOffline'
 import { useSectionLink } from '../hooks/useSectionLink'
 import { useReloadScroll } from '../hooks/useReloadScroll'
+import { useTopBar } from '../hooks/useTopBar'
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand, useCommands, useKeyHint } from '../commands/registry'
 import { countryName } from '../lib/countries'
@@ -37,22 +43,20 @@ import { compareNames } from '../lib/gameSort'
 import { focusAtEnd } from '../lib/keyboard'
 import { showFailure } from '../lib/notice'
 import type { Game } from '../types/game'
-import { COUNTRY_FILTER_PARAM, isCompanyKind, lookupGamesPath, seeGamesOf, type Lookup, type LookupKind } from '../types/lookup'
+import { COUNTRY_FILTER_PARAM, isCompanyKind, KIND_NOUN, lookupGamesPath, seeGamesOf, type Lookup, type LookupKind } from '../types/lookup'
 import { MenuLink } from '../components/MenuLink'
-
-/** One record of a kind, for the copy around it. */
-const KIND_NOUN: Record<LookupKind, string> = {
-  genres: 'genre',
-  developers: 'developer',
-  publishers: 'publisher',
-  platforms: 'platform',
-}
 
 type SortMode = 'count' | 'name'
 
 const SORT_OPTIONS: SegmentedOption<SortMode>[] = [
   { value: 'count', label: 'Count', tooltip: 'Sort by number of games' },
   { value: 'name', label: 'Name', tooltip: 'Sort alphabetically' },
+]
+
+/** The same with a line each to say it in. */
+const PHONE_SORT_OPTIONS: { value: SortMode; label: string }[] = [
+  { value: 'count', label: 'Most games first' },
+  { value: 'name', label: 'Name' },
 ]
 
 /** Which form is open: a record's, by id (the record itself is replaced
@@ -89,10 +93,15 @@ function idsOf(kind: LookupKind, game: Game): number[] {
  */
 export function LookupPage({ kind, title }: LookupPageProps) {
   useDocumentTitle(title)
+  const phone = useTopBar() !== null
   const list = useLookups(kind)
   const games = useGames()
   const offline = useOffline()
   const [editing, setEditing] = useState<Lookup | 'new' | null>(null)
+  // A form is a sheet on a phone, and in the page otherwise. One or the other
+  // from opening until it is closed, even if the phone turns.
+  const [inSheet, setInSheet] = useState(phone)
+  if (!editing && inSheet !== phone) setInSheet(phone)
   // Whether the open form holds changes, and the form to open instead (or
   // none, for Cancel) while it asks whether to discard them.
   const [dirty, setDirty] = useState(false)
@@ -120,10 +129,6 @@ export function LookupPage({ kind, title }: LookupPageProps) {
   // N opens the create form, unless a form is open already.
   useCommand(COMMANDS.newEntry, { run: () => setEditing('new'), enabled: !offline && editing === null, noun })
   const newEntryKey = useKeyHint(COMMANDS.newEntry)
-  // / puts the cursor in the search box, as on the Games page.
-  const searchRef = useRef<HTMLDivElement>(null)
-  useCommand(COMMANDS.searchList, { run: () => focusAtEnd(searchRef.current?.querySelector('input')), noun })
-  const searchKey = useKeyHint(COMMANDS.searchList)
   // Kept in the URL, same as GamesPage's own sort: a link built or bookmarked
   // with one of these open reproduces the same order, and each of the four
   // routes this page serves (genres, developers, publishers, platforms) gets
@@ -142,8 +147,23 @@ export function LookupPage({ kind, title }: LookupPageProps) {
     { command: COMMANDS.sortByCount, run: () => setSortMode('count'), enabled: sortMode !== 'count' },
   ])
 
-  const search = useSearchText(filters.q, (q) => setFilter('q', q))
+  const search = useSearchText(filters.q, (q) => setFilter('q', q, true))
   const debouncedSearch = search.debounced
+  const pageRef = useRef<HTMLDivElement>(null)
+  const phoneSearch = usePageSearch({
+    label: `Search ${noun.many}`,
+    text: search.text,
+    setText: search.setText,
+    shown: debouncedSearch,
+    scroller: () => pageRef.current?.closest('main'),
+  })
+  // / puts the cursor in the search box, as on the Games page.
+  const searchRef = useRef<HTMLDivElement>(null)
+  useCommand(COMMANDS.searchList, {
+    run: () => (phone ? phoneSearch.open() : focusAtEnd(searchRef.current?.querySelector('input'))),
+    noun,
+  })
+  const searchKey = useKeyHint(COMMANDS.searchList)
 
   // How many of the signed-in account's own games carry each entry. Both the
   // list and the games it is tallied against are already this account's own
@@ -168,18 +188,18 @@ export function LookupPage({ kind, title }: LookupPageProps) {
   // starting with it first, see fuzzyMatch), and the chosen sort only breaks
   // ties: otherwise a weak match with more games would come before the
   // obvious one. The row being edited stays whatever is typed, so a search
-  // never takes a form out from under its changes.
+  // never takes a form out from under its changes, unless it is in a sheet.
   const shown = useMemo(() => {
     const out: { item: Lookup; indices: number[]; score: number }[] = []
     for (const item of sorted) {
       const match = fuzzyMatch(debouncedSearch, item.name)
       if (match) out.push({ item, indices: match.indices, score: match.score })
-      else if (formKey(editing) === item.id) out.push({ item, indices: [], score: -Infinity })
+      else if (!inSheet && formKey(editing) === item.id) out.push({ item, indices: [], score: -Infinity })
     }
     // A stable sort: equal scores keep the sorted order.
     if (debouncedSearch.trim()) out.sort((a, b) => b.score - a.score)
     return out
-  }, [sorted, debouncedSearch, editing])
+  }, [sorted, debouncedSearch, editing, inSheet])
 
   const searching = debouncedSearch.trim()
   useConsoleSummary(
@@ -193,7 +213,6 @@ export function LookupPage({ kind, title }: LookupPageProps) {
   // The page scrolls the shell's own `main` (see AppShell), found from
   // inside it. The order of the list depends on the games as well, when it
   // is by count.
-  const pageRef = useRef<HTMLHeadingElement>(null)
   useReloadScroll(() => pageRef.current?.closest('main'), list.data != null && games.data != null)
 
   // The arrow keys move through the list.
@@ -213,59 +232,82 @@ export function LookupPage({ kind, title }: LookupPageProps) {
     isList: true,
   })
 
+  const form = editing && (
+    <LookupForm
+      key={formKey(editing)}
+      kind={kind}
+      item={editing === 'new' ? undefined : editing}
+      onDone={() => setEditing(null)}
+      onCancel={() => switchTo(null)}
+      onDirtyChange={setDirty}
+      prompt={prompt}
+      inSheet={inSheet}
+    />
+  )
+  const formTitle = `${editing === 'new' ? 'New' : 'Edit'} ${noun.one}`
+
   return (
-    <PageContainer>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h1 ref={pageRef} className="text-lg font-semibold tracking-tight text-ink">{title}</h1>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-medium text-ink-faint select-none">Sort by</span>
-            <SegmentedControl
-              aria-label="Sort by"
-              options={SORT_OPTIONS}
-              value={sortMode}
-              onChange={setSortMode}
-              className="h-8"
+    <PageContainer ref={pageRef}>
+      {phone ? (
+        <PhoneHeader title={title} search={phoneSearch}>
+          <OrderButton value={sortMode} onChange={setSortMode} />
+        </PhoneHeader>
+      ) : (
+        <>
+          <PageHeader title={title} className="mb-3">
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-medium text-ink-faint select-none">Sort by</span>
+                <SegmentedControl
+                  aria-label="Sort by"
+                  options={SORT_OPTIONS}
+                  value={sortMode}
+                  onChange={setSortMode}
+                  className="h-8"
+                />
+              </div>
+              <Button
+                variant="primary"
+                onClick={() => switchTo('new')}
+                disabled={offline}
+                data-tooltip={`Create a ${KIND_NOUN[kind]}`}
+                {...newEntryKey}
+              >
+                <PlusIcon className="-ml-0.75 size-4" />
+                New
+              </Button>
+            </div>
+          </PageHeader>
+
+          {/* Kept in reach at the top of a long list as it scrolls. */}
+          <div className="sticky top-0 z-10 -mx-(--page-pad) mb-3 bg-canvas px-(--page-pad) py-2">
+            <SearchBox
+              ref={searchRef}
+              label={`Search ${noun.many}`}
+              value={search.text}
+              onChange={search.setText}
+              aria-keyshortcuts={searchKey['aria-keyshortcuts']}
+              className="w-64"
             />
           </div>
-          <Button
-            variant="primary"
-            onClick={() => switchTo('new')}
-            disabled={offline}
-            data-tooltip={`Create a ${KIND_NOUN[kind]}`}
-            {...newEntryKey}
-          >
-            <PlusIcon className="-ml-0.75 size-4" />
-            New
-          </Button>
-        </div>
-      </div>
+        </>
+      )}
 
-      {/* Kept in reach at the top of a long list as it scrolls. */}
-      <div className="sticky top-0 z-10 -mx-(--page-pad) mb-3 bg-canvas px-(--page-pad) py-2">
-        <SearchBox
-          ref={searchRef}
-          label={`Search ${title.toLowerCase()}`}
-          value={search.text}
-          onChange={search.setText}
-          aria-keyshortcuts={searchKey['aria-keyshortcuts']}
-          className="sm:w-64"
-        />
-      </div>
+      <Popover
+        anchorRef={pageRef}
+        open={inSheet && editing !== null}
+        onClose={() => switchTo(null)}
+        aria-label={formTitle}
+        title={formTitle}
+      >
+        {form}
+      </Popover>
 
       {!offline && <ErrorNotice error={list.error} />}
       {list.isPending && <Loading />}
 
-      {editing === 'new' && (
-        <div className="form-card mb-4 rounded-control border border-line p-4">
-          <LookupForm
-            kind={kind}
-            onDone={() => setEditing(null)}
-            onCancel={() => switchTo(null)}
-            onDirtyChange={setDirty}
-            prompt={prompt}
-          />
-        </div>
+      {!inSheet && editing === 'new' && (
+        <div className="form-card mb-4 rounded-control border border-line p-4">{form}</div>
       )}
 
       {list.data?.length === 0 && <Empty centred>Nothing here yet.</Empty>}
@@ -277,16 +319,9 @@ export function LookupPage({ kind, title }: LookupPageProps) {
       {shown.length > 0 && (
         <ul ref={setList} data-arrows="list" className="flex flex-col">
           {shown.map(({ item, indices }) =>
-            formKey(editing) === item.id ? (
+            !inSheet && formKey(editing) === item.id ? (
               <li key={item.id} className="border-b border-line py-3 last:border-0">
-                <LookupForm
-                  kind={kind}
-                  item={item}
-                  onDone={() => setEditing(null)}
-                  onCancel={() => switchTo(null)}
-                  onDirtyChange={setDirty}
-                  prompt={prompt}
-                />
+                {form}
               </li>
             ) : (
               <LookupRow
@@ -302,6 +337,32 @@ export function LookupPage({ kind, title }: LookupPageProps) {
         </ul>
       )}
     </PageContainer>
+  )
+}
+
+/** The order of the list, in a phone's top bar. */
+function OrderButton({ value, onChange }: { value: SortMode; onChange: (mode: SortMode) => void }) {
+  const [open, setOpen] = useState(false)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <BarButton ref={buttonRef} aria-label="Order" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+        <SlidersIcon className="size-5.5" />
+      </BarButton>
+      <Popover anchorRef={buttonRef} open={open} onClose={() => setOpen(false)} aria-label="Order" title="Order" className="p-1 pt-0 pb-2">
+        {PHONE_SORT_OPTIONS.map((option) => (
+          <OptionRow
+            key={option.value}
+            label={option.label}
+            active={option.value === value}
+            onClick={() => {
+              onChange(option.value)
+              setOpen(false)
+            }}
+          />
+        ))}
+      </Popover>
+    </>
   )
 }
 

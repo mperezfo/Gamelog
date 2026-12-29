@@ -6,8 +6,6 @@ import { useSectionLink } from '../hooks/useSectionLink'
 interface HomeLinkProps {
   className?: string
   children: ReactNode
-  /** Run after a click, like the sidebar's rows (see linkHandlers). */
-  onNavigate: (stays: boolean) => void
 }
 
 /**
@@ -16,14 +14,14 @@ interface HomeLinkProps {
  * when leaving unsaved changes, and takes the dashboard back to its top when
  * already there. It looks like the plain name it wraps, nothing more.
  */
-export function HomeLink({ className = '', children, onNavigate }: HomeLinkProps) {
+export function HomeLink({ className = '', children }: HomeLinkProps) {
   const { linkHandlers } = useSectionLink()
 
   return (
     <Link
       to="/"
       aria-label="Dashboard"
-      {...linkHandlers('/', onNavigate)}
+      {...linkHandlers('/')}
       className={`flex items-center gap-2 rounded-control ${className}`}
     >
       {children}

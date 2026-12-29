@@ -204,7 +204,7 @@ export function TipsGroup() {
   )
 
   return (
-    <Section title="Tips">
+    <Section asPage title="Tips">
       <ul className="flex max-w-[560px] list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-ink-muted marker:text-ink-faint">
         {shown.map((tip, index) => (
           <li key={index}>

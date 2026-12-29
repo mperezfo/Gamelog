@@ -5,6 +5,7 @@ import { COMMANDS, listingOf, PLACES, placesOf, type CommandSpec, type Place } f
 import { ChevronRightIcon, CropIcon, SearchIcon } from '../components/icons'
 import { Key, Keys } from '../components/Key'
 import { PageContainer } from '../components/PageContainer'
+import { PageHeader } from '../components/PageHeader'
 import { useScheduledBackups } from '../queries/useBackup'
 import { useDeleted } from '../queries/useDeleted'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -48,7 +49,7 @@ export function Guide() {
     <PageContainer>
       <article className="flex flex-col gap-10">
         <header className="flex flex-col gap-4">
-          <h1 className="text-lg font-semibold tracking-tight text-ink">Guide</h1>
+          <PageHeader title="Guide" back="/account" />
           <p className="text-sm leading-relaxed text-ink-muted">
             How Gamelog works, and what it can do beyond what each screen shows.
           </p>

@@ -1,10 +1,11 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand } from '../commands/registry'
 import { useFocusReturn } from '../hooks/useFocusReturn'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { usePressToChoose } from '../hooks/usePressToChoose'
+import { valueSummary, type FilterField } from '../lib/filterFields'
 import { foldCase } from '../lib/fuzzy'
 import { formatRange, parseRange, type Bound } from '../lib/range'
 import { Dropdown } from './Dropdown'
@@ -15,31 +16,7 @@ import { MenuStepBack, MenuStepRow, MenuSteps } from './MenuSteps'
 import { NoMatches, OptionRow, OptionSearch } from './OptionList'
 import { Popover } from './Popover'
 
-export interface FilterOption {
-  value: string
-  label: string
-  /** Shown after the label, in the list and on the pill (see OptionRow). */
-  marker?: ReactNode
-}
-
-export interface FilterField {
-  key: string
-  label: string
-  /** `single` replaces the current value and closes the popover; `multi`
-   * toggles membership in a comma-joined list and stays open, so several
-   * values can be picked in one go. `range` takes a lower bound, an upper
-   * one or both, each an amount in one of `options` as units (see
-   * lib/range for how it is written). */
-  kind: 'single' | 'multi' | 'range'
-  options: FilterOption[]
-  /** How the value reads on the pill, in place of its option labels. */
-  summary?: (value: string) => string
-  /** For a range, which of two bounds is the larger (negative when `a` is
-   * smaller), since only the field knows how its units relate. */
-  compare?: (a: Bound, b: Bound) => number
-}
-
-interface FilterBarProps {
+export interface FilterBarProps {
   fields: FilterField[]
   /** The full filters object a page keeps in the URL; only the keys named
    * in `fields` are read, so a page can pass its whole filter state as-is. */
@@ -109,16 +86,6 @@ function handleListKeys(event: KeyboardEvent<HTMLElement>, { onBack, onDone }: {
       onBack()
       break
   }
-}
-
-/** How a field's current value(s) read on its pill: up to two option
- * labels, then a "+N" for the rest, rather than every one spelled out. */
-function valueSummary(field: FilterField, raw: string): string {
-  if (field.summary) return field.summary(raw)
-  const values = raw ? raw.split(',') : []
-  const labels = values.map((v) => field.options.find((o) => o.value === v)?.label ?? v)
-  if (labels.length <= 2) return labels.join(', ')
-  return `${labels.slice(0, 2).join(', ')} +${labels.length - 2}`
 }
 
 /** The search box + scrollable option list shared by the "+ Filter" add flow
@@ -278,6 +245,19 @@ function FilterRangeEditor({
   )
 }
 
+interface FilterValuesProps {
+  field: FilterField
+  value: string
+  onChange: (value: string) => void
+  onBack?: () => void
+  onDone: () => void
+}
+
+/** What to pick, or to fill in, for a field. */
+export function FilterValues({ field, ...props }: FilterValuesProps) {
+  return field.kind === 'range' ? <FilterRangeEditor field={field} {...props} /> : <FilterOptionList field={field} {...props} />
+}
+
 /** The first step of "+ Filter": the fields not in use yet, with a search
  * to narrow them, so that a filter is a few letters and Enter away. */
 function FieldList({
@@ -304,7 +284,7 @@ function FieldList({
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Search filters…"
       />
-      <div className="max-h-[40vh] overflow-y-auto p-1 in-data-sheet:max-h-sheet-list">
+      <div className="max-h-[40vh] overflow-y-auto p-1">
         {shown.length === 0 && <NoMatches />}
         {shown.map((f) => (
           <MenuStepRow
@@ -382,32 +362,22 @@ function AddFilterButton({ fields, values, onChange }: FilterBarProps) {
     return (
       <>
         <MenuStepBack onClick={back}>{field.label}</MenuStepBack>
-        {field.kind === 'range' ? (
-          <FilterRangeEditor
-            field={field}
-            value={values[field.key] ?? ''}
-            onChange={(value) => onChange(field.key, value)}
-            onDone={done}
-            onBack={back}
-          />
-        ) : (
-          <FilterOptionList
-            field={field}
-            value={values[field.key] ?? ''}
-            onChange={(value) => {
-              onChange(field.key, value)
-              if (field.kind === 'single') close()
-            }}
-            onBack={back}
-            onDone={done}
-          />
-        )}
+        <FilterValues
+          field={field}
+          value={values[field.key]}
+          onChange={(value) => {
+            onChange(field.key, value)
+            if (field.kind === 'single') close()
+          }}
+          onBack={back}
+          onDone={done}
+        />
       </>
     )
   }
 
   return (
-    <div className="order-2 shrink-0 sm:order-none">
+    <div className="shrink-0">
       <button
         ref={anchorRef}
         type="button"
@@ -437,11 +407,14 @@ function FilterPill({
   value,
   onChange,
   onRemove,
+  onOpen,
 }: {
   field: FilterField
   value: string
   onChange: (value: string) => void
   onRemove: () => void
+  /** Shows its values somewhere else than in a popover of its own. */
+  onOpen?: () => void
 }) {
   const [open, setOpen] = useState(false)
   const anchorRef = useRef<HTMLButtonElement>(null)
@@ -467,7 +440,7 @@ function FilterPill({
         type="button"
         // A list that takes several values stays open, so there is no press
         // to choose with.
-        {...(field.kind === 'single' ? pressProps : { onClick: () => setOpen((o) => !o) })}
+        {...(field.kind === 'single' && !onOpen ? pressProps : { onClick: onOpen ?? (() => setOpen((o) => !o)) })}
         aria-haspopup="dialog"
         aria-expanded={open}
         className="flex min-w-0 items-baseline gap-1 py-1.5 text-left"
@@ -495,24 +468,19 @@ function FilterPill({
         open={open}
         onClose={() => setOpen(false)}
         aria-label={`${field.label} filter`}
-        title={field.label}
         className={POPOVER_CLASS}
       >
         <EasedHeight>
-          {field.kind === 'range' ? (
-            <FilterRangeEditor field={field} value={value} onChange={onChange} onDone={done} />
-          ) : (
-            <FilterOptionList
-              field={field}
-              value={value}
-              onChange={(next) => {
-                onChange(next)
-                // With nothing left picked, the pill goes, and this with it.
-                if (field.kind === 'single' || !next) setOpen(false)
-              }}
-              onDone={done}
-            />
-          )}
+          <FilterValues
+            field={field}
+            value={value}
+            onChange={(next) => {
+              onChange(next)
+              // With nothing left picked, the pill goes, and this with it.
+              if (field.kind === 'single' || !next) setOpen(false)
+            }}
+            onDone={done}
+          />
         </EasedHeight>
       </Popover>
     </>
@@ -522,45 +490,56 @@ function FilterPill({
 /**
  * Notion-style filters: a "+ Filter" button to add one, each active filter
  * as a removable pill rather than every field shown as its own always-on
- * control. Keeps the filter bar to one line until it's actually holding
- * something, which is what makes it work on a phone: see GamesPage.
+ * control. A phone has its own way to them (see PhoneFilters).
  */
-export function FilterBar({ fields, values, onChange }: FilterBarProps) {
-  // Filters that take the place of others do so at once: with a fade, the
-  // old ones would still be there next to the new.
-  const active = fields.filter((field) => values[field.key]).map((field) => `${field.key}=${values[field.key]}`)
-  const [last, setLast] = useState({ active, replaced: false })
-  if (active.join() !== last.active.join()) {
-    const replaced = active.some((filter) => !last.active.includes(filter)) && last.active.some((filter) => !active.includes(filter))
-    setLast({ active, replaced })
-  }
-
+export function FilterBar(props: FilterBarProps) {
   return (
     <>
-      {fields.map((field) => (
-        <Fade
-          key={field.key}
-          instant={last.replaced}
-          className="order-4 inline-flex h-9 items-center gap-0.5 rounded-control bg-sunken pr-1 pl-2.5 text-[13px] sm:order-none"
-        >
-          {values[field.key] && (
-            <FilterPill
-              field={field}
-              value={values[field.key]}
-              onChange={(value) => onChange(field.key, value)}
-              onRemove={() => onChange(field.key, '')}
-            />
-          )}
-        </Fade>
-      ))}
-      <AddFilterButton fields={fields} values={values} onChange={onChange} />
-      {/* Forces everything after it onto a new line, but only up to `sm`: on
-       * a phone the search box and "+ Filter" share the top row edge to
-       * edge, and active pills wrap below them instead of trailing off
-       * after "+ Filter" on their own line. On a wider screen this is
-       * `hidden`, and pills go back to sitting between the search box and
-       * "+ Filter" on the same line, per their DOM order above. */}
-      <div className="order-3 basis-full sm:hidden" aria-hidden="true" />
+      <FilterPills {...props} />
+      <AddFilterButton {...props} />
     </>
   )
+}
+
+/** The active filters, in the order they were picked: a new one goes at the
+ * end, and moves none of the others. */
+export function FilterPills({
+  fields,
+  values,
+  onChange,
+  onOpen,
+}: FilterBarProps & {
+  /** Shows the values of a field, in place of a popover for each. */
+  onOpen?: (key: string) => void
+}) {
+  // Filters that take the place of others do so at once: with a fade, the
+  // old ones would still be there next to the new.
+  const keys = Object.keys(values).filter((key) => values[key] && fields.some((field) => field.key === key))
+  const active = keys.map((key) => `${key}=${values[key]}`)
+  // One that is gone keeps its place for as long as it fades out.
+  const [last, setLast] = useState({ active, order: keys, replaced: false })
+  if (active.join() !== last.active.join()) {
+    const replaced = active.some((filter) => !last.active.includes(filter)) && last.active.some((filter) => !active.includes(filter))
+    const added = keys.filter((key) => !last.active.some((filter) => filter.startsWith(`${key}=`)))
+    setLast({ active, order: [...last.order.filter((key) => !added.includes(key)), ...added], replaced })
+  }
+
+  const ordered = [...fields].sort((a, b) => last.order.indexOf(a.key) - last.order.indexOf(b.key))
+  return ordered.map((field) => (
+    <Fade
+      key={field.key}
+      instant={last.replaced}
+      className="inline-flex h-9 shrink-0 items-center gap-0.5 rounded-control bg-sunken pr-1 pl-2.5 text-[13px]"
+    >
+      {values[field.key] && (
+        <FilterPill
+          field={field}
+          value={values[field.key]}
+          onChange={(value) => onChange(field.key, value)}
+          onRemove={() => onChange(field.key, '')}
+          onOpen={onOpen && (() => onOpen(field.key))}
+        />
+      )}
+    </Fade>
+  ))
 }

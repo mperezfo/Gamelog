@@ -93,7 +93,15 @@ export function MenuSteps({ step, renderStep }: MenuStepsProps) {
 
 /** A row of a menu in steps that opens another step: the chevron on its
  * right says so, the counterpart of MenuStepBack's arrow. */
-export function MenuStepRow({ children, className = '', ...props }: ComponentProps<'button'>) {
+export function MenuStepRow({
+  children,
+  value,
+  className = '',
+  ...props
+}: Omit<ComponentProps<'button'>, 'value'> & {
+  /** What is picked in that step. */
+  value?: string
+}) {
   return (
     <button
       type="button"
@@ -105,7 +113,8 @@ export function MenuStepRow({ children, className = '', ...props }: ComponentPro
         className,
       ].join(' ')}
     >
-      <span className="truncate">{children}</span>
+      <span className={value ? 'shrink-0' : 'truncate'}>{children}</span>
+      {value && <span className="min-w-0 flex-1 truncate text-right text-ink">{value}</span>}
       <ChevronRightIcon className="size-4 shrink-0 text-ink-faint" />
     </button>
   )

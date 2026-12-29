@@ -1,17 +1,18 @@
 import type { ComponentType, MouseEvent } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 
 import { NotFound } from '../components/NotFound'
 import { PageContainer } from '../components/PageContainer'
+import { PhoneHeader } from '../components/PageHeader'
 import { Section } from '../components/Section'
 import {
   ArchiveIcon,
   BulbIcon,
-  ChevronLeftIcon,
   ChevronRightIcon,
   InfoIcon,
   KeyIcon,
   LockIcon,
+  SignOutIcon,
   SlidersIcon,
   TrashIcon,
   UserIcon,
@@ -22,7 +23,7 @@ import { useDeleted } from '../queries/useDeleted'
 import { useScheduledBackups } from '../queries/useBackup'
 import { useHealth, useOffline } from '../queries/useOffline'
 import { useSectionLink } from '../hooks/useSectionLink'
-import { usePreference, useSession } from '../queries/useSession'
+import { useLogout, usePreference, useSession } from '../queries/useSession'
 import { daysBetween, today } from '../lib/dates'
 import { formatDate } from '../lib/format'
 import { useThemeChoice } from '../theme/themeContext'
@@ -105,9 +106,9 @@ function useSummaries(user: User | null | undefined): Record<GroupId, string> {
  * Everything one account can do to itself, in groups: its profile, its
  * preferences, its password, its backups, and what it runs on.
  *
- * On a phone, `/account` lists the groups and each opens on its own, with a
- * way back to the list. From `sm` up, the groups sit in a column beside the
- * open one, and `/account` opens the first.
+ * On a phone, `/account` lists the groups, with the way out of the account
+ * after them, and each opens on its own. From `sm` up, the groups sit in a
+ * column beside the open one, and `/account` opens the first.
  */
 export function Account() {
   const { group: param } = useParams()
@@ -125,6 +126,7 @@ export function Account() {
 
   return (
     <PageContainer>
+      <PhoneHeader title={group ? group.label : 'Account'} back={group && '/account'} />
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-10">
         <nav
           aria-label="Account"
@@ -137,7 +139,6 @@ export function Account() {
               <Link
                 key={id}
                 to={to}
-                state={{ fromAccountList: true }}
                 aria-current={current ? 'page' : undefined}
                 onClick={(event: MouseEvent<HTMLAnchorElement>) => guardLeave(event, to)}
                 className={[
@@ -155,10 +156,10 @@ export function Account() {
               </Link>
             )
           })}
+          <SignOutRow />
         </nav>
 
         <div className={`${group ? 'flex' : 'hidden sm:flex'} min-w-0 flex-1 flex-col gap-6`}>
-          {group && <BackToList />}
           {/* Everything but About saves to the account, so offline it is
               all disabled at once. */}
           <fieldset disabled={offline && shown.id !== 'about'} className="flex min-w-0 flex-col gap-10">
@@ -173,29 +174,20 @@ export function Account() {
   )
 }
 
-/** On a phone, the way from a group back to the list: Back, when the list
- * is where it came from, so that the history does not fill up with it. */
-function BackToList() {
-  const navigate = useNavigate()
-  const { state } = useLocation()
-  const { guardLeave } = useSectionLink()
-
+/** Signs out from the phone's list: the sidebar has a button for it. */
+function SignOutRow() {
+  const signOut = useLogout()
+  const offline = useOffline()
   return (
-    <Link
-      to="/account"
-      onClick={(event) => {
-        if (!(state as { fromAccountList?: boolean } | null)?.fromAccountList) {
-          guardLeave(event, '/account')
-          return
-        }
-        event.preventDefault()
-        navigate(-1)
-      }}
-      className="-ml-1 flex w-fit items-center gap-1 rounded-control py-1 pr-2 pl-1 text-sm text-ink-muted transition-colors duration-75 hover:text-ink sm:hidden"
+    <button
+      type="button"
+      onClick={() => signOut.mutate()}
+      disabled={signOut.isPending || offline}
+      className="mt-2 flex items-center gap-3 rounded-control px-3 py-3 text-left text-sm font-medium text-ink disabled:opacity-45 sm:hidden"
     >
-      <ChevronLeftIcon className="size-4" />
-      Account
-    </Link>
+      <SignOutIcon className="size-5 shrink-0 text-ink-muted" />
+      Sign out
+    </button>
   )
 }
 
@@ -203,7 +195,7 @@ function GroupContent({ id, user }: { id: GroupId; user: User }) {
   switch (id) {
     case 'profile':
       return (
-        <Section title="Profile" description="The name and picture shown across the app.">
+        <Section asPage title="Profile" description="The name and picture shown across the app.">
           <ProfileForm user={user} />
         </Section>
       )

@@ -89,8 +89,8 @@
 
 /*
  * Motion. Three lengths, each with a class of Tailwind's: 100 ms for a fade
- * in place (a menu, a tooltip), 150 for a layer over the page (a dialog, the
- * drawer) and 200 for what moves or makes room (a panel, a sheet, a notice).
+ * in place (a menu, a tooltip), 150 for a layer over the page (a dialog, a
+ * phone's search) and 200 for what moves or makes room (a panel, a sheet, a notice).
  * A hover's colour takes 75. lib/motion.ts has them for what is animated
  * from code. Anything else says why where it is.
  */
@@ -101,6 +101,10 @@
   --animate-disappear: gl-disappear 100ms ease-in forwards;
   --animate-layer-in: gl-appear 150ms ease-out;
   --animate-layer-out: gl-disappear 150ms ease-in forwards;
+  /* One screen for another: what is on this one goes first, then the screen
+     itself, so that the two are never read one through the other. */
+  --animate-screen-out: gl-disappear 130ms ease-out 60ms forwards;
+  --animate-screen-content-out: gl-disappear 60ms ease-out forwards;
   --animate-sheet-in: gl-sheet-in 200ms var(--ease-move);
   --animate-sheet-out: gl-sheet-out 150ms ease-in forwards;
   --animate-notice-in: gl-notice-in 200ms ease-out;
@@ -691,6 +695,13 @@
     inset: -6px;
     z-index: -1;
     border-radius: calc(var(--radius-control) + 6px) !important;
+  }
+
+  /* An icon in the middle of a wide slot, such as the bottom bar's: around
+   * the icon, not the slot. */
+  [data-tap-icon] > .tap-ink {
+    inset: calc(50% - 24px);
+    border-radius: 999px !important;
   }
 
   /* A pressed table row takes the hover tint itself. */

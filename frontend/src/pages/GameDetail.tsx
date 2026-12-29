@@ -6,6 +6,7 @@ import { Loading } from '../components/Loading'
 import { GameNotFound } from '../components/NotFound'
 import { Notice } from '../components/Notice'
 import { PageContainer } from '../components/PageContainer'
+import { PageHeader } from '../components/PageHeader'
 import { useConsoleSummary } from '../hooks/useConsoleSummary'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGame } from '../queries/useGames'
@@ -52,7 +53,7 @@ export function GameDetail() {
 
   return (
     <PageContainer>
-      <h1 className="mb-6 text-lg font-semibold tracking-tight text-ink"><Emoji value={game.data.title} /></h1>
+      <PageHeader title={<Emoji value={game.data.title} />} back="/games" className="mb-6" />
       <GameForm
         game={game.data}
         onSaved={() => navigate('/games')}
