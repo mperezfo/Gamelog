@@ -30,7 +30,10 @@ export function useScrollbarWidth(
       const style = getComputedStyle(element)
       const borders = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth)
       const width = Math.max(0, element.offsetWidth - element.clientWidth - borders)
-      target.style.setProperty(property, `${width}px`)
+      // Written only when it changes: everything inside has its style worked
+      // out again, a long list included.
+      const now = `${width}px`
+      if (now !== (target.style.getPropertyValue(property) || '0px')) target.style.setProperty(property, now)
     }
     measure()
     const observer = new ResizeObserver(measure)

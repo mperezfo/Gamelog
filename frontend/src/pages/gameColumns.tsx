@@ -1,17 +1,12 @@
 import type { ColumnDef, SortingFn } from '@tanstack/react-table'
 
-import { CoverImage } from '../components/CoverImage'
-import { Emoji } from '../components/Emoji'
 import { FilterLink } from '../components/FilterLinks'
+import { GameTitleCell } from '../components/GameTitleCell'
 import { GenreTag } from '../components/GenreTag'
-import { IgdbLink } from '../components/IgdbLink'
 import { Pill } from '../components/Pill'
 import { PlatformBadge } from '../components/PlatformBadge'
-import { WishlistCoverMark } from '../components/WishlistMark'
-import { coverFocalStyle } from '../lib/cover'
 import { formatDate, formatScore } from '../lib/format'
 import { compareNames } from '../lib/gameSort'
-import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
 import type { DateFormat } from '../types/auth'
 import { GAME_STATUSES, STATUS_LABELS, type Game } from '../types/game'
 import type { Lookup } from '../types/lookup'
@@ -38,6 +33,24 @@ function namesOf(items: Lookup[] | undefined): string | undefined {
   return items?.map((item) => item.name).join('\t') || undefined
 }
 
+/** What a row says after its title (see DataTable's `rowText`), or null for
+ * one that may take more than a line: with several names in a cell, or a
+ * genre too long for its column. */
+export function gameRowText(game: Game, dateFormat: DateFormat): string | null {
+  const names = [game.genres, game.developers, game.publishers].map((items) => items ?? [])
+  if (names.some((items) => items.length > 1) || names[0].some((genre) => genre.name.length > 20)) return null
+  return [
+    STATUS_LABELS[game.status],
+    formatScore(game.score),
+    game.platform?.name,
+    ...names.map(([item]) => item?.name),
+    game.release_date_tbd ? 'TBD' : formatDate(game.release_date, dateFormat),
+    formatDate(game.logged_date, dateFormat),
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 /** The Games page's table columns, which its grid sorts by too. */
 export function gameColumns(dateFormat: DateFormat, descending: boolean): ColumnDef<Game, unknown>[] {
   return [
@@ -46,40 +59,7 @@ export function gameColumns(dateFormat: DateFormat, descending: boolean): Column
     header: 'Title',
     size: 260,
     sortingFn: byName,
-    cell: (info) => {
-      const game = info.row.original
-      const unreleased = isUnreleased(game)
-      return (
-        <span className="flex min-w-0 items-center gap-2.5">
-          <CoverImage
-            url={game.cover_image_url}
-            game={game}
-            size="sm"
-            className={`h-9 w-7 rounded-[3px] bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
-            style={coverFocalStyle(game)}
-            imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
-            iconClassName="size-3.5"
-          >
-            <WishlistCoverMark game={game} slot="thumb" />
-          </CoverImage>
-          {/* The IGDB mark right after the name, the way an external
-              link is usually marked, and only on a game linked to it,
-              so that the unlinked ones stand out by its absence. */}
-          <span className="flex min-w-0 items-center gap-1">
-            <span className="truncate font-medium"><Emoji value={game.title} /></span>
-            {game.igdb_id != null && (
-              <IgdbLink
-                kind="games"
-                id={game.igdb_id}
-                name={game.igdb_name}
-                aria-label={`View ${game.title} on IGDB`}
-                className="-m-1.5 shrink-0 p-1.5 text-ink-faint"
-              />
-            )}
-          </span>
-        </span>
-      )
-    },
+    cell: GameTitleCell,
   },
   {
     accessorKey: 'status',

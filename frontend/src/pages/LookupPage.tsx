@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { BarButton } from '../components/BarButton'
@@ -29,6 +29,8 @@ import { usePageSearch } from '../hooks/usePageSearch'
 import { useSearchText } from '../hooks/useSearchText'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useFilterParams } from '../hooks/useFilterParams'
+import { useNearItems } from '../hooks/useNearItems'
+import { useOpening } from '../hooks/useOpening'
 import { useGames } from '../queries/useGames'
 import { useDeleteLookup, useLookups } from '../queries/useLookups'
 import { useOffline } from '../queries/useOffline'
@@ -97,6 +99,7 @@ export function LookupPage({ kind, title }: LookupPageProps) {
   const list = useLookups(kind)
   const games = useGames()
   const offline = useOffline()
+  const opening = useOpening()
   const [editing, setEditing] = useState<Lookup | 'new' | null>(null)
   // A form is a sheet on a phone, and in the page otherwise. One or the other
   // from opening until it is closed, even if the phone turns.
@@ -317,24 +320,16 @@ export function LookupPage({ kind, title }: LookupPageProps) {
         </Empty>
       )}
       {shown.length > 0 && (
-        <ul ref={setList} data-arrows="list" className="flex flex-col">
-          {shown.map(({ item, indices }) =>
-            !inSheet && formKey(editing) === item.id ? (
-              <li key={item.id} className="border-b border-line py-3 last:border-0">
-                {form}
-              </li>
-            ) : (
-              <LookupRow
-                key={item.id}
-                kind={kind}
-                item={item}
-                highlight={indices}
-                count={counts.get(item.id) ?? 0}
-                onEdit={() => switchTo(item)}
-              />
-            ),
-          )}
-        </ul>
+        <LookupList
+          ref={setList}
+          kind={kind}
+          shown={shown}
+          counts={counts}
+          onEdit={switchTo}
+          form={inSheet ? null : form}
+          formId={inSheet ? null : formKey(editing)}
+          opening={opening}
+        />
       )}
     </PageContainer>
   )
@@ -366,24 +361,86 @@ function OrderButton({ value, onChange }: { value: SortMode; onChange: (mode: So
   )
 }
 
-function LookupRow({
+/** A row, in pixels: the height of its buttons and the room around them. */
+const ROW_HEIGHT = 53
+
+interface Shown {
+  item: Lookup
+  /** Characters of the name the search matched. */
+  indices: number[]
+}
+
+/** The list itself. On its own, so that scrolling, which draws whole the rows
+ * near the screen (see useNearItems), draws nothing else of the page. */
+function LookupList({
+  ref,
   kind,
-  item,
-  highlight,
-  count,
+  shown,
+  counts,
   onEdit,
+  form,
+  formId,
+  opening,
 }: {
+  ref: (list: HTMLElement | null) => void
+  kind: LookupKind
+  shown: Shown[]
+  counts: Map<number, number>
+  onEdit: (item: Lookup) => void
+  /** The form that takes the place of the row it edits, and that row's id. */
+  form: ReactNode
+  formId: number | 'new' | null
+  /** See useOpening. */
+  opening: boolean
+}) {
+  const count = opening ? Math.ceil(window.innerHeight / ROW_HEIGHT) : Infinity
+  const ownRef = useRef<HTMLUListElement>(null)
+  const isNear = useNearItems(ownRef, shown, count)
+  const setList = useCallback(
+    (list: HTMLUListElement | null) => {
+      ownRef.current = list
+      ref(list)
+    },
+    [ref],
+  )
+  return (
+    <ul ref={setList} data-arrows="list" className="flex flex-col">
+      {shown.slice(0, count).map(({ item, indices }, index) =>
+        formId === item.id ? (
+          <li key={item.id} className="border-b border-line py-3 last:border-0">
+            {form}
+          </li>
+        ) : (
+          <LookupRow
+            key={item.id}
+            kind={kind}
+            item={item}
+            highlight={indices}
+            count={counts.get(item.id) ?? 0}
+            onEdit={() => onEdit(item)}
+            near={isNear(index)}
+          />
+        ),
+      )}
+    </ul>
+  )
+}
+
+interface LookupRowProps {
   kind: LookupKind
   item: Lookup
   /** Characters of the name the search matched. */
   highlight: number[]
   count: number
   onEdit: () => void
-}) {
-  const remove = useDeleteLookup(kind)
-  const offline = useOffline()
-  const links = igdbLinksOf(kind, item)
-  const inUse = count > 0 ? `used by ${count} ${count === 1 ? 'game' : 'games'}` : null
+}
+
+/** `near` is false for a row far from the screen: its name and its count
+ * alone, in the same room. */
+function LookupRow({ near, ...row }: LookupRowProps & { near: boolean }) {
+  const { kind, item, highlight, count } = row
+  const igdb = igdbLinksOf(kind, item)
+  const links = near && igdb.ids.length > 0 && <IgdbLinks links={igdb} />
   const navigate = useNavigate()
   // A form open in another row may hold changes.
   const unsaved = useUnsavedChangesContext()
@@ -410,12 +467,12 @@ function LookupRow({
           {kind === 'platforms' ? (
             <span className="flex min-w-0 items-center gap-1">
               <PlatformBadge platform={item} highlight={highlight} />
-              {links.ids.length > 0 && <IgdbLinks links={links} />}
+              {links}
             </span>
           ) : (
             <span className="flex min-w-0 items-center gap-2 text-sm text-ink">
-              {item.icon && <span aria-hidden="true"><LookupIcon value={item.icon} color={item.color} /></span>}
-              {isCompanyKind(kind) && item.country && count > 0 ? (
+              {near && item.icon && <span aria-hidden="true"><LookupIcon value={item.icon} color={item.color} /></span>}
+              {near && isCompanyKind(kind) && item.country && count > 0 ? (
                 // Not a stop for the Tab key, which would have two in each row.
                 <MenuLink
                   to={countryPath}
@@ -429,7 +486,7 @@ function LookupRow({
                   <CountryFlag code={item.country} decorative />
                 </MenuLink>
               ) : (
-                item.country && <CountryFlag code={item.country} />
+                near && item.country && <CountryFlag code={item.country} />
               )}
               {/* The link to IGDB hangs off the name itself, the way an
                   external link is usually marked, rather than trailing the
@@ -438,11 +495,11 @@ function LookupRow({
                 <span className="truncate">
                   <HighlightMatch text={item.name} indices={highlight} />
                 </span>
-                {links.ids.length > 0 && <IgdbLinks links={links} />}
+                {links}
               </span>
             </span>
           )}
-          {count > 0 ? (
+          {near && count > 0 ? (
             <MenuLink
               to={gamesPath}
               onClick={(event) => guardLeave(event, gamesPath)}
@@ -457,33 +514,43 @@ function LookupRow({
           )}
         </span>
 
-        <RowActions name={item.name} disabled={offline}>
-          <Button
-            variant="ghost"
-            className="px-2"
-            data-tooltip="Edit"
-            aria-label={`Edit ${item.name}`}
-            onClick={onEdit}
-            disabled={offline}
-          >
-            <PencilIcon />
-          </Button>
-          {/* At once: the notice it leaves undoes it (see useDeleteLookup).
-              One a game uses cannot go, and says why, when pressed too: it is
-              not `disabled`, which would keep the keyboard from reaching it. */}
-          <Button
-            variant="danger"
-            className="px-2 aria-disabled:cursor-not-allowed aria-disabled:*:opacity-45 aria-disabled:hover:bg-transparent!"
-            data-tooltip={inUse ? `Can't be deleted: ${inUse}` : 'Delete'}
-            aria-label={`Delete ${item.name}`}
-            aria-disabled={inUse !== null || undefined}
-            onClick={() => (inUse ? showFailure(`${item.name} can't be deleted: ${inUse}.`) : remove.mutate(item))}
-            disabled={offline || remove.isPending}
-          >
-            <TrashIcon />
-          </Button>
-        </RowActions>
+        {near ? <LookupActions {...row} /> : <span className="h-8" />}
       </div>
     </li>
+  )
+}
+
+/** A row's buttons: edit and delete. */
+function LookupActions({ kind, item, count, onEdit }: LookupRowProps) {
+  const remove = useDeleteLookup(kind)
+  const offline = useOffline()
+  const inUse = count > 0 ? `used by ${count} ${count === 1 ? 'game' : 'games'}` : null
+  return (
+    <RowActions name={item.name} disabled={offline}>
+      <Button
+        variant="ghost"
+        className="px-2"
+        data-tooltip="Edit"
+        aria-label={`Edit ${item.name}`}
+        onClick={onEdit}
+        disabled={offline}
+      >
+        <PencilIcon />
+      </Button>
+      {/* At once: the notice it leaves undoes it (see useDeleteLookup).
+          One a game uses cannot go, and says why, when pressed too: it is
+          not `disabled`, which would keep the keyboard from reaching it. */}
+      <Button
+        variant="danger"
+        className="px-2 aria-disabled:cursor-not-allowed aria-disabled:*:opacity-45 aria-disabled:hover:bg-transparent!"
+        data-tooltip={inUse ? `Can't be deleted: ${inUse}` : 'Delete'}
+        aria-label={`Delete ${item.name}`}
+        aria-disabled={inUse !== null || undefined}
+        onClick={() => (inUse ? showFailure(`${item.name} can't be deleted: ${inUse}.`) : remove.mutate(item))}
+        disabled={offline || remove.isPending}
+      >
+        <TrashIcon />
+      </Button>
+    </RowActions>
   )
 }

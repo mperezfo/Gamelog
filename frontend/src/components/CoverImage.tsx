@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 
 import { imageUrl, type ImageSize } from '../lib/cover'
 import { CoverOverlay } from './CoverOverlay'
@@ -34,6 +34,9 @@ interface CoverImageProps {
   onLoad?: (image: HTMLImageElement) => void
   /** Drawn over the slot, such as a mark in a corner. */
   children?: ReactNode
+  /** False for one of a long list that is nowhere near the screen (see
+   * useNearItems): the slot alone, with nothing in it. */
+  near?: boolean
 }
 
 /** How long an image can keep its slot waiting on screen and still show
@@ -78,21 +81,34 @@ function observeView(slot: Element): () => void {
  * a lazy image starts at no telling when, and a throttle such as the
  * developer tools' may not show in its timings.
  */
-export function CoverImage({
+export function CoverImage({ gameId, className = '', near = true, children, ...picture }: CoverImageProps) {
+  const slotRef = useRef<HTMLSpanElement>(null)
+  return (
+    <span
+      ref={slotRef}
+      data-cover-of={gameId}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden text-ink-faint ${className}`}
+    >
+      {near && <Picture slotRef={slotRef} {...picture} />}
+      {near && children}
+    </span>
+  )
+}
+
+/** What fills the slot. */
+function Picture({
+  slotRef,
   url,
   game,
-  gameId,
   size,
   titled = false,
-  className = '',
   imageClassName = '',
   style,
   iconClassName = 'size-4',
   lazy = true,
   overlay = true,
   onLoad,
-  children,
-}: CoverImageProps) {
+}: Omit<CoverImageProps, 'gameId' | 'className' | 'near' | 'children'> & { slotRef: RefObject<HTMLSpanElement | null> }) {
   const src = url ? imageUrl(url, size) : null
   // Keyed by source, so a slot reused for another cover starts over.
   const [outcome, setOutcome] = useState<{ src: string; loaded: boolean; fade: boolean } | null>(null)
@@ -105,7 +121,6 @@ export function CoverImage({
   const imageRef = useCallback((image: HTMLImageElement | null) => {
     if (image) completeAtMount.current = image.complete && image.naturalWidth > 0
   }, [])
-  const slotRef = useRef<HTMLSpanElement>(null)
   const waiting = Boolean(src) && !loaded && !failed
   const drawn = !src || failed ? game : undefined
   useEffect(() => {
@@ -113,7 +128,7 @@ export function CoverImage({
     if (!waiting || !slot) return
     inView.delete(slot)
     return observeView(slot)
-  }, [waiting, src])
+  }, [slotRef, waiting, src])
 
   /** Whether the image kept its slot waiting on screen long enough to be
    * seen arriving. */
@@ -124,11 +139,7 @@ export function CoverImage({
   }
 
   return (
-    <span
-      ref={slotRef}
-      data-cover-of={gameId}
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden text-ink-faint ${className}`}
-    >
+    <>
       {/* While the image is on its way the glyph only fades in late, so a
           cover coming from the cache does not flash it on every load. */}
       {!loaded && !drawn && <ImageIcon className={`${iconClassName} ${waiting ? 'appear-late' : ''}`} />}
@@ -161,7 +172,6 @@ export function CoverImage({
         />
       )}
       {loaded && overlay && <CoverOverlay />}
-      {children}
-    </span>
+    </>
   )
 }

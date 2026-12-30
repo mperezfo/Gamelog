@@ -4,19 +4,18 @@ import { getCoreRowModel, getSortedRowModel, useReactTable, type SortingState } 
 
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand, useCommands, useKeyHint } from '../commands/registry'
+import { CoverGrid, CoverSections } from '../components/CoverGrid'
 import { CoverSizeButton } from '../components/CoverSizeButton'
 import { DataTable } from '../components/DataTable'
-import { Emoji } from '../components/Emoji'
 import { Empty } from '../components/Empty'
 import { FilterBar } from '../components/FilterBar'
 import { FilterLinks } from '../components/FilterLinks'
 import { GameMenuTrigger } from '../components/GameContextMenu'
-import { GameCoverCard } from '../components/GameCoverCard'
 import { GamesFigures } from '../components/GamesFigures'
 import { GamesStats } from '../components/GamesStats'
 import { GamesViewButton } from '../components/GamesViewButton'
 import { GridSortControl } from '../components/GridSortControl'
-import { DownloadIcon, GridIcon, SectionsIcon, StarIcon, TableIcon } from '../components/icons'
+import { DownloadIcon, GridIcon, SectionsIcon, TableIcon } from '../components/icons'
 import { NewGameButton } from '../components/NewGameButton'
 import { PhoneHeader } from '../components/PageHeader'
 import { PhoneFilters } from '../components/PhoneFilters'
@@ -32,7 +31,8 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useFilterParams } from '../hooks/useFilterParams'
 import { useGameModal } from '../hooks/useGameModal'
 import { useGames } from '../queries/useGames'
-import { COVER_MIN_WIDTH, PHONE_COVER_COLUMNS, useGridCoverSize } from '../hooks/useGridCoverSize'
+import { useGridCoverSize } from '../hooks/useGridCoverSize'
+import { useOpening } from '../hooks/useOpening'
 import { usePageSearch } from '../hooks/usePageSearch'
 import { useLookups } from '../queries/useLookups'
 import { useOffline } from '../queries/useOffline'
@@ -43,38 +43,16 @@ import { useSearchText } from '../hooks/useSearchText'
 import { useTopBar } from '../hooks/useTopBar'
 import { usePreference } from '../queries/useSession'
 import { preloadImage } from '../lib/cover'
-import { dateRange, dateRangeSpan, formatDate, pluralize } from '../lib/format'
+import { dateRange, dateRangeSpan, pluralize } from '../lib/format'
 import type { FilterField } from '../lib/filterFields'
 import { MISSING_FIELDS, countryOptions, filterGames, uniqueYears } from '../lib/gameFilters'
-import { gameSections, NO_SCORE } from '../lib/gameSections'
+import { gameSections } from '../lib/gameSections'
 import { downloadGamesCsv } from '../lib/gamesCsv'
 import { focusAtEnd } from '../lib/keyboard'
 import { AGE_UNITS, boundDays, describeAgeRange } from '../lib/releaseAge'
-import type { DateFormat, GamesView } from '../types/auth'
+import type { GamesView } from '../types/auth'
 import { STATUS_LABELS, type Game } from '../types/game'
-import { gameColumns } from './gameColumns'
-
-/** The line under a cover in the grid: what the grid is sorted by, so that
- * the order explains itself, or else the platform. The score is on the card
- * already, and the title is its name. */
-function gridCaption(game: Game, sortField: string, dateFormat: DateFormat): string | undefined {
-  const names = (items: { name: string }[] | null | undefined) => (items ?? []).map((item) => item.name).join(', ')
-  switch (sortField) {
-    case 'release_date':
-      if (game.release_date_tbd) return 'TBD'
-      return game.release_date ? formatDate(game.release_date, dateFormat) : undefined
-    case 'logged_date':
-      return game.logged_date ? formatDate(game.logged_date, dateFormat) : undefined
-    case 'developers':
-      return names(game.developers) || undefined
-    case 'publishers':
-      return names(game.publishers) || undefined
-    case 'genres':
-      return names(game.genres) || undefined
-    default:
-      return game.platform?.name
-  }
-}
+import { gameColumns, gameRowText } from './gameColumns'
 
 /** A row's game menu in the table (see DataTable's `rowMenu`). A row is
  * wider than a phone's screen, and its tap highlight already marks it while
@@ -349,6 +327,7 @@ export function GamesPage() {
   )
 
   const columns = useMemo(() => gameColumns(dateFormat, sortDesc), [dateFormat, sortDesc])
+  const rowText = useCallback((game: Game) => gameRowText(game, dateFormat), [dateFormat])
 
   // One sorted order shared by every view: the table renders it through
   // `table` directly, and the covers read `shownGames` off the same instance.
@@ -369,10 +348,17 @@ export function GamesPage() {
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
   })
-  const sortedGames = table.getRowModel().rows.map((row) => row.original)
-  const sections = view === 'sections' ? gameSections(sortedGames, sortField) : null
+  const sortedRows = table.getRowModel().rows
+  // The same lists from one render to the next, for the covers not to be
+  // drawn again.
+  const sortedGames = useMemo(() => sortedRows.map((row) => row.original), [sortedRows])
+  const sections = useMemo(
+    () => (view === 'sections' ? gameSections(sortedGames, sortField) : null),
+    [view, sortedGames, sortField],
+  )
   const shownGames = sections ? sections.flatMap((section) => section.games) : sortedGames
   const [coverSize, setCoverSize] = useGridCoverSize()
+  const opening = useOpening()
 
   // The toolbar's smaller controls, found by typing in the palette (the
   // sort's, the cover size's and "+ Filter" bind their own): the search
@@ -413,30 +399,7 @@ export function GamesPage() {
     onRest: (index) => preloadImage(shownGames[index]?.cover_image_url),
   })
 
-  /** A grid of covers: the whole list, or one of its sections. */
-  const covers = (games: Game[]) => (
-    <div
-      data-arrows="covers"
-      className="grid gap-x-3 gap-y-5 sm:gap-x-4 sm:gap-y-6"
-      style={{
-        gridTemplateColumns: phone
-          ? `repeat(${PHONE_COVER_COLUMNS[coverSize]}, minmax(0, 1fr))`
-          : `repeat(auto-fill, minmax(${COVER_MIN_WIDTH[coverSize]}px, 1fr))`,
-      }}
-    >
-      {games.map((game) => (
-        <GameCoverCard
-          key={game.id}
-          game={game}
-          onClick={openGame}
-          caption={gridCaption(game, sortField, dateFormat)}
-          // Under a section's heading, which stays at the top.
-          className={sections ? 'w-full scroll-mt-14 scroll-mb-3' : 'w-full scroll-my-3'}
-          small={phone && coverSize === 'small'}
-        />
-      ))}
-    </div>
-  )
+  const covers = { onOpenGame: openGame, sortField, dateFormat, coverSize, phone, opening }
 
   const filterProps = {
     fields: filterFields,
@@ -552,30 +515,20 @@ export function GamesPage() {
                 onRowClick={modal.openGame}
                 onRowPointerEnter={(game) => preloadImage(game.cover_image_url)}
                 rowMenu={gameRowMenu}
+                rowText={rowText}
+                opening={opening}
                 bodyRef={setItems}
               />
             </FilterLinks>
           )}
-          {view === 'grid' && shownGames.length > 0 && <div ref={setItems}>{covers(shownGames)}</div>}
+          {view === 'grid' && shownGames.length > 0 && (
+            <div ref={setItems}>
+              <CoverGrid games={shownGames} {...covers} />
+            </div>
+          )}
           {sections && (
             <div ref={setItems} className="-mt-8 max-sm:-mt-5">
-              {sections.map(({ label, games }) => (
-                // No box of its own, so that its heading stays at the top
-                // until the next one covers it. Pushed out by the end of its
-                // section, they would flicker by in a fast scroll.
-                <section key={label} aria-label={label} className="contents">
-                  {/* Over the covers that scroll under it, and the ring of
-                      a selected one, which is a little wider. */}
-                  <h2 className="pinned-heading sticky -top-3 z-10 -mx-2 mt-5 flex items-center gap-1.5 bg-canvas px-2 pt-3 pb-2.5 text-base font-semibold tracking-tight text-ink">
-                    {/* A score alone could be anything. */}
-                    {sortField === 'score' && label !== NO_SCORE && <StarIcon className="size-4 text-ink-faint" />}
-                    <Emoji value={label} />
-                    <span aria-hidden="true" className="mx-2 h-px flex-1 bg-line" />
-                    <span className="text-xs font-normal tracking-normal text-ink-faint tabular-nums">{games.length}</span>
-                  </h2>
-                  {covers(games)}
-                </section>
-              ))}
+              <CoverSections sections={sections} {...covers} />
             </div>
           )}
         </div>

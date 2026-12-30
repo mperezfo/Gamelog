@@ -27,6 +27,9 @@ interface GameCoverCardProps {
   /** Smaller text under the cover, for the narrow covers of a phone's
    * four-column grid, where the usual size cut most titles short. */
   small?: boolean
+  /** False for one of a long list that is nowhere near the screen, which is
+   * the same button with its text and its room alone (see useNearItems). */
+  near?: boolean
 }
 
 /** A poster: cover art first, everything else underneath in small text.
@@ -40,6 +43,7 @@ export const GameCoverCard = memo(function GameCoverCard({
   variant = 'grid',
   className,
   small = false,
+  near = true,
 }: GameCoverCardProps) {
   const unreleased = isUnreleased(game)
   const triggerProps = useGameMenu(game)
@@ -62,6 +66,7 @@ export const GameCoverCard = memo(function GameCoverCard({
         url={game.cover_image_url}
         game={game}
         gameId={game.id}
+        near={near}
         size="md"
         className={`aspect-[3/4] w-full rounded-control bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
         imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
@@ -79,13 +84,14 @@ export const GameCoverCard = memo(function GameCoverCard({
           <Emoji value={heading ?? ''} />
         </span>
         <span className={`flex items-center gap-1 truncate text-ink-faint ${small ? 'text-[10px] leading-3.5' : 'text-xs'}`}>
-          {!onCover && game.score != null && (
+          {!near && [!onCover && game.score != null && formatScore(game.score), detail].filter(Boolean).join(' ')}
+          {near && !onCover && game.score != null && (
             <span className="flex shrink-0 items-center gap-0.5">
               <StarIcon className={small ? 'size-2.5' : 'size-3'} />
               {formatScore(game.score)}
             </span>
           )}
-          {detail && <span className="truncate"><Emoji value={detail} /></span>}
+          {near && detail && <span className="truncate"><Emoji value={detail} /></span>}
         </span>
       </div>
     </button>
