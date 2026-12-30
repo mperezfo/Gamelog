@@ -42,11 +42,16 @@ const ABOUT_WHOLE = 1.05
  * down before they are lifted. */
 const REST_CHANGE = 0.08
 const REST_MS = 320
-/** One that takes no longer than this only opens it. */
-const QUICK_MS = 500
-/** How many times larger it has to be made to stay so, at rest or not. */
+/** One that takes no longer than this only opens it. It counts from when it
+ * has made the image a little larger, by this much: some open it as the
+ * fingers land, and others once they spread. */
+const QUICK_MS = 360
+const BEGUN = 1.1
+/** How many times larger than whole it has to be to stay so, at rest or not.
+ * A wide one begins larger than whole, so it also has to have grown. */
 const ZOOM_AT_REST = 1.25
-const ZOOM = 2.5
+const ZOOM = 1.4
+const GROWN = 1.7
 const SMALLEST = 0.1
 const MAX_ZOOM = 4
 const DOUBLE_TAP_ZOOM = 2.5
@@ -74,12 +79,10 @@ interface Opening {
  * go at `scale`. It was if the fingers had come to rest first. It was not if
  * it was quick. For any other, it depends on how much larger it is. */
 function zoomsIn({ from, sizes }: Opening, scale: number, time: number): boolean {
-  // A wide one is larger than whole already as it opens.
-  const grown = scale / Math.max(1, from)
-  const began = sizes[0]?.time ?? time
+  const began = sizes.find((size) => size.scale > from * BEGUN)?.time ?? time
   const moving = sizes.findLast((size) => Math.abs(size.scale / scale - 1) > REST_CHANGE)
-  if (time - (moving?.time ?? began) >= REST_MS) return grown > ZOOM_AT_REST
-  return time - began > QUICK_MS && grown > ZOOM
+  if (time - (moving?.time ?? began) >= REST_MS) return scale > Math.max(1, from) * ZOOM_AT_REST
+  return time - began > QUICK_MS && scale > Math.max(ZOOM, from * GROWN)
 }
 
 /** How far a finger has gone around another one, in radians. */
