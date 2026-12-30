@@ -5,7 +5,7 @@ import { apart, between, type Fingers, type Point } from '../hooks/usePinch'
 import { keepTouch } from '../lib/keepTouch'
 import { openOverPage } from '../lib/keyboard'
 import { LAYER_MS } from '../lib/motion'
-import { stretch, unstretch } from '../lib/stretch'
+import { stretch, type Stretch } from '../lib/stretch'
 import { useGames } from '../queries/useGames'
 import { useOriginalSize } from '../queries/useImages'
 import { CoverViewer } from './CoverViewer'
@@ -49,11 +49,11 @@ export function CoverPinch() {
     // would scroll with them.
     if (viewing) return keepTouch(document.getElementById('root')!)
     const fingers = fingersRef.current
-    // Two fingers on a cover, and whether it is clear by now that they spread.
-    let pinch: { cover: HTMLElement; spread: number; middle: Point; spreading: boolean } | null = null
+    // Two fingers on a cover, and what they do to it once they spread.
+    let pinch: { cover: HTMLElement; spread: number; middle: Point; stretch?: Stretch } | null = null
 
     function drop() {
-      if (pinch) unstretch(pinch.cover)
+      pinch?.stretch?.letGo()
       pinch = null
     }
 
@@ -68,7 +68,7 @@ export function CoverPinch() {
       const cover = coverAt([middle, first, second])
       // Not one that lies under a panel.
       if (!cover || !openOverPage().every((panel) => panel.contains(cover))) return
-      pinch = { cover, spread: apart(first, second), middle, spreading: false }
+      pinch = { cover, spread: apart(first, second), middle }
     }
     function handleMove(event: PointerEvent) {
       const finger = fingers.get(event.pointerId)
@@ -85,23 +85,24 @@ export function CoverPinch() {
       const spread = apart(first, second)
       const grown = spread - pinch.spread
       const moved = apart(between(first, second), pinch.middle)
-      if (grown > SLOP && grown >= moved) {
-        pinch.spreading = true
-      } else if (!pinch.spreading && (grown < -SLOP || moved > SLOP)) {
+      const spreads = grown > SLOP && grown >= moved
+      if (!pinch.stretch && !spreads && (grown < -SLOP || moved > SLOP)) {
         pinch = null
         return
       }
       // The page does not scroll meanwhile.
       if (event.cancelable) event.preventDefault()
-      if (pinch.spreading && !open(pinch.cover)) stretch(pinch.cover, spread / pinch.spread)
+      if (!pinch.stretch) {
+        if (!spreads || open(pinch.cover)) return
+        pinch.stretch = stretch(pinch.cover)
+      }
+      pinch.stretch.to(spread / pinch.spread)
     }
     /** Whether it had an image to open. */
     function open(cover: HTMLElement): boolean {
       const image = cover.querySelector('img')
       const game = games?.find(({ id }) => id === Number(cover.dataset.coverOf))
       if (!game?.cover_image_url || !image?.naturalWidth) return false
-      // Its image may have come in meanwhile.
-      unstretch(cover)
       coverRef.current = cover
       const { title, cover_image_url: url } = game
       // At once: the fingers are the viewer's from here on.
