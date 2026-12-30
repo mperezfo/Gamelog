@@ -37,6 +37,9 @@ const CLEAR = 0.5
 const FULL = 1.5
 /** Up to this, it is taken as whole. */
 const ABOUT_WHOLE = 1.05
+/** The pinch that opens it has to make it this many times larger than whole
+ * for it to stay larger. */
+const KEEPS_ZOOM = 2.5
 const SMALLEST = 0.1
 const MAX_ZOOM = 4
 const DOUBLE_TAP_ZOOM = 2.5
@@ -88,7 +91,8 @@ interface CoverViewerProps {
  * What a pinch does is decided as it begins. One that makes the image larger,
  * or finds it so, never closes it: it stops at the whole image. One that makes
  * the whole image smaller has it in hand, turning with the fingers too, and
- * let go, it closes or is whole again.
+ * let go, it closes or is whole again. The one that opens it is not meant to
+ * set its size: let go, it is whole, unless it was made much larger.
  *
  * Only the image's transform changes, set by hand rather than through a
  * render, so that it keeps up with the finger.
@@ -433,10 +437,13 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
     if (left) {
       now.from = left
       now.moving = false
-      const least = openedAt.current ?? LEAST
+      const opened = openedAt.current
       openedAt.current = null
-      if (view.current.scale < least) leave()
+      const { scale } = view.current
+      if (scale < (opened ?? LEAST)) leave()
       else if (pinch.current.kind === 'carry') place(WHOLE, MOVE_MS)
+      // A wide one was larger than whole already as it opened.
+      else if (opened && scale < Math.max(1, opened) * KEEPS_ZOOM) place(WHOLE, OPEN_MS)
       else settle()
     } else if (menu.open) {
       settle()
