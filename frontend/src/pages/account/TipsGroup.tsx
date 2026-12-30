@@ -63,7 +63,10 @@ const GROUPS: { title: string; tips: Tip[] }[] = [
       { on: 'touch', text: "Swipe a game's panel to the right to close it." },
       {
         on: 'phone',
-        text: "Pinch the cover in a game's panel to see it on the full screen. Swipe it up or down to go back.",
+        // The lists only take it where a pinch does not zoom the page.
+        text: isInstalled()
+          ? 'Pinch a large cover to see it on the full screen. Swipe it up or down to go back.'
+          : "Pinch the cover in a game's panel to see it on the full screen. Swipe it up or down to go back.",
       },
       {
         text: (

@@ -1,7 +1,15 @@
 import { useRef, type PointerEvent } from 'react'
 
+export interface Point {
+  x: number
+  y: number
+}
+
+export const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+export const between = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+
 /** Where each finger down is, by its pointer's id. */
-export type Fingers = Map<number, { x: number; y: number }>
+export type Fingers = Map<number, Point>
 
 /** For an image that a pinch opens over the whole screen: `onPinch` is called
  * as a second finger lands on it, and the pinch goes on there, with these

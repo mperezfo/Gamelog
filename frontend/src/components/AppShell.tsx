@@ -27,6 +27,7 @@ import type { Game } from '../types/game'
 import { BottomBar } from './BottomBar'
 import { Button } from './Button'
 import { CommandPalette } from './CommandPalette'
+import { CoverPinch } from './CoverPinch'
 import { DiscardPrompt } from './DiscardPrompt'
 import { GameMenuHost } from './GameContextMenu'
 import { NoticeBar } from './NoticeBar'
@@ -314,6 +315,8 @@ function LibraryShell({ user, children }: AppShellProps) {
       )}
       {/* Every game's menu, from wherever it was asked for (see useGameMenu). */}
       <GameMenuHost />
+      {/* Started again on another page: it is about a cover of this one. */}
+      {isInstalled() && <CoverPinch key={pathname} />}
       <CommandPalette pageCovered={panelOpen} />
       <NoticeBar />
       {import.meta.env.DEV && <CrashProbe />}

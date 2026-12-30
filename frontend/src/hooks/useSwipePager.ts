@@ -278,7 +278,12 @@ export function useSwipePager(
     if (!event.currentTarget.contains(event.target as Node)) return
     // A mouse keeps clicking the tabs: a drag with it would also fight
     // selecting text.
-    if (event.pointerType === 'mouse' || !event.isPrimary) return
+    if (event.pointerType === 'mouse') return
+    // With a second finger it is no swipe, but a pinch.
+    if (!event.isPrimary) {
+      letGo()
+      return
+    }
     const viewport = viewportRef.current
     const track = trackRef.current
     if (!viewport || !track) return
@@ -385,9 +390,10 @@ export function useSwipePager(
     }
   }
 
-  function handlePointerCancel(event: PointerEvent<HTMLElement>) {
+  /** Drops the swipe, and the list goes back to its place. */
+  function letGo() {
     const current = swipe.current
-    if (!current || event.pointerId !== current.pointerId) return
+    if (!current) return
     swipe.current = null
     if (!current.dragging) {
       unpromote()
@@ -395,6 +401,16 @@ export function useSwipePager(
     }
     moveTrack(0, { duration: SLIDE_MS, ease: TAP_EASE })
     settleThumb()
+  }
+
+  function handlePointerCancel(event: PointerEvent<HTMLElement>) {
+    if (event.pointerId === swipe.current?.pointerId) letGo()
+  }
+
+  /** A pinch takes the finger from the track (see CoverPinch). The track
+   * itself takes it from the card it landed on, which is told here too. */
+  function handleLostPointerCapture(event: PointerEvent<HTMLElement>) {
+    if (event.target === event.currentTarget) handlePointerCancel(event)
   }
 
   function handleClickCapture(event: MouseEvent<HTMLElement>) {
@@ -423,6 +439,7 @@ export function useSwipePager(
       onPointerMove: handlePointerMove,
       onPointerUp: handlePointerUp,
       onPointerCancel: handlePointerCancel,
+      onLostPointerCapture: handleLostPointerCapture,
       onClickCapture: handleClickCapture,
       // Promoted to its own layer from the moment a finger lands, and back
       // once it has come to rest.

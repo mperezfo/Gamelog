@@ -198,6 +198,8 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
         timer: setTimeout(() => openFromPress(press), LONG_PRESS_MS),
       }
       pressRef.current = press
+      // A second finger ends it too, on whatever it lands.
+      window.addEventListener('touchstart', () => !press.long && endPress(), { capture: true, once: true, passive: true })
     },
     onTouchMove(event: TouchEvent<T>) {
       const press = pressRef.current
