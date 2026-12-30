@@ -11,6 +11,8 @@ interface CoverImageProps {
   url: string | null | undefined
   /** The game it is the cover of, to draw one while there is no image. */
   game?: CoverSubject
+  /** That game's id, for a cover large enough to pinch (see CoverPinch). */
+  gameId?: number
   size: ImageSize
   /** For a slot with the title right below it: a cover drawn with nothing
    * else to show has the title's initial instead of the title again. */
@@ -79,6 +81,7 @@ function observeView(slot: Element): () => void {
 export function CoverImage({
   url,
   game,
+  gameId,
   size,
   titled = false,
   className = '',
@@ -121,7 +124,11 @@ export function CoverImage({
   }
 
   return (
-    <span ref={slotRef} className={`relative flex shrink-0 items-center justify-center overflow-hidden text-ink-faint ${className}`}>
+    <span
+      ref={slotRef}
+      data-cover-of={gameId}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden text-ink-faint ${className}`}
+    >
       {/* While the image is on its way the glyph only fades in late, so a
           cover coming from the cache does not flash it on every load. */}
       {!loaded && !drawn && <ImageIcon className={`${iconClassName} ${waiting ? 'appear-late' : ''}`} />}

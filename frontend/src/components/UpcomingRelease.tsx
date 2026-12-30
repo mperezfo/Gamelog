@@ -92,6 +92,7 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
           <CoverImage
             url={next.cover_image_url}
             game={next}
+            gameId={next.id}
             size="md"
             className="aspect-[3/4] w-20 rounded-control bg-well sm:w-28"
             style={coverFocalStyle(next)}

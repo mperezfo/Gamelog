@@ -5,7 +5,7 @@ import { useCloseWatcher } from '../hooks/useCloseWatcher'
 import { useContextMenu } from '../hooks/useContextMenu'
 import { useNestedPanel } from '../hooks/useNestedPanel'
 import { holdPage } from '../hooks/usePhone'
-import type { Fingers } from '../hooks/usePinch'
+import { apart, between, type Fingers, type Point } from '../hooks/usePinch'
 import { clamp, imageUrl } from '../lib/cover'
 import { keepTouch } from '../lib/keepTouch'
 import { swallowNextClick } from '../lib/longPress'
@@ -33,16 +33,13 @@ const DOUBLE_TAP_PX = 40
 const LEAST = 0.85
 /** As small as this, it lets all of the page behind show. */
 const CLEAR = 0.5
+/** This many times larger than that, it hides all of the page. */
+const FULL = 1.5
 /** Up to this, it is taken as whole. */
 const ABOUT_WHOLE = 1.05
 const SMALLEST = 0.1
 const MAX_ZOOM = 4
 const DOUBLE_TAP_ZOOM = 2.5
-
-interface Point {
-  x: number
-  y: number
-}
 
 /** Where the image is: how far from the middle of the screen, in pixels,
  * and how many times the size it has when whole. */
@@ -55,9 +52,6 @@ interface View extends Point {
 }
 
 const WHOLE: View = { x: 0, y: 0, scale: 1 }
-
-const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
-const between = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
 /** How far a finger has gone around another one, in radians. */
 function turned(from: Point, to: Point, other: Point): number {
@@ -168,6 +162,22 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
     }
   }
 
+  /** Fades between how that image looks there and here. The cover of a game
+   * that is not out yet is grey and faint there. */
+  function blend(from: 'there' | 'here', ms: number) {
+    const { filter, opacity } = getComputedStyle(fromRef.current!.querySelector('img')!)
+    if (filter === 'none') return
+    const there = { filter, opacity }
+    imageRef.current!.animate(from === 'there' ? [there, {}] : [{}, there], { duration: ms, fill: 'forwards' })
+  }
+
+  /** Whether that image is still on the screen, to go back to it. The list
+   * may have changed, or moved it out of sight when the phone was turned. */
+  function hasOrigin(): boolean {
+    const { width, top, bottom } = fromRef.current!.getBoundingClientRect()
+    return width > 0 && bottom > 0 && top < window.innerHeight && fromRef.current!.querySelector('img') !== null
+  }
+
   // The fingers down, one to drag or two to pinch.
   const pointers = useRef<Fingers>(new Map())
   const gesture = useRef({ from: { x: 0, y: 0 }, tap: false, moving: false, onImage: false, speed: { x: 0, y: 0 }, time: 0 })
@@ -183,6 +193,7 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
   useLayoutEffect(() => {
     const from = origin()
     place(from, 0, 0)
+    blend('there', OPEN_MS)
     // Drawn there first, for it to slide from.
     imageRef.current!.getBoundingClientRect()
     if (!pinched) {
@@ -226,7 +237,13 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
       setLeaving(true)
       holdPage(false)
     })
-    place(origin(), MOVE_MS, 0)
+    if (hasOrigin()) {
+      place(origin(), MOVE_MS, 0)
+      blend('here', MOVE_MS)
+    } else {
+      rootRef.current!.style.transition = `opacity ${MOVE_MS}ms`
+      rootRef.current!.style.opacity = '0'
+    }
   }
 
   useEffect(() => {
@@ -302,9 +319,11 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
   /** How much the page behind is hidden: less the smaller the image is than
    * whole, and the farther up or down from its place. */
   function shadeFor(next: View): number {
-    // One that a pinch opens begins with all of the page in sight.
+    // One that a pinch opens begins with all of the page in sight. A wide
+    // image cropped to a cover is already larger than whole then.
     const clear = Math.max(CLEAR, openedAt.current ?? 0)
-    const smaller = Math.max(0, 1 - next.scale) / (1 - clear)
+    const full = Math.max(1, clear * FULL)
+    const smaller = Math.max(0, full - next.scale) / (full - clear)
     const away = Math.max(0, Math.abs(next.y) - reach(next.scale).y) / window.innerHeight
     return clamp(1 - smaller - away, 0, 1)
   }
@@ -414,10 +433,11 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
     if (left) {
       now.from = left
       now.moving = false
-      if (view.current.scale < (openedAt.current ?? LEAST)) leave()
+      const least = openedAt.current ?? LEAST
+      openedAt.current = null
+      if (view.current.scale < least) leave()
       else if (pinch.current.kind === 'carry') place(WHOLE, MOVE_MS)
       else settle()
-      openedAt.current = null
     } else if (menu.open) {
       settle()
     } else if (now.tap) {
@@ -468,6 +488,7 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
       onPointerUp={handlePointerUp}
       onPointerCancel={() => {
         pointers.current.clear()
+        openedAt.current = null
         settle()
       }}
       className="group fixed inset-0 z-[70] grid touch-none place-items-center overflow-hidden outline-none select-none"
@@ -481,7 +502,9 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
         className="relative"
         style={{ aspectRatio: aspect, width: `min(100%, 100dvh * ${aspect})` }}
       >
-        <img src={imageUrl(url, 'lg')} alt="" draggable={false} className="size-full" />
+        {/* What the lists show, until the larger one is in. */}
+        <img src={imageUrl(url, 'md')} alt="" draggable={false} className="absolute inset-0 size-full" />
+        <img src={imageUrl(url, 'lg')} alt="" draggable={false} className="relative size-full" />
         {zoomed && (
           <img
             src={url}
