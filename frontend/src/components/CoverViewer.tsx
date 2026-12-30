@@ -37,9 +37,16 @@ const CLEAR = 0.5
 const FULL = 1.5
 /** Up to this, it is taken as whole. */
 const ABOUT_WHOLE = 1.05
-/** The pinch that opens it has to make it this many times larger than whole
- * for it to stay larger. */
-const KEEPS_ZOOM = 2.5
+/** For the pinch that opens it (see zoomsIn). The fingers are at rest once its
+ * size has changed by less than this for this long: they tremble, and slow
+ * down before they are lifted. */
+const REST_CHANGE = 0.08
+const REST_MS = 320
+/** One that takes no longer than this only opens it. */
+const QUICK_MS = 500
+/** How many times larger it has to be made to stay so, at rest or not. */
+const ZOOM_AT_REST = 1.25
+const ZOOM = 2.5
 const SMALLEST = 0.1
 const MAX_ZOOM = 4
 const DOUBLE_TAP_ZOOM = 2.5
@@ -55,6 +62,25 @@ interface View extends Point {
 }
 
 const WHOLE: View = { x: 0, y: 0, scale: 1 }
+
+/** The pinch that opens it: the size it began at, and those it has gone
+ * through since, with their times. */
+interface Opening {
+  from: number
+  sizes: { scale: number; time: number }[]
+}
+
+/** Whether that pinch was meant to zoom in, and not only to open it, once let
+ * go at `scale`. It was if the fingers had come to rest first. It was not if
+ * it was quick. For any other, it depends on how much larger it is. */
+function zoomsIn({ from, sizes }: Opening, scale: number, time: number): boolean {
+  // A wide one is larger than whole already as it opens.
+  const grown = scale / Math.max(1, from)
+  const began = sizes[0]?.time ?? time
+  const moving = sizes.findLast((size) => Math.abs(size.scale / scale - 1) > REST_CHANGE)
+  if (time - (moving?.time ?? began) >= REST_MS) return grown > ZOOM_AT_REST
+  return time - began > QUICK_MS && grown > ZOOM
+}
 
 /** How far a finger has gone around another one, in radians. */
 function turned(from: Point, to: Point, other: Point): number {
@@ -91,8 +117,8 @@ interface CoverViewerProps {
  * What a pinch does is decided as it begins. One that makes the image larger,
  * or finds it so, never closes it: it stops at the whole image. One that makes
  * the whole image smaller has it in hand, turning with the fingers too, and
- * let go, it closes or is whole again. The one that opens it is not meant to
- * set its size: let go, it is whole, unless it was made much larger.
+ * let go, it closes or is whole again. The one that opens it leaves it whole,
+ * unless it was to zoom in too (see zoomsIn).
  *
  * Only the image's transform changes, set by hand rather than through a
  * render, so that it keeps up with the finger.
@@ -190,8 +216,8 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
     kind: pinched ? 'open' : null,
     spread: 0,
   })
-  // Its size as the pinch that opens it began, until it is let go.
-  const openedAt = useRef<number | null>(null)
+  // Until it is let go.
+  const opening = useRef<Opening | null>(null)
   const lastTap = useRef<{ at: Point; time: number } | null>(null)
 
   useLayoutEffect(() => {
@@ -214,7 +240,7 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
     }
     // They are its own now, and that image is not told of their end.
     fingersRef.current.clear()
-    openedAt.current = from.scale
+    opening.current = { from: from.scale, sizes: [] }
     place({ ...from, clip: undefined }, 0)
     // Once, as it opens.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -325,7 +351,7 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
   function shadeFor(next: View): number {
     // One that a pinch opens begins with all of the page in sight. A wide
     // image cropped to a cover is already larger than whole then.
-    const clear = Math.max(CLEAR, openedAt.current ?? 0)
+    const clear = Math.max(CLEAR, opening.current?.from ?? 0)
     const full = Math.max(1, clear * FULL)
     const smaller = Math.max(0, full - next.scale) / (full - clear)
     const away = Math.max(0, Math.abs(next.y) - reach(next.scale).y) / window.innerHeight
@@ -379,7 +405,7 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
       const onImage = imageRef.current!.contains(target)
       gesture.current = { from: at, tap: true, moving: false, onImage, speed: { x: 0, y: 0 }, time: event.timeStamp }
       pinch.current.kind = null
-      openedAt.current = null
+      opening.current = null
     } else {
       const { scale, turn } = view.current
       gesture.current.tap = false
@@ -411,6 +437,7 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
       const scale = clamp(view.current.scale * grown, smallest, Math.max(MAX_ZOOM, filling() * 1.5))
       const by = kind === 'carry' ? turned(from, to, other) : 0
       const next = scaled(scale, between(from, other), between(to, other), by)
+      opening.current?.sizes.push({ scale, time: event.timeStamp })
       place(kind === 'zoom' ? inside(next, view.current) : next, 0)
       return
     }
@@ -437,13 +464,12 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
     if (left) {
       now.from = left
       now.moving = false
-      const opened = openedAt.current
-      openedAt.current = null
+      const opened = opening.current
+      opening.current = null
       const { scale } = view.current
-      if (scale < (opened ?? LEAST)) leave()
+      if (scale < (opened?.from ?? LEAST)) leave()
       else if (pinch.current.kind === 'carry') place(WHOLE, MOVE_MS)
-      // A wide one was larger than whole already as it opened.
-      else if (opened && scale < Math.max(1, opened) * KEEPS_ZOOM) place(WHOLE, OPEN_MS)
+      else if (opened && !zoomsIn(opened, scale, event.timeStamp)) place(WHOLE, OPEN_MS)
       else settle()
     } else if (menu.open) {
       settle()
@@ -495,7 +521,7 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
       onPointerUp={handlePointerUp}
       onPointerCancel={() => {
         pointers.current.clear()
-        openedAt.current = null
+        opening.current = null
         settle()
       }}
       className="group fixed inset-0 z-[70] grid touch-none place-items-center overflow-hidden outline-none select-none"
