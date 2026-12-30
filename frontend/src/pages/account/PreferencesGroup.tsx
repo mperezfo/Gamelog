@@ -181,7 +181,7 @@ export function PreferencesGroup() {
             {keyText(COMMANDS.palette.keys)}, {keyText(COMMANDS.saveGame.keys)}, Esc, the arrow keys and Enter always
             work.{' '}
             {/* Every shortcut, in the guide: the list is kept there only. */}
-            <Link to="/guide#shortcuts" className="whitespace-nowrap text-accent hover:underline">
+            <Link to="/account/guide#shortcuts" className="whitespace-nowrap text-accent hover:underline">
               More
             </Link>
           </>

@@ -30,6 +30,7 @@
 import type { ReactElement } from 'react'
 
 import {
+  BookIcon,
   BriefcaseIcon,
   BuildingIcon,
   CalendarIcon,
@@ -47,7 +48,6 @@ import {
   GridLargeIcon,
   GridSmallIcon,
   HomeIcon,
-  InfoIcon,
   KeyIcon,
   LinkIcon,
   MatchCaseIcon,
@@ -93,7 +93,7 @@ export const COMMANDS = defineCommands({
   // Everywhere.
   palette: { where: 'everywhere', label: 'Show the commands', keys: ['Ctrl+K', 'Ctrl+P'], palette: 'never' },
   search: { where: 'everywhere', label: 'Search everything', icon: SearchIcon, keys: 'F' },
-  guide: { where: 'everywhere', label: 'User guide', icon: InfoIcon },
+  guide: { where: 'everywhere', label: 'User guide', icon: BookIcon },
   collapseSidebar: { where: 'everywhere', label: 'Collapse the sidebar', icon: SidebarIcon },
   expandSidebar: { where: 'everywhere', label: 'Expand the sidebar', icon: SidebarIcon },
   lightTheme: { where: 'everywhere', label: 'Use the light theme', icon: SunIcon },

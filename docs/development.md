@@ -170,7 +170,7 @@ cd backend && go test -short ./...
 
 After editing any of these files, run `./dev format`. It also formats the Go code. The version of Prettier is pinned in `scripts/format-docs.sh`, and the rules are in [`.prettierrc.json`](../.prettierrc.json). An editor that formats with Prettier uses the same rules (Zed, or VS Code with its extension).
 
-The user guide is part of the app, at `/guide` (`frontend/src/pages/Guide.tsx`). The guide is for people who use Gamelog, and `docs/` is for people who run it or work on it. A pull request that changes something the guide describes also changes the guide. The app links to its sections by id (`/guide#backups`), so an id must not change once something links to it.
+The user guide is part of the app, at `/account/guide` (`frontend/src/pages/account/GuideGroup.tsx`). The guide is for people who use Gamelog, and `docs/` is for people who run it or work on it. A pull request that changes something the guide describes also changes the guide. The app links to its sections by id (`/account/guide#backups`), so an id must not change once something links to it.
 
 Text in the app, the guide included, has to be easy to read on the first pass:
 

@@ -15,7 +15,7 @@ const DURATION_MS = 600
 const INTERACTIONS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
 
 /**
- * Follows a link to a section of the page (`/guide#details`): glides down to
+ * Follows a link to a section of the page (`/account/guide#details`): glides down to
  * it, from the top when coming from elsewhere, and points it out for a
  * moment. With reduced motion it is there at once.
  *

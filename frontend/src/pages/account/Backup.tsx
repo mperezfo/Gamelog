@@ -80,7 +80,7 @@ export function ScheduledBackupsSection() {
         description={
           <>
             Scheduled backups are off on this server.{' '}
-            <Link to="/guide#backups" className="text-accent hover:underline">
+            <Link to="/account/guide#backups" className="text-accent hover:underline">
               How to turn them on
             </Link>
           </>
