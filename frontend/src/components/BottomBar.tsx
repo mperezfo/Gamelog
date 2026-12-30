@@ -26,7 +26,7 @@ export function BottomBar({ user }: { user: User }) {
   const kind = pathname.slice(1)
   const isList = kind in KIND_NOUN
   const inLibrary = pathname.startsWith('/games') || LIBRARY_SECTIONS.some(({ to }) => to === pathname)
-  const inAccount = pathname.startsWith('/account') || pathname === '/guide'
+  const inAccount = pathname.startsWith('/account')
 
   function create() {
     // The page's own form, which N opens too.

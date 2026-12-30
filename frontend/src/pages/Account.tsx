@@ -7,6 +7,7 @@ import { PhoneHeader } from '../components/PageHeader'
 import { Section } from '../components/Section'
 import {
   ArchiveIcon,
+  BookIcon,
   BulbIcon,
   ChevronRightIcon,
   InfoIcon,
@@ -22,6 +23,7 @@ import { useApiTokens } from '../queries/useApiTokens'
 import { useDeleted } from '../queries/useDeleted'
 import { useScheduledBackups } from '../queries/useBackup'
 import { useHealth, useOffline } from '../queries/useOffline'
+import { requestScrollToTop } from '../hooks/useScrollToTop'
 import { useSectionLink } from '../hooks/useSectionLink'
 import { useLogout, usePreference, useSession } from '../queries/useSession'
 import { daysBetween, today } from '../lib/dates'
@@ -35,12 +37,22 @@ import { AboutGroup } from './account/AboutGroup'
 import { ApiTokensGroup } from './account/ApiTokensGroup'
 import { BackupsGroup } from './account/BackupsGroup'
 import { DeletedGroup } from './account/DeletedGroup'
+import { GuideGroup } from './account/GuideGroup'
 import { PreferencesGroup } from './account/PreferencesGroup'
 import { ProfileForm } from './account/ProfileForm'
 import { SecurityGroup } from './account/SecurityGroup'
 import { TipsGroup } from './account/TipsGroup'
 
-type GroupId = 'profile' | 'preferences' | 'security' | 'api-tokens' | 'backups' | 'deleted' | 'tips' | 'about'
+type GroupId =
+  | 'profile'
+  | 'preferences'
+  | 'security'
+  | 'api-tokens'
+  | 'backups'
+  | 'deleted'
+  | 'guide'
+  | 'tips'
+  | 'about'
 
 /** The groups of the Account page, each at its own address. */
 const GROUPS: { id: GroupId; label: string; icon: ComponentType<{ className?: string }> }[] = [
@@ -50,6 +62,7 @@ const GROUPS: { id: GroupId; label: string; icon: ComponentType<{ className?: st
   { id: 'api-tokens', label: 'API tokens', icon: KeyIcon },
   { id: 'backups', label: 'Backups', icon: ArchiveIcon },
   { id: 'deleted', label: 'Deleted', icon: TrashIcon },
+  { id: 'guide', label: 'User guide', icon: BookIcon },
   { id: 'tips', label: 'Tips', icon: BulbIcon },
   { id: 'about', label: 'About', icon: InfoIcon },
 ]
@@ -97,18 +110,21 @@ function useSummaries(user: User | null | undefined): Record<GroupId, string> {
     'api-tokens': tokensSummary(tokens),
     backups: backupsSummary(scheduled),
     deleted: deletedSummary(deleted?.items),
-    tips: 'Shortcuts and gestures',
+    guide: 'How everything works',
+    tips: 'Gestures and hidden menus',
     about: version || 'Version and API',
   }
 }
 
 /**
  * Everything one account can do to itself, in groups: its profile, its
- * preferences, its password, its backups, and what it runs on.
+ * preferences, its password, its backups, the guide, and what it runs on.
  *
  * On a phone, `/account` lists the groups, with the way out of the account
  * after them, and each opens on its own. From `sm` up, the groups sit in a
- * column beside the open one, and `/account` opens the first.
+ * column beside the open one, and `/account` opens the first. The column stays
+ * in view as a long group scrolls, unless the window is too short for all of it
+ * (a phone on its side).
  */
 export function Account() {
   const { group: param } = useParams()
@@ -130,7 +146,7 @@ export function Account() {
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-10">
         <nav
           aria-label="Account"
-          className={`${group ? 'hidden sm:flex' : 'flex'} -mx-3 flex-col gap-0.5 sm:mx-0 sm:w-40 sm:shrink-0`}
+          className={`${group ? 'hidden sm:flex' : 'flex'} -mx-3 flex-col gap-0.5 sm:top-10 sm:[@media(height>=24rem)]:sticky sm:mx-0 sm:w-40 sm:shrink-0`}
         >
           {GROUPS.map(({ id, label, icon: Icon }) => {
             const to = `/account/${id}`
@@ -140,7 +156,10 @@ export function Account() {
                 key={id}
                 to={to}
                 aria-current={current ? 'page' : undefined}
-                onClick={(event: MouseEvent<HTMLAnchorElement>) => guardLeave(event, to)}
+                onClick={(event: MouseEvent<HTMLAnchorElement>) => {
+                  guardLeave(event, to)
+                  if (current) requestScrollToTop()
+                }}
                 className={[
                   'flex items-center gap-3 rounded-control px-3 py-3 fade-after hover:bg-hover',
                   'sm:h-8 sm:gap-2 sm:px-2 sm:py-0',
@@ -209,6 +228,8 @@ function GroupContent({ id, user }: { id: GroupId; user: User }) {
       return <BackupsGroup />
     case 'deleted':
       return <DeletedGroup />
+    case 'guide':
+      return <GuideGroup />
     case 'tips':
       return <TipsGroup />
     case 'about':

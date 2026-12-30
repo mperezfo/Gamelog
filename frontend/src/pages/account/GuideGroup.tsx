@@ -1,17 +1,15 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
-import { COMMANDS, listingOf, PLACES, placesOf, type CommandSpec, type Place } from '../commands/catalogue'
-import { ChevronRightIcon, CropIcon, SearchIcon } from '../components/icons'
-import { Key, Keys } from '../components/Key'
-import { PageContainer } from '../components/PageContainer'
-import { PageHeader } from '../components/PageHeader'
-import { useScheduledBackups } from '../queries/useBackup'
-import { useDeleted } from '../queries/useDeleted'
-import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { useGlideToHash } from '../hooks/useGlideToHash'
+import { COMMANDS, listingOf, PLACES, placesOf, type CommandSpec, type Place } from '../../commands/catalogue'
+import { ChevronRightIcon, CropIcon, SearchIcon } from '../../components/icons'
+import { Key, Keys } from '../../components/Key'
+import { Section } from '../../components/Section'
+import { useScheduledBackups } from '../../queries/useBackup'
+import { useDeleted } from '../../queries/useDeleted'
+import { useGlideToHash } from '../../hooks/useGlideToHash'
 
-/** The guide's sections, in order, each at its own address (/guide#id),
+/** The guide's sections, in order, each at its own address (/account/guide#id),
  * which the rest of the app links to where a short explanation is not
  * enough. An id stays once something links to it. */
 const SECTIONS = [
@@ -41,33 +39,30 @@ const SELF_HOSTING_DOCS = 'https://github.com/mperezfo/Gamelog/blob/main/docs/se
  * Kept current with the app: a change to what a section describes changes
  * the section in the same pull request (see docs/development.md).
  */
-export function Guide() {
-  useDocumentTitle('Guide')
+export function GuideGroup() {
   useGlideToHash()
 
   return (
-    <PageContainer>
-      <article className="flex flex-col gap-10">
-        <header className="flex flex-col gap-4">
-          <PageHeader title="Guide" back="/account" />
-          <p className="text-sm leading-relaxed text-ink-muted">
-            How Gamelog works, and what it can do beyond what each screen shows.
-          </p>
-          <nav aria-label="Contents">
-            {/* Down the first column, then the second, as a list reads. */}
-            <ol className="grid gap-x-8 gap-y-1.5 text-sm sm:grid-flow-col sm:grid-rows-5">
-              {SECTIONS.map(({ id, title }, index) => (
-                <li key={id} className="flex gap-2">
-                  <span className="w-4 shrink-0 text-right text-ink-faint tabular-nums">{index + 1}</span>
-                  <Link to={`#${id}`} className="text-accent hover:underline">
-                    {title}
-                  </Link>
-                </li>
-              ))}
-            </ol>
-          </nav>
-        </header>
-
+    <Section
+      asPage
+      title="User guide"
+      description="How Gamelog works, and what it can do beyond what each screen shows."
+    >
+      {/* As wide as there is room for, which the column of groups shares. */}
+      <nav aria-label="Contents" className="@container">
+        {/* Down the first column, then the second, as a list reads. */}
+        <ol className="grid gap-x-8 gap-y-1.5 text-sm @md:grid-flow-col @md:grid-rows-5">
+          {SECTIONS.map(({ id, title }, index) => (
+            <li key={id} className="flex gap-2">
+              <span className="w-4 shrink-0 text-right text-ink-faint tabular-nums">{index + 1}</span>
+              <Link to={`#${id}`} className="text-accent hover:underline">
+                {title}
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <div className="mt-4 flex flex-col gap-10">
         <GuideSection id="statuses">
           <P>Every game has one of these four statuses:</P>
           <List>
@@ -132,9 +127,10 @@ export function Guide() {
               <B>
                 <InlineIcon icon={CropIcon} /> Set the portrait crop
               </B>{' '}
-              chooses the part of the image shown in the grid. Right-click the cover (touch and hold it on a phone) to
-              open it in a new tab or save it. A game without an image gets a drawn cover with its title. That cover has
-              the icon and the colour of the game's genre.
+              chooses the part of the image shown in the grid. Drag the image until the frame holds the right part, or
+              move the frame with the arrow keys. To zoom, use the slider, the mouse wheel or a pinch. Right-click the
+              cover (touch and hold it on a phone) to open it in a new tab or save it. A game without an image gets a
+              drawn cover with its title. That cover has the icon and the colour of the game's genre.
             </li>
             <li>
               <B>Notes</B>: anything else worth keeping about the game. Web addresses in the notes become links.
@@ -400,6 +396,9 @@ export function Guide() {
             or copy it. On a phone, touch and hold the game or the link instead. A game already fills the screen there,
             so its menu does not offer the full page.
           </P>
+          <P>
+            To pick from a dropdown in one movement, hold the mouse button down on it, move to the option and release.
+          </P>
           <P>On a phone, touch and hold a button to see its tooltip.</P>
           <P>
             After a deletion, a notice appears for a few seconds. To close the notice sooner, right-click it. On a
@@ -427,8 +426,8 @@ export function Guide() {
             in, and is kept up to date while the server answers. Signing out deletes it.
           </P>
         </GuideSection>
-      </article>
-    </PageContainer>
+      </div>
+    </Section>
   )
 }
 
@@ -507,7 +506,7 @@ function EveryCommand() {
       <div className="mt-3 flex flex-col gap-4 pl-5">
         {places.map((place) => (
           <div key={place} className="flex flex-col gap-1">
-            <h3 className="text-[13px] font-medium text-ink">{PLACES[place].title}</h3>
+            <h4 className="text-[13px] font-medium text-ink">{PLACES[place].title}</h4>
             <ul className="flex flex-col">
               {commands
                 .filter((command) => placesOf(command).includes(place))
@@ -541,7 +540,7 @@ function GuideSection({ id, children }: { id: GuideSectionId; children: ReactNod
     // Clear of the top of the page when a link leads to it, which also
     // focuses it and points it out (see useGlideToHash).
     <section id={id} tabIndex={-1} className="relative flex scroll-mt-6 flex-col gap-3 outline-none">
-      <h2 className="text-base font-semibold tracking-tight text-ink">{title}</h2>
+      <h3 className="text-[15px] font-semibold tracking-tight text-ink">{title}</h3>
       {children}
     </section>
   )

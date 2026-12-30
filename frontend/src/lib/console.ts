@@ -167,7 +167,7 @@ export function welcome() {
   printBanner()
 
   printParts([
-    row('Guide', address('/guide')),
+    row('Guide', address('/account/guide')),
     row('Commands', keyText(COMMANDS.palette.keys)),
     row('API reference', address('/api/docs')),
     row('Source code', 'https://github.com/mperezfo/Gamelog'),

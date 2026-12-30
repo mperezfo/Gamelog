@@ -1,5 +1,3 @@
-import { Link } from 'react-router-dom'
-
 import { Section } from '../../components/Section'
 import { SimulateCrash } from '../../components/SimulateCrash'
 import { SimulateOffline } from '../../components/SimulateOffline'
@@ -8,8 +6,7 @@ import { VersionLink } from '../../components/VersionLink'
 import { useHealth } from '../../queries/useOffline'
 import { ApiStatus } from './ApiStatus'
 
-/** What the application runs on (its version and its API), and the guide
- * to it. */
+/** What the application runs on: its version and its API. */
 export function AboutGroup() {
   const { data: health } = useHealth()
   const version = health?.version === 'dev' ? 'Development' : health?.version
@@ -35,12 +32,6 @@ export function AboutGroup() {
           <a href="/api/docs" target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline">
             API docs
           </a>
-        </dd>
-        <dt className="text-ink-muted">Help</dt>
-        <dd>
-          <Link to="/guide" className="text-accent hover:underline">
-            User guide
-          </Link>
         </dd>
       </dl>
       {import.meta.env.DEV && (

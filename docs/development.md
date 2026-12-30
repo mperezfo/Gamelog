@@ -170,7 +170,7 @@ cd backend && go test -short ./...
 
 After editing any of these files, run `./dev format`. It also formats the Go code. The version of Prettier is pinned in `scripts/format-docs.sh`, and the rules are in [`.prettierrc.json`](../.prettierrc.json). An editor that formats with Prettier uses the same rules (Zed, or VS Code with its extension).
 
-The user guide is part of the app, at `/guide` (`frontend/src/pages/Guide.tsx`). The guide is for people who use Gamelog, and `docs/` is for people who run it or work on it. A pull request that changes something the guide describes also changes the guide. The app links to its sections by id (`/guide#backups`), so an id must not change once something links to it.
+The user guide is part of the app, at `/account/guide` (`frontend/src/pages/account/GuideGroup.tsx`). The guide is for people who use Gamelog, and `docs/` is for people who run it or work on it. A pull request that changes something the guide describes also changes the guide. The app links to its sections by id (`/account/guide#backups`), so an id must not change once something links to it.
 
 Text in the app, the guide included, has to be easy to read on the first pass:
 
@@ -188,7 +188,7 @@ The documentation under `docs/` follows the same rules, except that it may addre
 
 When something changes, rewrite the whole paragraph instead of adding a sentence to it. Then read the page as somebody who does not know Gamelog. Rewrite anything that needs a second read.
 
-The **Tips** group of the Account page (`frontend/src/pages/account/TipsGroup.tsx`) lists what is hidden on purpose, such as shortcuts, gestures, menus and previews. Each tip is one or two short sentences. A pull request that adds, changes or removes one of them also updates its tip.
+The **Tips** group of the Account page (`frontend/src/pages/account/TipsGroup.tsx`) lists what is hard to find without being told, such as shortcuts, gestures and menus. Each tip is one or two short sentences, in a group named after the part of the app where it is used. A tip only shows on the devices where it works. The list stays at about ten tips on each device, so a new tip often takes the place of another. What the screen already shows needs no tip. What needs explaining goes in the guide. A pull request that changes or removes something a tip describes also updates the tip.
 
 ### Screenshots
 

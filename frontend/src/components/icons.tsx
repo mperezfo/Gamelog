@@ -517,6 +517,16 @@ export function BulbIcon(props: IconProps) {
   )
 }
 
+/** The user guide. */
+export function BookIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 6.75C10.2 5.3 7.8 4.5 4.5 4.5a1 1 0 0 0-1 1V17a1 1 0 0 0 1 1c3.3 0 5.7.8 7.5 2.25 1.8-1.45 4.2-2.25 7.5-2.25a1 1 0 0 0 1-1V5.5a1 1 0 0 0-1-1c-3.3 0-5.7.8-7.5 2.25Z" />
+      <path d="M12 6.75v13.5" />
+    </Icon>
+  )
+}
+
 /** Copies something to the clipboard. */
 export function CopyIcon(props: IconProps) {
   return (
