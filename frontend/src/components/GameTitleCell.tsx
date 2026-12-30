@@ -21,6 +21,7 @@ export function GameTitleCell({ row, near = true }: CellContext<Game, unknown> &
         game={game}
         near={near}
         size="sm"
+        lazy={false}
         className={`h-9 w-7 rounded-[3px] bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
         style={coverFocalStyle(game)}
         imageClassName={unreleased ? UNRELEASED_IMAGE : ''}

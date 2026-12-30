@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 
 import { imageUrl } from '../lib/cover'
+import { keepSmallCovers } from '../lib/coverMemory'
 import { cacheImages } from '../lib/serviceWorker'
 import { useGames } from './useGames'
 import { useLookups } from './useLookups'
@@ -9,7 +10,8 @@ import { useSession } from './useSession'
 /**
  * Keeps everything the library views read loaded, so that the copy of it on
  * the device (src/lib/offlineCache.ts) is complete whichever pages were
- * actually visited: the games, the four catalogues and every cover.
+ * actually visited: the games, the four catalogues and every cover. The small
+ * copies of the covers stay in memory too, for them to show at once.
  *
  * Mounted once for a signed-in library account. Observing the queries here
  * also keeps them from being garbage-collected, and with them dropped from
@@ -25,9 +27,9 @@ export function useOfflineSync() {
 
   const avatarUrl = session.data?.avatar_url
   useEffect(() => {
-    const urls = (games.data ?? []).flatMap((game) =>
-      game.cover_image_url ? [imageUrl(game.cover_image_url, 'sm'), imageUrl(game.cover_image_url, 'md')] : []
-    )
+    const covers = (games.data ?? []).flatMap((game) => game.cover_image_url ?? [])
+    void keepSmallCovers(covers)
+    const urls = covers.flatMap((cover) => [imageUrl(cover, 'sm'), imageUrl(cover, 'md')])
     if (avatarUrl) urls.push(imageUrl(avatarUrl, 'sm'))
     void cacheImages(urls)
   }, [games.data, avatarUrl])

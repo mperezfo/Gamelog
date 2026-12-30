@@ -68,6 +68,8 @@ export const GameCoverCard = memo(function GameCoverCard({
         gameId={game.id}
         near={near}
         size="md"
+        // Those of a long list are near the screen already.
+        lazy={variant !== 'grid'}
         className={`aspect-[3/4] w-full rounded-control bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
         imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
         style={coverFocalStyle(game)}
