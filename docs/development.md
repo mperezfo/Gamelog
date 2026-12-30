@@ -222,7 +222,7 @@ To search for covers, the app needs the IGDB and SteamGridDB credentials in `.en
 
 If a cover cannot be loaded, for example because its address no longer works, both commands name its game. `./dev screenshots` then stops. `./dev screenshots edit` asks whether to open the library without that cover, so that you can pick another one.
 
-Take the screenshots before a release. Look at them before committing them, since every version of an image stays in the git history.
+Take the screenshots [before a release](#before-a-release). Look at them before committing them, since every version of an image stays in the git history.
 
 ## Building the image
 
@@ -272,11 +272,23 @@ git tag v1.2.0
 git push origin v1.2.0
 ```
 
-[git-cliff](https://git-cliff.org) writes the release notes from the commits since the previous tag, as configured in [`cliff.toml`](../cliff.toml). This is why the titles of pull requests matter: each one becomes a line of the release notes. Before pushing a tag, preview the notes:
+[git-cliff](https://git-cliff.org) writes the release notes from the commits since the previous tag, as configured in [`cliff.toml`](../cliff.toml). This is why the titles of pull requests matter: each one becomes a line of the release notes. This command previews them:
 
 ```sh
 ./dev notes v1.2.0
 ```
+
+### Before a release
+
+Each pull request has already been checked on its own. These steps look at the release as a whole:
+
+1. Read every change since the last version together. Look for leftovers, pages that disagree with each other and things with two names.
+2. Read the README, `docs/`, the guide and the tips as somebody who does not know Gamelog. Check that everything they say is still true.
+3. Try the update. Start the last version with a library in it, and then change its image to `edge`. Migrations only go forward, so a mistake in one is hard to undo once it is released.
+4. Preview the release notes. Every line has to make sense to the people who use Gamelog or host it.
+5. Take the [screenshots](#screenshots) last, when nothing visible is going to change.
+
+The maintainer then decides whether to push the tag.
 
 ## Layout
 
