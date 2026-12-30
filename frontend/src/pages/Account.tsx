@@ -97,7 +97,7 @@ function useSummaries(user: User | null | undefined): Record<GroupId, string> {
     'api-tokens': tokensSummary(tokens),
     backups: backupsSummary(scheduled),
     deleted: deletedSummary(deleted?.items),
-    tips: 'Shortcuts and gestures',
+    tips: 'Gestures and hidden menus',
     about: version || 'Version and API',
   }
 }

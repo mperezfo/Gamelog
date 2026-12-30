@@ -132,9 +132,10 @@ export function Guide() {
               <B>
                 <InlineIcon icon={CropIcon} /> Set the portrait crop
               </B>{' '}
-              chooses the part of the image shown in the grid. Right-click the cover (touch and hold it on a phone) to
-              open it in a new tab or save it. A game without an image gets a drawn cover with its title. That cover has
-              the icon and the colour of the game's genre.
+              chooses the part of the image shown in the grid. Drag the image until the frame holds the right part, or
+              move the frame with the arrow keys. To zoom, use the slider, the mouse wheel or a pinch. Right-click the
+              cover (touch and hold it on a phone) to open it in a new tab or save it. A game without an image gets a
+              drawn cover with its title. That cover has the icon and the colour of the game's genre.
             </li>
             <li>
               <B>Notes</B>: anything else worth keeping about the game. Web addresses in the notes become links.
@@ -395,6 +396,9 @@ export function Guide() {
             copy its title or its link, save its cover, or delete the game. Right-click a link to open it in a new tab
             or copy it. On a phone, touch and hold the game or the link instead. A game already fills the screen there,
             so its menu does not offer the full page.
+          </P>
+          <P>
+            To pick from a dropdown in one movement, hold the mouse button down on it, move to the option and release.
           </P>
           <P>On a phone, touch and hold a button to see its tooltip.</P>
           <P>
