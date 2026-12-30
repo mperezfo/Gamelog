@@ -6,6 +6,8 @@
 package repository
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 
@@ -42,6 +44,28 @@ const (
 	// key points at a row that does not exist.
 	mysqlNoReferencedRow = 1452
 )
+
+// GameWrites is how a transaction that creates or changes games has to run.
+//
+// By default, a delete that finds nothing still locks the place where the
+// rows would be. For a game or an account that is new, that is the end of the
+// table. Two accounts can lock it at once, and then neither can add a row
+// there, so MariaDB cancels one of the two. Under READ COMMITTED, a delete
+// only locks the rows it finds.
+var GameWrites = &sql.TxOptions{Isolation: sql.LevelReadCommitted}
+
+// deleteOwned deletes every row a user has in a table, and returns how many
+// there were.
+//
+// It names the index to find them by. With few accounts MariaDB would rather
+// read the whole table, and wait for the rows of any other account that is
+// being emptied. Two accounts emptied at once would each wait for the other.
+// The syntax with two table names is the one that takes an index.
+func deleteOwned(ctx context.Context, db *gorm.DB, table string, userID uint64) (int64, error) {
+	result := db.WithContext(ctx).Exec(fmt.Sprintf(
+		"DELETE %[1]s FROM %[1]s FORCE INDEX (idx_%[1]s_user) WHERE user_id = ?", table), userID)
+	return result.RowsAffected, translate(result.Error)
+}
 
 // translate maps GORM and driver errors onto this package's sentinels.
 func translate(err error) error {

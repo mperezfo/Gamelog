@@ -189,7 +189,7 @@ func (i *Importer) Import(ctx context.Context, document ImportDocument, options 
 			return errDryRun
 		}
 		return nil
-	})
+	}, repository.GameWrites)
 	if err != nil && !errors.Is(err, errDryRun) {
 		return nil, err
 	}

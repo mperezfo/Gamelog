@@ -155,7 +155,7 @@ func (r *GameRepository) Create(ctx context.Context, game *models.Game, rel Game
 			return err
 		}
 		return r.linkIGDB(ctx, tx, rel)
-	})
+	}, GameWrites)
 	return translate(err)
 }
 
@@ -367,7 +367,7 @@ func (r *GameRepository) Update(ctx context.Context, game *models.Game, rel Game
 			return err
 		}
 		return r.linkIGDB(ctx, tx, rel)
-	})
+	}, GameWrites)
 	return translate(err)
 }
 
@@ -671,6 +671,5 @@ func (r *GameRepository) FindByTitle(ctx context.Context, title string) ([]model
 // The genres, developers, publishers and platforms stay: a backup restore
 // deletes them through their own repository (see LookupRepository.DeleteAll).
 func (r *GameRepository) DeleteAll(ctx context.Context) (int64, error) {
-	result := r.scoped(ctx).Delete(&models.Game{})
-	return result.RowsAffected, translate(result.Error)
+	return deleteOwned(ctx, r.db, "games", r.userID)
 }

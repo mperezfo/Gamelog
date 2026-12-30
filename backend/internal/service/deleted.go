@@ -58,7 +58,7 @@ func DeleteGame(ctx context.Context, db *gorm.DB, userID, id uint64) (uint64, er
 			return err
 		}
 		return games.Delete(ctx, id)
-	})
+	}, repository.GameWrites)
 	return kept, err
 }
 
@@ -211,7 +211,7 @@ func RestoreDeleted(ctx context.Context, db *gorm.DB, userID, id uint64) error {
 			return err
 		}
 		return deleted.Delete(ctx, item.ID)
-	})
+	}, repository.GameWrites)
 }
 
 // withRecords adds to the document the deleted records a game names that the

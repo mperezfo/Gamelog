@@ -3,6 +3,7 @@ package repository_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -401,6 +402,63 @@ func TestGamesAreScopedToTheirOwner(t *testing.T) {
 	}
 	if _, err := f.games.Get(ctx, mine.ID); err != nil {
 		t.Fatalf("my game did not survive a stranger emptying theirs: %v", err)
+	}
+}
+
+// TestEmptyingAnAccountDoesNotWaitForAnother: two accounts emptied at once
+// would otherwise each wait for the other, and MariaDB would cancel one.
+func TestEmptyingAnAccountDoesNotWaitForAnother(t *testing.T) {
+	f := newFixture(t)
+	other := newUser(t, f.users, "other")
+
+	for _, owner := range []uint64{f.owner.ID, other.ID} {
+		games := repository.NewGameRepository(f.db, owner)
+		for n := range 20 {
+			name := fmt.Sprintf("Number %d", n)
+			record := repository.NewLookup{Name: name}
+			game := &models.Game{Title: name, Status: models.StatusPlayed}
+			if err := games.Create(t.Context(), game, repository.GameRelations{
+				NewPlatform:   &record,
+				NewGenres:     []repository.NewLookup{record},
+				NewDevelopers: []repository.NewLookup{record},
+				NewPublishers: []repository.NewLookup{record},
+			}); err != nil {
+				t.Fatalf("creating a game: %v", err)
+			}
+		}
+	}
+
+	empty := func(ctx context.Context, tx *gorm.DB, owner uint64) error {
+		for _, deleteAll := range []func(context.Context) (int64, error){
+			repository.NewGameRepository(tx, owner).DeleteAll,
+			repository.NewLookupRepository[models.Platform](tx, owner).DeleteAll,
+			repository.NewLookupRepository[models.Genre](tx, owner).DeleteAll,
+			repository.NewLookupRepository[models.Developer](tx, owner).DeleteAll,
+			repository.NewLookupRepository[models.Publisher](tx, owner).DeleteAll,
+		} {
+			deleted, err := deleteAll(ctx)
+			if err != nil {
+				return err
+			}
+			if deleted != 20 {
+				return fmt.Errorf("deleted %d, want 20", deleted)
+			}
+		}
+		return nil
+	}
+
+	// The second account is emptied before the first one is done.
+	if err := f.db.Transaction(func(first *gorm.DB) error {
+		if err := empty(t.Context(), first, f.owner.ID); err != nil {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		return f.db.Transaction(func(second *gorm.DB) error {
+			return empty(ctx, second, other.ID)
+		}, repository.GameWrites)
+	}, repository.GameWrites); err != nil {
+		t.Errorf("emptying two accounts at once: %v", err)
 	}
 }
 
