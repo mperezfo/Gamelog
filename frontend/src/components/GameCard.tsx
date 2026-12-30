@@ -69,6 +69,7 @@ export function GameCard({ game, onClick, compact = false }: GameCardProps) {
       <CoverImage
         url={game.cover_image_url}
         game={game}
+        gameId={game.id}
         size="md"
         className="aspect-video w-full rounded-control bg-well"
         imageClassName={unreleased ? UNRELEASED_IMAGE : ''}

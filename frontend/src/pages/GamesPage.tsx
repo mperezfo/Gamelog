@@ -489,7 +489,8 @@ export function GamesPage() {
   )
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
+    // Positioned for what lies over the list (see stretch).
+    <div className="relative flex h-full flex-col overflow-hidden">
       {phone ? phoneHeader : toolbar}
 
       {/* Never sideways: in a narrow window the room for the selection's ring

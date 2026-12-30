@@ -66,6 +66,7 @@ export const GameCoverCard = memo(function GameCoverCard({
         <CoverImage
           url={game.cover_image_url}
           game={game}
+          gameId={game.id}
           size="md"
           className={`aspect-[3/4] w-full rounded-control bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
           imageClassName={unreleased ? UNRELEASED_IMAGE : ''}

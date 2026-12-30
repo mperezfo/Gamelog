@@ -152,6 +152,10 @@ export function GuideGroup() {
             are under it. Tap the image there to see it on the full screen, where it can be zoomed. Swipe the image up
             or down to go back.
           </P>
+          <P>
+            In the installed app, pinch a large cover on the Dashboard or on the Games page to see it on the full screen
+            too.
+          </P>
           <P>On a phone, swipe a game's panel to the right to close it.</P>
         </GuideSection>
 
