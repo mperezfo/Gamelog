@@ -61,8 +61,11 @@ export function Dashboard() {
     for (const game of all) {
       if (game.score == null) continue
       for (const genre of game.genres ?? []) {
-        const current = best.get(genre.id)
-        if (!current || (game.score ?? 0) > (current.game.score ?? 0)) {
+        const current = best.get(genre.id)?.game
+        // Between two with the same score, the one it is the main genre of.
+        const isMain = (other: Game) => other.genres?.[0].id === genre.id
+        const lead = game.score - (current?.score ?? 0)
+        if (!current || lead > 0 || (lead === 0 && isMain(game) && !isMain(current))) {
           best.set(genre.id, { name: genre.name, game })
         }
       }

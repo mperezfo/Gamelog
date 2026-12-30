@@ -65,6 +65,8 @@ type Game struct {
 	// only, never written through here.
 	IGDBName *string `gorm:"-" json:"igdb_name"`
 
+	// Genres are in the order they were picked in, the main one first (see
+	// migration 00037). Developers and Publishers are by name.
 	Genres     []Genre     `gorm:"many2many:game_genres" json:"genres,omitempty"`
 	Developers []Developer `gorm:"many2many:game_developers" json:"developers,omitempty"`
 	Publishers []Publisher `gorm:"many2many:game_publishers" json:"publishers,omitempty"`

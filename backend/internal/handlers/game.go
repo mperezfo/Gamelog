@@ -64,7 +64,7 @@ type gameBody struct {
 
 	IGDBID *uint64 `json:"igdb_id,omitempty" doc:"IGDB game this game was identified as (see GET /api/metadata/games). Left out or null, the game is linked to none." example:"26192"`
 
-	GenreIDs     []uint64 `json:"genre_ids,omitempty" doc:"Genres of the game. Every id must exist. Repeated ids are ignored."`
+	GenreIDs     []uint64 `json:"genre_ids,omitempty" doc:"Genres of the game, in order: the first is its main one. Every id must exist. Repeated ids are ignored."`
 	DeveloperIDs []uint64 `json:"developer_ids,omitempty" doc:"Developers of the game. Every id must exist. Repeated ids are ignored."`
 	PublisherIDs []uint64 `json:"publisher_ids,omitempty" doc:"Publishers of the game. Every id must exist. Repeated ids are ignored."`
 
@@ -99,13 +99,14 @@ func (b *newLookupBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error
 // has the same limits as POST /api/genres; its icon and colour are set from
 // the genre's own page.
 type newGenreBody struct {
-	Name string `json:"name" minLength:"1" maxLength:"100" pattern:"\\S" patternDescription:"more than blank space" doc:"Name of the genre." example:"Metroidvania"`
+	Name     string `json:"name" minLength:"1" maxLength:"100" pattern:"\\S" patternDescription:"more than blank space" doc:"Name of the genre." example:"Metroidvania"`
+	Position *int   `json:"position,omitempty" minimum:"0" doc:"Where it goes among the game's genres, from 0, which makes it the main one. Left out, it goes after them."`
 }
 
 func newGenres(bodies []newGenreBody) []repository.NewLookup {
 	out := make([]repository.NewLookup, 0, len(bodies))
 	for _, body := range bodies {
-		out = append(out, repository.NewLookup{Name: strings.TrimSpace(body.Name)})
+		out = append(out, repository.NewLookup{Name: strings.TrimSpace(body.Name), Position: body.Position})
 	}
 	return out
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/repository"
 	"github.com/mperezfo/gamelog/internal/testsupport"
+	"github.com/mperezfo/gamelog/migrations"
 )
 
 // fixture is a database plus the repositories under test, all scoped to the
@@ -194,20 +196,20 @@ func TestGameCreateWithRelations(t *testing.T) {
 	}
 }
 
-func TestGameRelationsStartWithLetters(t *testing.T) {
+func TestGameCompaniesStartWithLetters(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
 	var ids []uint64
-	for _, name := range []string{"4X", "¡Party!", "Strategy", "Ábaco"} {
-		genre := models.Genre{Record: models.Record{Name: name}}
-		if err := f.genres.Create(ctx, &genre); err != nil {
+	for _, name := range []string{"4A Games", "¡Hola! Studio", "Supergiant", "Árbol"} {
+		developer := models.Developer{Record: models.Record{Name: name}}
+		if err := f.developers.Create(ctx, &developer); err != nil {
 			t.Fatalf("creating %s: %v", name, err)
 		}
-		ids = append(ids, genre.ID)
+		ids = append(ids, developer.ID)
 	}
 	game := models.Game{Title: "Civilization VI", Status: models.StatusPlaying}
-	if err := f.games.Create(ctx, &game, repository.GameRelations{GenreIDs: ids}); err != nil {
+	if err := f.games.Create(ctx, &game, repository.GameRelations{DeveloperIDs: ids}); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 
@@ -216,11 +218,129 @@ func TestGameRelationsStartWithLetters(t *testing.T) {
 		t.Fatalf("Get: %v", err)
 	}
 	var names []string
-	for _, genre := range got.Genres {
+	for _, developer := range got.Developers {
+		names = append(names, developer.Name)
+	}
+	if want := []string{"Árbol", "Supergiant", "¡Hola! Studio", "4A Games"}; !slices.Equal(names, want) {
+		t.Errorf("developers read as %q, want %q", names, want)
+	}
+}
+
+// genreNames is the names of a game's genres as they are read, in order.
+func genreNames(game *models.Game) []string {
+	names := make([]string, 0, len(game.Genres))
+	for _, genre := range game.Genres {
 		names = append(names, genre.Name)
 	}
-	if want := []string{"Ábaco", "Strategy", "¡Party!", "4X"}; !slices.Equal(names, want) {
-		t.Errorf("genres read as %q, want %q", names, want)
+	return names
+}
+
+// createGenres creates a genre with each name and returns their ids.
+func createGenres(t *testing.T, f *fixture, names ...string) []uint64 {
+	t.Helper()
+	ids := make([]uint64, 0, len(names))
+	for _, name := range names {
+		genre := models.Genre{Record: models.Record{Name: name}}
+		if err := f.genres.Create(context.Background(), &genre); err != nil {
+			t.Fatalf("creating %s: %v", name, err)
+		}
+		ids = append(ids, genre.ID)
+	}
+	return ids
+}
+
+// TestGameGenresKeepTheirOrder: a game's genres are read in the order they
+// were written in, whichever read it is, and an update changes that order.
+func TestGameGenresKeepTheirOrder(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+
+	ids := createGenres(t, f, "Action RPG", "Open world", "Soulslike")
+	actionRPG, openWorld, soulslike := ids[0], ids[1], ids[2]
+
+	game := models.Game{Title: "Elden Ring", Status: models.StatusPlayed}
+	if err := f.games.Create(ctx, &game, repository.GameRelations{GenreIDs: []uint64{soulslike, actionRPG, openWorld}}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	// Another game with the same genres the other way round.
+	other := models.Game{Title: "Bloodborne", Status: models.StatusPlayed}
+	if err := f.games.Create(ctx, &other, repository.GameRelations{GenreIDs: []uint64{actionRPG, soulslike}}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	games, err := f.games.List(ctx, repository.GameFilter{Sort: "title"})
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if len(games) != 2 {
+		t.Fatalf("listed %d games, want 2", len(games))
+	}
+	if got, want := genreNames(&games[0]), []string{"Action RPG", "Soulslike"}; !slices.Equal(got, want) {
+		t.Errorf("Bloodborne's genres = %q, want %q", got, want)
+	}
+	if got, want := genreNames(&games[1]), []string{"Soulslike", "Action RPG", "Open world"}; !slices.Equal(got, want) {
+		t.Errorf("Elden Ring's genres = %q, want %q", got, want)
+	}
+
+	if err := f.games.Update(ctx, &game, repository.GameRelations{GenreIDs: []uint64{openWorld, soulslike}}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	got, err := f.games.Get(ctx, game.ID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if names, want := genreNames(got), []string{"Open world", "Soulslike"}; !slices.Equal(names, want) {
+		t.Errorf("after the update, Elden Ring's genres = %q, want %q", names, want)
+	}
+}
+
+// TestGenreOrderMigrationStartsByName runs migration 00037 over games written
+// before it: their genres keep the order they were read in until then, by
+// name, those that start with a letter first.
+func TestGenreOrderMigrationStartsByName(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+
+	ids := createGenres(t, f, "4X", "¡Party!", "Strategy", "Ábaco")
+	several := models.Game{Title: "Civilization VI", Status: models.StatusPlaying}
+	if err := f.games.Create(ctx, &several, repository.GameRelations{GenreIDs: ids}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	single := models.Game{Title: "Into the Breach", Status: models.StatusPlayed}
+	if err := f.games.Create(ctx, &single, repository.GameRelations{GenreIDs: ids[2:3]}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	if err := f.db.Exec("ALTER TABLE game_genres DROP COLUMN position").Error; err != nil {
+		t.Fatalf("going back to before the migration: %v", err)
+	}
+	migration, err := migrations.FS.ReadFile("00037_genre_order.sql")
+	if err != nil {
+		t.Fatalf("reading the migration: %v", err)
+	}
+	for statement := range strings.SplitSeq(string(migration), ";\n") {
+		if strings.TrimSpace(statement) == "" {
+			continue
+		}
+		if err := f.db.Exec(statement).Error; err != nil {
+			t.Fatalf("running the migration: %v", err)
+		}
+	}
+
+	for _, tc := range []struct {
+		id   uint64
+		want []string
+	}{
+		{several.ID, []string{"Ábaco", "Strategy", "¡Party!", "4X"}},
+		{single.ID, []string{"Strategy"}},
+	} {
+		got, err := f.games.Get(ctx, tc.id)
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		if names := genreNames(got); !slices.Equal(names, tc.want) {
+			t.Errorf("%s's genres = %q, want %q", got.Title, names, tc.want)
+		}
 	}
 }
 

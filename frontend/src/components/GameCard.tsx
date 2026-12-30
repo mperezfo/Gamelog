@@ -21,7 +21,7 @@ interface GameCardProps {
 
 /**
  * The dashboard's Library unit: the cover is the main event, with the title
- * and the first genre underneath it. A game without one keeps the same
+ * and the main genre underneath it. A game without one keeps the same
  * shape, with a cover drawn by the app, so every card in a column reads the
  * same way.
  *
