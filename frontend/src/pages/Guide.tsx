@@ -175,6 +175,10 @@ export function Guide() {
             one of them, it uses the one already in the library.
           </P>
           <P>
+            On a phone, a linked game shows <B>Linked to IGDB</B> under its title instead of the Identify button. Tap it
+            to open the IGDB page, to identify the game again or to unlink it.
+          </P>
+          <P>
             The quickest way to add a game is to type its title, press Identify and pick a cover with{' '}
             <B>
               <InlineIcon icon={SearchIcon} /> Search for an image

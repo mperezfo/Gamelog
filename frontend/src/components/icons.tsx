@@ -537,6 +537,17 @@ export function LinkIcon(props: IconProps) {
   )
 }
 
+/** The same link, taken off. */
+export function UnlinkIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 3l18 18" />
+      <path d="M13.9 6.6 15.2 5.34a4 4 0 0 1 5.66 5.66l-3 3" />
+      <path d="M10.1 17.4 8.8 18.66A4 4 0 0 1 3.14 13l3-3" />
+    </Icon>
+  )
+}
+
 /** A whole page, opened in place of a panel. */
 export function ExpandIcon(props: IconProps) {
   return (
