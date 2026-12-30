@@ -151,10 +151,11 @@ func RecordOf[T Lookup](entity *T) *models.Record {
 	return any(entity).(interface{ Base() *models.Record }).Base()
 }
 
-// lookupTables are the tables that tell the four entities apart: where a
-// game points at one (the join table of the N:M ones, the games table itself
+// lookupTables are the tables that tell the four entities apart: its own, where
+// a game points at one (the join table of the N:M ones, the games table itself
 // for a platform), and where one is linked to IGDB, if it can be.
 type lookupTables struct {
+	table                   string
 	usageTable, usageColumn string
 	igdb                    *igdbLinkSpec
 }
@@ -165,15 +166,15 @@ func tablesOf[T Lookup]() lookupTables {
 	var zero T
 	switch any(zero).(type) {
 	case models.Genre:
-		return lookupTables{"game_genres", "genre_id", nil}
+		return lookupTables{"genres", "game_genres", "genre_id", nil}
 	case models.Developer:
-		return lookupTables{"game_developers", "developer_id",
+		return lookupTables{"developers", "game_developers", "developer_id",
 			&igdbLinkSpec{"developer_igdb_companies", "igdb_company_id", "developer_id", true, "developers", IGDBCompany}}
 	case models.Publisher:
-		return lookupTables{"game_publishers", "publisher_id",
+		return lookupTables{"publishers", "game_publishers", "publisher_id",
 			&igdbLinkSpec{"publisher_igdb_companies", "igdb_company_id", "publisher_id", true, "publishers", IGDBCompany}}
 	case models.Platform:
-		return lookupTables{"games", "platform_id",
+		return lookupTables{"platforms", "games", "platform_id",
 			&igdbLinkSpec{"platform_igdb_platforms", "igdb_platform_id", "platform_id", false, "", IGDBPlatform}}
 	default:
 		// Unreachable: the Lookup constraint lists exactly those four.
@@ -240,9 +241,7 @@ func (r *LookupRepository[T]) Delete(ctx context.Context, id uint64) error {
 // its platform is cleared, and its links to the others go with them (ON
 // DELETE SET NULL and CASCADE, see migration 00001).
 func (r *LookupRepository[T]) DeleteAll(ctx context.Context) (int64, error) {
-	var entity T
-	result := r.scoped(ctx).Delete(&entity)
-	return result.RowsAffected, translate(result.Error)
+	return deleteOwned(ctx, r.db, tablesOf[T]().table, r.userID)
 }
 
 // FindByName returns the owner's entity with that name, or ErrNotFound.
