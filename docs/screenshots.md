@@ -15,11 +15,11 @@ The home page. "Coming up" counts down to the next release and lists the ones af
 
 ### Stats
 
-How many games were played each year, with the average score underneath. The breakdown is by platform, genre, developer or publisher. Two more charts show the scores and how long after release the games were played. Here, the chart at the top highlights the games of the Adventure genre.
+How many games were played each year, with the average score underneath. The breakdown is by platform, genre, developer or publisher. Two more charts show the scores and how long after release the games were played. Here, the chart at the top highlights the games of one genre.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/stats-dark.webp">
-  <img src="screenshots/desktop/stats-light.webp" alt="The stats page, with the Adventure genre picked out in the chart of games played per year">
+  <img src="screenshots/desktop/stats-light.webp" alt="The stats page, with one genre picked out in the chart of games played per year">
 </picture>
 
 ### Games as a cover grid
