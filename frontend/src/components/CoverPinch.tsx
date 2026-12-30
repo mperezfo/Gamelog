@@ -100,9 +100,10 @@ export function CoverPinch() {
     }
     /** Whether it had an image to open. */
     function open(cover: HTMLElement): boolean {
-      const image = cover.querySelector('img')
+      // The sharp one if it is in, over the small one (see CoverImage).
+      const image = [...cover.querySelectorAll('img')].findLast(({ naturalWidth }) => naturalWidth > 0)
       const game = games?.find(({ id }) => id === Number(cover.dataset.coverOf))
-      if (!game?.cover_image_url || !image?.naturalWidth) return false
+      if (!game?.cover_image_url || !image) return false
       coverRef.current = cover
       const { title, cover_image_url: url } = game
       // At once: the fingers are the viewer's from here on.
@@ -134,7 +135,7 @@ export function CoverPinch() {
     return () => {
       cover.style.visibility = ''
       // The marks over it come back, which the viewer does not show.
-      for (const mark of cover.querySelectorAll(':scope > :not(img)')) mark.animate([{ opacity: 0 }, {}], LAYER_MS)
+      for (const mark of cover.querySelectorAll(':scope > :not(:has(img))')) mark.animate([{ opacity: 0 }, {}], LAYER_MS)
     }
   }, [viewing])
 

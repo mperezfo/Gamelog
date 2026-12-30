@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -215,14 +216,18 @@ export function CoverImageField({
   const [viewing, setViewing] = useState(false)
   const { fingersRef, pinchProps } = usePinch(() => setViewing(coverAspect?.url === value))
 
-  function readCoverAspect(image: HTMLImageElement) {
-    setCoverAspect({ url: value, aspect: image.naturalWidth / image.naturalHeight })
-  }
+  const readCoverAspect = useCallback(
+    (image: HTMLImageElement) => setCoverAspect({ url: value, aspect: image.naturalWidth / image.naturalHeight }),
+    [value],
+  )
 
-  useEffect(() => {
+  // Before the first frame, which may show the cover already.
+  useLayoutEffect(() => {
     const box = coverBoxRef.current
     if (!box) return
-    const observer = new ResizeObserver(() => setBoxAspect(box.clientWidth / box.clientHeight))
+    const readBoxAspect = () => setBoxAspect(box.clientWidth / box.clientHeight)
+    readBoxAspect()
+    const observer = new ResizeObserver(readBoxAspect)
     observer.observe(box)
     return () => observer.disconnect()
   }, [])
@@ -493,9 +498,8 @@ export function CoverImageField({
                   <CoverImage
                     url={value}
                     size="md"
-                    className="size-full"
-                    imageClassName="object-top select-none"
-                    style={coverStyle}
+                    className="size-full select-none"
+                    style={{ objectPosition: 'top', ...coverStyle }}
                     iconClassName="size-6"
                     lazy={false}
                     overlay={false}

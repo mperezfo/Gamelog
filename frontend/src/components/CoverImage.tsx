@@ -1,6 +1,16 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 
 import { imageUrl, type ImageSize } from '../lib/cover'
+import { smallCover } from '../lib/coverMemory'
 import { CoverOverlay } from './CoverOverlay'
 import { GeneratedCover, type CoverSubject } from './GeneratedCover'
 import { ImageIcon } from './icons'
@@ -30,7 +40,8 @@ interface CoverImageProps {
   lazy?: boolean
   /** Darkens the edges of the image (see CoverOverlay). */
   overlay?: boolean
-  /** Called with the image once it has loaded, to read its size. */
+  /** Called with the image once it has loaded, to read its size: with the
+   * small copy first, if it is in memory. */
   onLoad?: (image: HTMLImageElement) => void
   /** Drawn over the slot, such as a mark in a corner. */
   children?: ReactNode
@@ -73,6 +84,10 @@ function observeView(slot: Element): () => void {
  * thumbnail size it showed as a hairline around the art; a pixel of a cover's
  * edge is never missed.
  *
+ * A cover whose small copy is in memory (see coverMemory) shows it from the
+ * first frame, and the sharp one covers it as soon as it is ready. The rest
+ * of this is for the others, such as every cover on a first visit.
+ *
  * An image that keeps its slot waiting on screen fades in as it arrives;
  * one that arrives at once (from a cache, most of them after the first
  * visit) or before its slot is scrolled into view simply shows, so a page
@@ -110,6 +125,7 @@ function Picture({
   onLoad,
 }: Omit<CoverImageProps, 'gameId' | 'className' | 'near' | 'children'> & { slotRef: RefObject<HTMLSpanElement | null> }) {
   const src = url ? imageUrl(url, size) : null
+  const small = url ? smallCover(url) : null
   // Keyed by source, so a slot reused for another cover starts over.
   const [outcome, setOutcome] = useState<{ src: string; loaded: boolean; fade: boolean } | null>(null)
   const loaded = outcome?.src === src && outcome.loaded
@@ -121,14 +137,22 @@ function Picture({
   const imageRef = useCallback((image: HTMLImageElement | null) => {
     if (image) completeAtMount.current = image.complete && image.naturalWidth > 0
   }, [])
-  const waiting = Boolean(src) && !loaded && !failed
-  const drawn = !src || failed ? game : undefined
+  const waiting = Boolean(src) && !small && !loaded && !failed
+  const drawn = !src || (failed && !small) ? game : undefined
+  const imageClass = 'absolute -top-px -left-px h-[calc(100%+2px)] w-[calc(100%+2px)] max-w-none object-cover'
   useEffect(() => {
     const slot = slotRef.current
     if (!waiting || !slot) return
     inView.delete(slot)
     return observeView(slot)
   }, [slotRef, waiting, src])
+
+  // It is in already: before the first frame rather than by its event, for
+  // a crop that depends on its shape to be right from the start.
+  const smallRef = useRef<HTMLImageElement>(null)
+  useLayoutEffect(() => {
+    if (small && smallRef.current) onLoad?.(smallRef.current)
+  }, [small, onLoad])
 
   /** Whether the image kept its slot waiting on screen long enough to be
    * seen arriving. */
@@ -142,36 +166,39 @@ function Picture({
     <>
       {/* While the image is on its way the glyph only fades in late, so a
           cover coming from the cache does not flash it on every load. */}
-      {!loaded && !drawn && <ImageIcon className={`${iconClassName} ${waiting ? 'appear-late' : ''}`} />}
+      {!loaded && !small && !drawn && <ImageIcon className={`${iconClassName} ${waiting ? 'appear-late' : ''}`} />}
       {drawn && <GeneratedCover game={drawn} small={size === 'sm'} titled={titled} className={imageClassName} />}
-      {src && !failed && (
-        <img
-          key={src}
-          ref={imageRef}
-          src={src}
-          alt=""
-          loading={lazy ? 'lazy' : undefined}
-          decoding="async"
-          draggable={false}
-          onLoad={(event) => {
-            const image = event.currentTarget
-            setOutcome({ src, loaded: true, fade: keptWaiting() })
-            onLoad?.(image)
-          }}
-          onError={() => setOutcome({ src, loaded: false, fade: false })}
-          className={[
-            'absolute -top-px -left-px h-[calc(100%+2px)] w-[calc(100%+2px)] max-w-none object-cover',
-            // The transition only goes on once the image is known to need
-            // it: one from a cache goes from hidden to shown in one step.
-            outcome?.fade ? 'transition-opacity duration-150 ease-out motion-reduce:transition-none' : '',
-            imageClassName,
-          ].join(' ')}
-          // Hidden inline rather than by a class, which would compete with
-          // an opacity of imageClassName's own (UNRELEASED_IMAGE).
-          style={loaded ? style : { ...style, opacity: 0 }}
-        />
+      {/* One box for both, for an image that lets the page show through
+          (UNRELEASED_IMAGE) not to show the other one too. */}
+      {src && (small || !failed) && (
+        <span className={`absolute inset-0 ${imageClassName}`}>
+          {small && (
+            <img ref={smallRef} src={small} alt="" decoding="sync" draggable={false} className={imageClass} style={style} />
+          )}
+          {src !== small && !failed && (
+            <img
+              key={src}
+              ref={imageRef}
+              src={src}
+              alt=""
+              loading={lazy ? 'lazy' : undefined}
+              decoding="async"
+              draggable={false}
+              onLoad={(event) => {
+                setOutcome({ src, loaded: true, fade: !small && keptWaiting() })
+                onLoad?.(event.currentTarget)
+              }}
+              onError={() => setOutcome({ src, loaded: false, fade: false })}
+              // The transition only goes on once the image is known to need
+              // it: one from a cache goes from hidden to shown in one step.
+              className={`${imageClass} ${outcome?.fade ? 'transition-opacity duration-150 ease-out motion-reduce:transition-none' : ''}`}
+              // Hidden until then: a part of it would show as it arrives.
+              style={loaded ? style : { ...style, opacity: 0 }}
+            />
+          )}
+        </span>
       )}
-      {loaded && overlay && <CoverOverlay />}
+      {(loaded || small) && overlay && <CoverOverlay />}
     </>
   )
 }

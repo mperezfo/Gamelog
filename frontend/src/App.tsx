@@ -17,6 +17,7 @@ import { useSession } from './queries/useSession'
 import { useSetupStatus } from './queries/useSetup'
 import { debug } from './lib/console'
 import { installConsoleHelpers } from './lib/consoleHelpers'
+import { keepSmallCovers } from './lib/coverMemory'
 import { isInstalled } from './lib/display'
 import { ago } from './lib/format'
 import { clearNotice } from './lib/notice'
@@ -140,6 +141,7 @@ function Gate() {
     clearNotice()
     void clearOfflineCache()
     void clearImageCache()
+    void keepSmallCovers([])
   }, [session.data, queryClient])
 
   // An invite link needs neither the setup nor a session: it is how an

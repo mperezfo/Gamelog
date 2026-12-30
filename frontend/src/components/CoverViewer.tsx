@@ -196,9 +196,9 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
   }
 
   /** Fades between how that image looks there and here. The cover of a game
-   * that is not out yet is grey and faint there. */
+   * that is not out yet is grey and faint there, by the box it is in. */
   function blend(from: 'there' | 'here', ms: number) {
-    const { filter, opacity } = getComputedStyle(fromRef.current!.querySelector('img')!)
+    const { filter, opacity } = getComputedStyle(fromRef.current!.querySelector('img')!.parentElement!)
     if (filter === 'none') return
     const there = { filter, opacity }
     imageRef.current!.animate(from === 'there' ? [there, {}] : [{}, there], { duration: ms, fill: 'forwards' })
