@@ -27,6 +27,9 @@ interface GameCoverCardProps {
   /** Smaller text under the cover, for the narrow covers of a phone's
    * four-column grid, where the usual size cut most titles short. */
   small?: boolean
+  /** False for one of a long list that is nowhere near the screen, which is
+   * the same button with its text and its room alone (see useNearItems). */
+  near?: boolean
 }
 
 /** A poster: cover art first, everything else underneath in small text.
@@ -40,6 +43,7 @@ export const GameCoverCard = memo(function GameCoverCard({
   variant = 'grid',
   className,
   small = false,
+  near = true,
 }: GameCoverCardProps) {
   const unreleased = isUnreleased(game)
   const triggerProps = useGameMenu(game)
@@ -58,33 +62,38 @@ export const GameCoverCard = memo(function GameCoverCard({
       onPointerEnter={() => preloadImage(game.cover_image_url)}
       className={`flex flex-col gap-1.5 text-left ${className}`}
     >
-      <CoverImage
-        url={game.cover_image_url}
-        game={game}
-        size="md"
-        className={`aspect-[3/4] w-full rounded-control bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
-        imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
-        style={coverFocalStyle(game)}
-        iconClassName="size-6"
-      >
-        <WishlistCoverMark game={game} slot="card" />
-        {onCover && game.score != null && (
-          <CoverScore score={game.score} pictured={isPictured(game)} small={variant === 'genre'} />
-        )}
-      </CoverImage>
+      {near ? (
+        <CoverImage
+          url={game.cover_image_url}
+          game={game}
+          size="md"
+          className={`aspect-[3/4] w-full rounded-control bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
+          imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
+          style={coverFocalStyle(game)}
+          iconClassName="size-6"
+        >
+          <WishlistCoverMark game={game} slot="card" />
+          {onCover && game.score != null && (
+            <CoverScore score={game.score} pictured={isPictured(game)} small={variant === 'genre'} />
+          )}
+        </CoverImage>
+      ) : (
+        <span className="aspect-[3/4] w-full rounded-control bg-sunken" />
+      )}
 
       <div className={`flex flex-col ${small ? '' : 'gap-0.5'}`}>
         <span className={`${variant === 'top' ? 'line-clamp-2 leading-4.5' : 'truncate'} font-medium text-ink ${small ? 'text-[11px] leading-4' : 'text-[13px]'}`}>
           <Emoji value={heading ?? ''} />
         </span>
         <span className={`flex items-center gap-1 truncate text-ink-faint ${small ? 'text-[10px] leading-3.5' : 'text-xs'}`}>
-          {!onCover && game.score != null && (
+          {!near && [!onCover && game.score != null && formatScore(game.score), detail].filter(Boolean).join(' ')}
+          {near && !onCover && game.score != null && (
             <span className="flex shrink-0 items-center gap-0.5">
               <StarIcon className={small ? 'size-2.5' : 'size-3'} />
               {formatScore(game.score)}
             </span>
           )}
-          {detail && <span className="truncate"><Emoji value={detail} /></span>}
+          {near && detail && <span className="truncate"><Emoji value={detail} /></span>}
         </span>
       </div>
     </button>

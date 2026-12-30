@@ -46,14 +46,17 @@ export function SlidingThumb({ selected, thumbRef }: SlidingThumbProps) {
         box = ''
         return
       }
-      const next = `${target.offsetLeft},${target.offsetTop},${target.offsetWidth},${target.offsetHeight}`
+      // Read all at once, before anything is written: each read after that
+      // would have the browser lay the page out again.
+      const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = target
+      const next = `${offsetLeft},${offsetTop},${offsetWidth},${offsetHeight}`
       if (next === box) return
       box = next
       thumb.style.visibility = ''
       thumb.style.transition = animate ? '' : 'none'
-      thumb.style.width = `${target.offsetWidth}px`
-      thumb.style.height = `${target.offsetHeight}px`
-      thumb.style.transform = `translate(${target.offsetLeft}px, ${target.offsetTop}px)`
+      thumb.style.width = `${offsetWidth}px`
+      thumb.style.height = `${offsetHeight}px`
+      thumb.style.transform = `translate(${offsetLeft}px, ${offsetTop}px)`
     }
 
     place(placed.current)

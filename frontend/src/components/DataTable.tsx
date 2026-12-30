@@ -1,8 +1,9 @@
-import { memo, useEffect, useRef, type ReactElement, type Ref, type RefObject } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, type ReactElement, type RefObject } from 'react'
 
 import { flexRender, type ColumnDef, type Row, type Table } from '@tanstack/react-table'
 
 import type { ContextMenuTriggerProps } from '../hooks/useContextMenu'
+import { useNearItems } from '../hooks/useNearItems'
 
 import { ChevronDownIcon, ChevronUpIcon } from './icons'
 
@@ -19,15 +20,26 @@ interface DataTableProps<T> {
     row: T,
     renderRow: (triggerProps: ContextMenuTriggerProps<HTMLTableRowElement>) => ReactElement,
   ) => ReactElement
+  /** What a row says after its first cell, for one far from the screen: it is
+   * drawn as that cell and this text alone (see useNearItems). None for a row
+   * that may take more than one line, which is always drawn whole, so that
+   * its height is right. */
+  rowText: (row: T) => string | null
+  /** See useOpening. */
+  opening: boolean
   /** The body, whose rows the arrow keys move through (see
    * useArrowSelection). */
-  bodyRef?: Ref<HTMLTableSectionElement>
+  bodyRef?: (body: HTMLTableSectionElement | null) => void
 }
+
+/** A row of one line, in pixels. */
+const ROW_HEIGHT = 53
 
 /**
  * A Notion-style table: thin row dividers, no zebra striping, sort by
  * clicking a header. Sorting happens client-side: a personal game library is
- * a few hundred rows at most, not a dataset that needs the server's help.
+ * not a dataset that needs the server's help. Only the rows near the screen
+ * are drawn whole.
  *
  * The table instance itself (data, columns, sorting state) lives with the
  * caller rather than in here: GamesPage shares that same sorted order with
@@ -43,9 +55,22 @@ export function DataTable<T>({
   onRowClick,
   onRowPointerEnter,
   rowMenu,
+  rowText,
+  opening,
   bodyRef,
 }: DataTableProps<T>) {
   const rows = table.getRowModel().rows
+  const count = opening ? Math.ceil(window.innerHeight / ROW_HEIGHT) : Infinity
+  const ownRef = useRef<HTMLTableSectionElement>(null)
+  const isNear = useNearItems(ownRef, rows, count)
+  const texts = useMemo(() => rows.map((row) => rowText(row.original)), [rows, rowText])
+  const setBody = useCallback(
+    (body: HTMLTableSectionElement | null) => {
+      ownRef.current = body
+      bodyRef?.(body)
+    },
+    [bodyRef],
+  )
 
   // What the rows call, always the latest, without drawing them again.
   const handlers = useRef<RowHandlers<T>>({ onRowClick, onRowPointerEnter })
@@ -100,8 +125,8 @@ export function DataTable<T>({
             </tr>
           ))}
         </thead>
-        <tbody ref={bodyRef} data-arrows="rows">
-          {rows.map((row) => (
+        <tbody ref={setBody} data-arrows="rows">
+          {rows.slice(0, count).map((row, index) => (
             <DataRow
               key={row.id}
               row={row}
@@ -109,6 +134,7 @@ export function DataTable<T>({
               handlers={handlers}
               clickable={onRowClick !== undefined}
               rowMenu={rowMenu}
+              farText={isNear(index) ? null : texts[index]}
             />
           ))}
         </tbody>
@@ -126,6 +152,9 @@ interface DataRowProps<T> {
   handlers: RefObject<RowHandlers<T>>
   clickable: boolean
   rowMenu: DataTableProps<T>['rowMenu']
+  /** The text that takes the place of all its cells but the first, for a row
+   * far from the screen. */
+  farText: string | null
 }
 
 /** Drawn again only for another record or other columns: sorting or filtering
@@ -135,10 +164,13 @@ const DataRow = memo(PlainDataRow, (before, after) =>
   before.row.original === after.row.original &&
   before.columns === after.columns &&
   before.rowMenu === after.rowMenu &&
-  before.clickable === after.clickable,
+  before.clickable === after.clickable &&
+  before.farText === after.farText,
 ) as typeof PlainDataRow
 
-function PlainDataRow<T>({ row, handlers, clickable, rowMenu }: DataRowProps<T>) {
+function PlainDataRow<T>({ row, handlers, clickable, rowMenu, farText }: DataRowProps<T>) {
+  const near = farText === null
+  const cells = row.getVisibleCells()
   function renderRow(triggerProps?: ContextMenuTriggerProps<HTMLTableRowElement>) {
     return (
       <tr
@@ -153,11 +185,16 @@ function PlainDataRow<T>({ row, handlers, clickable, rowMenu }: DataRowProps<T>)
         data-tap-target={clickable ? '' : undefined}
         className={['border-b border-line last:scroll-mb-3', clickable ? 'cursor-pointer hover:bg-hover' : ''].join(' ')}
       >
-        {row.getVisibleCells().map((cell) => (
+        {(near ? cells : cells.slice(0, 1)).map((cell) => (
           <td key={cell.id} className="px-3 py-2 text-ink">
-            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            {flexRender(cell.column.columnDef.cell, { ...cell.getContext(), near })}
           </td>
         ))}
+        {!near && (
+          <td colSpan={cells.length - 1} className="truncate px-3 py-2 text-ink">
+            {farText}
+          </td>
+        )}
       </tr>
     )
   }

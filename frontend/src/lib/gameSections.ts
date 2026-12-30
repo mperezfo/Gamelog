@@ -1,7 +1,7 @@
 import { STATUS_LABELS, type Game } from '../types/game'
 import { compareNames } from './gameSort'
 
-interface GameSection {
+export interface GameSection {
   label: string
   games: Game[]
 }
