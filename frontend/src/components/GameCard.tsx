@@ -14,6 +14,9 @@ interface GameCardProps {
    * for the board's Wishlist and Pending columns, which hold far more games
    * than the other two, and for every tab but Playing in LibraryTabs. */
   compact?: boolean
+  /** False for one of a long list that is nowhere near the screen, which has
+   * its room and its text alone (see useNearItems). */
+  near?: boolean
 }
 
 /**
@@ -26,7 +29,7 @@ interface GameCardProps {
  * SortableGameCard in LibraryBoard.tsx), which is what moves a game between
  * columns now instead of a status dropdown on the card itself.
  */
-export function GameCard({ game, onClick, compact = false }: GameCardProps) {
+export function GameCard({ game, onClick, compact = false, near = true }: GameCardProps) {
   const genre = game.genres?.[0]
   const unreleased = isUnreleased(game)
   // The panel this opens shows the full-size cover: start on it as soon as
@@ -47,6 +50,7 @@ export function GameCard({ game, onClick, compact = false }: GameCardProps) {
         <CoverImage
           url={game.cover_image_url}
           game={game}
+          near={near}
           size="sm"
           className="aspect-square size-7 rounded-[3px] bg-well"
           imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
@@ -70,6 +74,7 @@ export function GameCard({ game, onClick, compact = false }: GameCardProps) {
         url={game.cover_image_url}
         game={game}
         gameId={game.id}
+        near={near}
         size="md"
         className="aspect-video w-full rounded-control bg-well"
         imageClassName={unreleased ? UNRELEASED_IMAGE : ''}

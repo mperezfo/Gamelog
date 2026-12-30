@@ -26,7 +26,8 @@ const NONE: Range = { from: 0, to: 0 }
  * knows how long the list is.
  *
  * `listRef` is the element whose children are the items, one under another
- * or in rows. What scrolls it is the page (see `data-page-scroll`).
+ * or in rows. What scrolls it is the page (see `data-page-scroll`), or the
+ * list itself with `data-list-scroll`.
  *
  * What is on the screen is there from the first frame, also after a jump to
  * the other end. The rest is drawn while nothing else needs doing. With
@@ -99,7 +100,7 @@ function joined(drawn: Range, wanted: Range, limit: Range): Range {
 }
 
 function scrollerOf(list: HTMLElement): HTMLElement {
-  return list.closest<HTMLElement>('[data-page-scroll], main') ?? document.documentElement
+  return list.closest<HTMLElement>('[data-list-scroll], [data-page-scroll], main') ?? document.documentElement
 }
 
 /** The items on the screen, and within `reach` screens of it. */

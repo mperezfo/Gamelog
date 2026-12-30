@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 
 import { GameCoverCard } from '../components/GameCoverCard'
 import { Gallery } from '../components/Gallery'
@@ -37,56 +37,8 @@ export function Dashboard() {
   // A library with no games yet gets the Welcome in place of the whole
   // page, header included.
   const empty = games.data?.length === 0
-  // The library board is only capped to the calendar's height from `xl` up,
-  // where the two sit side by side (see the comment further down); below
-  // that they stack, and each keeps its own natural height instead.
-  //
-  // This is measured and applied in plain pixels rather than through CSS
-  // alone (`items-stretch` etc.) on purpose: stretching only ever grows a
-  // shorter flex item up to match a taller one, it never shrinks the taller
-  // one down, and CSS Grid's own row tracks size to a row's tallest item's
-  // *content* height by default regardless, so nothing about this layout
-  // naturally caps the four board columns to the calendar's height without
-  // a real, resolved pixel number.
-  const rowRef = useRef<HTMLDivElement>(null)
-  const gridRef = useRef<HTMLDivElement>(null)
-  const calendarRef = useRef<HTMLDivElement>(null)
-  const [calendarHeight, setCalendarHeight] = useState<number | null>(null)
-  // Distance from the top of the row to the top of the column grid, i.e.
-  // the height the "Library" heading itself takes up, which each column's
-  // available height has to be reduced by.
-  const [headerOffset, setHeaderOffset] = useState(0)
-  // The calendar beside the board, from `xl` up, sets the columns' height.
-  const isWideLayout = useMediaQuery('(min-width: 1280px)')
   // The four columns side by side, from `lg` up; below it, LibraryTabs.
   const isBoardLayout = useMediaQuery('(min-width: 1024px)')
-
-  useEffect(() => {
-    // Refs are still null on the very first render: the whole board is
-    // behind `!games.isPending` (see below), so there is nothing to measure
-    // until that flips and the elements actually mount. The column grid
-    // also comes and goes with `isBoardLayout`, and the whole board with
-    // `empty`: the Welcome takes its place, and the last height measured
-    // as the calendar left was 0.
-    const calendarEl = calendarRef.current
-    if (!calendarEl) return
-
-    function measure() {
-      setCalendarHeight(calendarEl!.getBoundingClientRect().height)
-      if (rowRef.current && gridRef.current) {
-        setHeaderOffset(gridRef.current.getBoundingClientRect().top - rowRef.current.getBoundingClientRect().top)
-      }
-    }
-
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(calendarEl)
-    if (gridRef.current) observer.observe(gridRef.current)
-    return () => observer.disconnect()
-  }, [games.isPending, isBoardLayout, empty])
-
-  const boardColumnHeight =
-    isWideLayout && calendarHeight != null ? Math.max(calendarHeight - headerOffset, 0) : undefined
 
   const all = useMemo(() => games.data ?? [], [games.data])
 
@@ -203,31 +155,23 @@ export function Dashboard() {
               or they get squeezed arbitrarily thin, to the point titles are
               unreadable; `xl:min-w-[520px]` on the wrapper is that floor.
 
-              From `xl` up each of the four columns is also capped to
-              `boardColumnHeight` (the calendar's measured height, minus the
-              "Board" heading), so the board reaches all the way down to
-              the calendar's bottom edge and scrolls internally instead of
-              stopping short (a gap) or growing to fit every pending game (no
-              scrolling at all, just a very tall page). See the comment by
-              `boardColumnHeight` above for why this has to be a real,
-              measured pixel value rather than CSS alignment alone. */}
-          <div ref={rowRef} className="flex flex-col gap-8 xl:flex-row xl:items-start">
-            <div className="min-w-0 xl:min-w-[520px] xl:basis-[720px] xl:shrink-[3] xl:grow">
-              <Section title="Board">
+              From `xl` up the calendar alone sets the row's height: the
+              board is out of the flow there, and fills it. So its columns
+              reach down to the calendar's bottom edge and scroll inside,
+              instead of stopping short (a gap) or growing to fit every
+              pending game (no scrolling at all, just a very tall page). */}
+          <div className="flex flex-col gap-8 xl:flex-row">
+            <div className="relative min-w-0 xl:min-w-[520px] xl:basis-[720px] xl:shrink-[3] xl:grow">
+              <Section title="Board" className="xl:absolute xl:inset-0">
                 {isBoardLayout ? (
-                  <LibraryBoard
-                    ref={gridRef}
-                    byStatus={byStatus}
-                    columnHeight={boardColumnHeight}
-                    onOpenGame={modal.openGame}
-                  />
+                  <LibraryBoard byStatus={byStatus} onOpenGame={modal.openGame} />
                 ) : (
                   <LibraryTabs byStatus={byStatus} onOpenGame={modal.openGame} />
                 )}
               </Section>
             </div>
 
-            <div ref={calendarRef} className="w-full min-w-0 xl:min-w-[320px] xl:basis-[420px] xl:shrink xl:grow">
+            <div className="w-full min-w-0 xl:min-w-[320px] xl:basis-[420px] xl:shrink xl:grow">
               <Section title="Calendar">
                 <GameCalendar games={all} onSelectGame={modal.openGame} />
               </Section>
@@ -276,15 +220,17 @@ export function Dashboard() {
 function Section({
   title,
   link,
+  className = '',
   children,
 }: {
   title: string
   /** Where the title leads, for one that does, and what its tooltip says. */
   link?: { to: string; tooltip: string }
+  className?: string
   children: ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-3">
+    <section className={`flex flex-col gap-3 ${className}`}>
       <h2 className="text-sm font-semibold tracking-tight text-ink">
         {link ? (
           <MenuLink to={link.to} label={title} data-tooltip={link.tooltip} className="underline-offset-2 hover:underline">
