@@ -8,7 +8,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { usePhone } from '../../hooks/usePhone'
 import { useShortcutsOn } from '../../hooks/useShortcutsOn'
 import { isInstalled } from '../../lib/display'
-import type { GuideSectionId } from '../Guide'
+import type { GuideSectionId } from './GuideGroup'
 
 /** Where a tip works: with a mouse, on any touch screen, on one narrow enough
  * for the Dashboard's board to be in tabs, on a phone held upright, or in the
@@ -194,7 +194,7 @@ export function TipsGroup() {
                     <>
                       {' '}
                       <Link
-                        to={`/guide#${tip.more}`}
+                        to={`/account/guide#${tip.more}`}
                         className="text-[13px] whitespace-nowrap text-accent hover:underline"
                       >
                         More
@@ -209,7 +209,7 @@ export function TipsGroup() {
       </div>
       <p className="text-[13px] text-ink-muted">
         Everything else is in the{' '}
-        <Link to="/guide" className="text-accent hover:underline">
+        <Link to="/account/guide" className="text-accent hover:underline">
           user guide
         </Link>
         .

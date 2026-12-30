@@ -27,7 +27,7 @@ export function useSectionCommands(user: User) {
       listed: elsewhere(section.to, section.end),
       icon: section === ACCOUNT_SECTION ? <Avatar avatarUrl={user.avatar_url} className="size-4" /> : undefined,
     })),
-    { command: COMMANDS.guide, run: () => go('/guide'), enabled: elsewhere('/guide') },
+    { command: COMMANDS.guide, run: () => go('/account/guide'), enabled: elsewhere('/account/guide') },
     { command: COMMANDS.signOut, run: () => signOut.mutate(), enabled: !offline },
   ])
 }

@@ -28,7 +28,6 @@ import { Admin } from './pages/Admin'
 import { Dashboard } from './pages/Dashboard'
 import { GameDetail } from './pages/GameDetail'
 import { GamesPage } from './pages/GamesPage'
-import { Guide } from './pages/Guide'
 import { LookupPage } from './pages/LookupPage'
 import { Login } from './pages/Login'
 import { Setup } from './pages/Setup'
@@ -217,6 +216,11 @@ function OnlyAt({ path, children }: { path: string; children: ReactNode }) {
   return pathname === path ? children : <Navigate to={path} replace />
 }
 
+/** On to the guide's address, and to the section of it that was asked for. */
+function GuideMoved() {
+  return <Navigate to={{ pathname: '/account/guide', hash: useLocation().hash }} replace />
+}
+
 /** The routes a regular account can reach: its library, its stats, and its own account. */
 function UserRoutes() {
   useOfflineSync()
@@ -236,7 +240,8 @@ function UserRoutes() {
       <Route path="/platforms" element={<LookupPage key="platforms" kind="platforms" title="Platforms" />} />
       <Route path="/account" element={<Account />} />
       <Route path="/account/:group" element={<Account />} />
-      <Route path="/guide" element={<Guide />} />
+      {/* Where the guide used to be, for a link kept from then. */}
+      <Route path="/guide" element={<GuideMoved />} />
       {/* Where signing in, or setting the app up, leaves the address. */}
       <Route path="/login" element={<Navigate to="/" replace />} />
       <Route path="/setup" element={<Navigate to="/" replace />} />
