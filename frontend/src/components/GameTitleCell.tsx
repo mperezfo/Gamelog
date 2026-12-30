@@ -16,21 +16,18 @@ export function GameTitleCell({ row, near = true }: CellContext<Game, unknown> &
   const unreleased = isUnreleased(game)
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      {near ? (
-        <CoverImage
-          url={game.cover_image_url}
-          game={game}
-          size="sm"
-          className={`h-9 w-7 rounded-[3px] bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
-          style={coverFocalStyle(game)}
-          imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
-          iconClassName="size-3.5"
-        >
-          <WishlistCoverMark game={game} slot="thumb" />
-        </CoverImage>
-      ) : (
-        <span className="h-9 w-7 shrink-0 rounded-[3px] bg-sunken" />
-      )}
+      <CoverImage
+        url={game.cover_image_url}
+        game={game}
+        near={near}
+        size="sm"
+        className={`h-9 w-7 rounded-[3px] bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
+        style={coverFocalStyle(game)}
+        imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
+        iconClassName="size-3.5"
+      >
+        <WishlistCoverMark game={game} slot="thumb" />
+      </CoverImage>
       {/* The IGDB mark right after the name, the way an external link is
           usually marked, and only on a game linked to it, so that the
           unlinked ones stand out by its absence. */}

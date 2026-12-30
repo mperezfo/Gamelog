@@ -62,25 +62,22 @@ export const GameCoverCard = memo(function GameCoverCard({
       onPointerEnter={() => preloadImage(game.cover_image_url)}
       className={`flex flex-col gap-1.5 text-left ${className}`}
     >
-      {near ? (
-        <CoverImage
-          url={game.cover_image_url}
-          game={game}
-          gameId={game.id}
-          size="md"
-          className={`aspect-[3/4] w-full rounded-control bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
-          imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
-          style={coverFocalStyle(game)}
-          iconClassName="size-6"
-        >
-          <WishlistCoverMark game={game} slot="card" />
-          {onCover && game.score != null && (
-            <CoverScore score={game.score} pictured={isPictured(game)} small={variant === 'genre'} />
-          )}
-        </CoverImage>
-      ) : (
-        <span className="aspect-[3/4] w-full rounded-control bg-sunken" />
-      )}
+      <CoverImage
+        url={game.cover_image_url}
+        game={game}
+        gameId={game.id}
+        near={near}
+        size="md"
+        className={`aspect-[3/4] w-full rounded-control bg-sunken ${unreleased ? UNRELEASED_RING : ''}`}
+        imageClassName={unreleased ? UNRELEASED_IMAGE : ''}
+        style={coverFocalStyle(game)}
+        iconClassName="size-6"
+      >
+        <WishlistCoverMark game={game} slot="card" />
+        {onCover && game.score != null && (
+          <CoverScore score={game.score} pictured={isPictured(game)} small={variant === 'genre'} />
+        )}
+      </CoverImage>
 
       <div className={`flex flex-col ${small ? '' : 'gap-0.5'}`}>
         <span className={`${variant === 'top' ? 'line-clamp-2 leading-4.5' : 'truncate'} font-medium text-ink ${small ? 'text-[11px] leading-4' : 'text-[13px]'}`}>
