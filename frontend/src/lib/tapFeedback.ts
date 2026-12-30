@@ -125,13 +125,14 @@ export function installTapFeedback(): void {
   }
 
   function handleDown(event: PointerEvent) {
-    if (event.pointerType === 'mouse' || !event.isPrimary) return
-    if (!(event.target instanceof Element)) return
+    if (event.pointerType === 'mouse') return
+    if (press) abandon(press)
+    press = null
+    // A second finger makes it a pinch, which was never a tap either.
+    if (!event.isPrimary || !(event.target instanceof Element)) return
 
     const element = event.target.closest<HTMLElement>(TARGETS)
     if (!element || element.matches(INERT)) return
-
-    if (press) abandon(press)
 
     const current: Press = {
       element,
