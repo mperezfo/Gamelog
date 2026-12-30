@@ -23,6 +23,7 @@ import { CoverImageField } from './CoverImageField'
 import { DateField } from './DateField'
 import { Field } from './Field'
 import { SearchIcon, TrashIcon } from './icons'
+import { IgdbGameMenu } from './IgdbGameMenu'
 import { IgdbLink } from './IgdbLink'
 import { IdentifyPanel } from './IdentifyPanel'
 import { MultiSelectDropdown } from './MultiSelectDropdown'
@@ -240,6 +241,16 @@ export function GameForm({
     flushIdentified()
     setIdentifyTitle(title.trim())
     setIdentifyOpen(true)
+  }
+
+  function unlink() {
+    setUnlinkedIgdbId(igdbId)
+    setIgdbId(null)
+  }
+
+  function undoUnlink() {
+    setIgdbId(unlinkedIgdbId)
+    setUnlinkedIgdbId(null)
   }
 
   function applyIdentified(result: IdentifyResult) {
@@ -465,7 +476,8 @@ export function GameForm({
           />
 
           <div className="flex flex-col gap-1 max-sm:col-start-2 max-sm:row-start-1 max-sm:pt-1">
-            <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-1">
+            {/* On a phone the title, the link and Identify are one column. */}
+            <div className="flex items-center gap-2 max-sm:contents">
               <TitleField
                 ref={titleRef}
                 rows={phone ? 1 : undefined}
@@ -502,11 +514,12 @@ export function GameForm({
                   reason in its tooltip: the feature exists, the server is
                   just not set up for it. Left out until the capabilities are
                   known, so as not to blame a missing configuration that is
-                  not missing. */}
-              {capabilities.data && (
+                  not missing. On a phone, a linked game has it in the menu
+                  of its link instead, and one just unlinked, under it. */}
+              {capabilities.data && !(phone && igdbId !== null) && (
                 <Button
-                  variant="ghost"
-                  className="shrink-0 px-2 max-sm:-ml-3"
+                  variant={phone ? 'secondary' : 'ghost'}
+                  className="shrink-0 max-sm:order-1 max-sm:mt-1 max-sm:self-start max-sm:px-2.5 max-sm:text-[13px] max-sm:font-normal"
                   data-tooltip={
                     capabilities.data.identify
                       ? 'Fill in the title, release date, platform, developers and publishers from IGDB'
@@ -515,25 +528,30 @@ export function GameForm({
                   disabled={!capabilities.data.identify || !title.trim()}
                   onClick={openIdentify}
                 >
-                  <SearchIcon className="-ml-0.5 size-4" />
+                  <SearchIcon className="-ml-0.5 size-4 max-sm:ml-0 max-sm:size-3.5" />
                   Identify
                 </Button>
               )}
             </div>
 
-            {shownIgdbId !== null && (
+            {shownIgdbId !== null && phone && (
+              <IgdbGameMenu
+                id={shownIgdbId}
+                name={shownIgdbName}
+                title={title}
+                unlinked={igdbId === null}
+                onIdentify={openIdentify}
+                onUnlink={unlink}
+                onUndo={undoUnlink}
+              />
+            )}
+            {shownIgdbId !== null && !phone && (
               <IgdbGameLink
                 id={shownIgdbId}
                 name={shownIgdbName}
                 unlinked={igdbId === null}
-                onUnlink={() => {
-                  setUnlinkedIgdbId(igdbId)
-                  setIgdbId(null)
-                }}
-                onUndo={() => {
-                  setIgdbId(unlinkedIgdbId)
-                  setUnlinkedIgdbId(null)
-                }}
+                onUnlink={unlink}
+                onUndo={undoUnlink}
               />
             )}
           </div>
@@ -779,8 +797,8 @@ interface IgdbGameLinkProps {
 
 /**
  * The game's link to IGDB, under its title: the page there, and a way to
- * drop the link. Which game it is there shows on hover (a long press on a
- * phone), when its name is known, so that the line itself stays quiet.
+ * drop the link (a phone has IgdbGameMenu instead). Which game it is there
+ * shows on hover, when its name is known, so that the line itself stays quiet.
  * Dropping it waits for Save like any other field, and reads struck through
  * until then, the way Identify shows what goes away.
  */
