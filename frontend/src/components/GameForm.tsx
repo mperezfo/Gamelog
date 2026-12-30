@@ -519,7 +519,7 @@ export function GameForm({
               {capabilities.data && !(phone && igdbId !== null) && (
                 <Button
                   variant={phone ? 'secondary' : 'ghost'}
-                  className="shrink-0 max-sm:order-1 max-sm:mt-1 max-sm:self-start"
+                  className="shrink-0 max-sm:order-1 max-sm:mt-1 max-sm:self-start max-sm:px-2.5 max-sm:text-[13px] max-sm:font-normal"
                   data-tooltip={
                     capabilities.data.identify
                       ? 'Fill in the title, release date, platform, developers and publishers from IGDB'
@@ -528,7 +528,7 @@ export function GameForm({
                   disabled={!capabilities.data.identify || !title.trim()}
                   onClick={openIdentify}
                 >
-                  <SearchIcon className="-ml-0.5 size-4" />
+                  <SearchIcon className="-ml-0.5 size-4 max-sm:ml-0 max-sm:size-3.5" />
                   Identify
                 </Button>
               )}

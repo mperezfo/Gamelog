@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { igdbPage } from '../api/metadata'
 import { useMetadataCapabilities } from '../queries/useMetadata'
 import { useOffline } from '../queries/useOffline'
-import { ExternalLinkIcon, MoreIcon, SearchIcon, UnlinkIcon } from './icons'
+import { ChevronDownIcon, ExternalLinkIcon, SearchIcon, UnlinkIcon } from './icons'
 import { Popover } from './Popover'
 import { SheetAction } from './SheetAction'
 
@@ -62,10 +62,10 @@ export function IgdbGameMenu({ id, name, title, unlinked, onIdentify, onUnlink, 
           onClick={() => setOpen(true)}
           // Its text lines up with the title, and the room for a finger goes
           // around it.
-          className="-mx-2 flex h-8 items-center gap-1 self-start rounded-control px-2 text-[13px] text-ink-faint"
+          className="-mx-2 flex h-8 items-center gap-0.5 self-start rounded-control px-2 text-[13px] text-ink-faint"
         >
           Linked to IGDB
-          <MoreIcon className="size-4" />
+          <ChevronDownIcon className="size-3.5" />
         </button>
       )}
 
