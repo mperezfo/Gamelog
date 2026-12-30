@@ -511,6 +511,9 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
   return createPortal(
     <div
       ref={rootRef}
+      // As it begins, for the × not to show for a moment. From there on, it is
+      // set by hand (see place).
+      data-view="in-hand"
       role="dialog"
       aria-modal="true"
       aria-label="Cover"
