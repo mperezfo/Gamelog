@@ -1,4 +1,4 @@
-import { Fragment, memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
+import { Fragment, memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import {
   DndContext,
@@ -22,6 +22,7 @@ import { useUpdateGame } from '../queries/useGames'
 import { EASE_MOVE, MOVE_MS } from '../lib/motion'
 import { showFailure } from '../lib/notice'
 import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useNearItems } from '../hooks/useNearItems'
 import { useOffline } from '../queries/useOffline'
 import { gameInput } from '../lib/gameInput'
 import { compareForBoard, sameDateGroup } from '../lib/gameSort'
@@ -32,12 +33,7 @@ import { GameCard } from './GameCard'
 interface LibraryBoardProps {
   /** The library by status, each column in its board order. */
   byStatus: Record<GameStatus, Game[]>
-  /** Each column's height, to fit beside the calendar (see Dashboard), or
-   * none to grow with its cards. */
-  columnHeight?: number
   onOpenGame: (game: Game) => void
-  /** The grid of columns, which the Dashboard measures. */
-  ref?: Ref<HTMLDivElement>
 }
 
 /**
@@ -46,7 +42,7 @@ interface LibraryBoardProps {
  * one dragged among the cards of its own logged date reorders them. There
  * is no dragging on a touch screen or while offline.
  */
-export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }: LibraryBoardProps) {
+export function LibraryBoard({ byStatus: saved, onOpenGame }: LibraryBoardProps) {
   const updateGame = useUpdateGame()
   const offline = useOffline()
   const [moved, setMoved] = useState<Moved | null>(null)
@@ -319,7 +315,7 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
       // `overflow-y-auto`), not the page. That produced a disorienting,
       // hard-to-predict scroll jump during ordinary drags that had nothing
       // to do with reaching a viewport edge. Every column is already
-      // height-capped to fit the calendar (see `columnHeight`), so nothing
+      // height-capped to fit the calendar (see Dashboard), so nothing
       // here actually needs auto-scrolling: off.
       autoScroll={false}
       onDragStart={handleDragStart}
@@ -328,13 +324,12 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
       onDragEnd={handleDragEnd}
       onDragCancel={clearDrag}
     >
-      <div ref={ref} className="grid grid-cols-4 gap-x-4">
+      <div className="grid grid-cols-4 gap-x-4 xl:min-h-0 xl:flex-1 xl:grid-rows-1">
         {GAME_STATUSES.map((status) => (
           <div
             key={status}
             data-board-column={status}
-            className="flex min-w-0 flex-col gap-1.5"
-            style={columnHeight != null ? { height: columnHeight } : undefined}
+            className="flex min-h-0 min-w-0 flex-col gap-1.5"
           >
             <p className="flex items-center gap-1.5 px-1.5 text-xs font-medium text-ink-faint">
               <span className={`size-1.5 rounded-full ${STATUS_DOT[status]}`} aria-hidden="true" />
@@ -344,26 +339,14 @@ export function LibraryBoard({ byStatus: saved, columnHeight, onOpenGame, ref }:
               items={byStatus[status].map((g) => g.id)}
               strategy={staticList}
             >
-              <BoardColumn status={status} isHovered={hoveredColumn === status}>
-                {byStatus[status].length === 0 ? (
-                  <Empty>{STATUS_PURPOSES[status]}</Empty>
-                ) : (
-                  byStatus[status].map((game) => (
-                    <Fragment key={game.id}>
-                      {dropIndicator?.status === status && dropIndicator.beforeId === game.id && (
-                        <DropIndicator />
-                      )}
-                      <SortableGameCard
-                        game={game}
-                        draggable={draggable}
-                        compact={status === 'wishlist' || status === 'pending'}
-                        onOpenGame={openGame}
-                      />
-                    </Fragment>
-                  ))
-                )}
-                {dropIndicator?.status === status && dropIndicator.beforeId === null && <DropIndicator />}
-              </BoardColumn>
+              <BoardColumn
+                status={status}
+                games={byStatus[status]}
+                isHovered={hoveredColumn === status}
+                dropBefore={dropIndicator?.status === status ? dropIndicator.beforeId : undefined}
+                draggable={draggable}
+                onOpenGame={openGame}
+              />
             </SortableContext>
           </div>
         ))}
@@ -475,8 +458,14 @@ function DropIndicator() {
   )
 }
 
+/** How many cards a column has room for at most, going by its `max-h` and by
+ * how low a card can be. */
+const COMPACT_CARDS = 18
+const FULL_CARDS = 6
+
 /** A status column's drop target: its own droppable, so a column with no
- * cards (or space below the last one) still accepts a drag.
+ * cards (or space below the last one) still accepts a drag. It scrolls by
+ * itself, and only the cards near what it shows are drawn whole.
  *
  * Highlighting comes from `isHovered` (the board's own dragOver tracking)
  * rather than this hook's own `isOver`: that one only lights up over the
@@ -484,23 +473,35 @@ function DropIndicator() {
  * column dead for the purpose of showing it as the drop target. */
 function BoardColumn({
   status,
+  games,
   isHovered,
-  children,
+  dropBefore,
+  draggable,
+  onOpenGame,
 }: {
   status: GameStatus
+  games: Game[]
   isHovered: boolean
-  children: ReactNode
+  /** The card the drop line is over, `null` at the end of the column. */
+  dropBefore: number | null | undefined
+  draggable: boolean
+  onOpenGame: (game: Game) => void
 }) {
+  const compact = status === 'wishlist' || status === 'pending'
+  const listRef = useRef<HTMLDivElement>(null)
+  const isNear = useNearItems(listRef, games, compact ? COMPACT_CARDS : FULL_CARDS)
   const { setNodeRef } = useDroppable({ id: `column-${status}`, data: { status } })
   const fadeRef = useEdgeFade('y')
-  // One stable callback for both, handing back the fade's cleanup: React
+  // One stable callback for all, handing back the fade's cleanup: React
   // calls that instead of calling the ref with null, so the drop target is
   // let go of there too.
   const ref = useCallback(
     (node: HTMLDivElement | null) => {
+      listRef.current = node
       setNodeRef(node)
       const cleanup = fadeRef(node)
       return () => {
+        listRef.current = null
         setNodeRef(null)
         cleanup?.()
       }
@@ -510,12 +511,26 @@ function BoardColumn({
   return (
     <div
       ref={ref}
+      data-list-scroll
       className={[
         'flex max-h-[540px] flex-col gap-1.5 overflow-y-auto rounded-control p-1 transition-colors duration-150 xl:max-h-[720px] xl:min-h-0 xl:flex-1',
         isHovered ? 'bg-hover ring-2 ring-accent/30' : '',
       ].join(' ')}
     >
-      {children}
+      {games.length === 0 && <Empty>{STATUS_PURPOSES[status]}</Empty>}
+      {games.map((game, index) => (
+        <Fragment key={game.id}>
+          {dropBefore === game.id && <DropIndicator />}
+          <SortableGameCard
+            game={game}
+            draggable={draggable}
+            compact={compact}
+            near={isNear(index)}
+            onOpenGame={onOpenGame}
+          />
+        </Fragment>
+      ))}
+      {dropBefore === null && <DropIndicator />}
     </div>
   )
 }
@@ -528,15 +543,17 @@ function BoardColumn({
  * along with the drag handlers themselves: it exists only to keep a touch
  * drag from also scrolling the page, and would otherwise block scrolling
  * the column entirely once dragging itself is gone. */
-function SortableGameCard({
+const SortableGameCard = memo(function SortableGameCard({
   game,
   draggable,
   compact,
+  near,
   onOpenGame,
 }: {
   game: Game
   draggable: boolean
-  compact?: boolean
+  compact: boolean
+  near: boolean
   onOpenGame: (game: Game) => void
 }) {
   // Without dnd-kit's attributes (a role of button and a tab stop): with
@@ -556,10 +573,10 @@ function SortableGameCard({
       className={[draggable ? 'touch-none' : '', isDragging ? 'opacity-0' : ''].join(' ')}
       {...(draggable ? listeners : undefined)}
     >
-      <BoardCard game={game} compact={compact} onOpenGame={onOpenGame} />
+      <BoardCard game={game} compact={compact} near={near} onOpenGame={onOpenGame} />
     </div>
   )
-}
+})
 
 /** The card itself, which renders only when its game changes. Its wrapper
  * above renders on every move of a drag, as dnd-kit tells each one where
@@ -568,11 +585,13 @@ function SortableGameCard({
 const BoardCard = memo(function BoardCard({
   game,
   compact,
+  near,
   onOpenGame,
 }: {
   game: Game
-  compact?: boolean
+  compact: boolean
+  near: boolean
   onOpenGame: (game: Game) => void
 }) {
-  return <GameCard game={game} onClick={() => onOpenGame(game)} compact={compact} />
+  return <GameCard game={game} onClick={() => onOpenGame(game)} compact={compact} near={near} />
 })

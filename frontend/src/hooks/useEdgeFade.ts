@@ -39,8 +39,8 @@ export function useEdgeFade(axis: 'x' | 'y') {
       node.style.webkitMaskImage = maskImage
     }
 
-    update()
     node.addEventListener('scroll', update, { passive: true })
+    // It also calls it once from the start, before the first frame.
     const observer = new ResizeObserver(update)
     observer.observe(node)
     return () => {
