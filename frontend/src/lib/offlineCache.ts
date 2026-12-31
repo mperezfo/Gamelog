@@ -58,6 +58,11 @@ export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
   dehydrateOptions: { shouldDehydrateQuery: shouldKeep },
 }
 
+/** The stored copy, a PersistedClient as JSON, for `gamelog.storage()`. */
+export function readOfflineCache() {
+  return get<string>(STORAGE_KEY)
+}
+
 /** Deletes the copy, so that nothing read while signed in stays behind on
  * this device. */
 export function clearOfflineCache() {
