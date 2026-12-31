@@ -44,7 +44,7 @@ const studio = await browser.open(DESKTOP)
 for (const dark of [false, true]) {
   const theme = dark ? 'dark' : 'light'
   const screens = {}
-  for (const { name, path, prepare } of needed) {
+  for (const { name, path, prepare, sidebar = false } of needed) {
     const phone = name.startsWith('mobile/')
     const page = await browser.open({
       ...(phone ? PHONE : DESKTOP),
@@ -52,6 +52,8 @@ for (const dark of [false, true]) {
       now: NOW,
       cookie: { url: app.url, name: cookieName, value: cookieValue },
     })
+    // Where the app keeps it: see useSidebarPinned.ts.
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('gamelog.sidebarPinned', '${sidebar}')` })
     await page.goto(app.url + path)
     await prepare?.(page)
     await page.settle()

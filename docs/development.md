@@ -208,7 +208,7 @@ Without Nix, set `GAMELOG_BROWSER` to the path of any Chromium. The images may t
 
 The files are in `scripts/screenshots/`:
 
-- `scenes.mjs` lists the screenshots, with the page of each one and what to press there. A new screenshot also needs a place in [`screenshots.md`](screenshots.md) and [`screenshots-all.md`](screenshots-all.md).
+- `scenes.mjs` lists the screenshots, with the page of each one and what to press there. On the desktop, the sidebar is collapsed in all of them except the dashboard. A new screenshot also needs a place in [`screenshots.md`](screenshots.md) and [`screenshots-all.md`](screenshots-all.md).
 - `library.json` is the library, in the [export format](import-export.md). The first time, its covers are downloaded from SteamGridDB and IGDB, and kept in `.covers/`.
 - `mockups.mjs` draws the phone around the mobile screenshots, with its clock and the other marks of the system, and makes the image at the top of the README.
 

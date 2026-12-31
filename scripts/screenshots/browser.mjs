@@ -111,6 +111,9 @@ class Page {
   async goto(url) {
     await this.send('Page.navigate', { url })
     await this.settle()
+    // The pointer is at the top left corner after a page loads, and there it
+    // can open the collapsed sidebar. This takes it off the page.
+    await this.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: -1, y: -1 })
   }
 
   /** Shows a document of its own, rather than a page of the app. */

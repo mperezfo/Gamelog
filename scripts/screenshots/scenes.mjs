@@ -3,9 +3,11 @@
 export const NOW = '2026-10-30T10:00:00Z'
 
 /** Every screenshot, by its name in docs/screenshots/: the page it is of and,
- * where something has to be done there first, `prepare`. */
+ * where something has to be done there first, `prepare`. The sidebar is
+ * collapsed, to leave the room to the page, except where `sidebar` is set. */
 export const scenes = [
-  { name: 'desktop/dashboard', path: '/' },
+  // The first one that is seen, so it shows what the sections are called.
+  { name: 'desktop/dashboard', path: '/', sidebar: true },
   {
     name: 'desktop/stats',
     path: '/stats',
