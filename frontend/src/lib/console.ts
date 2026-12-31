@@ -168,19 +168,29 @@ export function printElements(rows: [label: string, ...elements: Element[]][]) {
   for (const [label, ...elements] of rows) console.log(`%c${label}`, `color: ${MUTED}`, ...elements)
 }
 
-/** Lists requests in the browser's own table, which sorts by any column. It
- * always starts with the name of each row, so that is the time rather than a
- * number. Two rows cannot share a name: those of the same second get a space
- * more, which does not show. Paths go without the `/api` they all start with,
- * since a narrow console cuts them short. */
-export function printRequests(records: readonly RequestRecord[]) {
-  const rows: Record<string, Record<string, string | number>> = {}
-  for (const { at, method, path, status, duration, code } of records) {
-    let time = timeOf(new Date(at))
-    while (time in rows) time += ' '
-    rows[time] = { request: `${method} ${path}`, status, ms: duration, ...(code ? { code } : {}) }
+/** Prints rows with `console.table`, which can sort by any column. The first
+ * column is the name of the row, and names have to be unique: a repeated one
+ * gets a trailing space, which is not visible. */
+export function printTable(rows: [name: string, columns: Record<string, string | number>][]) {
+  const table: Record<string, Record<string, string | number>> = {}
+  for (const [name, columns] of rows) {
+    let key = name
+    while (key in table) key += ' '
+    table[key] = columns
   }
-  console.table(rows)
+  console.table(table)
+}
+
+/** Prints a table of requests. The name of each row is the time when the
+ * request was sent. Paths are shown without `/api`, which they all start
+ * with, so that they fit in a narrow console. */
+export function printRequests(records: readonly RequestRecord[]) {
+  printTable(
+    records.map(({ at, method, path, status, duration, code }) => [
+      timeOf(new Date(at)),
+      { request: `${method} ${path}`, status, ms: duration, ...(code ? { code } : {}) },
+    ]),
+  )
 }
 
 /** Says hello in the console, once, as the app starts: the banner, where to

@@ -18,13 +18,28 @@ export function readStored<T extends string>(key: string, allowed: readonly T[],
   return fallback
 }
 
-/** Forgets everything kept here, and what lasts as long as the tab (see
- * useReloadScroll). Only the app's own: in development, others can be served
- * from the same address. */
+/** The app's own keys: in development, other apps can be served from the same
+ * address. */
+function ownKeys(storage: Storage): string[] {
+  return Object.keys(storage).filter((key) => /^gamelog[.:]/.test(key))
+}
+
+/** Every stored setting, for `gamelog.storage()`. */
+export function readAllStored(): [key: string, value: string][] {
+  try {
+    return ownKeys(localStorage).map((key) => [key, localStorage.getItem(key) ?? ''])
+  } catch {
+    // Storage is blocked, so nothing is stored.
+    return []
+  }
+}
+
+/** Deletes everything the app keeps in `localStorage` and `sessionStorage`
+ * (see useReloadScroll for the second one). */
 export function forgetStored(): void {
   try {
     for (const storage of [localStorage, sessionStorage]) {
-      for (const key of Object.keys(storage)) if (/^gamelog[.:]/.test(key)) storage.removeItem(key)
+      for (const key of ownKeys(storage)) storage.removeItem(key)
     }
   } catch {
     // Blocked: there is nothing to forget.

@@ -64,7 +64,7 @@ const UNAVAILABLE_STATUSES = new Set([502, 503, 504])
 /** How long a request waits for the server to start answering. An
  * unreachable host often does not fail outright, it just never answers, and
  * the app should switch to offline before the person gives up on it. */
-const RESPONSE_TIMEOUT_MS = 10_000
+export const RESPONSE_TIMEOUT_MS = 10_000
 
 /** The same wait for a request that moves a file: an upload, a backup either
  * way, or an image the server fetches. Its answer cannot start before the
