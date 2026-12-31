@@ -211,7 +211,7 @@ Everything is configured through environment variables. Each variable has a defa
 | `GAMELOG_DOCS` | `true` | Serve the interactive API documentation at `/api/docs` |
 | `GAMELOG_IGDB_CLIENT_ID` | None | Client ID of a Twitch application, for looking games up on IGDB. See [Game metadata](#game-metadata-igdb) |
 | `GAMELOG_IGDB_CLIENT_SECRET` | None | Its client secret. Set both or neither |
-| `GAMELOG_IGDB_SEARCH_LIMIT` | `10` | How many games the Identify button shows at most, from 1 to 500 |
+| `GAMELOG_IGDB_SEARCH_LIMIT` | `10` | How many games the Identify button, or the search of an AI assistant, gets at most, from 1 to 500 |
 | `GAMELOG_STEAMGRIDDB_API_KEY` | None | A SteamGridDB API key, to search cover images there too. See [Cover image search](#cover-image-search) |
 | `GAMELOG_BACKUP_DAILY`, `_WEEKLY`, `_MONTHLY` | `0` | How many scheduled backups of each kind to keep. See [Scheduled backups](#scheduled-backups) |
 | `GAMELOG_BACKUP_DIR` | `/data/backups` in the image | Where scheduled backups are stored, in a directory per account |

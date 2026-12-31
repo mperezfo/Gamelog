@@ -2,9 +2,9 @@
 // Context Protocol, at /api/mcp.
 //
 // Its tools answer questions about the games of the account a personal API
-// token belongs to, which any token can do. A tool that changes something is
-// only there for the token of an assistant with that permission: any other
-// token only reads here, whatever it can do in the rest of the API.
+// token belongs to, which any token can do. A tool that changes something, or
+// helps to, is only there for the token of an assistant with that permission:
+// any other token only reads here, whatever it can do in the rest of the API.
 package mcpserver
 
 import (
@@ -39,10 +39,16 @@ const changing = `
 
 This connection can change the library. Change only what the owner asks for, one game at a time, and never fill in anything else on your own. When it is not clear which game they mean, ask them first. Afterwards, tell them what was done.`
 
+// fillingIn is what the instructions go on with when the token can add games,
+// and the server can look them up.
+const fillingIn = `
+
+When you add a game, look it up with search_igdb first and give add_game its igdb_id: the release date, the developers and the publishers are then filled in. If several results could be the game the owner means, such as a remake and its original, ask them which. If none is, add the game without it and say so.`
+
 // instructionsFor are the instructions for what a token allows. What it does
 // not allow is said too: an assistant asked for it can then say where to
 // allow it, rather than look for a way around.
-func instructionsFor(allowed models.TokenPermissions) string {
+func instructionsFor(allowed models.TokenPermissions, igdb bool) string {
 	var can strings.Builder
 	var cannot []string
 	for _, permission := range []struct {
@@ -64,6 +70,9 @@ func instructionsFor(allowed models.TokenPermissions) string {
 	if can.Len() > 0 {
 		text += changing + can.String()
 	}
+	if igdb && allowed.CanAdd {
+		text += fillingIn
+	}
 	if len(cannot) > 0 {
 		text += fmt.Sprintf("\n\nThis connection cannot %s games. If the owner asks for that, tell them that they can allow it for the token of an AI assistant, in Account > API tokens.", strings.Join(cannot, " or "))
 	}
@@ -72,13 +81,14 @@ func instructionsFor(allowed models.TokenPermissions) string {
 
 // Handler serves the MCP server, for the account of the API token each
 // request carries. A game deleted through it is kept for deletedDays, as one
-// deleted in the app.
+// deleted in the app. source is where games are looked up, nil when the server
+// has no credentials for it.
 //
 // It is stateless: every request is answered on its own, with plain JSON, so
 // nothing is kept in memory between requests and nothing streams through the
 // proxy in front. It is also what makes a permission apply at once: each
 // request gets the tools its token allows at that moment.
-func Handler(db *gorm.DB, authentication *auth.Service, version string, deletedDays int) http.Handler {
+func Handler(db *gorm.DB, authentication *auth.Service, version string, deletedDays int, source IGDB) http.Handler {
 	// The tools' input and output schemas, derived once rather than for the
 	// server each request builds.
 	schemas := mcp.NewSchemaCache()
@@ -92,7 +102,7 @@ func Handler(db *gorm.DB, authentication *auth.Service, version string, deletedD
 		if token.Assistant {
 			allowed = token.TokenPermissions
 		}
-		return newServer(library{db: db, userID: token.UserID, deletedDays: deletedDays}, allowed, version, schemas)
+		return newServer(library{db: db, userID: token.UserID, deletedDays: deletedDays, igdb: source}, allowed, version, schemas)
 	}, &mcp.StreamableHTTPOptions{
 		Stateless:    true,
 		JSONResponse: true,
@@ -144,7 +154,7 @@ func unauthorised(w http.ResponseWriter) {
 func newServer(lib library, allowed models.TokenPermissions, version string, schemas *mcp.SchemaCache) *mcp.Server {
 	server := mcp.NewServer(
 		&mcp.Implementation{Name: "gamelog", Title: "Gamelog", Version: version},
-		&mcp.ServerOptions{Instructions: instructionsFor(allowed), SchemaCache: schemas},
+		&mcp.ServerOptions{Instructions: instructionsFor(allowed, lib.igdb != nil), SchemaCache: schemas},
 	)
 
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
@@ -170,6 +180,14 @@ func newServer(lib library, allowed models.TokenPermissions, version string, sch
 	// Hints for the assistant's app, which may ask its owner before it runs
 	// one. Nothing makes it, so none of this stands in for the permissions.
 	yes, no := true, false
+	if lib.igdb != nil && (allowed.CanAdd || allowed.CanEdit) {
+		mcp.AddTool(server, &mcp.Tool{
+			Name:        "search_igdb",
+			Title:       "Search IGDB",
+			Description: "Looks a game up by its title on IGDB, a database of games, and changes nothing. Give the igdb_id of the right result to add_game or edit_game to fill the game in.",
+			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &yes},
+		}, lib.searchIGDB)
+	}
 	if allowed.CanAdd {
 		mcp.AddTool(server, &mcp.Tool{
 			Name:        "add_game",

@@ -12,6 +12,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/mperezfo/gamelog/internal/igdb"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/namematch"
 	"github.com/mperezfo/gamelog/internal/repository"
@@ -36,14 +37,16 @@ type editGameInput struct {
 	ReleaseDate   *string  `json:"release_date,omitempty" jsonschema:"YYYY-MM-DD, or TBD for a game announced but not dated yet."`
 	LoggedDate    *string  `json:"logged_date,omitempty" jsonschema:"YYYY-MM-DD: when it was started, logged or finished."`
 	Clear         []string `json:"clear,omitempty" jsonschema:"The fields to leave empty: score, notes, platform, genres, developers, publishers, release_date or logged_date."`
+	IGDBID        uint64   `json:"igdb_id,omitempty" jsonschema:"From search_igdb: links the game to that one, and takes from it the release date, the developers and the publishers the game does not have. What it has stays."`
 	CreateMissing bool     `json:"create_missing,omitempty" jsonschema:"Add the platform, genres, developers and publishers the library does not have yet. Only when the owner wants new ones: without it, a name the library does not have is refused."`
 }
 
 type editGameOutput struct {
-	Title   string   `json:"title"`
-	Slug    string   `json:"slug"`
-	Changes []change `json:"changes" jsonschema:"What changed. Empty when the game already was as asked."`
-	Created []string `json:"created,omitempty" jsonschema:"What was added to the library for it, such as genre: Roguelike."`
+	Title   string    `json:"title"`
+	Slug    string    `json:"slug"`
+	Changes []change  `json:"changes" jsonschema:"What changed. Empty when the game already was as asked."`
+	Created []string  `json:"created,omitempty" jsonschema:"What was added to the library for it, such as genre: Roguelike."`
+	IGDB    *filledIn `json:"igdb,omitempty" jsonschema:"What it got from IGDB."`
 }
 
 type change struct {
@@ -57,12 +60,17 @@ func (l library) editGame(ctx context.Context, _ *mcp.CallToolRequest, in editGa
 	if err != nil {
 		return nil, editGameOutput{}, err
 	}
-	out, err := write(ctx, l, func(l library) (editGameOutput, error) { return l.edit(ctx, found.ID, in) })
+	from, err := l.igdbGame(ctx, in.IGDBID)
+	if err != nil {
+		return nil, editGameOutput{}, err
+	}
+	out, err := write(ctx, l, func(l library) (editGameOutput, error) { return l.edit(ctx, found.ID, in, from) })
 	return nil, out, err
 }
 
-// edit is editGame inside its transaction.
-func (l library) edit(ctx context.Context, id uint64, in editGameInput) (editGameOutput, error) {
+// edit is editGame inside its transaction, with the IGDB game it names, if
+// any.
+func (l library) edit(ctx context.Context, id uint64, in editGameInput, from *igdb.Game) (editGameOutput, error) {
 	games := l.games()
 	game, err := games.GetForUpdate(ctx, id)
 	if err != nil {
@@ -74,6 +82,14 @@ func (l library) edit(ctx context.Context, id uint64, in editGameInput) (editGam
 	if err != nil {
 		return editGameOutput{}, err
 	}
+	var filled *filledIn
+	if from != nil {
+		var missing []string
+		if filled, missing, err = l.fill(ctx, game, &relations, from, in.said()); err != nil {
+			return editGameOutput{}, err
+		}
+		created = append(created, missing...)
+	}
 	if err := games.Update(ctx, game, relations); err != nil {
 		return editGameOutput{}, unwritable(err)
 	}
@@ -83,7 +99,7 @@ func (l library) edit(ctx context.Context, id uint64, in editGameInput) (editGam
 	if game, err = games.Get(ctx, id); err != nil {
 		return editGameOutput{}, unreadable(err)
 	}
-	out := editGameOutput{Title: game.Title, Slug: game.Slug, Changes: []change{}, Created: created}
+	out := editGameOutput{Title: game.Title, Slug: game.Slug, Changes: []change{}, Created: created, IGDB: filled}
 	for i, after := range fieldsOf(game) {
 		if after != before[i] {
 			out.Changes = append(out.Changes, change{Field: after.name, Before: before[i].value, After: after.value})
@@ -149,6 +165,11 @@ func (in editGameInput) given() []string {
 	return names
 }
 
+// said are the fields an edit sets or clears.
+func (in editGameInput) said() []string {
+	return slices.Concat(in.given(), in.Clear)
+}
+
 // apply writes an edit over the game, and returns the relations to save it
 // with and what the library gets for it. The same rules as the app's form:
 // what is wrong is refused, and nothing is guessed.
@@ -159,7 +180,7 @@ func (l library) apply(ctx context.Context, game *models.Game, in editGameInput)
 	game.Platform, game.Genres, game.Developers, game.Publishers = nil, nil, nil, nil
 
 	given := in.given()
-	if len(given) == 0 && len(in.Clear) == 0 {
+	if len(given) == 0 && len(in.Clear) == 0 && in.IGDBID == 0 {
 		return relations, nil, errors.New("say what to change: no field was given")
 	}
 	for _, name := range in.Clear {

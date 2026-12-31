@@ -214,17 +214,26 @@ The others need a permission. An assistant without it does not see the tool:
 
 | Tool | Permission | What it does |
 | --- | --- | --- |
+| `search_igdb` | Add games or Edit games | Looks a title up on IGDB, and changes nothing. It needs [IGDB credentials](self-hosting.md#game-metadata-igdb) on the server |
 | `add_game` | Add games | Adds a game. A title that is already in the library is refused |
 | `edit_game` | Edit games | Changes only the fields it is given, and answers with the values before and after |
 | `delete_game` | Delete games | Moves a game to Deleted, and answers with the date until which it can be restored |
 | `restore_game` | Delete games | Puts a deleted game back, as long as no other game has its title |
+
+`add_game` and `edit_game` accept the `igdb_id` of a result of `search_igdb`. The game is then linked to that IGDB game, and gets its release date, developers and publishers:
+
+- Only the empty fields are filled in. What the game has, or what the assistant sends, stays.
+- A developer or publisher is the one of the library that is linked to that IGDB company, or that has its name ("Capcom" and "Capcom Co., Ltd." are the same). Any other is created, and the answer names it.
+- A game still to come that IGDB cannot date to the day gets **TBD**.
+- If IGDB does not answer, nothing changes, and the assistant is told so.
 
 Some rules keep a misunderstanding from doing harm:
 
 - Each call changes one game.
 - The game has to be named by its exact title or its slug. Otherwise nothing changes.
 - A platform, genre, developer or publisher that the library does not have is refused, and the answer names the closest one there is. To create a new one, the assistant has to say so with `create_missing`.
-- The cover, the manual order and the link to IGDB cannot be changed.
+- The cover and the manual order cannot be changed. Neither can the link to IGDB of a game that has one.
+- Two games cannot be linked to the same IGDB game.
 
 An edit cannot be undone. The old values are only in the answer to the assistant.
 

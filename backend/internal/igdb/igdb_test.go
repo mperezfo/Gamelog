@@ -144,6 +144,25 @@ func TestSearchMapsResults(t *testing.T) {
 	}
 }
 
+func TestGame(t *testing.T) {
+	fake := newFakeIGDB(t, `[{"id": 26192, "name": "Resident Evil 4", "first_release_date": 1679616000,
+		"involved_companies": [{"company": {"id": 37, "name": "Capcom", "country": 392}, "developer": true}]}]`)
+	game, err := fake.client().Game(context.Background(), 26192)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if game.ID != 26192 || game.ReleaseDateExact || len(game.Developers) != 1 || game.Developers[0].Country != "JP" {
+		t.Errorf("game = %+v", game)
+	}
+	if len(fake.queries) != 1 || !strings.Contains(fake.queries[0], "where id = (26192)") {
+		t.Errorf("asked %q", fake.queries)
+	}
+
+	if _, err := newFakeIGDB(t, `[]`).client().Game(context.Background(), 1); !errors.Is(err, ErrNotFound) {
+		t.Errorf("an unknown game gave %v, want ErrNotFound", err)
+	}
+}
+
 func TestSearchEscapesTheTitle(t *testing.T) {
 	fake := newFakeIGDB(t, `[]`)
 

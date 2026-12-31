@@ -26,6 +26,8 @@ type library struct {
 	// deletedDays is how many days a deleted game is kept, 0 for until it is
 	// deleted by hand.
 	deletedDays int
+	// igdb is nil when the server has no credentials for it.
+	igdb IGDB
 }
 
 func (l library) games() *repository.GameRepository {
