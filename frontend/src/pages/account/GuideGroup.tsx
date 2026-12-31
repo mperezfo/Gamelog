@@ -236,8 +236,10 @@ export function GuideGroup() {
           <P>
             <B>Filter</B> shows only some of the games. The filters are the status, the platform, the genre, the
             developer, the publisher, the country, the year of release and the year played. Two more filters are the
-            time between the release and the day a game was played, and a missing field, such as the cover. <B>Sort</B>{' '}
-            changes the order of the covers.
+            time between the release and the day a game was played, and a missing field, such as the cover. With
+            several genres picked, <B>Has any</B> appears beside the search of the list: the games shown have at least one
+            of them. Click it to change it to <B>Has all</B>, which shows only the games with every one of them.{' '}
+            <B>Sort</B> changes the order of the covers.
           </P>
           <P>
             On a phone, these controls are three buttons at the top of the page. They open the search box, the filters,

@@ -22,6 +22,7 @@ import { PhoneFilters } from '../components/PhoneFilters'
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { SearchBox } from '../components/SearchBox'
+import { SearchToggle } from '../components/SearchToggle'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
 import { useArrowSelection } from '../hooks/useArrowSelection'
 import { useConsoleSummary } from '../hooks/useConsoleSummary'
@@ -107,6 +108,7 @@ export function GamesPage() {
     exact: '',
     status: '',
     genre: '',
+    genreMatch: '',
     developer: '',
     publisher: '',
     developerCountry: '',
@@ -126,6 +128,7 @@ export function GamesPage() {
   const {
     status,
     genre,
+    genreMatch,
     developer,
     publisher,
     developerCountry,
@@ -216,12 +219,12 @@ export function GamesPage() {
 
   // Every field the "+ Filter" button can add, in the order it lists them
   // (and the order active pills render in). Genre, developer, publisher and
-  // platform are `multi`: a game can carry several of each, and matching
-  // "any of" the picked values is what filterGames does for them.
+  // platform are `multi`: a game needs any of the picked values, or all of
+  // the genres if asked (see filterGames).
   const filterFields = useMemo<FilterField[]>(
     () => [
       { key: 'status', label: 'Status', kind: 'single', options: Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })) },
-      { key: 'genre', label: 'Genre', kind: 'multi', options: (genres.data ?? []).map((g) => ({ value: g.slug, label: g.name })) },
+      { key: 'genre', label: 'Genre', kind: 'multi', options: (genres.data ?? []).map((g) => ({ value: g.slug, label: g.name })), matchKey: 'genreMatch' },
       { key: 'developer', label: 'Developer', kind: 'multi', options: (developers.data ?? []).map((d) => ({ value: d.slug, label: d.name })) },
       { key: 'publisher', label: 'Publisher', kind: 'multi', options: (publishers.data ?? []).map((p) => ({ value: p.slug, label: p.name })) },
       { key: 'developerCountry', label: 'Developer country', kind: 'multi', options: countryOptions(developers.data ?? []) },
@@ -258,6 +261,7 @@ export function GamesPage() {
         exactMatch,
         status,
         genre,
+        genreMatch,
         developer,
         publisher,
         developerCountry,
@@ -274,6 +278,7 @@ export function GamesPage() {
       exactMatch,
       status,
       genre,
+      genreMatch,
       developer,
       publisher,
       developerCountry,
@@ -308,6 +313,7 @@ export function GamesPage() {
       exact: debouncedSearch.trim() && exactMatch ? 'yes' : '',
       status,
       genre,
+      genreMatch,
       developer,
       publisher,
       developerCountry,
@@ -365,7 +371,7 @@ export function GamesPage() {
   // box's "Aa" while there is a search, every filter at once, and the
   // download.
   const filtered = filterFields.some((field) => chosen[field.key as keyof typeof chosen])
-  const clearFilters = () => setFilters(Object.fromEntries(filterFields.map((field) => [field.key, ''])))
+  const clearFilters = () => setFilters({ ...Object.fromEntries(filterFields.map((field) => [field.key, ''])), genreMatch: '' })
   useCommands([
     { command: COMMANDS.exactMatchOn, run: () => setFilter('exact', '1'), enabled: !exactMatch && search.text !== '' },
     { command: COMMANDS.exactMatchOff, run: () => setFilter('exact', ''), enabled: exactMatch && search.text !== '' },
@@ -404,25 +410,21 @@ export function GamesPage() {
   const filterProps = {
     fields: filterFields,
     values: chosen,
-    onChange: (key: string, value: string) => setFilter(key as keyof typeof chosen, value),
+    onChange: (key: string, value: string) =>
+      // With fewer than two genres there is nothing to match all of.
+      setFilters({ [key]: value, ...(key === 'genre' && !value.includes(',') && { genreMatch: '' }) }),
   }
   const exactChosen = chosen.exact === '1'
   const exactMatchButton = (
-    <button
-      type="button"
+    <SearchToggle
+      on={exactChosen}
       onClick={() => setFilter('exact', exactChosen ? '' : '1')}
       aria-label="Exact match"
       aria-pressed={exactChosen}
       data-tooltip="Exact match"
-      className={[
-        'relative flex h-5 items-center justify-center rounded-[4px] px-1 text-[10px] font-semibold transition-colors duration-75',
-        // As easy to press as the icons beside it.
-        'max-sm:text-xs max-sm:before:absolute max-sm:before:-inset-2.5',
-        exactChosen ? 'bg-accent-soft text-accent' : 'text-ink-faint hover:bg-hover hover:text-ink-muted',
-      ].join(' ')}
     >
       Aa
-    </button>
+    </SearchToggle>
   )
   const total = games.data?.length ?? 0
   const summary = rows.length === total ? pluralize(total, 'game') : `${rows.length} of ${pluralize(total, 'game')}`

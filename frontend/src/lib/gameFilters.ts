@@ -65,6 +65,8 @@ export interface GameFilters {
   exactMatch: boolean
   status: string
   genre: string
+  /** `all` for the games with every genre picked, rather than any of them. */
+  genreMatch: string
   developer: string
   publisher: string
   developerCountry: string
@@ -80,9 +82,8 @@ export interface GameFilters {
 export function filterGames(games: Game[], filters: GameFilters): Game[] {
   const { search, exactMatch, status, missing, releaseYear, playedYear } = filters
   // Genre, developer, publisher, platform and the countries hold a
-  // comma-joined list rather than one value: a game can carry several
-  // genres or developers, and matching "any of" the selected values (not
-  // "all of") is what makes multi-selecting them useful.
+  // comma-joined list rather than one value, and a game needs any of them,
+  // or every genre if `genreMatch` says so.
   const list = (value: string) => (value ? value.split(',') : [])
   const genres = list(filters.genre)
   const developers = list(filters.developer)
@@ -99,7 +100,10 @@ export function filterGames(games: Game[], filters: GameFilters): Game[] {
       if (!matches) return false
     }
     if (status && game.status !== status) return false
-    if (genres.length && !game.genres?.some((g) => genres.includes(g.slug))) return false
+    if (genres.length) {
+      const has = (slug: string) => game.genres?.some((g) => g.slug === slug)
+      if (!(filters.genreMatch === 'all' ? genres.every(has) : genres.some(has))) return false
+    }
     if (developers.length && !game.developers?.some((d) => developers.includes(d.slug))) return false
     if (publishers.length && !game.publishers?.some((p) => publishers.includes(p.slug))) return false
     if (developerCountries.length && !game.developers?.some((d) => developerCountries.includes(countryOrUnknown(d))))

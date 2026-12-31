@@ -60,18 +60,28 @@ export function OptionRow({ label, icon, marker, active, fixed, className = '', 
 /** The search field at the top of a list, focused as it opens. Not on a touch
  * screen, where it would bring the keyboard up over the list: tapping the
  * field searches. */
-export function OptionSearch({ placeholder = 'Search…', ...props }: ComponentProps<'input'>) {
+export function OptionSearch({
+  placeholder = 'Search…',
+  extra,
+  ...props
+}: ComponentProps<'input'> & {
+  /** A control inside the field, on the right (see SearchToggle). */
+  extra?: ReactNode
+}) {
   const touch = useMediaQuery('(pointer: coarse)')
   return (
-    <input
-      autoComplete="off"
-      spellCheck={false}
-      data-autofocus={touch ? undefined : ''}
-      placeholder={placeholder}
-      aria-label={placeholder.replace(/…$/, '')}
-      className="w-full shrink-0 border-b border-line bg-transparent px-2.5 py-2 text-sm text-ink outline-none placeholder:text-ink-faint pointer-coarse:text-base in-data-sheet:h-11 in-data-sheet:px-4"
-      {...props}
-    />
+    <div className="flex shrink-0 items-center border-b border-line in-data-sheet:h-11">
+      <input
+        autoComplete="off"
+        spellCheck={false}
+        data-autofocus={touch ? undefined : ''}
+        placeholder={placeholder}
+        aria-label={placeholder.replace(/…$/, '')}
+        className="min-w-0 flex-1 bg-transparent px-2.5 py-2 text-sm text-ink outline-none placeholder:text-ink-faint pointer-coarse:text-base in-data-sheet:h-full in-data-sheet:px-4"
+        {...props}
+      />
+      {extra && <span className="mr-2 animate-appear in-data-sheet:mr-3">{extra}</span>}
+    </div>
   )
 }
 
