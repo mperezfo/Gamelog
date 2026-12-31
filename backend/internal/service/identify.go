@@ -39,8 +39,8 @@ type MatchTarget struct {
 type CompanyMatch struct {
 	IGDBCompanyID uint64       `json:"igdb_company_id" doc:"IGDB's id for the company." example:"10100"`
 	Name          string       `json:"name" doc:"The company's name on IGDB." example:"Sony Interactive Entertainment"`
-	Country       *string      `json:"country" doc:"Where the company is from on IGDB, as an ISO 3166-1 two-letter code, to send along with its link (see the game writes' developer_links). Null when IGDB does not say." example:"JP"`
-	Match         *MatchTarget `json:"match" doc:"The developer or publisher of the library this company most likely is. Null when none is close enough to suggest."`
+	Country       *string      `json:"country" doc:"Where the company is from on IGDB, as an ISO 3166-1 two-letter code. Send it along with the company's link when creating or updating a game (see developer_links there). Null when IGDB does not say." example:"JP"`
+	Match         *MatchTarget `json:"match" doc:"The developer or publisher in the library that this company most likely matches. Null when none is close enough to suggest."`
 }
 
 // PlatformMatch is a platform of a candidate, with the platform of the
@@ -49,7 +49,7 @@ type PlatformMatch struct {
 	IGDBPlatformID uint64       `json:"igdb_platform_id" doc:"IGDB's id for the platform." example:"167"`
 	Name           string       `json:"name" doc:"The platform's name on IGDB." example:"PlayStation 5"`
 	Abbreviation   string       `json:"abbreviation" doc:"IGDB's short name for it. Empty when IGDB has none." example:"PS5"`
-	Match          *MatchTarget `json:"match" doc:"The platform of the library this platform most likely is: of those linked to it, the one with the most games. Null when none is close enough to suggest."`
+	Match          *MatchTarget `json:"match" doc:"The platform in the library that this IGDB platform most likely matches. When several are linked to it, the one with the most games. Null when none is close enough to suggest."`
 }
 
 // CompanyMatcher pairs IGDB companies with the records of one library, read
@@ -236,6 +236,6 @@ func RememberIGDBGames(ctx context.Context, db *gorm.DB, results []igdb.Game) {
 // and the copy is caught up the next time IGDB is asked.
 func RememberIGDBNames(ctx context.Context, db *gorm.DB, kind repository.IGDBKind, names []models.IGDBName) {
 	if err := repository.SaveIGDBNames(ctx, db, kind, names); err != nil {
-		slog.Warn("keeping the names IGDB gave failed", "kind", kind, "error", err)
+		slog.Warn("could not save the names received from IGDB", "kind", kind, "error", err)
 	}
 }

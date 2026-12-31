@@ -65,7 +65,7 @@ var (
 	// ErrNotImportable is an address off importHosts, or that is none.
 	ErrNotImportable = errors.New("only images found with the image search can be imported")
 	// ErrTooLarge is an image over the limits, even reduced.
-	ErrTooLarge = errors.New("this image is too large to import, even reduced")
+	ErrTooLarge = errors.New("this image is too large to import")
 )
 
 // DownloadError is a download that failed through no fault of whoever asked.
@@ -113,12 +113,12 @@ func (s Storage) Download(ctx context.Context, raw string) ([]byte, error) {
 
 	resp, err := s.client().Do(req)
 	if err != nil {
-		slog.Warn("downloading an image to import failed", "url", raw, "error", err)
+		slog.Warn("could not download an image to import", "url", raw, "error", err)
 		return nil, &DownloadError{u.Hostname()}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		slog.Warn("downloading an image to import failed", "url", raw, "status", resp.StatusCode)
+		slog.Warn("could not download an image to import", "url", raw, "status", resp.StatusCode)
 		return nil, &DownloadError{u.Hostname()}
 	}
 	limit := max(maxDownloadSize, s.MaxSize)
@@ -128,7 +128,7 @@ func (s Storage) Download(ctx context.Context, raw string) ([]byte, error) {
 
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		slog.Warn("downloading an image to import failed", "url", raw, "error", err)
+		slog.Warn("could not download an image to import", "url", raw, "error", err)
 		return nil, &DownloadError{u.Hostname()}
 	}
 	if int64(len(data)) > limit {
@@ -150,6 +150,6 @@ func (s Storage) Download(ctx context.Context, raw string) ([]byte, error) {
 	if int64(len(shrunk)) > s.MaxSize {
 		return nil, ErrTooLarge
 	}
-	slog.Info("reduced an imported image", "url", raw, "from", len(data), "to", len(shrunk))
+	slog.Info("reduced the size of an imported image", "url", raw, "from", len(data), "to", len(shrunk))
 	return shrunk, nil
 }

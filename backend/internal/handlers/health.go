@@ -19,7 +19,7 @@ type healthBody struct {
 	Service  string    `json:"service" doc:"Name of the service answering, to tell deployments apart."`
 	Version  string    `json:"version" doc:"Version of the running deployment: a git tag, or a short commit hash when the build has none."`
 	Database string    `json:"database" enum:"ok,unreachable" doc:"State of the database connection."`
-	Time     time.Time `json:"time" doc:"Current instant, in UTC."`
+	Time     time.Time `json:"time" doc:"Current time, in UTC."`
 }
 
 // healthOutput carries the status code explicitly: the same body is returned

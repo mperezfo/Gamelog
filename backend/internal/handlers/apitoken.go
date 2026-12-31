@@ -27,7 +27,7 @@ type apiTokenListOutput struct {
 type createAPITokenInput struct {
 	Body struct {
 		Name      string `json:"name" minLength:"1" maxLength:"64" pattern:"\\S" patternDescription:"more than blank space" doc:"What the token is for, to tell it apart in the list." example:"Home Assistant"`
-		ReadOnly  bool   `json:"read_only,omitempty" doc:"Make the token without full access: it can read, and do what the permissions below allow. Left out, it can do anything the account can, except what needs a signed-in browser."`
+		ReadOnly  bool   `json:"read_only,omitempty" doc:"Create the token without full access: it can only read, and do what the permissions below allow. If this is omitted, the token can do anything the account can, except what needs a signed-in browser."`
 		Assistant bool   `json:"assistant,omitempty" doc:"Make the token for an AI assistant: it only works with the MCP server, and never has full access, whatever read_only says."`
 		CanAdd    bool   `json:"can_add,omitempty" doc:"Let the token add games. With full access it can anyway."`
 		CanEdit   bool   `json:"can_edit,omitempty" doc:"Let the token edit games. With full access it can anyway."`
@@ -41,7 +41,7 @@ type updateAPITokenInput struct {
 	ID   uint64 `path:"id" doc:"Id of the token." example:"3"`
 	Body struct {
 		models.TokenPermissions
-		ReadOnly bool   `json:"read_only" doc:"Leave the token without full access. The token of an assistant never has it, whatever this says."`
+		ReadOnly bool   `json:"read_only" doc:"Remove full access from the token. An assistant's token never has it, whatever this says."`
 		Password string `json:"password" minLength:"1" maxLength:"72" doc:"The account's current password."`
 	}
 	clientAddress
@@ -53,7 +53,7 @@ type apiTokenOutput struct {
 
 type createdAPIToken struct {
 	models.APIToken
-	Token string `json:"token" doc:"The token itself, to send as \"Authorization: Bearer <token>\". Shown this once: only its hash is stored." example:"glt_Q2hhbmdlIG1lIHRvIHNvbWV0aGluZyByYW5kb20"`
+	Token string `json:"token" doc:"The token itself, to send as \"Authorization: Bearer <token>\". It is only shown this once, because only its hash is stored." example:"glt_Q2hhbmdlIG1lIHRvIHNvbWV0aGluZyByYW5kb20"`
 }
 
 type createAPITokenOutput struct {
@@ -97,15 +97,16 @@ func registerAPITokens(api huma.API, service *auth.Service) {
 		Method:      http.MethodPost,
 		Path:        "/api/tokens",
 		Summary:     "Create an API token",
-		Description: "Creates a personal API token, for a script or another service to use the API " +
-			"as you. The answer carries the token itself, which is shown this once.\n\n" +
-			"A token has the full access of its account, unless it is `read_only`. It can then " +
-			"read, and add, edit or delete games if its permissions allow it. It never expires: it " +
-			"works until it is revoked, or until the admin resets the account's password.\n\n" +
+		Description: "Creates a personal API token, which lets a script or another service use the API as " +
+			"you. The response includes the token itself, which is shown only this once.\n\n" +
+			"A token has full access to its account, unless it is `read_only`. A `read_only` " +
+			"token can read, and it can add, edit or delete games only if its permissions allow " +
+			"it. A token never expires: it works until it is revoked, or until the admin resets " +
+			"the account's password.\n\n" +
 			"A token for an AI assistant only works with the MCP server at `/api/mcp`, and any " +
 			"other token can only read there.\n\n" +
-			"It needs the account's current password. Wrong ones count against the same limit as " +
-			"failed logins.",
+			"This request needs the account's current password. Wrong passwords count against the " +
+			"same limit as failed logins.",
 		Tags:          []string{apiTokensTag},
 		Metadata:      auth.RequireSession(auth.AccessUser),
 		DefaultStatus: http.StatusCreated,
@@ -124,7 +125,7 @@ func registerAPITokens(api huma.API, service *auth.Service) {
 			return nil, apiError(err, "no tokens")
 		}
 		if count >= maxAPITokens {
-			return nil, huma.Error409Conflict("an account can have 50 API tokens: revoke one first")
+			return nil, huma.Error409Conflict("an account can have up to 50 API tokens: revoke one first")
 		}
 
 		secret, hash, err := auth.NewAPIToken()
@@ -156,10 +157,10 @@ func registerAPITokens(api huma.API, service *auth.Service) {
 		Method:      http.MethodPut,
 		Path:        "/api/tokens/{id}",
 		Summary:     "Change what an API token can do",
-		Description: "Replaces the permissions of a token, and whether it has full access. The change " +
-			"applies from its next request on.\n\n" +
-			"It needs the account's current password. Wrong ones count against the same limit as " +
-			"failed logins.",
+		Description: "Replaces the permissions of a token, and sets whether it has full access. The change " +
+			"applies from the token's next request.\n\n" +
+			"This request needs the account's current password. Wrong passwords count against the " +
+			"same limit as failed logins.",
 		Tags:     []string{apiTokensTag},
 		Metadata: auth.RequireSession(auth.AccessUser),
 		Errors: []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound,
@@ -189,8 +190,8 @@ func registerAPITokens(api huma.API, service *auth.Service) {
 		Method:      http.MethodDelete,
 		Path:        "/api/tokens/{id}",
 		Summary:     "Revoke an API token",
-		Description: "Revokes one of your API tokens: from then on, a request carrying it is answered " +
-			"as one with no session.",
+		Description: "Revokes one of your API tokens. From then on, a request that uses it gets the same " +
+			"response as a request with no session.",
 		Tags:          []string{apiTokensTag},
 		Metadata:      auth.RequireSession(auth.AccessUser),
 		DefaultStatus: http.StatusNoContent,

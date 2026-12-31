@@ -161,7 +161,7 @@ func (d *Date) UnmarshalJSON(data []byte) error {
 			*d = NewDate(parsed)
 			return nil
 		}
-		return fmt.Errorf("%q is not a date this import understands; write it as 2006-01-02", text)
+		return fmt.Errorf("%q is not a date this import understands; write it as YYYY-MM-DD", text)
 	default:
 		return fmt.Errorf("a date has to be written as a string, not as %T", raw)
 	}
@@ -177,9 +177,9 @@ func (Date) Schema(huma.Registry) *huma.Schema {
 		Type:     huma.TypeString,
 		Nullable: true,
 		Title:    "Date",
-		Description: "A calendar date. Always written as YYYY-MM-DD. On an import, " +
-			"02/01/2006 (day first), 02-01-2006, 2 January 2006, January 2, 2006 and a " +
-			"full RFC 3339 instant are accepted too, and an empty string clears the date.",
+		Description: "A calendar date, in the format YYYY-MM-DD. An import also accepts DD/MM/YYYY, " +
+			"DD-MM-YYYY, a date with the name of the month in English (\"2 January 2006\" or " +
+			"\"January 2, 2006\") and a full RFC 3339 timestamp. An empty string clears the date.",
 		Examples: []any{"2017-02-24"},
 	}
 }

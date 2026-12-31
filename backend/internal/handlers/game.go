@@ -39,7 +39,7 @@ type gameBody struct {
 	// rounded by the database.
 	Score *float64 `json:"score,omitempty" minimum:"0" maximum:"10" doc:"Personal score from 0 to 10, with one decimal. Null while the game is unplayed." example:"9.2"`
 	// The column is a TEXT, 64 KiB: 10,000 characters fit whatever they are.
-	Notes *string `json:"notes,omitempty" maxLength:"10000" doc:"Free-form notes, up to 10,000 characters. Stored without the blank space around them; nothing but blank space clears them."`
+	Notes *string `json:"notes,omitempty" maxLength:"10000" doc:"Free-form notes, up to 10,000 characters. Blank space at the start and end is removed. Sending only blank space clears the notes."`
 
 	// uri-reference rather than uri: a cover almost always points at this
 	// deployment's own /api/images/{name} (see the Images tag), which has no
@@ -61,11 +61,11 @@ type gameBody struct {
 	LoggedDate  *time.Time `json:"logged_date,omitempty" doc:"Usually the day the game was finished, RFC 3339. Only the date part is stored." example:"2024-05-17T00:00:00Z"`
 	// A release date given along with it wins, rather than the request being
 	// refused: the two only disagree for a client that forgot one of them.
-	ReleaseDateTBD bool `json:"release_date_tbd,omitempty" doc:"The game's release date is TBD, to be determined: it has not been dated yet, as opposed to a date just not entered. Ignored with a release_date."`
+	ReleaseDateTBD bool `json:"release_date_tbd,omitempty" doc:"Whether the game's release date is still to be determined (TBD), as opposed to a date that has just not been entered. Ignored when there is a release_date."`
 
 	PlatformID *uint64 `json:"platform_id,omitempty" doc:"Platform the game was played on. Must exist."`
 
-	IGDBID *uint64 `json:"igdb_id,omitempty" doc:"IGDB game this game was identified as (see GET /api/metadata/games). Left out or null, the game is linked to none." example:"26192"`
+	IGDBID *uint64 `json:"igdb_id,omitempty" doc:"IGDB game this game was identified as (see GET /api/metadata/games). If omitted or null, the game is not linked to any IGDB game." example:"26192"`
 
 	GenreIDs     []uint64 `json:"genre_ids,omitempty" doc:"Genres of the game, in order: the first is its main one. Every id must exist. Repeated ids are ignored."`
 	DeveloperIDs []uint64 `json:"developer_ids,omitempty" doc:"Developers of the game, in order. Every id must exist. Repeated ids are ignored."`
@@ -78,11 +78,11 @@ type gameBody struct {
 	NewDevelopers []newLookupBody `json:"new_developers,omitempty" doc:"Developers to attach by name, created if the library does not have them yet. A name already in the library, ignoring case and accents, is attached rather than created again."`
 	NewPublishers []newLookupBody `json:"new_publishers,omitempty" doc:"Publishers to attach by name, created if the library does not have them yet. A name already in the library, ignoring case and accents, is attached rather than created again."`
 
-	DeveloperLinks []companyLinkBody `json:"developer_links,omitempty" doc:"Links from existing developers to the IGDB company each stands for, written along with the game. An IGDB company already linked to another developer moves to this one."`
-	PublisherLinks []companyLinkBody `json:"publisher_links,omitempty" doc:"Links from existing publishers to the IGDB company each stands for, written along with the game. An IGDB company already linked to another publisher moves to this one."`
+	DeveloperLinks []companyLinkBody `json:"developer_links,omitempty" doc:"Links existing developers to the IGDB companies they stand for, and is saved together with the game. If an IGDB company is already linked to another developer, the link moves to the developer given here."`
+	PublisherLinks []companyLinkBody `json:"publisher_links,omitempty" doc:"Links existing publishers to the IGDB companies they stand for, and is saved together with the game. If an IGDB company is already linked to another publisher, the link moves to the publisher given here."`
 
 	NewPlatform  *newPlatformBody  `json:"new_platform,omitempty" doc:"Platform to play the game on, by name: created if the library does not have it yet, and attached in place of platform_id. A name already in the library, ignoring case and accents, is attached rather than created again."`
-	PlatformLink *platformLinkBody `json:"platform_link,omitempty" doc:"Link from an existing platform to an IGDB platform it stands for, written along with the game. Unlike a company, an IGDB platform can stand for several platforms, and keeps the ones it was linked to."`
+	PlatformLink *platformLinkBody `json:"platform_link,omitempty" doc:"Link from an existing platform to an IGDB platform it stands for, saved together with the game. Unlike an IGDB company, an IGDB platform can be linked to several platforms in the library, so its other links are kept."`
 
 	// sent is the JSON of the request, which only gamePatch keeps.
 	sent []byte
@@ -119,8 +119,8 @@ func (p gamePatch) applyTo(body *gameBody) error {
 // numbers. The name has the same limits as POST /api/developers.
 type newLookupBody struct {
 	Name          string  `json:"name" minLength:"1" maxLength:"100" pattern:"\\S" patternDescription:"more than blank space" doc:"Name of the developer or publisher." example:"Team Cherry"`
-	Position      *int    `json:"position,omitempty" minimum:"0" doc:"Where it goes among the game's developers or publishers, from 0. Left out, it goes after them."`
-	IGDBCompanyID *uint64 `json:"igdb_company_id,omitempty" doc:"IGDB company the record stands for, to link it to. See GET /api/metadata/games." example:"9346"`
+	Position      *int    `json:"position,omitempty" minimum:"0" doc:"Position among the game's developers or publishers, counting from 0. If omitted, it goes after the others."`
+	IGDBCompanyID *uint64 `json:"igdb_company_id,omitempty" doc:"IGDB company to link the developer or publisher to. See GET /api/metadata/games." example:"9346"`
 	Country       *string `json:"country,omitempty" pattern:"^[A-Z]{2}$" doc:"Where IGDB says the company is from, as an ISO 3166-1 two-letter code (see GET /api/metadata/games): given to the record when it has no country yet." example:"AU"`
 }
 
@@ -134,7 +134,7 @@ func (b *newLookupBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error
 // the genre's own page.
 type newGenreBody struct {
 	Name     string `json:"name" minLength:"1" maxLength:"100" pattern:"\\S" patternDescription:"more than blank space" doc:"Name of the genre." example:"Metroidvania"`
-	Position *int   `json:"position,omitempty" minimum:"0" doc:"Where it goes among the game's genres, from 0, which makes it the main one. Left out, it goes after them."`
+	Position *int   `json:"position,omitempty" minimum:"0" doc:"Position among the game's genres, counting from 0. Position 0 makes it the main one. If omitted, it goes after the others."`
 }
 
 func newGenres(bodies []newGenreBody) []repository.NewLookup {
@@ -160,7 +160,7 @@ func (b *companyLinkBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []err
 // newPlatformBody is the platform a game write names rather than numbers.
 type newPlatformBody struct {
 	Name           string  `json:"name" minLength:"1" maxLength:"100" pattern:"\\S" patternDescription:"more than blank space" doc:"Name of the platform." example:"PS5"`
-	IGDBPlatformID *uint64 `json:"igdb_platform_id,omitempty" doc:"IGDB platform it stands for, to link it to. See GET /api/metadata/games." example:"167"`
+	IGDBPlatformID *uint64 `json:"igdb_platform_id,omitempty" doc:"IGDB platform to link the platform to. See GET /api/metadata/games." example:"167"`
 }
 
 // platformLinkBody ties an existing platform to an IGDB platform.
@@ -428,7 +428,7 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted, imagesDir string)
 		OperationID: "get-game-stats",
 		Method:      http.MethodGet,
 		Path:        "/api/games/stats",
-		Summary:     "Aggregate games",
+		Summary:     "Get game statistics",
 		Description: "Count, average score and logged-date range for your games matching the filters.",
 		Tags:        []string{"Games"},
 		Errors:      []int{http.StatusUnauthorized},
@@ -576,10 +576,12 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted, imagesDir string)
 		Method:      http.MethodDelete,
 		Path:        "/api/games/{id}",
 		Summary:     "Delete a game",
-		Description: "The game is kept in Deleted (see GET /api/deleted): the answer names its copy there, which POST /api/deleted/{id}/restore brings back, to undo the delete.",
-		Tags:        []string{"Games"},
-		Metadata:    auth.AllowTokens(auth.DeleteGames),
-		Errors:      []int{http.StatusUnauthorized, http.StatusNotFound},
+		Description: "The game is moved to Deleted (see GET /api/deleted). The response gives the id of " +
+			"the deleted item. To undo the deletion, use that id with POST " +
+			"/api/deleted/{id}/restore.",
+		Tags:     []string{"Games"},
+		Metadata: auth.AllowTokens(auth.DeleteGames),
+		Errors:   []int{http.StatusUnauthorized, http.StatusNotFound},
 	}, func(ctx context.Context, input *GameRef) (*deleteOutput, error) {
 		user, err := currentUser(ctx)
 		if err != nil {
