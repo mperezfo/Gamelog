@@ -14,6 +14,7 @@ export function LinkMenu({
   to,
   label,
   menu,
+  header,
   keepFocus,
   inPlace = false,
   children,
@@ -23,6 +24,8 @@ export function LinkMenu({
   /** Names the menu for assistive technology: the link's own text. */
   label: string
   menu: ContextMenuState
+  /** See ContextMenu's `header`. */
+  header?: ReactNode
   /** See ContextMenu's `keepFocus`. */
   keepFocus?: boolean
   /** Goes there in the same tab as well: for something that is not itself a
@@ -32,7 +35,7 @@ export function LinkMenu({
   children?: ReactNode
 }) {
   return (
-    <ContextMenu menu={menu} label={label} keepFocus={keepFocus}>
+    <ContextMenu menu={menu} label={label} header={header} keepFocus={keepFocus}>
       {children}
       {inPlace && <ShowGames to={to} name={label} />}
       {!isInstalled() && (

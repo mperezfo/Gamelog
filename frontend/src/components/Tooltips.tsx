@@ -195,7 +195,9 @@ export function Tooltips() {
       // Something with a menu opens it on a long press instead, and the
       // menu's header says what the tooltip would have (see useContextMenu);
       // the same for a row whose long press lists its games (see useHold).
-      if (touched?.closest('[data-context-menu], [data-hold]')) return
+      // Except inside a `data-tooltip-hold`, whose tooltip says what the menu
+      // would not.
+      if (touched?.closest('[data-context-menu], [data-hold]') && !touched.closest('[data-tooltip-hold]')) return
       const anchor = anchorFor(touched)
       if (!anchor) return
       const started: Press = {
