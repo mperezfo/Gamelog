@@ -215,7 +215,7 @@ The server also accepts the other API tokens of the account, but they can only r
 Every token has these tools:
 
 - `library_overview`: the number of games in each status, the average score, and the first and last logged dates. It also lists every platform, genre, developer and publisher, with how many games each one has.
-- `list_games`: a tab-separated table of games. It can filter them by status, platform, genre, developer, publisher or part of the title, and sort them. It can also list only the games without a cover, or the ones not linked to IGDB. One answer is enough for a whole library.
+- `list_games`: a tab-separated table of games. It can filter them by status, platform, genre, developer, publisher or part of the title, and sort them. It can also list only the games without a cover, or the ones not linked to IGDB. It can search the notes of every game too, and then shows the part of the notes that matches. One answer is enough for a whole library.
 - `get_game`: one game in full, notes included, by its title or by its slug (the last part of the address of its page).
 
 The others need a permission. An assistant without it does not see the tool:
