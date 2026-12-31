@@ -8,6 +8,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/mperezfo/gamelog/internal/igdb"
 	"github.com/mperezfo/gamelog/internal/models"
 )
 
@@ -25,29 +26,35 @@ type addGameInput struct {
 	Publishers    []string `json:"publishers,omitempty" jsonschema:"By name."`
 	ReleaseDate   string   `json:"release_date,omitempty" jsonschema:"YYYY-MM-DD, or TBD for a game announced but not dated yet."`
 	LoggedDate    string   `json:"logged_date,omitempty" jsonschema:"YYYY-MM-DD: when it was started, logged or finished."`
+	IGDBID        uint64   `json:"igdb_id,omitempty" jsonschema:"From search_igdb: links the game to that one, and takes from it the release date, the developers and the publishers that are left out."`
 	CreateMissing bool     `json:"create_missing,omitempty" jsonschema:"Add the platform, genres, developers and publishers the library does not have yet. Only when the owner wants new ones: without it, a name the library does not have is refused."`
 }
 
 type addGameOutput struct {
 	gameRow
-	Created []string `json:"created,omitempty" jsonschema:"What else was added to the library for it, such as genre: Roguelike."`
+	Created []string  `json:"created,omitempty" jsonschema:"What else was added to the library for it, such as genre: Roguelike."`
+	IGDB    *filledIn `json:"igdb,omitempty" jsonschema:"What it got from IGDB."`
 }
 
 func (l library) addGame(ctx context.Context, _ *mcp.CallToolRequest, in addGameInput) (*mcp.CallToolResult, addGameOutput, error) {
 	if strings.TrimSpace(in.Title) == "" {
 		return nil, addGameOutput{}, errors.New("say which game: its title")
 	}
-	out, err := write(ctx, l, func(l library) (addGameOutput, error) { return l.add(ctx, in) })
+	from, err := l.igdbGame(ctx, in.IGDBID)
+	if err != nil {
+		return nil, addGameOutput{}, err
+	}
+	out, err := write(ctx, l, func(l library) (addGameOutput, error) { return l.add(ctx, in, from) })
 	return nil, out, err
 }
 
-// add is addGame inside its transaction.
-func (l library) add(ctx context.Context, in addGameInput) (addGameOutput, error) {
+// add is addGame inside its transaction, with the IGDB game it names, if any.
+func (l library) add(ctx context.Context, in addGameInput, from *igdb.Game) (addGameOutput, error) {
 	// After the ones there are, as the app's form places a new game.
 	game := &models.Game{Position: float64(time.Now().UnixMilli())}
 
 	// A new game is an edit of an empty one: the same fields and rules.
-	relations, created, err := l.apply(ctx, game, editGameInput{
+	fields := editGameInput{
 		Title:         &in.Title,
 		Status:        &in.Status,
 		Score:         in.Score,
@@ -59,9 +66,18 @@ func (l library) add(ctx context.Context, in addGameInput) (addGameOutput, error
 		ReleaseDate:   filled(in.ReleaseDate),
 		LoggedDate:    filled(in.LoggedDate),
 		CreateMissing: in.CreateMissing,
-	})
+	}
+	relations, created, err := l.apply(ctx, game, fields)
 	if err != nil {
 		return addGameOutput{}, err
+	}
+	var filled *filledIn
+	if from != nil {
+		var missing []string
+		if filled, missing, err = l.fill(ctx, game, &relations, from, fields.said()); err != nil {
+			return addGameOutput{}, err
+		}
+		created = append(created, missing...)
 	}
 	games := l.games()
 	if err := games.Create(ctx, game, relations); err != nil {
@@ -70,7 +86,7 @@ func (l library) add(ctx context.Context, in addGameInput) (addGameOutput, error
 	if game, err = games.Get(ctx, game.ID); err != nil {
 		return addGameOutput{}, unreadable(err)
 	}
-	return addGameOutput{gameRow: rowOf(game), Created: created}, nil
+	return addGameOutput{gameRow: rowOf(game), Created: created, IGDB: filled}, nil
 }
 
 // filled is the text, or nil when it is blank.

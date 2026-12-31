@@ -97,7 +97,7 @@ func New(cfg config.Config, db *gorm.DB, authentication *auth.Service, sources h
 
 	// Outside Huma too: the MCP server speaks JSON-RPC, not REST, and has
 	// its own way of describing itself to an assistant.
-	r.Handle(mcpserver.Path, mcpserver.Handler(db, authentication, version, cfg.DeletedDays))
+	r.Handle(mcpserver.Path, mcpserver.Handler(db, authentication, version, cfg.DeletedDays, sources.IGDB))
 
 	return r
 }

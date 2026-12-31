@@ -3,6 +3,7 @@ package service
 import (
 	"cmp"
 	"context"
+	"log/slog"
 	"slices"
 
 	"gorm.io/gorm"
@@ -207,4 +208,34 @@ func (m *PlatformMatcher) match(platform igdb.Platform) *MatchTarget {
 		}
 	}
 	return nil
+}
+
+// RememberIGDBGames keeps the names of games IGDB has just given, and those of
+// their companies and platforms, so that whichever of them a game write then
+// links to is named from the start.
+func RememberIGDBGames(ctx context.Context, db *gorm.DB, results []igdb.Game) {
+	var games []models.IGDBName
+	var companies []models.IGDBName
+	var platforms []models.IGDBName
+	for _, result := range results {
+		games = append(games, models.IGDBName{ID: result.ID, Name: result.Name})
+		for _, company := range slices.Concat(result.Developers, result.Publishers) {
+			companies = append(companies, models.IGDBName{ID: company.ID, Name: company.Name})
+		}
+		for _, platform := range result.Platforms {
+			platforms = append(platforms, models.IGDBName{ID: platform.ID, Name: platform.Name})
+		}
+	}
+	RememberIGDBNames(ctx, db, repository.IGDBGame, games)
+	RememberIGDBNames(ctx, db, repository.IGDBCompany, companies)
+	RememberIGDBNames(ctx, db, repository.IGDBPlatform, platforms)
+}
+
+// RememberIGDBNames keeps names IGDB has just given (see migration 00021).
+// A failure is only logged: the answer the names came with is still good,
+// and the copy is caught up the next time IGDB is asked.
+func RememberIGDBNames(ctx context.Context, db *gorm.DB, kind repository.IGDBKind, names []models.IGDBName) {
+	if err := repository.SaveIGDBNames(ctx, db, kind, names); err != nil {
+		slog.Warn("keeping the names IGDB gave failed", "kind", kind, "error", err)
+	}
 }

@@ -51,7 +51,7 @@ func assistant(t *testing.T, permissions models.TokenPermissions) (*gorm.DB, uin
 	service := auth.NewService(db, auth.Options{Lifetime: time.Hour})
 	player, _ := account(t, service, "player", false)
 	_, token := newToken(t, service, models.APIToken{UserID: player, Assistant: true, TokenPermissions: permissions})
-	server := httptest.NewServer(mcpserver.Handler(db, service, "test", deletedDays))
+	server := httptest.NewServer(mcpserver.Handler(db, service, "test", deletedDays, nil))
 	t.Cleanup(server.Close)
 	return db, player, connect(t, server.URL, token)
 }

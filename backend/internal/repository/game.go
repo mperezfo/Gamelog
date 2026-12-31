@@ -743,6 +743,12 @@ func (r *GameRepository) FindByTitle(ctx context.Context, title string) ([]model
 	return r.load(ctx, r.scoped(ctx).Where("title = ?", title).Order("games.id"))
 }
 
+// FindByIGDB returns the games linked to any of those IGDB games, loaded as
+// Get loads one.
+func (r *GameRepository) FindByIGDB(ctx context.Context, igdbIDs ...uint64) ([]models.Game, error) {
+	return r.load(ctx, r.scoped(ctx).Where("igdb_id IN ?", igdbIDs).Order("games.id"))
+}
+
 // DeleteAll removes every game of this repository's user, and with it every
 // row of the join tables (ON DELETE CASCADE). Other libraries are untouched.
 //

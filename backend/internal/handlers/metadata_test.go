@@ -112,6 +112,10 @@ func (f *fakeSearcher) Images(_ context.Context, id uint64) ([]igdb.Image, error
 
 // ReleaseDates knows Resident Evil 4 (26192), out on 2023-03-24, and a game
 // (1) whose date it only knows to the year, under a working title.
+func (f *fakeSearcher) Game(context.Context, uint64) (*igdb.Game, error) {
+	return nil, igdb.ErrNotFound
+}
+
 func (f *fakeSearcher) ReleaseDates(_ context.Context, ids []uint64) ([]igdb.ReleaseDate, error) {
 	if f.err != nil {
 		return nil, f.err

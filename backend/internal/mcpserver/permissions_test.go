@@ -26,7 +26,7 @@ func TestATokenOnlyHasTheToolsItAllows(t *testing.T) {
 	service := auth.NewService(db, auth.Options{Lifetime: time.Hour})
 	player, full := account(t, service, "player", false)
 	addGame(t, db, player, models.Game{Title: "Celeste", Status: models.StatusPlaying}, "")
-	server := httptest.NewServer(mcpserver.Handler(db, service, "test", deletedDays))
+	server := httptest.NewServer(mcpserver.Handler(db, service, "test", deletedDays, nil))
 	t.Cleanup(server.Close)
 
 	// A call to each tool that would change the library if it went through.

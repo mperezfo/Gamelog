@@ -162,6 +162,19 @@ func (c *Client) Search(ctx context.Context, title string) ([]Game, error) {
 	return games, nil
 }
 
+// Game returns the game with the given id, as a search does.
+func (c *Client) Game(ctx context.Context, id uint64) (*Game, error) {
+	results, err := byID[apiGame](ctx, c, "games", searchFields, []uint64{id})
+	if err != nil {
+		return nil, err
+	}
+	if len(results) == 0 {
+		return nil, ErrNotFound
+	}
+	game := results[0].game()
+	return &game, nil
+}
+
 // Kinds of image a game has on IGDB.
 const (
 	// KindCover is the game's box art.
@@ -298,7 +311,7 @@ func (c *Client) ReleaseDates(ctx context.Context, ids []uint64) ([]ReleaseDate,
 
 // identified is a record of the API, which byID reads by its id.
 type identified interface {
-	apiCompany | apiPlatform | apiGameName | apiGameDate
+	apiCompany | apiPlatform | apiGame | apiGameName | apiGameDate
 	id() uint64
 }
 
@@ -589,7 +602,7 @@ func (i apiImage) image(kind, thumbSize string) Image {
 	}
 }
 
-// apiGame is a game as the search queries above return it.
+// apiGame is a game with the fields a search asks for.
 type apiGame struct {
 	ID               uint64          `json:"id"`
 	Name             string          `json:"name"`
@@ -605,6 +618,8 @@ type apiGame struct {
 		Publisher bool       `json:"publisher"`
 	} `json:"involved_companies"`
 }
+
+func (g apiGame) id() uint64 { return g.ID }
 
 // game turns a result into the client's own type.
 func (g apiGame) game() Game {

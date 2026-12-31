@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -22,6 +21,8 @@ import (
 // one in use; tests pass a fake rather than a whole IGDB.
 type IGDB interface {
 	Search(ctx context.Context, title string) ([]igdb.Game, error)
+	// Game is for the MCP server alone, which the router gives this too.
+	Game(ctx context.Context, id uint64) (*igdb.Game, error)
 	CompanyURL(ctx context.Context, id uint64) (string, error)
 	GameURL(ctx context.Context, id uint64) (string, error)
 	PlatformURL(ctx context.Context, id uint64) (string, error)
@@ -234,7 +235,7 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 			return nil, apiError(err, "")
 		}
 
-		rememberSearchNames(ctx, db, results)
+		service.RememberIGDBGames(ctx, db, results)
 
 		out := &searchGameMetadataOutput{}
 		out.Body.Candidates = make([]gameCandidate, 0, len(results))
@@ -279,7 +280,7 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 			out.Body.Companies = append(out.Body.Companies, igdbCompany{ID: company.ID, Name: company.Name})
 			names = append(names, models.IGDBName{ID: company.ID, Name: company.Name})
 		}
-		rememberIGDBNames(ctx, db, repository.IGDBCompany, names)
+		service.RememberIGDBNames(ctx, db, repository.IGDBCompany, names)
 		return out, nil
 	})
 
@@ -313,7 +314,7 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 		// A game that is not out yet is the one whose name may still change
 		// (a working title), so its name is brought up to date along with
 		// its date.
-		rememberIGDBNames(ctx, db, repository.IGDBGame, names)
+		service.RememberIGDBNames(ctx, db, repository.IGDBGame, names)
 		return out, nil
 	})
 
@@ -344,7 +345,7 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 				igdbPlatform{ID: platform.ID, Name: platform.Name, Abbreviation: platform.Abbreviation})
 			names = append(names, models.IGDBName{ID: platform.ID, Name: platform.Name})
 		}
-		rememberIGDBNames(ctx, db, repository.IGDBPlatform, names)
+		service.RememberIGDBNames(ctx, db, repository.IGDBPlatform, names)
 		return out, nil
 	})
 
@@ -395,36 +396,6 @@ func callIGDB[T any](ctx context.Context, source IGDB, what string, call func(co
 		return zero, errSourceFailed("IGDB")
 	}
 	return result, nil
-}
-
-// rememberSearchNames keeps the names of the games, companies and
-// platforms a search came back with, so that whichever of them a game write
-// then links to is named from the start.
-func rememberSearchNames(ctx context.Context, db *gorm.DB, results []igdb.Game) {
-	var games []models.IGDBName
-	var companies []models.IGDBName
-	var platforms []models.IGDBName
-	for _, result := range results {
-		games = append(games, models.IGDBName{ID: result.ID, Name: result.Name})
-		for _, company := range slices.Concat(result.Developers, result.Publishers) {
-			companies = append(companies, models.IGDBName{ID: company.ID, Name: company.Name})
-		}
-		for _, platform := range result.Platforms {
-			platforms = append(platforms, models.IGDBName{ID: platform.ID, Name: platform.Name})
-		}
-	}
-	rememberIGDBNames(ctx, db, repository.IGDBGame, games)
-	rememberIGDBNames(ctx, db, repository.IGDBCompany, companies)
-	rememberIGDBNames(ctx, db, repository.IGDBPlatform, platforms)
-}
-
-// rememberIGDBNames keeps names IGDB has just given (see migration 00021).
-// A failure is only logged: the answer the names came with is still good,
-// and the copy is caught up the next time IGDB is asked.
-func rememberIGDBNames(ctx context.Context, db *gorm.DB, kind repository.IGDBKind, names []models.IGDBName) {
-	if err := repository.SaveIGDBNames(ctx, db, kind, names); err != nil {
-		slog.Warn("keeping the names IGDB gave failed", "kind", kind, "error", err)
-	}
 }
 
 // errSourceNotConfigured and errSourceFailed are the two ways an operation
