@@ -215,6 +215,12 @@ func newServer(lib library, allowed models.TokenPermissions, schemas *mcp.Schema
 		Description: "One game in full, notes included, by its slug or its exact title.\n\n" + statuses,
 		Annotations: readOnly,
 	}, lib.getGame)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "average_scores",
+		Title:       "Average scores",
+		Description: "The average score of the games of each genre, platform, developer, publisher or year, as a tab-separated table with the highest average first. Use it for questions such as \"which genre do I score highest?\", instead of working out averages from list_games. It only counts played games that have a score and a logged date. Say how many scored games are behind an average: one or two games say little about a genre.",
+		Annotations: readOnly,
+	}, lib.averageScores)
 
 	// Hints for the assistant's app, which may ask its owner before it runs
 	// one. Nothing makes it, so none of this stands in for the permissions.

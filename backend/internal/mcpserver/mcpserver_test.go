@@ -194,7 +194,7 @@ func TestTheMCPServerReadsTheTokensLibrary(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	if want := []string{"get_game", "library_overview", "list_games"}; !slices.Equal(names, want) {
+	if want := []string{"average_scores", "get_game", "library_overview", "list_games"}; !slices.Equal(names, want) {
 		t.Errorf("tools = %v, want %v", names, want)
 	}
 
