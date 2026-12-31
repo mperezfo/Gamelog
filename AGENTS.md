@@ -21,9 +21,21 @@ The frontend always calls relative `/api/...` paths: the Vite dev server proxies
 - **Go**: standard library plus chi. No global state: configuration is passed explicitly. Keep `gofmt`, `go vet` and `go test ./...` clean, and run them inside `nix develop`, since a system Go of another version disagrees with the pinned one. `./dev check` runs every check there at once, the frontend's and the docs' included.
 - Never commit a `go.mod` `go` directive higher than the Go version pinned in `flake.nix`, or the dev shell silently downloads a different toolchain.
 - **Frontend**: server state goes through TanStack Query, not `useEffect` + `fetch`. Styling through Tailwind utilities.
+- **Components**: before creating one, look in `frontend/src/components/` for one that fits. If one almost fits, extend it instead of making a similar copy.
 - **Prose** (comments, docs, commits): no em dashes. Use commas, colons or parentheses instead.
 
 ## Branches and pull requests
 
 - One branch per change, merged into `main` through a squash-merged pull request. Never commit to `main` directly.
 - Pull request titles follow [Conventional Commits](https://www.conventionalcommits.org) (`feat(stats): ...`, `fix: ...`): the title is the commit that lands on `main`, and `cliff.toml` builds the release notes from it. Scopes and what counts as breaking are described in `docs/development.md`.
+- Never push a version tag without the maintainer's approval, because it publishes the `latest` image. [Before a release](docs/development.md#before-a-release) lists the steps that come first.
+
+### Final review
+
+A change built step by step leaves things behind. Once its result is settled, and before opening the pull request, read the whole change against `main`, not only the last edits:
+
+1. Delete what is no longer used: discarded variants, prototype controls, functions, styles, dependencies, and texts or comments about an earlier idea.
+2. Simplify what grew complicated on the way. The question is: knowing the result, would it be written like this today?
+3. Stay within the change. Propose anything else as an issue.
+4. Run `./dev check` and try the change again. If something visible is different, show it again.
+5. Say in a few lines what was removed or simplified, or that there was nothing.
