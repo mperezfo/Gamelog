@@ -1,8 +1,8 @@
 /**
- * What `gamelog.hitboxes()` and `gamelog.overflow()` draw over the page (see
- * consoleHelpers.ts): which of them are on, and the code that finds what to
- * draw, which only loads once one is asked for. Nothing is kept: a reload
- * turns them off.
+ * Turns on and off the marks that `gamelog.hitboxes()` and
+ * `gamelog.overflow()` draw over the page (see consoleHelpers.ts). The code
+ * that finds and draws the marks only loads when one of the two is turned
+ * on. Nothing is saved, so a reload turns both off.
  */
 
 import { info } from './console'
@@ -16,8 +16,8 @@ const LOAD: Record<Kind, () => Promise<PageMarks>> = {
 }
 
 const STOPPED: Record<Kind, string> = {
-  hitboxes: 'Stopped drawing what answers to a press',
-  overflow: 'Stopped marking what sticks out of the page',
+  hitboxes: 'Stopped showing the click areas',
+  overflow: 'Stopped highlighting the elements that overflow the page',
 }
 
 const on = new Set<Kind>()
@@ -35,9 +35,8 @@ export function subscribeMarks(listener: () => void) {
   }
 }
 
-/** Draws them, or takes them off: the opposite of now, unless told which.
- * Drawing them says in the console what there is on the page: again, for the
- * page of now, when they were drawn already. */
+/** Turns the marks of `kind` on or off. Without `show`, it toggles them.
+ * Turning them on also logs what they mark, even if they were already on. */
 export async function setMarks(kind: Kind, show = !on.has(kind)) {
   if (show) on.add(kind)
   else if (on.delete(kind)) info(STOPPED[kind])
@@ -49,7 +48,7 @@ export async function setMarks(kind: Kind, show = !on.has(kind)) {
     return
   }
   const [{ drawMarks }, marks] = await Promise.all([import('./marksCanvas'), LOAD[kind]()])
-  // Unless it was turned off while it loaded.
+  // The marks may have been turned off while the code was loading.
   if (!on.has(kind)) return
   if (!stops.has(kind)) stops.set(kind, drawMarks(marks.find))
   marks.report()

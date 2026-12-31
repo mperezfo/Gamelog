@@ -1,7 +1,7 @@
 import { ApiError, UnreachableError } from '../api/client'
 import { error } from './console'
 
-/** Something that failed in the app itself, for `gamelog.report()`. */
+/** An error in the app itself, for `gamelog.report()`. */
 interface ErrorRecord {
   at: number
   failure: unknown
@@ -15,30 +15,30 @@ function recordError(failure: unknown) {
   if (records.length > KEPT) records.shift()
 }
 
-/** The oldest first. In memory, so a reload starts over. */
+/** Oldest first. They are only kept in memory, so a reload clears them. */
 export function recentErrors(): readonly ErrorRecord[] {
   return records
 }
 
 /**
- * What React is told to do with an error thrown while drawing (see
- * createRoot in main.tsx), in place of its own report: one line, with the
- * error under it, which shows its own message and where it was thrown. A
- * page that fails shows CrashScreen; this is the same failure, for whoever
- * opens the console.
+ * Logs an error thrown while React was rendering, instead of the message that
+ * React logs by default (see createRoot in main.tsx). It writes one line,
+ * followed by the error with its message and its stack trace. The page shows
+ * CrashScreen for the same error: this log is for whoever opens the console.
  */
 export function reportRenderError(failure: unknown) {
   recordError(failure)
   error('The page could not be drawn', { page: window.location.pathname }, failure)
 }
 
-/** Reports a promise that failed with nothing to catch it, in place of the
- * browser's own report. A failed request has been reported already, by the
- * API client, and is not said twice.
+/** Logs unhandled promise rejections, instead of the browser's own message. A
+ * failed request is not logged again: the API client has already logged it.
  *
- * Any other error, such as one in a click, is only kept: the browser says it
- * well enough. What comes with no error is not a failure of the app, such as
- * the notice that a ResizeObserver has to wait for the next frame. */
+ * Any other uncaught error, such as one in a click handler, is only recorded
+ * for the report, because the browser already logs it clearly. An event
+ * without an error is ignored: it is not a failure of the app. For example,
+ * the browser sends one when a ResizeObserver has to wait for the next
+ * frame. */
 export function installErrorReports() {
   window.addEventListener('error', (event) => {
     if (event.error) recordError(event.error)

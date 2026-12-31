@@ -1,11 +1,12 @@
 import { info, printElements } from './console'
 import type { Mark, PageMarks } from './marksCanvas'
 
-/** What scrolls sideways on purpose. By its class, since the styles of the
- * page cannot tell: `overflow-y-auto` leaves the other axis on `auto` too. */
+/** Elements that scroll sideways on purpose. They are matched by class,
+ * because their computed styles do not show the intention: `overflow-y-auto`
+ * sets the other axis to `auto` too. */
 const SIDEWAYS = '.overflow-x-auto, .overflow-auto'
 
-/** Less than this is a rounding of the layout. */
+/** An overflow of this size or less is only a rounding error in the layout. */
 const ROUNDING_PX = 1
 
 interface Overflowing extends Mark {
@@ -18,16 +19,17 @@ export const overflow: PageMarks = {
   report() {
     const found = findOverflowing()
     if (found.length === 0) {
-      info('Nothing sticks out of the page')
+      info('Nothing overflows the page')
       return
     }
-    info('Marking what sticks out of the page', { elements: found.length })
+    info('Highlighting the elements that overflow the page', { elements: found.length })
     printElements(found.map(({ element, problem }) => [problem!, element]))
   },
 }
 
-/** What goes past the right edge of the page, or of anything that scrolls
- * up and down: it makes that scroll sideways, or is cut off. */
+/** Finds the elements that go past the right edge of the page, or of an
+ * element that scrolls vertically. They either cause horizontal scrolling or
+ * are cut off. */
 function findOverflowing(): Overflowing[] {
   const app = document.getElementById('root')?.firstElementChild
   const scrollers = [...document.body.querySelectorAll('*')].filter(
@@ -44,13 +46,13 @@ function findOverflowing(): Overflowing[] {
 function pastEdge(parent: Element, edge: number): Overflowing[] {
   return [...parent.children].flatMap((element) => {
     const { position, overflowX } = getComputedStyle(element)
-    // Out of the layout of what scrolls.
+    // A fixed element is not part of the content that scrolls.
     if (position === 'fixed') return []
     const { left, top, right, bottom } = element.getBoundingClientRect()
     if (right > edge + ROUNDING_PX) {
-      return { element, rect: { left, top, right, bottom }, problem: `${Math.round(right - edge)} px out` }
+      return { element, rect: { left, top, right, bottom }, problem: `${Math.round(right - edge)} px past the edge` }
     }
-    // Whatever is in it is cut off, or scrolls, on its own.
+    // An element whose overflow is not visible clips or scrolls its own content.
     return overflowX === 'visible' ? pastEdge(element, edge) : []
   })
 }

@@ -2,40 +2,43 @@ import { info, printElements } from './console'
 import type { Mark, PageMarks, Rect } from './marksCanvas'
 import { TARGETS } from './tapFeedback'
 
-/** Everything that answers to a press. */
+/** Everything that responds to a press. */
 const PRESSABLE = `${TARGETS}, input, textarea, select`
 const DISABLED = ':disabled, [aria-disabled="true"]'
 
-/** The smallest an area should be, on its shorter side: for a finger, what
- * the app's own buttons grow to, and for a mouse, the least WCAG 2.2 asks
- * for (2.5.8). */
+/** The minimum size of a click area, on its shorter side. For touch, it is the
+ * size that the app's own buttons are extended to. For a mouse, it is the
+ * minimum in WCAG 2.2 (criterion 2.5.8). */
 const FINGER_PX = 44
 const MOUSE_PX = 24
 
-/** Less than this in common is a rounding of the layout. */
+/** An overlap of this size or less is only a rounding error in the layout. */
 const TOUCHING_PX = 1
 
 /** Something that can be pressed. */
 interface Target {
   element: Element
-  /** What is seen of it: its own box. */
+  /** The box of the element, including any part that is cut off. */
   box: Rect
-  /** What answers to a press, which is more than its box when it has a
-   * pseudo-element to grow it. */
+  /** The area that responds to a press. It is larger than the box when a
+   * pseudo-element extends it. */
   area: Rect
-  /** The same two, without what a scroller or a clipped box cuts off. */
+  /** The same two, without the parts that are off screen or that an ancestor
+   * cuts off. */
   shownBox: Rect
   shownArea: Rect
-  /** What it moves with, or is stacked in (see layerOf). */
+  /** The closest ancestor that scrolls or is stacked above the rest of the
+   * page, if any (see layerOf). */
   layer: Element | null
 }
 
 interface Hitbox extends Mark {
   element: Element
-  /** All of it, on screen or not. */
+  /** The whole click area, including any part that is off screen. */
   area: Rect
   small: boolean
-  /** What answers in its place on a part of its box. */
+  /** The other elements that receive the presses on part of the box of this
+   * one. */
   coveredBy: Element[]
 }
 
@@ -45,17 +48,17 @@ export const hitboxes: PageMarks = {
   report() {
     const found = [...findHitboxes()].filter((hitbox) => hitbox !== null)
     const wrong = found.filter((hitbox) => hitbox.problem)
-    info('Drawing what answers to a press', {
+    info('Showing the click areas', {
       areas: found.length,
       small: found.filter((hitbox) => hitbox.small).length,
       covered: found.filter((hitbox) => hitbox.coveredBy.length > 0).length,
-      smallest: `${smallestSide()}px`,
+      minimum: `${smallestSide()}px`,
     })
     printElements(
       wrong.map(({ element, small, area, coveredBy }) => [
         [
           small ? `Too small: ${size(area)} px, the minimum is ${smallestSide()}` : '',
-          coveredBy.length > 0 ? `Partly covered: the first one, by the ${coveredBy.length > 1 ? 'others' : 'second'}` : '',
+          coveredBy.length > 0 ? `Partly covered: the ${coveredBy.length > 1 ? 'other elements cover' : 'second element covers'} part of the first` : '',
         ]
           .filter(Boolean)
           .join('. '),
@@ -70,8 +73,8 @@ function smallestSide(): number {
   return window.matchMedia('(pointer: coarse)').matches ? FINGER_PX : MOUSE_PX
 }
 
-/** What answers to a press on the part of the page that is on screen, and
- * what is wrong with each. */
+/** Finds the elements on screen that respond to a press, and what is wrong
+ * with each one, if anything. */
 function* findHitboxes(): Generator<Hitbox | null> {
   const smallest = smallestSide()
   const targets = findTargets()
@@ -86,7 +89,8 @@ function* findHitboxes(): Generator<Hitbox | null> {
       continue
     }
 
-    // By the whole of it, for what is halfway out of the screen.
+    // Measures the whole area, so that an element that is partly off screen
+    // does not count as too small.
     const small = Math.min(width(area), height(area)) < smallest - 0.5 && !isInSentence(element)
     const problem = [small ? size(area) : '', thieves.length > 0 ? 'covered' : ''].filter(Boolean).join(', ')
     yield {
@@ -107,7 +111,7 @@ function findTargets(): Target[] {
   for (const element of document.querySelectorAll(PRESSABLE)) {
     if (element.matches(DISABLED) || getComputedStyle(element).pointerEvents === 'none') continue
     const box = toRect(element.getBoundingClientRect())
-    // Too far off the screen for what grows it to reach.
+    // Empty, or too far off screen for a pseudo-element to extend it into view.
     if (isEmpty(box) || isEmpty(intersection(grown(box, FINGER_PX), screen))) continue
 
     const area = pressArea(element, box)
@@ -119,11 +123,11 @@ function findTargets(): Target[] {
   return targets
 }
 
-/** An element's box, with those of the pseudo-elements that grow what
- * answers to a press: the ones laid out against it, which take presses. */
+/** The box of an element, extended with its `::before` and `::after` when they
+ * are positioned relative to it and respond to a press. */
 function pressArea(element: Element, box: Rect): Rect {
   const style = getComputedStyle(element)
-  // Laid out against something else further up.
+  // Its pseudo-elements are positioned relative to an ancestor instead.
   if (style.position === 'static') return box
   let area = box
   for (const name of ['::before', '::after']) {
@@ -139,13 +143,13 @@ function pressArea(element: Element, box: Rect): Rect {
   return area
 }
 
-/** What is left of the page for an element once everything around it that
- * scrolls or clips has cut it. */
+/** The part of the page where an element can be visible, given the ancestors
+ * that scroll or clip their content. */
 function clipOf(element: Element): Rect {
   let clip: Rect = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity }
   let inner = element
   for (;;) {
-    // Fixed to the screen, whatever it is in.
+    // The ancestors of a fixed element do not cut it off.
     if (getComputedStyle(inner).position === 'fixed') return clip
     const parent = inner.parentElement
     if (!parent) return clip
@@ -156,9 +160,10 @@ function clipOf(element: Element): Rect {
   }
 }
 
-/** The closest thing around an element that scrolls, or that is laid over
- * the rest. One thing over another is only a mistake within the same one: a
- * menu covers the page on purpose, and so does a bar the page scrolls under. */
+/** The closest ancestor that scrolls or is stacked above the rest of the page,
+ * or null if the element has none. An overlap is only a mistake between
+ * elements in the same layer: a menu covers the page on purpose, and so does a
+ * bar that the page scrolls under. */
 function layerOf(element: Element): Element | null {
   for (let around = element.parentElement; around; around = around.parentElement) {
     const { zIndex, position, overflowY } = getComputedStyle(around)
@@ -168,8 +173,8 @@ function layerOf(element: Element): Element | null {
   return null
 }
 
-/** Whether `thief` answers to a press on a part of what is seen of `target`,
- * and is not there on purpose. */
+/** Whether `thief` receives the presses on a visible part of the box of
+ * `target`, without being there on purpose. */
 function takesFrom(thief: Target, target: Target): boolean {
   if (thief === target || thief.layer !== target.layer) return false
   const common = intersection(thief.shownArea, target.shownBox)
@@ -179,8 +184,8 @@ function takesFrom(thief: Target, target: Target): boolean {
   return pressableAt((common.left + common.right) / 2, (common.top + common.bottom) / 2) === thief.element
 }
 
-/** Whether one is drawn on the other: a button on a card, or the one that
- * clears a text field. */
+/** Whether the centre of the first target is inside the second, as with a
+ * button on a card or the button that clears a text field. */
 function isOn({ box }: Target, { box: under }: Target): boolean {
   const x = (box.left + box.right) / 2
   const y = (box.top + box.bottom) / 2
@@ -191,8 +196,10 @@ function pressableAt(x: number, y: number): Element | null {
   return document.elementFromPoint(x, y)?.closest(PRESSABLE) ?? null
 }
 
-/** The part of a target's area that does answer to a press, without what
- * something over it covers: null when that is all of it. */
+/** The part of a target's area that responds to a press, without the parts
+ * that other elements cover. An element that is on the target, such as a
+ * button on a card, does not count as covering it. Null when the whole area is
+ * covered. */
 function answeringPart(target: Target, byElement: Map<Element, Target>): Rect | null {
   const { left, top, right, bottom } = target.shownArea
   const answers = (x: number, y: number) => {
@@ -209,7 +216,8 @@ function answeringPart(target: Target, byElement: Map<Element, Target>): Rect | 
   const start = down.flatMap((y) => across.map((x) => ({ x, y }))).find(({ x, y }) => answers(x, y))
   if (!start) return null
 
-  /** From an edge towards a point that answers, where it starts to. */
+  /** Searches from an edge towards a point that responds to a press, and
+   * returns where the area starts to respond. */
   const edge = (from: number, to: number, answersAt: (at: number) => boolean) => {
     if (answersAt(from + Math.sign(to - from) * inset)) return from
     let [out, inside] = [from, to]
@@ -228,8 +236,8 @@ function answeringPart(target: Target, byElement: Map<Element, Target>): Rect | 
   }
 }
 
-/** A link, or a button, among the words of a sentence is as tall as its
- * line, which WCAG leaves out too. */
+/** Whether a link or a button is part of a sentence. It is then only as tall
+ * as its line of text, and WCAG makes an exception for it. */
 function isInSentence(element: Element): boolean {
   if (!getComputedStyle(element).display.startsWith('inline')) return false
   const around = [...(element.parentNode?.childNodes ?? [])]

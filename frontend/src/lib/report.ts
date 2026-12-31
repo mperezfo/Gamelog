@@ -1,8 +1,8 @@
 /**
- * What `gamelog.report()` says: what an issue needs to know about this
- * browser and what went wrong in it, to paste in a public one. So it leaves
- * out whatever could tell whose it is: titles, names and the address of the
- * server.
+ * The text of `gamelog.report()`: what an issue needs to say about this
+ * browser and its latest errors. Issues are public, so the text leaves out
+ * what could identify the user or the server: titles, user names and the
+ * address of the server.
  */
 
 import type { QueryClient } from '@tanstack/react-query'
@@ -16,7 +16,7 @@ import { queryKeys } from '../queries/queryKeys'
 import type { Game } from '../types/game'
 import type { Health } from '../types/health'
 
-/** How many errors it lists, and how many lines of where each came from. */
+/** How many errors the report lists, and how many lines of each stack trace. */
 const ERRORS = 10
 const STACK_LINES = 3
 
@@ -25,13 +25,15 @@ function utc(instant: number): string {
   return new Date(instant).toISOString().slice(0, 19).replace('T', ' ')
 }
 
-/** A path or a message without what could tell whose it is: the address of
- * the server, what a page is searched for or filtered by, the title in a
- * game's address, and whatever a message quotes. From the first quote to the
- * last, since what is quoted can have quotes in it.
+/** Removes from a path or a message what could identify the user or the
+ * server: the address of the server, the search and the filters of a page, the
+ * title in the path of a game, and any text in double quotes. The quoted text
+ * can contain quotes, so everything from the first quote to the last is
+ * removed.
  *
- * Only a game has a name in its address. If another page ever does, it goes
- * here too, or the name would end up in a public issue. */
+ * Only the pages of games have a title or a name in their path. If another
+ * page ever has one, it must be removed here too, or it would end up in a
+ * public issue. */
 function anonymous(text: string): string {
   return text
     .replaceAll(window.location.origin, '')
@@ -40,21 +42,22 @@ function anonymous(text: string): string {
     .replace(/".*"/gs, '"…"')
 }
 
-/** A request's path, with no number of a record either. */
+/** The path of a request, made anonymous and with the ids of records replaced
+ * by `:id`. */
 function pattern(path: string): string {
   return anonymous(path).replace(/\/\d+(?=\/|$)/g, '/:id')
 }
 
-/** Whether a request went wrong. A read that needs a session did not: it is
- * how the app learns that nobody is signed in. */
+/** Whether a request failed. A GET that gets a 401 does not count: it is how
+ * the app finds out that nobody is signed in. */
 function hasFailed({ method, status }: RequestRecord): boolean {
   return typeof status === 'string' || (status >= 400 && !(status === 401 && method === 'GET'))
 }
 
 function describeError(failure: unknown): string {
-  if (!(failure instanceof Error)) return `Something that is not an error was thrown (${typeof failure})`
-  // Only the lines with a place in the code: Chromium's stack starts with
-  // the message, and Firefox's does not.
+  if (!(failure instanceof Error)) return `A value that is not an Error was thrown (${typeof failure})`
+  // Only the lines that point to the code. In Chromium the stack starts with
+  // the message, and in Firefox it does not.
   const stack = (failure.stack ?? '').split('\n').filter((line) => /:\d+:\d+\)?$/.test(line))
   return [
     anonymous(`${failure.name}: ${failure.message}`),
@@ -62,9 +65,9 @@ function describeError(failure: unknown): string {
   ].join('\n')
 }
 
-/** The last errors, the oldest first: the requests that failed and what
- * failed in the app. One that repeats, as a request asked again does, is
- * said once, the last time. */
+/** The latest errors, oldest first: the requests that failed, and the errors
+ * in the app itself. An error that happens several times, such as a request
+ * that is retried, is only listed once, with the time of its last occurrence. */
 function lastErrors(): string[] {
   const requests = recentRequests()
     .filter(hasFailed)
@@ -80,7 +83,7 @@ function lastErrors(): string[] {
   const last = new Map<string, { at: number; text: string; times: number }>()
   for (const { at, what, text } of [...requests, ...errors].sort((a, b) => a.at - b.at)) {
     const times = (last.get(what)?.times ?? 0) + 1
-    // Taken out first, for it to go to the end.
+    // Deleted first, so that it moves to the end of the map.
     last.delete(what)
     last.set(what, { at, text, times })
   }
@@ -103,8 +106,8 @@ export function report(queryClient: QueryClient): string {
     `Browser: ${navigator.userAgent}`,
     `Screen: ${window.innerWidth} × ${window.innerHeight} at ${window.devicePixelRatio}x, ${touch ? 'touch' : 'mouse'}, ${dark ? 'dark' : 'light'} theme`,
     `Connection: ${isOffline() ? 'offline' : 'online'}${isOfflineSimulated() ? ' (simulated)' : ''}, ${window.location.protocol === 'https:' ? 'HTTPS' : 'HTTP'}`,
-    `On this device: ${navigator.serviceWorker?.controller ? 'the app, for offline use' : 'no copy of the app'}, ${library?.data ? `${pluralize(library.data.length, 'game')} read ${ago(library.dataUpdatedAt)}` : 'no library'}`,
+    `On this device: ${navigator.serviceWorker?.controller ? 'a copy of the app' : 'no copy of the app'}, ${library?.data ? `${pluralize(library.data.length, 'game')} fetched ${ago(library.dataUpdatedAt)}` : 'no library'}`,
     '',
-    ...(errors.length > 0 ? ['Last errors (every time is in UTC):', ...errors] : ['No errors since the page loaded.']),
+    ...(errors.length > 0 ? ['Latest errors (times are in UTC):', ...errors] : ['No errors since the page loaded.']),
   ].join('\n')
 }

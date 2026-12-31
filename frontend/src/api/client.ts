@@ -107,7 +107,7 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
       signal: controller.signal,
     })
   } catch {
-    record(controller.signal.aborted ? 'timed out' : 'no answer', performance.now() - started)
+    record(controller.signal.aborted ? 'timed out' : 'no response', performance.now() - started)
     // Unless it has answered since: this one was left waiting on a network
     // the phone is no longer on.
     if (started > answeredAt) setServerReachable(false)

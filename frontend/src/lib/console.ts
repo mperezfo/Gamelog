@@ -162,8 +162,9 @@ export function printRows(rows: [label: string, value: string][], width?: number
   printParts(rows.map(([label, value]) => row(label, value, width)))
 }
 
-/** Lists elements of the page, each row with what it is about and the
- * elements, which the console shows on the page when pointed at. */
+/** Prints rows with a label and one or more elements of the page. When the
+ * pointer is over an element in the console, the browser highlights that
+ * element on the page. */
 export function printElements(rows: [label: string, ...elements: Element[]][]) {
   for (const [label, ...elements] of rows) console.log(`%c${label}`, `color: ${MUTED}`, ...elements)
 }

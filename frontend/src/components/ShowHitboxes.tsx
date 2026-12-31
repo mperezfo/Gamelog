@@ -3,8 +3,8 @@ import { useSyncExternalStore } from 'react'
 import { areMarksOn, setMarks, subscribeMarks } from '../lib/pageMarks'
 import { Switch } from './Switch'
 
-/** Development only: does what `gamelog.hitboxes()` does in the console,
- * which a phone does not have. */
+/** Development only: does the same as `gamelog.hitboxes()`, for phones, which
+ * have no console. */
 export function ShowHitboxes() {
   const shown = useSyncExternalStore(subscribeMarks, () => areMarksOn('hitboxes'))
 
