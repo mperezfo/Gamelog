@@ -1,4 +1,4 @@
-import type { ApiToken, CreatedApiToken, NewApiToken, TokenPermissionsChange } from '../types/apiToken'
+import type { ApiToken, CreatedApiToken, NewApiToken, TokenAccessChange } from '../types/apiToken'
 import { apiFetch, apiSend } from './client'
 
 /** Personal API tokens. Every call here needs a signed-in browser: a token
@@ -14,8 +14,8 @@ export function createApiToken(token: NewApiToken): Promise<CreatedApiToken> {
   return apiSend<CreatedApiToken>('/tokens', 'POST', token)
 }
 
-/** Changes what an assistant's token can do. It needs the password too. */
-export function updateApiToken(id: number, change: TokenPermissionsChange): Promise<ApiToken> {
+/** Changes what a token can do. It needs the password too. */
+export function updateApiToken(id: number, change: TokenAccessChange): Promise<ApiToken> {
   return apiSend<ApiToken>(`/tokens/${id}`, 'PUT', change)
 }
 

@@ -18,9 +18,8 @@ import (
 )
 
 // TestATokenOnlyHasTheToolsItAllows: each permission brings its own tools
-// and no other, neither a full token from before there were permissions nor
-// an assistant without any can change a thing, and a permission taken away is
-// gone at once.
+// and no other, neither a script's token nor an assistant without any can
+// change a thing, and a permission taken away is gone at once.
 func TestATokenOnlyHasTheToolsItAllows(t *testing.T) {
 	ctx := context.Background()
 	db := testsupport.NewDatabase(t)
@@ -70,6 +69,9 @@ func TestATokenOnlyHasTheToolsItAllows(t *testing.T) {
 	}
 
 	expect("a full token", connect(t, server.URL, full))
+	_, script := newToken(t, service, models.APIToken{UserID: player, ReadOnly: true,
+		TokenPermissions: models.TokenPermissions{CanAdd: true, CanEdit: true, CanDelete: true}})
+	expect("a script with every permission", connect(t, server.URL, script))
 	for name, test := range map[string]struct {
 		permissions models.TokenPermissions
 		want        []string
@@ -96,7 +98,7 @@ func TestATokenOnlyHasTheToolsItAllows(t *testing.T) {
 
 		// Taken away while the assistant is connected.
 		record.TokenPermissions = models.TokenPermissions{}
-		if err := service.APITokens().SetPermissions(ctx, record); err != nil {
+		if err := service.APITokens().SetAccess(ctx, record); err != nil {
 			t.Fatal(err)
 		}
 		expect(name+", no longer", session)

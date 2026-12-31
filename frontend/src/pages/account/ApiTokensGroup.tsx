@@ -164,17 +164,15 @@ function TokenRow({ token, onRevoked }: { token: ApiToken; onRevoked: () => void
           </p>
         </div>
         <RowActions name={token.name}>
-          {token.assistant && (
-            <Button
-              variant="ghost"
-              data-tooltip="Permissions"
-              aria-label={`Permissions of ${token.name}`}
-              onClick={() => setChanging(true)}
-              className="px-2"
-            >
-              <PencilIcon />
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            data-tooltip="Permissions"
+            aria-label={`Permissions of ${token.name}`}
+            onClick={() => setChanging(true)}
+            className="px-2"
+          >
+            <PencilIcon />
+          </Button>
           <Button
             variant="danger"
             data-tooltip="Revoke"
@@ -187,11 +185,9 @@ function TokenRow({ token, onRevoked }: { token: ApiToken; onRevoked: () => void
         </RowActions>
       </div>
 
-      {token.assistant && (
-        <FormDialog title={token.name} open={changing} onClose={() => setChanging(false)}>
-          <ChangePermissions token={token} onDone={() => setChanging(false)} />
-        </FormDialog>
-      )}
+      <FormDialog title={token.name} open={changing} onClose={() => setChanging(false)}>
+        <ChangePermissions token={token} onDone={() => setChanging(false)} />
+      </FormDialog>
 
       {/* Confirmed in place, like deleting an account. */}
       {confirming && (
@@ -251,24 +247,78 @@ function NewToken({ token, onDone }: { token: CreatedApiToken; onDone: () => voi
   )
 }
 
-/** What a token can do besides reading, a switch for each. */
-function CanDo({ children }: { children: ReactNode }) {
+/** What a form lets a token do. */
+type Access = TokenPermissions & Pick<ApiToken, 'read_only'>
+
+const ACCESS_FIELDS = ['read_only', 'can_add', 'can_edit', 'can_delete'] as const
+
+/** What a new token can do unless asked otherwise: most uses only read. */
+const ONLY_READS: Access = { read_only: true, can_add: false, can_edit: false, can_delete: false }
+
+interface PermissionsFieldProps {
+  /** An assistant never has full access, so it is not offered. */
+  assistant: boolean
+  value: Access
+  onChange: (value: Access) => void
+}
+
+/** What a token can do besides reading, a switch for each. Full access
+ * includes the others, which show as on and cannot be turned off. */
+function PermissionsField({ assistant, value, onChange }: PermissionsFieldProps) {
+  const full = !value.read_only
+
   return (
     <div role="group" aria-label="What it can do" className="flex flex-col gap-2.5">
       <div>
         <Label>What it can do</Label>
         <p className="mt-0.5 text-xs text-ink-faint">It can always read the library.</p>
       </div>
-      {children}
+      <PermissionSwitch
+        title="Add games"
+        text="Adds new games."
+        checked={full || value.can_add}
+        onChange={(can_add) => onChange({ ...value, can_add })}
+        disabled={full}
+      />
+      <PermissionSwitch
+        title="Edit games"
+        text="Changes the games there are."
+        checked={full || value.can_edit}
+        onChange={(can_edit) => onChange({ ...value, can_edit })}
+        disabled={full}
+      />
+      <PermissionSwitch
+        title="Delete games"
+        text="Deleted games can be restored from Deleted."
+        checked={full || value.can_delete}
+        onChange={(can_delete) => onChange({ ...value, can_delete })}
+        disabled={full}
+      />
+      {!assistant && (
+        <PermissionSwitch
+          title="Full access"
+          text="Does anything the account can, except change the password, restore a backup, or manage tokens and recovery codes."
+          checked={full}
+          onChange={(on) => onChange({ ...value, read_only: !on })}
+        />
+      )}
     </div>
   )
 }
 
+interface PermissionSwitchProps {
+  title: string
+  text: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+  disabled?: boolean
+}
+
 /** One of those switches. Its text is the same on and off, so that nothing
  * below moves. */
-function CanDoSwitch({ title, text, checked, onChange }: { title: string; text: string; checked: boolean; onChange: (checked: boolean) => void }) {
+function PermissionSwitch({ title, text, ...props }: PermissionSwitchProps) {
   return (
-    <Switch checked={checked} onChange={onChange}>
+    <Switch {...props}>
       <span className="flex flex-col text-left">
         <span className="text-[13px] font-medium text-ink">{title}</span>
         <span className="text-ink-faint">{text}</span>
@@ -277,48 +327,27 @@ function CanDoSwitch({ title, text, checked, onChange }: { title: string; text: 
   )
 }
 
-const NO_PERMISSIONS: TokenPermissions = { can_add: false, can_edit: false, can_delete: false }
-
-function PermissionsField({ value, onChange }: { value: TokenPermissions; onChange: (value: TokenPermissions) => void }) {
-  return (
-    <CanDo>
-      <CanDoSwitch title="Add games" text="Adds new games." checked={value.can_add} onChange={(can_add) => onChange({ ...value, can_add })} />
-      <CanDoSwitch
-        title="Edit games"
-        text="Changes the games there are."
-        checked={value.can_edit}
-        onChange={(can_edit) => onChange({ ...value, can_edit })}
-      />
-      <CanDoSwitch
-        title="Delete games"
-        text="Deleted games can be restored from Deleted."
-        checked={value.can_delete}
-        onChange={(can_delete) => onChange({ ...value, can_delete })}
-      />
-    </CanDo>
-  )
-}
-
-/** Changes what an assistant can do. It asks for the account's password, as
+/** Changes what a token can do. It asks for the account's password, as
  * making a token does. */
 function ChangePermissions({ token, onDone }: { token: ApiToken; onDone: () => void }) {
-  const [permissions, setPermissions] = useState<TokenPermissions>({
+  const [access, setAccess] = useState<Access>({
+    read_only: token.read_only,
     can_add: token.can_add,
     can_edit: token.can_edit,
     can_delete: token.can_delete,
   })
   const [password, setPassword] = useState('')
   const update = useUpdateApiToken()
-  const changed = (['can_add', 'can_edit', 'can_delete'] as const).some((name) => permissions[name] !== token[name])
+  const changed = ACCESS_FIELDS.some((name) => access[name] !== token[name])
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    update.mutate({ id: token.id, change: { ...permissions, password } }, { onSuccess: onDone })
+    update.mutate({ id: token.id, change: { ...access, password } }, { onSuccess: onDone })
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
-      <PermissionsField value={permissions} onChange={setPermissions} />
+      <PermissionsField assistant={token.assistant} value={access} onChange={setAccess} />
       <Field
         label="Password"
         type="password"
@@ -343,18 +372,13 @@ function ChangePermissions({ token, onDone }: { token: ApiToken; onDone: () => v
 function CreateToken({ assistant, onCreated, onCancel }: { assistant: boolean; onCreated: (token: CreatedApiToken) => void; onCancel: () => void }) {
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
-  // Read only unless asked otherwise: most uses only read.
-  const [fullAccess, setFullAccess] = useState(false)
-  const [permissions, setPermissions] = useState(NO_PERMISSIONS)
+  const [access, setAccess] = useState(ONLY_READS)
   const create = useCreateApiToken()
 
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!name.trim()) return
-    create.mutate(
-      { name: name.trim(), assistant, read_only: !fullAccess, ...permissions, password },
-      { onSuccess: onCreated },
-    )
+    create.mutate({ name: name.trim(), assistant, ...access, password }, { onSuccess: onCreated })
   }
 
   return (
@@ -369,18 +393,7 @@ function CreateToken({ assistant, onCreated, onCancel }: { assistant: boolean; o
         required
         maxLength={MAX_TOKEN_NAME}
       />
-      {assistant ? (
-        <PermissionsField value={permissions} onChange={setPermissions} />
-      ) : (
-        <CanDo>
-          <CanDoSwitch
-            title="Full access"
-            text="Does anything the account can, except change the password, restore a backup, or manage tokens and recovery codes."
-            checked={fullAccess}
-            onChange={setFullAccess}
-          />
-        </CanDo>
-      )}
+      <PermissionsField assistant={assistant} value={access} onChange={setAccess} />
       <Field
         label="Password"
         type="password"

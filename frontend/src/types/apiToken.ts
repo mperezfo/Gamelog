@@ -1,5 +1,4 @@
-/** What an assistant's token can do besides reading. All false for any other
- * token. */
+/** What a token without full access can do besides reading. */
 export interface TokenPermissions {
   can_add: boolean
   can_edit: boolean
@@ -11,7 +10,8 @@ export interface TokenPermissions {
 export interface ApiToken extends TokenPermissions {
   id: number
   name: string
-  /** Refused anything that writes. */
+  /** Without full access: it can only do what its permissions allow. Always
+   * so for an assistant's. */
   read_only: boolean
   /** For an AI assistant: it only works with the MCP server. */
   assistant: boolean
@@ -31,8 +31,8 @@ export interface NewApiToken extends TokenPermissions, Pick<ApiToken, 'name' | '
   password: string
 }
 
-/** What an assistant's token is to be able to do from now on. */
-export interface TokenPermissionsChange extends TokenPermissions {
+/** What a token is to be able to do from now on. */
+export interface TokenAccessChange extends TokenPermissions, Pick<ApiToken, 'read_only'> {
   password: string
 }
 

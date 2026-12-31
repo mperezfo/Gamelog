@@ -20,9 +20,6 @@ const apiTokensTag = "API tokens"
 // prunes.
 const maxAPITokens = 50
 
-// onlyAssistants refuses a permission for any other token.
-const onlyAssistants = "only the token of an AI assistant has permissions"
-
 type apiTokenListOutput struct {
 	Body []models.APIToken
 }
@@ -30,11 +27,11 @@ type apiTokenListOutput struct {
 type createAPITokenInput struct {
 	Body struct {
 		Name      string `json:"name" minLength:"1" maxLength:"64" pattern:"\\S" patternDescription:"more than blank space" doc:"What the token is for, to tell it apart in the list." example:"Home Assistant"`
-		ReadOnly  bool   `json:"read_only,omitempty" doc:"Refuse the token anything that writes: it can only read. Left out, it can do anything the account can, except what needs a signed-in browser."`
-		Assistant bool   `json:"assistant,omitempty" doc:"Make the token for an AI assistant: it only works with the MCP server, where it can read, and do what the permissions below allow. read_only does not matter then."`
-		CanAdd    bool   `json:"can_add,omitempty" doc:"Let the assistant add games. Only for the token of an assistant."`
-		CanEdit   bool   `json:"can_edit,omitempty" doc:"Let the assistant edit games. Only for the token of an assistant."`
-		CanDelete bool   `json:"can_delete,omitempty" doc:"Let the assistant delete games, and restore them. Only for the token of an assistant."`
+		ReadOnly  bool   `json:"read_only,omitempty" doc:"Make the token without full access: it can read, and do what the permissions below allow. Left out, it can do anything the account can, except what needs a signed-in browser."`
+		Assistant bool   `json:"assistant,omitempty" doc:"Make the token for an AI assistant: it only works with the MCP server, and never has full access, whatever read_only says."`
+		CanAdd    bool   `json:"can_add,omitempty" doc:"Let the token add games. With full access it can anyway."`
+		CanEdit   bool   `json:"can_edit,omitempty" doc:"Let the token edit games. With full access it can anyway."`
+		CanDelete bool   `json:"can_delete,omitempty" doc:"Let the token delete games, and restore them. With full access it can anyway."`
 		Password  string `json:"password" minLength:"1" maxLength:"72" doc:"The account's current password. A token outlives a password change, so a session alone is not enough to make one."`
 	}
 	clientAddress
@@ -44,6 +41,7 @@ type updateAPITokenInput struct {
 	ID   uint64 `path:"id" doc:"Id of the token." example:"3"`
 	Body struct {
 		models.TokenPermissions
+		ReadOnly bool   `json:"read_only" doc:"Leave the token without full access. The token of an assistant never has it, whatever this says."`
 		Password string `json:"password" minLength:"1" maxLength:"72" doc:"The account's current password."`
 	}
 	clientAddress
@@ -101,11 +99,11 @@ func registerAPITokens(api huma.API, service *auth.Service) {
 		Summary:     "Create an API token",
 		Description: "Creates a personal API token, for a script or another service to use the API " +
 			"as you. The answer carries the token itself, which is shown this once.\n\n" +
-			"A token has the access of its account, or only reads when it is read-only. It never " +
-			"expires: it works until it is revoked, or until the admin resets the account's " +
-			"password.\n\n" +
-			"A token for an AI assistant only works with the MCP server at `/api/mcp`. It can read " +
-			"there, and do what its permissions allow.\n\n" +
+			"A token has the full access of its account, unless it is `read_only`. It can then " +
+			"read, and add, edit or delete games if its permissions allow it. It never expires: it " +
+			"works until it is revoked, or until the admin resets the account's password.\n\n" +
+			"A token for an AI assistant only works with the MCP server at `/api/mcp`, and any " +
+			"other token can only read there.\n\n" +
 			"It needs the account's current password. Wrong ones count against the same limit as " +
 			"failed logins.",
 		Tags:          []string{apiTokensTag},
@@ -117,12 +115,6 @@ func registerAPITokens(api huma.API, service *auth.Service) {
 		user, err := currentUser(ctx)
 		if err != nil {
 			return nil, err
-		}
-		permissions := models.TokenPermissions{
-			CanAdd: input.Body.CanAdd, CanEdit: input.Body.CanEdit, CanDelete: input.Body.CanDelete,
-		}
-		if permissions != (models.TokenPermissions{}) && !input.Body.Assistant {
-			return nil, huma.Error422UnprocessableEntity(onlyAssistants)
 		}
 		if err := checkPassword(service, user, input.Body.Password, input.address); err != nil {
 			return nil, err
@@ -146,10 +138,12 @@ func registerAPITokens(api huma.API, service *auth.Service) {
 			// The whole API refuses an assistant's token already. Read-only
 			// besides, so that an older version of the server, which knows
 			// nothing of assistants, would not let it write either.
-			ReadOnly:         input.Body.ReadOnly || input.Body.Assistant,
-			Assistant:        input.Body.Assistant,
-			TokenPermissions: permissions,
-			CreatedAt:        time.Now().UTC(),
+			ReadOnly:  input.Body.ReadOnly || input.Body.Assistant,
+			Assistant: input.Body.Assistant,
+			TokenPermissions: models.TokenPermissions{
+				CanAdd: input.Body.CanAdd, CanEdit: input.Body.CanEdit, CanDelete: input.Body.CanDelete,
+			},
+			CreatedAt: time.Now().UTC(),
 		}
 		if err := tokens.Create(ctx, &token); err != nil {
 			return nil, apiError(err, "")
@@ -161,9 +155,9 @@ func registerAPITokens(api huma.API, service *auth.Service) {
 		OperationID: "update-api-token",
 		Method:      http.MethodPut,
 		Path:        "/api/tokens/{id}",
-		Summary:     "Change what an assistant can do",
-		Description: "Replaces the permissions of a token for an AI assistant. They apply from its next " +
-			"request on.\n\n" +
+		Summary:     "Change what an API token can do",
+		Description: "Replaces the permissions of a token, and whether it has full access. The change " +
+			"applies from its next request on.\n\n" +
 			"It needs the account's current password. Wrong ones count against the same limit as " +
 			"failed logins.",
 		Tags:     []string{apiTokensTag},
@@ -179,14 +173,12 @@ func registerAPITokens(api huma.API, service *auth.Service) {
 		if err != nil {
 			return nil, apiError(err, "no such token")
 		}
-		if !token.Assistant {
-			return nil, huma.Error422UnprocessableEntity(onlyAssistants)
-		}
 		if err := checkPassword(service, user, input.Body.Password, input.address); err != nil {
 			return nil, err
 		}
+		token.ReadOnly = input.Body.ReadOnly || token.Assistant
 		token.TokenPermissions = input.Body.TokenPermissions
-		if err := tokens.SetPermissions(ctx, token); err != nil {
+		if err := tokens.SetAccess(ctx, token); err != nil {
 			return nil, apiError(err, "no such token")
 		}
 		return &apiTokenOutput{Body: token}, nil

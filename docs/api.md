@@ -39,7 +39,7 @@ PUT    /api/auth/profile                    display name and profile picture
 PUT    /api/auth/preferences                theme and view settings
 GET    /api/tokens                          your API tokens, never the tokens themselves
 POST   /api/tokens                          creates one, shown only once
-PUT    /api/tokens/{id}                     changes what an AI assistant can do
+PUT    /api/tokens/{id}                     changes what one can do
 DELETE /api/tokens/{id}                     revokes one
 POST   /api/mcp                             the MCP server, for an AI assistant (see MCP)
 
@@ -159,10 +159,22 @@ A script, or any other program, uses a personal API token instead of a session. 
 curl -H "Authorization: Bearer glt_..." https://gamelog.example/api/games?status=playing
 ```
 
-A token works until it is revoked. Changing the password keeps the tokens, and a reset by the admin revokes them. A token can do what its account can, with two limits:
+A token works until it is revoked. Changing the password keeps the tokens, and a reset by the admin revokes them.
 
-- A read-only token can only use `GET` and `HEAD`.
-- No token can change the password, manage the recovery codes or the tokens, or restore a backup. Those need a signed-in browser.
+A token can always read. What else it can do is chosen when it is created, and can be changed later with the password:
+
+| Permission   | What it allows                                         |
+| ------------ | ------------------------------------------------------ |
+| Add games    | `POST /api/games`, and storing an image                |
+| Edit games   | `PUT /api/games/{id}`, and storing an image            |
+| Delete games | `DELETE /api/games/{id}`, and restoring a deleted game |
+| Full access  | Everything the account can do, except what is below    |
+
+Adding or editing a game can also create its genres, developers, publishers and platform, or link them to IGDB, in the same request. Doing that on its own needs full access, and so does everything else that writes, such as an import.
+
+No token can change the password, manage the recovery codes or the tokens, or restore a backup. Those need a signed-in browser.
+
+In the API, a token without full access is `read_only`, and its permissions are `can_add`, `can_edit` and `can_delete`. When a token cannot do something, the API answers `403` and says which permission it needs.
 
 A token for an AI assistant is different: it only works with the [MCP server](#mcp). The rest of the API answers `403`.
 
@@ -190,7 +202,7 @@ Failures come back as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem
 
 Create a token for each assistant in **Account → API tokens → AI assistants**. It can always read. Adding, editing and deleting games are three separate permissions, and all of them are off at first. Changing them later asks for the password, and applies from the next request of the assistant.
 
-The server also accepts the other API tokens of the account, but they can only read here, even with full access to the API. It does not accept a session cookie. The transport is MCP's Streamable HTTP, without state and in plain JSON.
+The server also accepts the other API tokens of the account, but they can only read here, whatever they can do in the rest of the API. It does not accept a session cookie. The transport is MCP's Streamable HTTP, without state and in plain JSON.
 
 Every token has these tools:
 
@@ -261,5 +273,7 @@ By default, an operation needs the session of a regular account. That way, a rou
 - `Metadata: auth.Require(auth.AccessPublic)` needs no session.
 - `auth.AccessAdmin` is for the admin, and `auth.AccessAny` is for any account.
 - `auth.RequireSession(...)` refuses API tokens.
+
+An operation that writes only accepts an API token with full access. `auth.AllowTokens(auth.EditGames)` also accepts one with that permission.
 
 `currentUser(ctx)` gives the account that sent the request.

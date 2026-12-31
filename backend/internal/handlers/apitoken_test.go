@@ -3,6 +3,7 @@ package handlers_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -138,10 +139,6 @@ func TestAnAssistantsTokenOnlyWorksWithTheMCPServer(t *testing.T) {
 		body["name"], body["password"] = "Claude", testPassword
 		return request(t, player, http.MethodPost, "/api/tokens", body)
 	}
-	for _, permission := range []string{"can_add", "can_edit", "can_delete"} {
-		expectStatus(t, create(map[string]any{permission: true}),
-			http.StatusUnprocessableEntity, "giving "+permission+" to a token that is not an assistant's")
-	}
 	rec := create(map[string]any{"assistant": true})
 	expectStatus(t, rec, http.StatusCreated, "creating an assistant's token")
 	var token struct {
@@ -149,7 +146,7 @@ func TestAnAssistantsTokenOnlyWorksWithTheMCPServer(t *testing.T) {
 		Token string `json:"token"`
 	}
 	decode(t, rec, &token)
-	if !token.Assistant || token.TokenPermissions != (models.TokenPermissions{}) {
+	if !token.Assistant || !token.ReadOnly || token.TokenPermissions != (models.TokenPermissions{}) {
 		t.Errorf("created token = %+v, want an assistant's that only reads", token.APIToken)
 	}
 
@@ -172,11 +169,15 @@ func TestAnAssistantsTokenOnlyWorksWithTheMCPServer(t *testing.T) {
 		return request(t, browser, http.MethodPut, "/api/tokens/"+itoa(token.ID), body)
 	}
 	permissions := func(add, edit, remove bool, password string) map[string]any {
-		return map[string]any{"can_add": add, "can_edit": edit, "can_delete": remove, "password": password}
+		return map[string]any{"read_only": false, "can_add": add, "can_edit": edit, "can_delete": remove, "password": password}
 	}
 	stored := func() models.TokenPermissions {
+		t.Helper()
 		var list []models.APIToken
 		decode(t, request(t, player, http.MethodGet, "/api/tokens", nil), &list)
+		if !list[0].ReadOnly {
+			t.Error("an assistant's token has full access")
+		}
 		return list[0].TokenPermissions
 	}
 	expectStatus(t, change(player, permissions(true, true, true, testPassword)), http.StatusOK, "giving every permission")
@@ -194,8 +195,98 @@ func TestAnAssistantsTokenOnlyWorksWithTheMCPServer(t *testing.T) {
 	if got, want := stored(), (models.TokenPermissions{CanAdd: true}); got != want {
 		t.Errorf("stored permissions after the refused changes = %+v, want %+v", got, want)
 	}
+}
 
-	script, _ := createAPIToken(t, player, "Script", false)
-	expectStatus(t, request(t, player, http.MethodPut, "/api/tokens/"+itoa(script.ID), permissions(false, true, false, testPassword)),
-		http.StatusUnprocessableEntity, "giving a permission to a script's token")
+func TestAScriptOnlyWritesWhatItsTokenAllows(t *testing.T) {
+	db := testsupport.NewDatabase(t)
+	bare := newBareRouter(db, false)
+	browser := signedIn(t, bare, db, "player", false)
+
+	token, secret := createAPIToken(t, browser, "Script", true)
+	script := bearerHandler{handler: bare, token: secret}
+	allow := func(readOnly bool, permissions ...string) {
+		t.Helper()
+		body := map[string]any{"read_only": readOnly, "can_add": false, "can_edit": false, "can_delete": false, "password": testPassword}
+		for _, permission := range permissions {
+			body[permission] = true
+		}
+		expectStatus(t, request(t, browser, http.MethodPut, "/api/tokens/"+itoa(token.ID), body), http.StatusOK, "changing what the token can do")
+	}
+
+	// Every operation that writes, from the document, so that one added
+	// later is refused until it says which permission it takes.
+	allowed := map[string][]string{
+		"POST /api/games":                {"can_add"},
+		"PUT /api/games/{id}":            {"can_edit"},
+		"DELETE /api/games/{id}":         {"can_delete"},
+		"POST /api/deleted/{id}/restore": {"can_delete"},
+		"POST /api/images":               {"can_add", "can_edit"},
+		"POST /api/images/import":        {"can_add", "can_edit"},
+	}
+	var writes []string
+	paths, _ := openAPI(t)["paths"].(map[string]any)
+	for path, operations := range paths {
+		for method := range operations.(map[string]any) {
+			write := strings.ToUpper(method) + " " + path
+			if method == "get" || send(t, bare, write).Code != http.StatusUnauthorized {
+				continue // It reads, or needs no account.
+			}
+			writes = append(writes, write)
+		}
+	}
+	for write := range allowed {
+		if !slices.Contains(writes, write) {
+			t.Errorf("%s is not in the document", write)
+		}
+	}
+	for _, permissions := range [][]string{{}, {"can_add"}, {"can_edit"}, {"can_delete"}} {
+		allow(true, permissions...)
+		for _, write := range writes {
+			refused := send(t, script, write).Code == http.StatusForbidden
+			want := !slices.ContainsFunc(permissions, func(p string) bool { return slices.Contains(allowed[write], p) })
+			if refused != want {
+				t.Errorf("%s with the permissions %q: refused = %t, want %t", write, permissions, refused, want)
+			}
+		}
+	}
+
+	// A game comes with what the library does not have yet, as in the app.
+	allow(true, "can_add")
+	expectStatus(t, request(t, script, http.MethodPost, "/api/games", map[string]any{
+		"title": "Hades", "status": models.StatusPlayed, "position": 1, "new_genres": []any{map[string]any{"name": "Roguelike"}},
+	}), http.StatusCreated, "adding a game with a new genre")
+	expectStatus(t, request(t, script, http.MethodPost, "/api/genres", map[string]any{"name": "Puzzle"}),
+		http.StatusForbidden, "adding a genre on its own")
+
+	// Deleting games is also restoring them, and nothing else.
+	allow(true, "can_delete")
+	remove := func(client http.Handler, path string) string {
+		t.Helper()
+		rec := request(t, client, http.MethodDelete, path, nil)
+		expectStatus(t, rec, http.StatusOK, "deleting "+path)
+		var kept struct {
+			ID uint64 `json:"deleted_id"`
+		}
+		decode(t, rec, &kept)
+		return "/api/deleted/" + itoa(kept.ID) + "/restore"
+	}
+	expectStatus(t, request(t, script, http.MethodPost, remove(script, "/api/games/hades"), nil),
+		http.StatusNoContent, "restoring a game")
+	rec := request(t, browser, http.MethodPost, "/api/genres", map[string]any{"name": "Puzzle"})
+	var genre models.Genre
+	decode(t, rec, &genre)
+	restore := remove(browser, "/api/genres/"+itoa(genre.ID))
+	expectStatus(t, request(t, script, http.MethodPost, restore, nil), http.StatusForbidden, "restoring a genre")
+
+	allow(false)
+	expectStatus(t, request(t, script, http.MethodPost, restore, nil), http.StatusNoContent, "restoring a genre with full access")
+}
+
+// send makes a request for an operation of the document, with nothing in it
+// and ids that do not exist.
+func send(t *testing.T, client http.Handler, operation string) *httptest.ResponseRecorder {
+	t.Helper()
+	method, path, _ := strings.Cut(operation, " ")
+	path = strings.NewReplacer("{id}", "999999", "{igdb_id}", "999999").Replace(path)
+	return request(t, client, method, path, map[string]any{})
 }

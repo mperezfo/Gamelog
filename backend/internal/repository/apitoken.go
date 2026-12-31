@@ -44,12 +44,13 @@ func (r *APITokenRepository) Get(ctx context.Context, userID, id uint64) (*model
 	return &token, nil
 }
 
-// SetPermissions stores what an assistant's token may do.
-func (r *APITokenRepository) SetPermissions(ctx context.Context, token *models.APIToken) error {
+// SetAccess stores what a token may do.
+func (r *APITokenRepository) SetAccess(ctx context.Context, token *models.APIToken) error {
 	return translate(r.db.WithContext(ctx).
 		Model(&models.APIToken{}).
 		Where("user_id = ? AND id = ?", token.UserID, token.ID).
 		Updates(map[string]any{
+			"read_only":  token.ReadOnly,
 			"can_add":    token.CanAdd,
 			"can_edit":   token.CanEdit,
 			"can_delete": token.CanDelete,
