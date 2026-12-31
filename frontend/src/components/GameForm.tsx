@@ -14,8 +14,9 @@ import { useLookups } from '../queries/useLookups'
 import { useMetadataCapabilities } from '../queries/useMetadata'
 import { useOffline } from '../queries/useOffline'
 import { foldCase } from '../lib/fuzzy'
+import { sameGenre } from '../lib/genreChoice'
 import type { IdentifyCurrent, IdentifyResult } from '../lib/identify'
-import type { CompanyLink, Game, GameInput, GameStatus, NewLookup, NewPlatform, PlatformLink } from '../types/game'
+import type { CompanyLink, Game, GameInput, GameStatus, GenreChoice, NewLookup, NewPlatform, PlatformLink } from '../types/game'
 import { GAME_STATUSES, MAX_NOTES, MAX_TITLE, STATUS_LABELS } from '../types/game'
 import { Button } from './Button'
 import { ChipMultiSelect } from './ChipMultiSelect'
@@ -71,7 +72,7 @@ function formValues(game: Game | undefined) {
     loggedDate: dateValue(game?.logged_date),
     platformId: game?.platform_id ? String(game.platform_id) : '',
     igdbId: game?.igdb_id ?? null,
-    genreIds: (game?.genres ?? []).map((g) => g.id),
+    genres: (game?.genres ?? []).map((g): GenreChoice => ({ id: g.id })),
     developerIds: (game?.developers ?? []).map((d) => d.id),
     publisherIds: (game?.publishers ?? []).map((p) => p.id),
   }
@@ -98,13 +99,18 @@ interface GameFormProps {
   focusTitle?: boolean
 }
 
-/** Same members, regardless of order: good enough for genre/developer/
- * publisher id lists, which come out of a multi-select in whatever order
- * they were toggled. */
+/** Same members, regardless of order: good enough for the ids of developers
+ * and publishers, which come out of a multi-select in whatever order they
+ * were toggled. */
 function sameIds(a: number[], b: number[]): boolean {
   if (a.length !== b.length) return false
   const sorted = [...b].sort((x, y) => x - y)
   return [...a].sort((x, y) => x - y).every((id, index) => id === sorted[index])
+}
+
+/** The same genres in the same order, whose first is the game's main one. */
+function sameGenres(a: GenreChoice[], b: GenreChoice[]): boolean {
+  return a.length === b.length && a.every((choice, index) => sameGenre(choice, b[index]))
 }
 
 /**
@@ -165,13 +171,13 @@ export function GameForm({
   const [pickedIgdb, setPickedIgdb] = useState<{ id: number; name: string } | null>(null)
   // The IGDB game Unlink just took off, for Undo to put back.
   const [unlinkedIgdbId, setUnlinkedIgdbId] = useState<number | null>(null)
-  const [genreIds, setGenreIds] = useState(initial.genreIds)
+  // In order, the ones to create on save among the others.
+  const [chosenGenres, setChosenGenres] = useState(initial.genres)
   const [developerIds, setDeveloperIds] = useState(initial.developerIds)
   const [publisherIds, setPublisherIds] = useState(initial.publisherIds)
-  // Genres, developers and publishers to create, and links to IGDB to write,
-  // when the game is saved: never before, so that abandoning the form leaves
-  // nothing behind. A game never starts with any.
-  const [pendingGenres, setPendingGenres] = useState<NewLookup[]>([])
+  // Developers and publishers to create, and links to IGDB to write, when the
+  // game is saved: never before, so that abandoning the form leaves nothing
+  // behind. A game never starts with any.
   const [pendingDevelopers, setPendingDevelopers] = useState<NewLookup[]>([])
   const [pendingPublishers, setPendingPublishers] = useState<NewLookup[]>([])
   const [developerLinks, setDeveloperLinks] = useState<CompanyLink[]>([])
@@ -200,10 +206,9 @@ export function GameForm({
     loggedDate !== initial.loggedDate ||
     platformId !== initial.platformId ||
     igdbId !== initial.igdbId ||
-    !sameIds(genreIds, initial.genreIds) ||
+    !sameGenres(chosenGenres, initial.genres) ||
     !sameIds(developerIds, initial.developerIds) ||
     !sameIds(publisherIds, initial.publisherIds) ||
-    pendingGenres.length > 0 ||
     pendingDevelopers.length > 0 ||
     pendingPublishers.length > 0 ||
     developerLinks.length > 0 ||
@@ -386,10 +391,10 @@ export function GameForm({
       // the game's.
       platform_link: platformLink && String(platformLink.id) === platformId ? platformLink : null,
       igdb_id: igdbId,
-      genre_ids: genreIds,
+      genre_ids: chosenGenres.flatMap((choice) => ('id' in choice ? [choice.id] : [])),
       developer_ids: developerIds,
       publisher_ids: publisherIds,
-      new_genres: pendingGenres.map(({ name }) => ({ name })),
+      new_genres: chosenGenres.flatMap((choice, position) => ('id' in choice ? [] : [{ name: choice.name, position }])),
       new_developers: pendingDevelopers,
       new_publishers: pendingPublishers,
       // A link only matters while its record is still on the game: one
@@ -418,6 +423,13 @@ export function GameForm({
       event.preventDefault()
     }
   }
+
+  // What a cover drawn for the game is drawn with. The game's own genres
+  // until the list is in, for its cover to be there from the start.
+  const knownGenres = genres.data ?? game?.genres ?? []
+  const draftGenres = chosenGenres.flatMap((choice) =>
+    'id' in choice ? knownGenres.filter((genre) => genre.id === choice.id) : [],
+  )
 
   const platformGames = useGamesLink(
     'platforms',
@@ -470,9 +482,7 @@ export function GameForm({
             }
             onBusyChange={setCoverBusy}
             fileName={title.trim() || undefined}
-            // The game's own genres until the list is in, for its cover to be
-            // there from the start.
-            game={{ title, genres: (genres.data ?? game?.genres)?.filter((genre) => genreIds.includes(genre.id)) }}
+            game={{ title, genres: draftGenres }}
           />
 
           <div className="flex flex-col gap-1 max-sm:col-start-2 max-sm:row-start-1 max-sm:pt-1">
@@ -684,10 +694,8 @@ export function GameForm({
             <ChipMultiSelect
               label="Genres"
               options={genres.data ?? []}
-              selectedIds={genreIds}
-              onChange={setGenreIds}
-              pending={pendingGenres}
-              onPendingChange={setPendingGenres}
+              chosen={chosenGenres}
+              onChange={setChosenGenres}
               newLabel="New genre"
             />
           </div>

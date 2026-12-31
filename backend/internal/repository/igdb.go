@@ -27,8 +27,11 @@ type IGDBLink struct {
 // rather than numbers: found by its name when the library already has it,
 // created otherwise, and linked to IGDBID when there is one.
 type NewLookup struct {
-	Name   string
-	IGDBID *uint64
+	Name string
+	// Position is where it goes among the game's own records, from 0, or nil
+	// for after them. Only the genres have an order (see GameRelations).
+	Position *int
+	IGDBID   *uint64
 	// Country is the IGDB company's, as in IGDBLink.
 	Country string
 }

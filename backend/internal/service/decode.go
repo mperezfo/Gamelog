@@ -182,7 +182,7 @@ type ImportGame struct {
 	IGDBID *IDList `json:"igdb_id,omitempty" doc:"IGDB game the game was identified as, as a number or a string. Empty unlinks it; anything that is not one id is left out, with a warning."`
 
 	Platform   *string `json:"platform,omitempty" nullable:"true" doc:"Name of the platform. Created if the library does not have it yet." example:"Nintendo Switch"`
-	Genres     Names   `json:"genres,omitempty" doc:"Names of the genres. Any that the library does not have yet are created."`
+	Genres     Names   `json:"genres,omitempty" doc:"Names of the genres, the main one first. Any that the library does not have yet are created."`
 	Developers Names   `json:"developers,omitempty" doc:"Names of the developers. Any that the library does not have yet are created."`
 	Publishers Names   `json:"publishers,omitempty" doc:"Names of the publishers. Any that the library does not have yet are created."`
 }

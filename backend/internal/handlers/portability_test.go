@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -56,6 +57,8 @@ func TestExportAndImportRoundTrip(t *testing.T) {
 
 	platformID := createLookup(t, handler, "/api/platforms", "Nintendo Switch")
 	genreID := createLookup(t, handler, "/api/genres", "Metroidvania")
+	otherGenreID := createLookup(t, handler, "/api/genres", "2D platformer")
+	lastGenreID := createLookup(t, handler, "/api/genres", "Action")
 	developerID := createLookup(t, handler, "/api/developers", "Team Cherry")
 	publisherID := createLookup(t, handler, "/api/publishers", "Team Cherry")
 
@@ -69,7 +72,7 @@ func TestExportAndImportRoundTrip(t *testing.T) {
 		"release_date":    "2017-02-24T00:00:00Z",
 		"logged_date":     "2026-01-15T00:00:00Z",
 		"platform_id":     platformID,
-		"genre_ids":       []uint64{genreID},
+		"genre_ids":       []uint64{genreID, otherGenreID, lastGenreID},
 		"developer_ids":   []uint64{developerID},
 		"publisher_ids":   []uint64{publisherID},
 		"igdb_id":         14593,
@@ -99,8 +102,8 @@ func TestExportAndImportRoundTrip(t *testing.T) {
 	if game.Platform == nil || *game.Platform != "Nintendo Switch" {
 		t.Errorf("platform = %v, want it written by name", game.Platform)
 	}
-	if len(game.Genres) != 1 || game.Genres[0] != "Metroidvania" {
-		t.Errorf("genres = %v, want them written by name", game.Genres)
+	if want := []string{"Metroidvania", "2D platformer", "Action"}; !slices.Equal(game.Genres, want) {
+		t.Errorf("genres = %v, want them written by name, in the game's order: %v", game.Genres, want)
 	}
 	if game.IGDBID == nil || *game.IGDBID != 14593 {
 		t.Errorf("igdb_id = %v, want 14593", game.IGDBID)

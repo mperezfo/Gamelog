@@ -1,8 +1,9 @@
 import { useState, type KeyboardEvent } from 'react'
 
 import { foldCase } from '../lib/fuzzy'
+import { sameGenre, toggleGenre } from '../lib/genreChoice'
 import { useGamesLink } from '../hooks/useGamesLink'
-import type { NewLookup } from '../types/game'
+import type { GenreChoice } from '../types/game'
 import { MAX_LOOKUP_NAME, type Lookup } from '../types/lookup'
 import { Emoji } from './Emoji'
 import { PlusIcon } from './icons'
@@ -12,15 +13,12 @@ import { NewMark } from './NewMark'
 interface ChipMultiSelectProps {
   label: string
   options: Lookup[]
-  selectedIds: number[]
-  onChange: (ids: number[]) => void
-  /** Records to create when the form is saved, shown selected and marked
-   * "new" after the others. */
-  pending: NewLookup[]
-  /** Lets a + chip after the others take a name to add to `pending`.
-   * Nothing is created until the form is saved, so a form abandoned midway
-   * leaves no unused record behind. */
-  onPendingChange: (pending: NewLookup[]) => void
+  /** The genres picked, in the order they were. One the library does not have
+   * comes from a name typed in the + chip, and shows marked "new" after the
+   * others. It is not created until the form is saved, so a form abandoned
+   * midway leaves no unused record behind. */
+  chosen: GenreChoice[]
+  onChange: (chosen: GenreChoice[]) => void
   /** What the + chip is for, as its tooltip ("New genre"). */
   newLabel: string
 }
@@ -40,18 +38,15 @@ const CHIP_OFF = 'bg-sunken text-ink-muted enabled:hover:bg-hover enabled:hover:
 export function ChipMultiSelect({
   label,
   options,
-  selectedIds,
+  chosen,
   onChange,
-  pending,
-  onPendingChange,
   newLabel,
 }: ChipMultiSelectProps) {
   // Null while the + chip is a button, the name typed while it is a field.
   const [draft, setDraft] = useState<string | null>(null)
 
-  function toggle(id: number) {
-    onChange(selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id])
-  }
+  const isChosen = (choice: GenreChoice) => chosen.some((other) => sameGenre(other, choice))
+  const toggle = (choice: GenreChoice) => onChange(toggleGenre(chosen, choice))
 
   function add() {
     const name = (draft ?? '').trim()
@@ -59,11 +54,8 @@ export function ChipMultiSelect({
     if (!name) return
     const folded = foldCase(name)
     const existing = options.find((option) => foldCase(option.name) === folded)
-    if (existing) {
-      if (!selectedIds.includes(existing.id)) onChange([...selectedIds, existing.id])
-    } else if (!pending.some((item) => foldCase(item.name) === folded)) {
-      onPendingChange([...pending, { name }])
-    }
+    const choice = existing ? { id: existing.id } : { name }
+    if (!isChosen(choice)) toggle(choice)
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -88,16 +80,16 @@ export function ChipMultiSelect({
           <Chip
             key={option.id}
             genre={option}
-            active={selectedIds.includes(option.id)}
-            onClick={() => toggle(option.id)}
+            active={isChosen({ id: option.id })}
+            onClick={() => toggle({ id: option.id })}
           />
         ))}
 
-        {pending.map((item) => (
+        {chosen.map((item) => 'name' in item && (
           <button
             key={`new-${item.name}`}
             type="button"
-            onClick={() => onPendingChange(pending.filter((p) => p.name !== item.name))}
+            onClick={() => toggle(item)}
             data-tooltip="Created when the game is saved"
             className={[CHIP, CHIP_ON, 'animate-appear items-baseline'].join(' ')}
           >
