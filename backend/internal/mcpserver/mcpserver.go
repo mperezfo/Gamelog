@@ -73,6 +73,11 @@ const completing = `
 
 When the owner wants missing details filled in for many games, such as a cover for every game without one, find the games with list_games and its "missing" filter. Do 10 games at most, then stop: tell the owner what was done and how many games are left, and ask whether to go on.`
 
+// cropping is added to the description of edit_game.
+const cropping = `
+
+To correct the part of a cover that the lists show, look at the cover first: call view_covers with show_crop. Then send cover_crop without cover_url, and look at it again. At zoom 1, the crop of a wide cover can only move sideways, and the crop of a narrow one only up and down. To undo a change of crop, send the previous values. Only the owner can replace the cover itself, in the app.`
+
 // instructionsFor returns the instructions for a token with these permissions.
 func instructionsFor(allowed models.TokenPermissions) string {
 	text := instructions
@@ -263,7 +268,7 @@ func newServer(lib library, allowed models.TokenPermissions, schemas *mcp.Schema
 		}, lib.addGame)
 	}
 	if allowed.CanEdit {
-		description := "Changes one game that is already in the library, by its slug or its exact title. Change only what the owner asks for: the fields that are not given stay as they are. To empty a field, name it in \"clear\". The tool answers with what changed, before and after. An edit cannot be undone, so tell the owner the old values. If it is not clear which game they mean, ask first.\n\n" + statuses
+		description := "Changes one game that is already in the library, by its slug or its exact title. Change only what the owner asks for: the fields that are not given stay as they are. To empty a field, name it in \"clear\". The tool answers with what changed, before and after. An edit cannot be undone, so tell the owner the old values. If it is not clear which game they mean, ask first.\n\n" + statuses + cropping
 		if lib.hasCovers() {
 			description += completing
 		}

@@ -1,8 +1,10 @@
 package mcpserver
 
 import (
+	"errors"
 	"fmt"
 	"image"
+	"log/slog"
 	"math"
 	"strconv"
 
@@ -42,6 +44,25 @@ func valueOr(value *float64, other float64) float64 {
 	return *value
 }
 
+// apply sets the crop of a game's cover. width and height are the size of the
+// cover image. The crop stays inside the image, so its middle may not be the
+// point asked for: at zoom 1, for example, the crop of a wide cover cannot move
+// up or down.
+func (c crop) apply(game *models.Game, width, height int) {
+	w, h := cropSize(width, height, c.zoom)
+	moved := func(at, shown float64) *float64 {
+		along := 0.5
+		if shown < 1 {
+			along = min(max((at-shown/2)/(1-shown), 0), 1)
+		}
+		return &along
+	}
+	game.CoverFocalX, game.CoverFocalY, game.CoverZoom = moved(c.x, w), moved(c.y, h), nil
+	if c.zoom > 1 {
+		game.CoverZoom = &c.zoom
+	}
+}
+
 // box returns the rectangle that the crop covers in an image with the given
 // bounds.
 func (c crop) box(bounds image.Rectangle) image.Rectangle {
@@ -59,4 +80,67 @@ func (c crop) String() string {
 		return strconv.FormatFloat(math.Round(value*1000)/1000, 'f', -1, 64)
 	}
 	return fmt.Sprintf("x %s, y %s, zoom %s", short(c.x), short(c.y), short(c.zoom))
+}
+
+// maxZoom is the largest zoom that an assistant can give a crop, the same as in
+// the app.
+const maxZoom = 3
+
+// cropInput is a crop as an assistant gives it.
+type cropInput struct {
+	X    *float64 `json:"x,omitempty" jsonschema:"The point of the image to put in the middle of the crop: from 0 (left) to 1 (right)."`
+	Y    *float64 `json:"y,omitempty" jsonschema:"The same point, from 0 (top) to 1 (bottom)."`
+	Zoom *float64 `json:"zoom,omitempty" jsonschema:"From 1 (the largest crop) to 3. Only zoom in when the subject would be too small to recognise."`
+}
+
+// over returns a copy of the crop `at` in which the values that the assistant
+// gives replace the old ones. It returns an error if none is given or one is out
+// of range.
+func (in cropInput) over(at crop) (crop, error) {
+	if in == (cropInput{}) {
+		return crop{}, errors.New("cover_crop is empty: give x, y or zoom")
+	}
+	for _, side := range []struct {
+		name  string
+		value *float64
+	}{{"x", in.X}, {"y", in.Y}} {
+		if side.value != nil && (*side.value < 0 || *side.value > 1) {
+			return crop{}, fmt.Errorf("%s in cover_crop must be between 0 and 1, but it was %v", side.name, *side.value)
+		}
+	}
+	if in.Zoom != nil && (*in.Zoom < 1 || *in.Zoom > maxZoom) {
+		return crop{}, fmt.Errorf("zoom in cover_crop must be between 1 and %d, but it was %v", maxZoom, *in.Zoom)
+	}
+	return crop{x: valueOr(in.X, at.x), y: valueOr(in.Y, at.y), zoom: valueOr(in.Zoom, at.zoom)}, nil
+}
+
+// recrop changes the crop of the cover a game has.
+func (l library) recrop(game *models.Game, in cropInput) error {
+	if game.CoverImageURL == nil {
+		return errors.New("the game has no cover to crop: to give it one, send cover_crop together with a cover_url from search_covers")
+	}
+	_, size, err := l.coverOf(game)
+	if err != nil {
+		slog.Warn("the MCP server could not read a cover to crop it", "cover", *game.CoverImageURL, "error", err)
+		return errors.New("the cover could not be read, and nothing was changed")
+	}
+	at, err := in.over(cropOf(game, size.Width, size.Height))
+	if err != nil {
+		return err
+	}
+	at.apply(game, size.Width, size.Height)
+	return nil
+}
+
+// cropped returns the crop of a game's cover as text, or an empty string if the
+// game has no cover or the cover cannot be read.
+func (l library) cropped(game *models.Game) string {
+	if game.CoverImageURL == nil {
+		return ""
+	}
+	_, size, err := l.coverOf(game)
+	if err != nil {
+		return ""
+	}
+	return cropOf(game, size.Width, size.Height).String()
 }

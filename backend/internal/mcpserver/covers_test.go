@@ -246,16 +246,18 @@ func TestGivingAGameACover(t *testing.T) {
 	// An image of 1600x900 shows 675 of its 1600 pixels in the portrait
 	// crop, and one of 600x1200 shows 800 of its 1200.
 	for title, test := range map[string]struct {
-		url   string
-		focus float64
-		x, y  float64
+		url  string
+		crop map[string]any
+		x, y float64
+		zoom *float64
 	}{
-		"in the middle": {"https://images.igdb.com/art", 0.5, 0.5, 0.5},
-		"to one side":   {"https://images.igdb.com/art", 0.25, (0.25*1600 - 337.5) / 925, 0.5},
-		"at the edge":   {"https://images.igdb.com/art", 1, 1, 0.5},
-		"near the top":  {"https://images.igdb.com/tall", 0.4, 0.5, (0.4*1200 - 400) / 400},
+		"in the middle": {"https://images.igdb.com/art", map[string]any{"x": 0.5, "y": 0.5}, 0.5, 0.5, nil},
+		"to one side":   {"https://images.igdb.com/art", map[string]any{"x": 0.25, "y": 0.1}, (0.25*1600 - 337.5) / 925, 0.5, nil},
+		"at the edge":   {"https://images.igdb.com/art", map[string]any{"x": 1, "y": 0.5, "zoom": 1}, 1, 0.5, nil},
+		"near the top":  {"https://images.igdb.com/tall", map[string]any{"x": 0.5, "y": 0.4}, 0.5, (0.4*1200 - 400) / 400, nil},
+		"closer":        {"https://images.igdb.com/art", map[string]any{"x": 0.25, "y": 0.4, "zoom": 2}, (0.25*1600 - 168.75) / 1262.5, (0.4*900 - 225) / 450, score(2)},
 	} {
-		args := map[string]any{"title": title, "status": "pending", "cover_url": test.url, "cover_focus": test.focus}
+		args := map[string]any{"title": title, "status": "pending", "cover_url": test.url, "cover_crop": test.crop}
 		if msg := call(t, session, "add_game", args, &added{}); msg != "" {
 			t.Fatal(msg)
 		}
@@ -264,19 +266,23 @@ func TestGivingAGameACover(t *testing.T) {
 			t.Fatalf("%s: the cover is %v, want one that is stored", title, game.CoverImageURL)
 		}
 		if math.Abs(*game.CoverFocalX-test.x) > 0.001 || math.Abs(*game.CoverFocalY-test.y) > 0.001 {
-			t.Errorf("%s: framed at %v, %v, want %v, %v", title, *game.CoverFocalX, *game.CoverFocalY, test.x, test.y)
+			t.Errorf("%s: cropped at %v, %v, want %v, %v", title, *game.CoverFocalX, *game.CoverFocalY, test.x, test.y)
+		}
+		if (game.CoverZoom == nil) != (test.zoom == nil) || test.zoom != nil && *game.CoverZoom != *test.zoom {
+			t.Errorf("%s: zoomed in %v, want %v", title, game.CoverZoom, test.zoom)
 		}
 	}
 
 	// A game that is there gets one too, but never in place of its own.
 	addGame(t, db, player, models.Game{Title: "Celeste", Status: models.StatusPlayed}, "")
 	var out edited
-	if msg := call(t, session, "edit_game", map[string]any{"game": "celeste", "cover_url": "https://images.igdb.com/art", "cover_focus": 0.5}, &out); msg != "" ||
-		len(out.Changes) != 1 || out.Changes[0].Field != "cover" || out.Changes[0].Before != "" {
-		t.Errorf("changed %+v (%s), want its cover alone", out.Changes, msg)
+	if msg := call(t, session, "edit_game", map[string]any{"game": "celeste", "cover_url": "https://images.igdb.com/art", "cover_crop": map[string]any{"x": 0.5, "y": 0.5}}, &out); msg != "" ||
+		len(out.Changes) != 2 || out.Changes[0].Field != "cover" || out.Changes[0].Before != "" ||
+		out.changes()[1] != "cover_crop:  -> x 0.5, y 0.5, zoom 1" {
+		t.Errorf("changed %+v (%s), want its cover and its crop alone", out.Changes, msg)
 	}
 	before := *gameCalled(t, db, player, "Celeste").CoverImageURL
-	if msg := call(t, session, "edit_game", map[string]any{"game": "celeste", "cover_url": "https://images.igdb.com/tall", "cover_focus": 0.5}, &out); !strings.Contains(msg, "already has a cover") {
+	if msg := call(t, session, "edit_game", map[string]any{"game": "celeste", "cover_url": "https://images.igdb.com/tall", "cover_crop": map[string]any{"x": 0.5, "y": 0.5}}, &out); !strings.Contains(msg, "already has a cover") {
 		t.Errorf("a second cover was answered %q", msg)
 	}
 	if after := *gameCalled(t, db, player, "Celeste").CoverImageURL; after != before {
@@ -284,18 +290,73 @@ func TestGivingAGameACover(t *testing.T) {
 	}
 }
 
+func TestCorrectingTheCropOfACover(t *testing.T) {
+	images := storage(t)
+	db, player, session := assistantOf(t, mcpserver.Options{Images: images}, models.TokenPermissions{CanEdit: true})
+	addCovered(t, db, player, images, "Celeste", 1600, 900)
+	addGame(t, db, player, models.Game{Title: "Hades", Status: models.StatusPlayed}, "")
+	cover := *gameCalled(t, db, player, "Celeste").CoverImageURL
+
+	crop := func(in map[string]any) ([]string, string) {
+		t.Helper()
+		var out edited
+		msg := call(t, session, "edit_game", map[string]any{"game": "celeste", "cover_crop": in}, &out)
+		return out.changes(), msg
+	}
+	// Each case starts from the crop that the previous one left.
+	for _, test := range []struct {
+		in            map[string]any
+		before, after string
+	}{
+		{map[string]any{"x": 0.3, "zoom": 2}, "x 0.5, y 0.5, zoom 1", "x 0.3, y 0.5, zoom 2"},
+		{map[string]any{"y": 0.7}, "x 0.3, y 0.5, zoom 2", "x 0.3, y 0.7, zoom 2"},
+		// Never outside the image.
+		{map[string]any{"x": 0, "y": 1}, "x 0.3, y 0.7, zoom 2", "x 0.105, y 0.75, zoom 2"},
+		{map[string]any{"zoom": 1}, "x 0.105, y 0.75, zoom 2", "x 0.211, y 0.5, zoom 1"},
+		// Sending the values of an earlier crop restores it.
+		{map[string]any{"x": 0.3, "y": 0.7, "zoom": 2}, "x 0.211, y 0.5, zoom 1", "x 0.3, y 0.7, zoom 2"},
+		{map[string]any{"x": 0.5, "y": 0.5, "zoom": 1}, "x 0.3, y 0.7, zoom 2", "x 0.5, y 0.5, zoom 1"},
+	} {
+		if changes, msg := crop(test.in); msg != "" || !slices.Equal(changes, []string{"cover_crop: " + test.before + " -> " + test.after}) {
+			t.Errorf("cropping to %v changed %v (%s), want %q to %q", test.in, changes, msg, test.before, test.after)
+		}
+	}
+	if changes, msg := crop(map[string]any{"x": 0.5}); msg != "" || len(changes) != 0 {
+		t.Errorf("cropping it as it is changed %v (%s), want nothing", changes, msg)
+	}
+
+	for want, in := range map[string]map[string]any{
+		"empty":           {},
+		"x in cover_crop": {"x": 1.5},
+		"y in cover_crop": {"x": 0.5, "y": -1},
+		"between 1 and 3": {"zoom": 4},
+	} {
+		if _, msg := crop(in); !strings.Contains(msg, want) {
+			t.Errorf("cropping to %v answered %q, want %q in it", in, msg, want)
+		}
+	}
+	if msg := call(t, session, "edit_game", map[string]any{"game": "hades", "cover_crop": map[string]any{"x": 0.5}}, &edited{}); !strings.Contains(msg, "no cover to crop") {
+		t.Errorf("cropping a game with no cover answered %q", msg)
+	}
+	if after := *gameCalled(t, db, player, "Celeste").CoverImageURL; after != cover {
+		t.Errorf("the image went from %s to %s", cover, after)
+	}
+}
+
 func TestACoverThatCannotBeStoredChangesNothing(t *testing.T) {
 	db, player, session := assistantOf(t, deadSpace(storage(t)), models.TokenPermissions{CanAdd: true})
+	middle := map[string]any{"x": 0.5, "y": 0.5}
 	for name, test := range map[string]struct {
 		args map[string]any
 		want string
 	}{
-		"another host":        {map[string]any{"cover_url": "https://intranet.example/art", "cover_focus": 0.5}, "not an address of search_covers"},
-		"no image there":      {map[string]any{"cover_url": "https://images.igdb.com/missing", "cover_focus": 0.5}, "could not be downloaded from images.igdb.com"},
-		"something else":      {map[string]any{"cover_url": "https://images.igdb.com/text", "cover_focus": 0.5}, "not an image"},
-		"not framed":          {map[string]any{"cover_url": "https://images.igdb.com/art"}, "needs cover_focus"},
-		"framed out of it":    {map[string]any{"cover_url": "https://images.igdb.com/art", "cover_focus": 2}, "from 0 to 1"},
-		"a focus and nothing": {map[string]any{"cover_focus": 0.5}, "goes with cover_url"},
+		"another host":          {map[string]any{"cover_url": "https://intranet.example/art", "cover_crop": middle}, "not an address of search_covers"},
+		"no image there":        {map[string]any{"cover_url": "https://images.igdb.com/missing", "cover_crop": middle}, "could not be downloaded from images.igdb.com"},
+		"something else":        {map[string]any{"cover_url": "https://images.igdb.com/text", "cover_crop": middle}, "not an image"},
+		"with no crop":          {map[string]any{"cover_url": "https://images.igdb.com/art"}, "needs cover_crop"},
+		"with half a crop":      {map[string]any{"cover_url": "https://images.igdb.com/art", "cover_crop": map[string]any{"x": 0.5}}, "needs cover_crop"},
+		"cropped outside of it": {map[string]any{"cover_url": "https://images.igdb.com/art", "cover_crop": map[string]any{"x": 2, "y": 0.5}}, "between 0 and 1"},
+		"a crop and no cover":   {map[string]any{"cover_crop": middle}, "no cover to crop"},
 	} {
 		test.args["title"], test.args["status"] = "Dead Space", "pending"
 		if msg := call(t, session, "add_game", test.args, &added{}); !strings.Contains(msg, test.want) {

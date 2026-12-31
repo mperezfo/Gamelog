@@ -25,22 +25,22 @@ import (
 // means. Emptying one takes naming it in Clear, rather than a null or an
 // empty value: an assistant may send those without meaning anything by it.
 type editGameInput struct {
-	Game          string   `json:"game" jsonschema:"The game's slug, as list_games gives it, or its exact title."`
-	Title         *string  `json:"title,omitempty" jsonschema:"A new title. The slug changes with it."`
-	Status        *string  `json:"status,omitempty" jsonschema:"wishlist, pending, playing or played."`
-	Score         *float64 `json:"score,omitempty" jsonschema:"From 0 to 10, with one decimal."`
-	Notes         *string  `json:"notes,omitempty" jsonschema:"They take the place of all the notes there are. To add to them, read them first with get_game and send them whole."`
-	Platform      *string  `json:"platform,omitempty" jsonschema:"The name of the platform the owner plays the game on."`
-	Genres        []string `json:"genres,omitempty" jsonschema:"By name, every one the game is to have, the main one first: they take the place of the ones it has."`
-	Developers    []string `json:"developers,omitempty" jsonschema:"By name, every one the game is to have."`
-	Publishers    []string `json:"publishers,omitempty" jsonschema:"By name, every one the game is to have."`
-	ReleaseDate   *string  `json:"release_date,omitempty" jsonschema:"YYYY-MM-DD, or TBD for a game announced but not dated yet."`
-	LoggedDate    *string  `json:"logged_date,omitempty" jsonschema:"YYYY-MM-DD: usually the day it was finished."`
-	Clear         []string `json:"clear,omitempty" jsonschema:"The fields to leave empty: score, notes, platform, genres, developers, publishers, release_date or logged_date."`
-	IGDBID        uint64   `json:"igdb_id,omitempty" jsonschema:"From search_igdb: links the game to that one, and takes from it the release date, the developers and the publishers the game does not have. What it has stays."`
-	CoverURL      string   `json:"cover_url,omitempty" jsonschema:"A cover for a game that has none: an address search_covers gave, copied whole."`
-	CoverFocus    *float64 `json:"cover_focus,omitempty" jsonschema:"Goes with every cover_url: where the main subject of that image is, which the lists show a portrait crop of: from 0 (left) to 1 (right), or from 0 (top) to 1 (bottom) in an image narrower than 3:4."`
-	CreateMissing bool     `json:"create_missing,omitempty" jsonschema:"Add the platform, genres, developers and publishers the library does not have yet. Only when the owner wants new ones: without it, a name the library does not have is refused."`
+	Game          string     `json:"game" jsonschema:"The game's slug, as list_games gives it, or its exact title."`
+	Title         *string    `json:"title,omitempty" jsonschema:"A new title. The slug changes with it."`
+	Status        *string    `json:"status,omitempty" jsonschema:"wishlist, pending, playing or played."`
+	Score         *float64   `json:"score,omitempty" jsonschema:"From 0 to 10, with one decimal."`
+	Notes         *string    `json:"notes,omitempty" jsonschema:"They take the place of all the notes there are. To add to them, read them first with get_game and send them whole."`
+	Platform      *string    `json:"platform,omitempty" jsonschema:"The name of the platform the owner plays the game on."`
+	Genres        []string   `json:"genres,omitempty" jsonschema:"By name, every one the game is to have, the main one first: they take the place of the ones it has."`
+	Developers    []string   `json:"developers,omitempty" jsonschema:"By name, every one the game is to have."`
+	Publishers    []string   `json:"publishers,omitempty" jsonschema:"By name, every one the game is to have."`
+	ReleaseDate   *string    `json:"release_date,omitempty" jsonschema:"YYYY-MM-DD, or TBD for a game announced but not dated yet."`
+	LoggedDate    *string    `json:"logged_date,omitempty" jsonschema:"YYYY-MM-DD: usually the day it was finished."`
+	Clear         []string   `json:"clear,omitempty" jsonschema:"The fields to leave empty: score, notes, platform, genres, developers, publishers, release_date or logged_date."`
+	IGDBID        uint64     `json:"igdb_id,omitempty" jsonschema:"From search_igdb: links the game to that one, and takes from it the release date, the developers and the publishers the game does not have. What it has stays."`
+	CoverURL      string     `json:"cover_url,omitempty" jsonschema:"A cover for a game that has none: an address search_covers gave, copied whole."`
+	CoverCrop     *cropInput `json:"cover_crop,omitempty" jsonschema:"The part of the cover that the lists show. For a new cover, x and y are required. To correct the crop of the cover that the game already has, send cover_crop without cover_url: if x, y or zoom is not given, it keeps its current value."`
+	CreateMissing bool       `json:"create_missing,omitempty" jsonschema:"Add the platform, genres, developers and publishers the library does not have yet. Only when the owner wants new ones: without it, a name the library does not have is refused."`
 }
 
 type editGameOutput struct {
@@ -66,7 +66,7 @@ func (l library) editGame(ctx context.Context, _ *mcp.CallToolRequest, in editGa
 	if err != nil {
 		return nil, editGameOutput{}, err
 	}
-	cover, err := l.storeCover(ctx, in.CoverURL, in.CoverFocus)
+	cover, err := l.storeCover(ctx, in.CoverURL, in.CoverCrop)
 	if err != nil {
 		return nil, editGameOutput{}, err
 	}
@@ -82,7 +82,10 @@ func (l library) edit(ctx context.Context, id uint64, in editGameInput, from *ig
 	if err != nil {
 		return editGameOutput{}, unreadable(err)
 	}
-	before := fieldsOf(game)
+	before, cropBefore := fieldsOf(game), ""
+	if in.CoverCrop != nil {
+		cropBefore = l.cropped(game)
+	}
 
 	relations, created, err := l.apply(ctx, game, in)
 	if err != nil {
@@ -96,7 +99,7 @@ func (l library) edit(ctx context.Context, id uint64, in editGameInput, from *ig
 		}
 		created = append(created, missing...)
 	}
-	if err := cover.dress(game); err != nil {
+	if err := l.dress(game, cover, in.CoverCrop); err != nil {
 		return editGameOutput{}, err
 	}
 	if err := games.Update(ctx, game, relations); err != nil {
@@ -112,6 +115,11 @@ func (l library) edit(ctx context.Context, id uint64, in editGameInput, from *ig
 	for i, after := range fieldsOf(game) {
 		if after != before[i] {
 			out.Changes = append(out.Changes, change{Field: after.name, Before: before[i].value, After: after.value})
+		}
+	}
+	if in.CoverCrop != nil {
+		if after := l.cropped(game); after != cropBefore {
+			out.Changes = append(out.Changes, change{Field: "cover_crop", Before: cropBefore, After: after})
 		}
 	}
 	return out, nil
@@ -192,7 +200,7 @@ func (l library) apply(ctx context.Context, game *models.Game, in editGameInput)
 	game.Platform, game.Genres, game.Developers, game.Publishers = nil, nil, nil, nil
 
 	given := in.given()
-	if len(given) == 0 && len(in.Clear) == 0 && in.IGDBID == 0 && in.CoverURL == "" {
+	if len(given) == 0 && len(in.Clear) == 0 && in.IGDBID == 0 && in.CoverURL == "" && in.CoverCrop == nil {
 		return relations, nil, errors.New("say what to change: no field was given")
 	}
 	for _, name := range in.Clear {

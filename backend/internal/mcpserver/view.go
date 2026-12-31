@@ -102,11 +102,7 @@ func (l library) view(ctx context.Context, ref string, showCrop bool) viewed {
 
 // picture returns a game's cover as a small JPEG, and its crop.
 func (l library) picture(ctx context.Context, game *models.Game, showCrop bool) ([]byte, crop, error) {
-	data, err := l.Images.Read(*game.CoverImageURL)
-	if err != nil {
-		return nil, crop{}, err
-	}
-	size, _, err := image.DecodeConfig(bytes.NewReader(data))
+	data, size, err := l.coverOf(game)
 	if err != nil {
 		return nil, crop{}, err
 	}
@@ -134,6 +130,16 @@ func (l library) picture(ctx context.Context, game *models.Game, showCrop bool) 
 		return nil, crop{}, err
 	}
 	return out.Bytes(), at, nil
+}
+
+// coverOf reads the image of a game's cover, and its size.
+func (l library) coverOf(game *models.Game) ([]byte, image.Config, error) {
+	data, err := l.Images.Read(*game.CoverImageURL)
+	if err != nil {
+		return nil, image.Config{}, err
+	}
+	size, _, err := image.DecodeConfig(bytes.NewReader(data))
+	return data, size, err
 }
 
 // darkenAround darkens what is outside the box, and draws a white line around

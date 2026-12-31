@@ -242,8 +242,10 @@ The others need a permission. An assistant without it does not see the tool:
 
 - `search_covers` answers with up to 6 covers of the library as examples, taken at even intervals from the first game added to the last. It also answers with up to 16 images of the game. The images are small copies, and those closest in shape to the examples come first.
 - The images of the game have the most common shape among the examples: landscape, portrait or square. If the library has no covers, they can have any shape.
-- `cover_focus`, sent together with `cover_url`, says where the main subject of the image is. The lists of the app use it to crop the cover to a portrait shape. A cover without `cover_focus` is refused.
+- `cover_crop` says which part of the image the lists show. That part is a portrait crop: `x` and `y` are the coordinates of its centre, from 0 to 1, and `zoom` goes from 1 to 3. A new cover without `x` and `y` is refused.
 - An assistant that cannot see images, or finds none that fits, is told to leave the game without a cover and say so. The server cannot check whether it does.
+
+`edit_game` also accepts `cover_crop` without `cover_url`, to correct the crop of the cover that a game has. The answer gives the `x`, `y` and `zoom` of the crop before and after, so the change can be undone.
 
 An assistant asked to fill in the missing data of many games, for example with "give a cover to the games without one", is told to do 10 at most and then ask whether to go on. Looking for covers takes time and uses many of the AI model's tokens. The server does not enforce this limit.
 
@@ -252,7 +254,7 @@ Some rules keep a misunderstanding from doing harm:
 - Each call changes one game.
 - The game has to be named by its exact title or its slug. Otherwise nothing changes.
 - A platform, genre, developer or publisher that the library does not have is refused, and the answer names the closest one there is. To create a new one, the assistant has to say so with `create_missing`.
-- The assistant cannot change the manual order of the games. It also cannot replace the cover or the link to IGDB that a game already has.
+- The assistant cannot change the manual order of the games. It also cannot replace the cover image or the link to IGDB that a game already has.
 - Two games cannot be linked to the same IGDB game.
 
 An edit cannot be undone. The old values are only in the answer to the assistant.
