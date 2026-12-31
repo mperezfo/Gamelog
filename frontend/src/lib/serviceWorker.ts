@@ -52,3 +52,16 @@ export async function clearImageCache() {
   if (!('caches' in window)) return
   await caches.delete(IMAGES_CACHE)
 }
+
+/** Takes the service worker off the device, with all it keeps. Without the
+ * worker gone too, the next page load would find it installed and leave the
+ * app's own files out of the device for good. */
+export async function removeServiceWorker() {
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    const registration = await navigator.serviceWorker.getRegistration()
+    await registration?.unregister()
+  }
+  if (!('caches' in window)) return
+  const names = await caches.keys()
+  await Promise.all(names.filter((name) => name.startsWith('gamelog-')).map((name) => caches.delete(name)))
+}

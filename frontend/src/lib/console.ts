@@ -12,6 +12,7 @@
  */
 
 import { LOGO_PATH } from './logoPath'
+import type { RequestRecord } from './requestLog'
 import { COMMANDS } from '../commands/catalogue'
 import { keyText } from '../commands/keys'
 
@@ -44,13 +45,13 @@ const LEVELS = {
 export type Fields = Record<string, string | number>
 
 /** The time of day, as 15:04:05. */
-function now(): string {
-  return new Date().toTimeString().slice(0, 8)
+function timeOf(date: Date): string {
+  return date.toTimeString().slice(0, 8)
 }
 
 function log(level: keyof typeof LEVELS, message: string, fields: Fields = {}, failure?: unknown) {
   const { method, colour } = LEVELS[level]
-  let format = `%c${now()} %c${level}%c ${message}`
+  let format = `%c${timeOf(new Date())} %c${level}%c ${message}`
   const styles = [`color: ${FAINT}`, `color: ${colour}; font-weight: 700`, `color: ${STRONG}`]
   for (const [key, value] of Object.entries(fields)) {
     format += `%c ${key}=%c${quoted(value)}`
@@ -165,6 +166,19 @@ export function printRows(rows: [label: string, value: string][], width?: number
  * elements, which the console shows on the page when pointed at. */
 export function printElements(rows: [label: string, ...elements: Element[]][]) {
   for (const [label, ...elements] of rows) console.log(`%c${label}`, `color: ${MUTED}`, ...elements)
+}
+
+/** Lists requests in the browser's own table, which sorts by any column. */
+export function printRequests(records: readonly RequestRecord[]) {
+  console.table(
+    records.map(({ at, method, path, status, duration, code }) => ({
+      time: timeOf(new Date(at)),
+      request: `${method} /api${path}`,
+      status,
+      ms: duration,
+      ...(code ? { code } : {}),
+    })),
+  )
 }
 
 /** Says hello in the console, once, as the app starts: the banner, where to

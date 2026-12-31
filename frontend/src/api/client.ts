@@ -16,6 +16,7 @@
 
 import { isOfflineSimulated, setServerReachable } from '../lib/connectivity'
 import { error, warn } from '../lib/console'
+import { recordRequest, type RequestRecord } from '../lib/requestLog'
 
 /** Error for a response with an HTTP status outside the 2xx range. */
 export class ApiError extends Error {
@@ -85,8 +86,12 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
     throw new UnreachableError()
   }
 
-  const request = `${init.method ?? 'GET'} /api${path}`
+  const method = init.method ?? 'GET'
+  const request = `${method} /api${path}`
+  const at = Date.now()
   const started = performance.now()
+  const record = (status: RequestRecord['status'], duration: number, code?: string) =>
+    recordRequest({ at, method, path, status, duration: Math.round(duration), code })
 
   // A timer cleared once the server answers, rather than
   // AbortSignal.timeout: aborting after that would cut off a long download.
@@ -102,6 +107,7 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
       signal: controller.signal,
     })
   } catch {
+    record(controller.signal.aborted ? 'timed out' : 'no answer', performance.now() - started)
     // Unless it has answered since: this one was left waiting on a network
     // the phone is no longer on.
     if (started > answeredAt) setServerReachable(false)
@@ -110,19 +116,22 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
     clearTimeout(timer)
   }
 
+  const elapsed = Math.round(performance.now() - started)
   if (UNAVAILABLE_STATUSES.has(response.status)) {
+    record(response.status, elapsed)
     setServerReachable(false)
     throw new UnreachableError()
   }
   answeredAt = performance.now()
   setServerReachable(true)
 
-  const elapsed = Math.round(performance.now() - started)
   if (!response.ok) {
     const error = await readError(response)
+    record(response.status, elapsed, error.code)
     reportFailure(request, error, elapsed)
     throw error
   }
+  record(response.status, elapsed)
   // A transfer is expected to take its time (see TRANSFER_TIMEOUT_MS), and
   // so is a search on IGDB or for images, which waits on a service outside
   // and says its own time when it is done (see useMetadata).
