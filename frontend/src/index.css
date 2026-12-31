@@ -294,13 +294,17 @@
  * either theme, as a picture's would be. Yellows are drawn a little lighter,
  * so as not to turn brown, and blues a little darker; towards the bottom
  * each hue turns to its deeper neighbour.
+ *
+ * With a second genre, the bottom is of its colour instead (`--tint-end`),
+ * and the main one's stays as it is down to `--tint-hold`, behind the title.
  */
 @utility cover-tint {
   background: linear-gradient(
     165deg,
-    oklch(from var(--tint) calc(0.5 + 0.34 * min(c, 0.16) * cos((h - 85) * 1deg)) min(c * 0.94, 0.15) h),
+    oklch(from var(--tint) calc(0.5 + 0.34 * min(c, 0.16) * cos((h - 85) * 1deg)) min(c * 0.94, 0.15) h)
+      var(--tint-hold, 0%),
     oklch(
-      from var(--tint) calc(0.33 + 0.19 * min(c, 0.16) * cos((h - 85) * 1deg)) min(c * 0.72, 0.115)
+      from var(--tint-end, var(--tint)) calc(0.33 + 0.19 * min(c, 0.16) * cos((h - 85) * 1deg)) min(c * 0.72, 0.115)
         calc(h - 20 * cos((h - 85) * 1deg))
     )
   );

@@ -1,5 +1,5 @@
 /** What a cover drawn by the app is drawn with (see GeneratedCover): the
- * picture and the colour of the game's genre. */
+ * picture of the game's main genre, and the colours of its first two. */
 import type { Game } from '../types/game'
 import { emojiSrc } from './emoji'
 import { iconFile } from './genreIcons'
@@ -12,22 +12,23 @@ interface GenreArt {
   color: string | null
 }
 
-/** The art of the first of a game's genres with an icon, or null. */
-export function genreArt(genres: Game['genres']): GenreArt | null {
+/** The art of the first two of a game's genres with an icon. */
+export function genreArt(genres: Game['genres']): GenreArt[] {
+  const found: GenreArt[] = []
   for (const { icon, color } of genres ?? []) {
     if (!icon) continue
     const file = iconFile(icon)
-    if (file) return { src: file, emoji: false, color: color ?? null }
-    const src = emojiSrc(icon, true)
-    if (src) return { src, emoji: true, color: null }
+    const src = file ?? emojiSrc(icon, true)
+    if (src) found.push({ src, emoji: !file, color: (file && color) || null })
+    if (found.length === 2) break
   }
-  return null
+  return found
 }
 
 /** Whether a game's cover is a picture or a strong colour, which a mark over
  * it reads on in white. One drawn for a game with no genre is a pale grey. */
 export function isPictured(game: Pick<Game, 'cover_image_url' | 'genres'>): boolean {
-  return Boolean(game.cover_image_url) || genreArt(game.genres) !== null
+  return Boolean(game.cover_image_url) || genreArt(game.genres).length > 0
 }
 
 /** A grey with a little blue, for a genre whose colour is a grey: a plain
