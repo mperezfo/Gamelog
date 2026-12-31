@@ -9,6 +9,9 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
 
+	"github.com/mperezfo/gamelog/internal/auth"
+	"github.com/mperezfo/gamelog/internal/models"
+	"github.com/mperezfo/gamelog/internal/repository"
 	"github.com/mperezfo/gamelog/internal/service"
 )
 
@@ -104,10 +107,13 @@ func registerDeleted(api huma.API, db *gorm.DB, deleted Deleted) {
 			"deleted after it comes back too, and one in the library again is linked to.\n\n" +
 			"Nothing is written over: while a game with the same title, or a record with the same " +
 			"name, is in the library, the restore is refused with 409, saying which, and the item " +
-			"stays in Deleted.",
+			"stays in Deleted.\n\n" +
+			"An API token with permission to delete games, and without full access, can only " +
+			"restore a game.",
 		Tags:          []string{deletedTag},
+		Metadata:      auth.AllowTokens(auth.DeleteGames),
 		DefaultStatus: http.StatusNoContent,
-		Errors:        []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusConflict},
+		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict},
 	}, func(ctx context.Context, input *deletedIDInput) (*struct{}, error) {
 		user, err := currentUser(ctx)
 		if err != nil {
@@ -115,6 +121,15 @@ func registerDeleted(api huma.API, db *gorm.DB, deleted Deleted) {
 		}
 		// Past its time, it is gone already, as the list would have shown.
 		deleted.purge(ctx, db)
+		if !auth.FullAccess(ctx) {
+			item, err := repository.NewDeletedRepository(db, user.ID).Get(ctx, input.ID)
+			if err != nil {
+				return nil, apiError(err, notFound)
+			}
+			if item.Kind != models.DeletedGame {
+				return nil, huma.Error403Forbidden("this API token can only restore games: the rest needs full access")
+			}
+		}
 		if err := service.RestoreDeleted(ctx, db, user.ID, input.ID); err != nil {
 			return nil, apiError(err, notFound)
 		}

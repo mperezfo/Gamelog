@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 interface SwitchProps {
   checked: boolean
   onChange: (checked: boolean) => void
+  disabled?: boolean
   children: ReactNode
   /** Names the setting for assistive technology when the text beside the
    * switch only says its state ("On"), the heading above naming it. */
@@ -14,13 +15,14 @@ interface SwitchProps {
  * the browser's checkbox. The label is part of the button, so the whole line
  * toggles it, which is easier to hit on a phone.
  */
-export function Switch({ checked, onChange, children, 'aria-label': ariaLabel }: SwitchProps) {
+export function Switch({ checked, onChange, disabled = false, children, 'aria-label': ariaLabel }: SwitchProps) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={ariaLabel}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
       // The pseudo-element stretches it to a 44px touch target, and w-fit
       // keeps a column (Account's Preferences) from stretching it across.

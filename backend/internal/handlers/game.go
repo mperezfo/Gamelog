@@ -9,6 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
 
+	"github.com/mperezfo/gamelog/internal/auth"
 	"github.com/mperezfo/gamelog/internal/imagefile"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/repository"
@@ -416,6 +417,7 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted, imagesDir string)
 		Path:          "/api/games",
 		Summary:       "Create a game",
 		Tags:          []string{"Games"},
+		Metadata:      auth.AllowTokens(auth.AddGames),
 		DefaultStatus: http.StatusCreated,
 		Errors:        []int{http.StatusUnauthorized, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *createGameInput) (*gameOutput, error) {
@@ -438,8 +440,9 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted, imagesDir string)
 		Summary:     "Replace a game",
 		Description: "Overwrites every field: anything left out of the body is cleared, and the relations are replaced by the ids sent. " +
 			"If cover_image_url names a stored image that no longer exists, the game keeps the cover it has.",
-		Tags:   []string{"Games"},
-		Errors: []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusUnprocessableEntity},
+		Tags:     []string{"Games"},
+		Metadata: auth.AllowTokens(auth.EditGames),
+		Errors:   []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *updateGameInput) (*gameOutput, error) {
 		repo, err := library(ctx, db)
 		if err != nil {
@@ -474,6 +477,7 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted, imagesDir string)
 		Summary:     "Delete a game",
 		Description: "The game is kept in Deleted (see GET /api/deleted): the answer names its copy there, which POST /api/deleted/{id}/restore brings back, to undo the delete.",
 		Tags:        []string{"Games"},
+		Metadata:    auth.AllowTokens(auth.DeleteGames),
 		Errors:      []int{http.StatusUnauthorized, http.StatusNotFound},
 	}, func(ctx context.Context, input *GameRef) (*deleteOutput, error) {
 		user, err := currentUser(ctx)

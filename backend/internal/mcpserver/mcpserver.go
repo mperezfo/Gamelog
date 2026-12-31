@@ -4,7 +4,7 @@
 // Its tools answer questions about the games of the account a personal API
 // token belongs to, which any token can do. A tool that changes something is
 // only there for the token of an assistant with that permission: any other
-// token only reads here, also one with full access to the API.
+// token only reads here, whatever it can do in the rest of the API.
 package mcpserver
 
 import (
@@ -42,16 +42,16 @@ This connection can change the library. Change only what the owner asks for, one
 // instructionsFor are the instructions for what a token allows. What it does
 // not allow is said too: an assistant asked for it can then say where to
 // allow it, rather than look for a way around.
-func instructionsFor(token *models.APIToken) string {
+func instructionsFor(allowed models.TokenPermissions) string {
 	var can strings.Builder
 	var cannot []string
 	for _, permission := range []struct {
 		has             bool
 		verb, explained string
 	}{
-		{token.CanAdd, "add", "add_game adds a game. Look for it with list_games first: it may be there already under a slightly different title."},
-		{token.CanEdit, "edit", "edit_game changes a game. An edit cannot be undone, so tell the owner the old values it answers with."},
-		{token.CanDelete, "delete", "delete_game deletes a game. Use it only when the owner asks for that game to be deleted, never to correct something. restore_game brings it back."},
+		{allowed.CanAdd, "add", "add_game adds a game. Look for it with list_games first: it may be there already under a slightly different title."},
+		{allowed.CanEdit, "edit", "edit_game changes a game. An edit cannot be undone, so tell the owner the old values it answers with."},
+		{allowed.CanDelete, "delete", "delete_game deletes a game. Use it only when the owner asks for that game to be deleted, never to correct something. restore_game brings it back."},
 	} {
 		if permission.has {
 			can.WriteString("\n\n" + permission.explained)
@@ -88,7 +88,11 @@ func Handler(db *gorm.DB, authentication *auth.Service, version string, deletedD
 		if !ok {
 			return nil
 		}
-		return newServer(library{db: db, userID: token.UserID, deletedDays: deletedDays}, token, version, schemas)
+		var allowed models.TokenPermissions
+		if token.Assistant {
+			allowed = token.TokenPermissions
+		}
+		return newServer(library{db: db, userID: token.UserID, deletedDays: deletedDays}, allowed, version, schemas)
 	}, &mcp.StreamableHTTPOptions{
 		Stateless:    true,
 		JSONResponse: true,
@@ -136,11 +140,11 @@ func unauthorised(w http.ResponseWriter) {
 }
 
 // newServer is the server for one account, with the tools that read and the
-// ones its token allows.
-func newServer(lib library, token *models.APIToken, version string, schemas *mcp.SchemaCache) *mcp.Server {
+// ones it is allowed.
+func newServer(lib library, allowed models.TokenPermissions, version string, schemas *mcp.SchemaCache) *mcp.Server {
 	server := mcp.NewServer(
 		&mcp.Implementation{Name: "gamelog", Title: "Gamelog", Version: version},
-		&mcp.ServerOptions{Instructions: instructionsFor(token), SchemaCache: schemas},
+		&mcp.ServerOptions{Instructions: instructionsFor(allowed), SchemaCache: schemas},
 	)
 
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
@@ -166,7 +170,7 @@ func newServer(lib library, token *models.APIToken, version string, schemas *mcp
 	// Hints for the assistant's app, which may ask its owner before it runs
 	// one. Nothing makes it, so none of this stands in for the permissions.
 	yes, no := true, false
-	if token.CanAdd {
+	if allowed.CanAdd {
 		mcp.AddTool(server, &mcp.Tool{
 			Name:        "add_game",
 			Title:       "Add a game",
@@ -174,7 +178,7 @@ func newServer(lib library, token *models.APIToken, version string, schemas *mcp
 			Annotations: &mcp.ToolAnnotations{DestructiveHint: &no, OpenWorldHint: &no},
 		}, lib.addGame)
 	}
-	if token.CanEdit {
+	if allowed.CanEdit {
 		mcp.AddTool(server, &mcp.Tool{
 			Name:        "edit_game",
 			Title:       "Edit a game",
@@ -183,7 +187,7 @@ func newServer(lib library, token *models.APIToken, version string, schemas *mcp
 			Annotations: &mcp.ToolAnnotations{DestructiveHint: &yes, IdempotentHint: true, OpenWorldHint: &no},
 		}, lib.editGame)
 	}
-	if token.CanDelete {
+	if allowed.CanDelete {
 		mcp.AddTool(server, &mcp.Tool{
 			Name:        "delete_game",
 			Title:       "Delete a game",

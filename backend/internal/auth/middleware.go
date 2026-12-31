@@ -34,6 +34,34 @@ const metadataKey = "gamelog:access"
 // sessionOnlyKey marks an operation an API token cannot be used for.
 const sessionOnlyKey = "gamelog:session-only"
 
+// permissionsKey is where an operation records the permissions an API token
+// without full access can use it with.
+const permissionsKey = "gamelog:permissions"
+
+// Permission is something an API token without full access may be allowed to
+// do besides reading. Its text completes "permission to".
+type Permission string
+
+const (
+	AddGames    Permission = "add games"
+	EditGames   Permission = "edit games"
+	DeleteGames Permission = "delete games"
+)
+
+// grantedTo reports whether a token has the permission.
+func (p Permission) grantedTo(token *models.APIToken) bool {
+	switch p {
+	case AddGames:
+		return token.CanAdd
+	case EditGames:
+		return token.CanEdit
+	case DeleteGames:
+		return token.CanDelete
+	default:
+		return false
+	}
+}
+
 // Require is the operation metadata that demands an access level.
 //
 // Operations that say nothing get AccessUser, which is the fail-closed
@@ -49,6 +77,35 @@ func Require(access Access) map[string]any {
 // access it has.
 func RequireSession(access Access) map[string]any {
 	return map[string]any{metadataKey: access, sessionOnlyKey: true}
+}
+
+// AllowTokens is the metadata of an operation that writes, for an API token
+// with any of these permissions to use it. One that does not say so takes a
+// token with full access, which is the fail-closed default here too.
+func AllowTokens(permissions ...Permission) map[string]any {
+	return map[string]any{permissionsKey: permissions}
+}
+
+// missing says what a token would need for a request it cannot make, or
+// nothing when it can.
+func missing(ctx huma.Context, token *models.APIToken) string {
+	if !token.ReadOnly || ctx.Method() == http.MethodGet || ctx.Method() == http.MethodHead {
+		return ""
+	}
+	var enough []string
+	if operation := ctx.Operation(); operation != nil {
+		permissions, _ := operation.Metadata[permissionsKey].([]Permission)
+		for _, permission := range permissions {
+			if permission.grantedTo(token) {
+				return ""
+			}
+			enough = append(enough, string(permission))
+		}
+	}
+	if len(enough) == 0 {
+		return "full access"
+	}
+	return "permission to " + strings.Join(enough, " or ") + ", or full access"
 }
 
 // sessionOnly reports whether an operation refuses API tokens.
@@ -95,7 +152,7 @@ func Middleware(api huma.API, service *Service) func(huma.Context, func(huma.Con
 			return
 		}
 
-		user, ok := authenticate(api, ctx, service)
+		user, token, ok := authenticate(api, ctx, service)
 		if !ok {
 			return
 		}
@@ -115,14 +172,18 @@ func Middleware(api huma.API, service *Service) func(huma.Context, func(huma.Con
 			}
 		}
 
-		next(huma.WithValue(ctx, userKey{}, user))
+		ctx = huma.WithValue(ctx, userKey{}, user)
+		if token != nil {
+			ctx = huma.WithValue(ctx, tokenKey{}, token)
+		}
+		next(ctx)
 	}
 }
 
 // authenticate finds the account a request is made as, from an API token
-// when it carries one and from the session cookie otherwise, and answers
-// the request itself when it cannot go on.
-func authenticate(api huma.API, ctx huma.Context, service *Service) (*models.User, bool) {
+// when it carries one, which it returns too, and from the session cookie
+// otherwise. It answers the request itself when it cannot go on.
+func authenticate(api huma.API, ctx huma.Context, service *Service) (*models.User, *models.APIToken, bool) {
 	failed := func(err error, what string) {
 		if !errors.Is(err, ErrNoSession) {
 			// The error is logged rather than answered (see ServerFailure in
@@ -138,33 +199,33 @@ func authenticate(api huma.API, ctx huma.Context, service *Service) (*models.Use
 		user, token, err := service.ResolveAPIToken(ctx.Context(), bearer)
 		if err != nil {
 			failed(err, "an API token")
-			return nil, false
+			return nil, nil, false
 		}
 		if token.Assistant {
 			huma.WriteErr(api, ctx, http.StatusForbidden, "this token is for an AI assistant: it only works with the MCP server")
-			return nil, false
+			return nil, nil, false
 		}
 		if sessionOnly(ctx.Operation()) {
 			huma.WriteErr(api, ctx, http.StatusForbidden, "an API token cannot do this: sign in instead")
-			return nil, false
+			return nil, nil, false
 		}
-		if token.ReadOnly && ctx.Method() != http.MethodGet && ctx.Method() != http.MethodHead {
-			huma.WriteErr(api, ctx, http.StatusForbidden, "this API token is read-only")
-			return nil, false
+		if needed := missing(ctx, token); needed != "" {
+			huma.WriteErr(api, ctx, http.StatusForbidden, "this API token cannot do this: it needs "+needed)
+			return nil, nil, false
 		}
-		return user, true
+		return user, token, true
 	}
 
 	cookie, err := huma.ReadCookie(ctx, CookieName)
 	if err != nil {
 		unauthorised(api, ctx)
-		return nil, false
+		return nil, nil, false
 	}
 
 	user, renewed, err := service.Resolve(ctx.Context(), cookie.Value)
 	if err != nil {
 		failed(err, "a session")
-		return nil, false
+		return nil, nil, false
 	}
 
 	// The session now outlives the cookie the browser holds, whose Max-Age
@@ -176,7 +237,7 @@ func authenticate(api huma.API, ctx huma.Context, service *Service) (*models.Use
 		fresh := service.Cookie(*renewed)
 		ctx.AppendHeader("Set-Cookie", fresh.String())
 	}
-	return user, true
+	return user, nil, true
 }
 
 // unauthorised is the one answer given for an absent, unknown and expired

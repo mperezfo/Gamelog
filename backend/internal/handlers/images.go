@@ -12,6 +12,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/mperezfo/gamelog/internal/auth"
 	"github.com/mperezfo/gamelog/internal/imagefile"
 )
 
@@ -78,6 +79,7 @@ func registerImages(api huma.API, images Images, budget *imagefile.Budget, clien
 			"or a PNG with no visible transparency over 1 MiB, which becomes a JPEG, as long as that makes it lighter. An AVIF is converted to a JPEG " +
 			"(a PNG if it has transparency). An image over 100 million pixels is refused.",
 		Tags:          []string{"Images"},
+		Metadata:      auth.AllowTokens(auth.AddGames, auth.EditGames),
 		DefaultStatus: http.StatusCreated,
 		Errors:        []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusRequestEntityTooLarge},
 		Middlewares:   huma.Middlewares{limitUpload(api, images.MaxSize, imageTooLarge(images.MaxSize))},
@@ -95,6 +97,7 @@ func registerImages(api huma.API, images Images, budget *imagefile.Budget, clien
 			"SteamGridDB are accepted. One over the upload limit (8 MiB, or the limit the deployment sets), up to 32 MiB, is stored reduced: at most 3840 " +
 			"pixels on its longer side, as a JPEG (a PNG if it has transparency).",
 		Tags:          []string{"Images"},
+		Metadata:      auth.AllowTokens(auth.AddGames, auth.EditGames),
 		DefaultStatus: http.StatusCreated,
 		Errors: []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusRequestEntityTooLarge,
 			http.StatusFailedDependency},

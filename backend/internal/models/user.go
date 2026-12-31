@@ -61,22 +61,22 @@ type APIToken struct {
 	// TokenHash is the SHA-256 of the token. The token itself is only ever
 	// shown once, when it is created.
 	TokenHash []byte `gorm:"column:token_hash" json:"-"`
-	ReadOnly  bool   `gorm:"column:read_only" json:"read_only" doc:"Whether the token is refused anything that writes."`
-	// Assistant marks a token for an AI assistant. Only the MCP server takes
-	// it: the rest of the API would let it past the permissions below, which
-	// only the MCP server's tools know of.
+	ReadOnly  bool   `gorm:"column:read_only" json:"read_only" doc:"Whether the token is without full access: besides reading, it can only do what its permissions allow."`
+	// Assistant marks a token for an AI assistant, which only the MCP server
+	// takes, and which never has full access.
 	Assistant bool `gorm:"column:assistant" json:"assistant" doc:"Whether the token is for an AI assistant: it only works with the MCP server."`
 	TokenPermissions
 	CreatedAt  time.Time  `gorm:"column:created_at" json:"created_at" doc:"When the token was created." example:"2026-12-14T18:00:00Z"`
 	LastUsedAt *time.Time `gorm:"column:last_used_at" json:"last_used_at" doc:"When the token was last used, to within a few minutes. Null while it never has been." example:"2026-12-14T18:05:00Z"`
 }
 
-// TokenPermissions are what an assistant's token may do besides reading. None
-// for any other token.
+// TokenPermissions are what a token without full access may do besides
+// reading: an assistant's through the MCP server, and any other through the
+// rest of the API.
 type TokenPermissions struct {
-	CanAdd    bool `gorm:"column:can_add" json:"can_add" doc:"Whether an assistant can add games with the token."`
-	CanEdit   bool `gorm:"column:can_edit" json:"can_edit" doc:"Whether an assistant can edit games with the token."`
-	CanDelete bool `gorm:"column:can_delete" json:"can_delete" doc:"Whether an assistant can delete games with the token, and restore them."`
+	CanAdd    bool `gorm:"column:can_add" json:"can_add" doc:"Whether the token can add games. It does not matter with full access."`
+	CanEdit   bool `gorm:"column:can_edit" json:"can_edit" doc:"Whether the token can edit games. It does not matter with full access."`
+	CanDelete bool `gorm:"column:can_delete" json:"can_delete" doc:"Whether the token can delete games, and restore them. It does not matter with full access."`
 }
 
 // TableName is the table APIToken is stored in.
