@@ -10,10 +10,12 @@ package handlers
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"log/slog"
 	"net/http"
 	"reflect"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -142,23 +144,38 @@ func (statusSchema) Schema(huma.Registry) *huma.Schema {
 	}
 }
 
-// ServerError is all a response says about a failure of the server: what
+// ServerError is what a response says about a failure of the server: what
 // went wrong is for the log.
 const ServerError = "something went wrong on the server"
 
+// ServerFailure logs what made the server fail, and returns the answer to
+// the request: ServerError, with a code in its `instance` that the line of
+// the log has too. The code is random, so it says nothing to whoever cannot
+// read the log.
+func ServerFailure(cause error) huma.StatusError {
+	code := strings.ToLower(rand.Text()[:6])
+	slog.Error("unexpected error while serving a request", "error", cause, "code", code)
+	return &huma.ErrorModel{
+		Title:    http.StatusText(http.StatusInternalServerError),
+		Status:   http.StatusInternalServerError,
+		Detail:   ServerError,
+		Instance: code,
+	}
+}
+
 // Huma answers an error that is not one of its own with the error's text,
-// which is written for the log. Any 500 is given ServerError instead, and
-// what it was about is logged. Set once, before any request is served.
+// which is written for the log. Any 500 is answered with ServerFailure
+// instead. Set once, before any request is served.
 func init() {
 	newError := huma.NewErrorWithContext
 	huma.NewErrorWithContext = func(ctx huma.Context, status int, msg string, errs ...error) huma.StatusError {
 		if status != http.StatusInternalServerError {
 			return newError(ctx, status, msg, errs...)
 		}
-		for _, err := range errs {
-			slog.Error("unexpected error while serving a request", "error", err)
+		if len(errs) == 0 {
+			return ServerFailure(errors.New(msg))
 		}
-		return newError(ctx, status, ServerError)
+		return ServerFailure(errors.Join(errs...))
 	}
 }
 
@@ -205,7 +222,6 @@ func apiError(err error, notFound string) error {
 		// there to read this.
 		return huma.NewError(statusClientClosedRequest, "the request was cancelled")
 	default:
-		slog.Error("unexpected error while serving a request", "error", err)
-		return huma.Error500InternalServerError(ServerError)
+		return ServerFailure(err)
 	}
 }

@@ -178,6 +178,7 @@ Failures come back as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem
 - `422`: a body or parameter the schema rejects, or ids that do not exist.
 - `424`: IGDB or SteamGridDB failed to answer.
 - `429`: too many failed logins. `Retry-After` gives the seconds to wait.
+- `500`: the server failed. The answer does not say why: `instance` is a code, and the line of the server's log with that `code` has the cause.
 - `501`: a search this server has no credentials for.
 
 ## MCP

@@ -107,7 +107,9 @@ The app writes a line to the browser console for each event, in development and 
 - `INFO`: the result of an action, such as a game saved or a backup restored, or the connection coming back.
 - `DEBU`: details, such as what a page shows, the copy loaded from the device or a command that ran. Chromium hides these lines until **Verbose** is on in the **Default levels** menu.
 
-The console never shows passwords, tokens, recovery codes or invite links. The code is in [`frontend/src/lib/console.ts`](../frontend/src/lib/console.ts).
+When the server fails (500), the line ends with a code, such as `code=k3f9x2`. The console does not show the cause. It is in the server's log, on the line with the same code. In production: `docker compose logs gamelog | grep k3f9x2`.
+
+The console never shows passwords, tokens, recovery codes or invite links. The source code is in [`frontend/src/lib/console.ts`](../frontend/src/lib/console.ts).
 
 `gamelog.help()` lists a few helpers:
 
