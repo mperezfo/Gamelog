@@ -147,11 +147,11 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
         <span
           data-field=""
           className={[
-            'absolute top-0 left-0 flex h-6 items-center gap-1 overflow-hidden rounded-control px-1.5 text-xs font-medium',
+            'absolute top-0 left-0 flex h-6 items-center gap-1 overflow-hidden rounded-control bg-sunken px-1.5 text-xs font-medium',
             'transition-[width,background-color] duration-200 ease-(--ease-move) motion-reduce:transition-none',
             typing
-              ? 'bg-sunken text-ink-faint'
-              : 'bg-sunken text-ink-muted has-disabled:opacity-50 has-enabled:hover:bg-hover has-enabled:hover:text-ink',
+              ? 'text-ink-faint'
+              : 'text-ink-muted has-disabled:opacity-50 has-enabled:hover:bg-hover has-enabled:hover:text-ink',
           ].join(' ')}
           style={{ width: typing ? FIELD_WIDTH : PLUS_WIDTH }}
         >
