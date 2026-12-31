@@ -181,7 +181,8 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') requestClose()
+      // Not one that puts back what is being dragged (see useChipOrder).
+      if (event.key === 'Escape' && !event.defaultPrevented) requestClose()
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)

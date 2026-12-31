@@ -155,6 +155,12 @@ export function GuideGroup() {
             <B>Make main genre</B>, in the menu of the genre, does the same.
           </P>
           <P>
+            A game can also have several developers and publishers. The table of the Games page shows the first one, and
+            how many more there are. To change their order in a game's panel, drag one with the mouse to another place.
+            On a phone, touch and hold one and pick <B>Move first</B>. With the keyboard, <Key>←</Key> <Key>→</Key> mark
+            one, and <Key>Shift</Key>+<Key>←</Key> <Key>→</Key> move it.
+          </P>
+          <P>
             To see every game of a genre, right-click the genre in a game's panel. On a phone, touch and hold it. A menu
             opens, with options to show the games here or in a new tab. <Key>Ctrl</Key>+click shows them here without
             the menu. Developers, publishers and platforms work the same way.

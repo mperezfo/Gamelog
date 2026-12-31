@@ -1,14 +1,22 @@
 import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+
+import { DndContext, DragOverlay, useDraggable } from '@dnd-kit/core'
 
 import { foldCase } from '../lib/fuzzy'
+import { useChipOrder } from '../hooks/useChipOrder'
+import { useContextMenu } from '../hooks/useContextMenu'
 import { useFocusReturn } from '../hooks/useFocusReturn'
 import { useGamesLink } from '../hooks/useGamesLink'
 import { usePressToChoose } from '../hooks/usePressToChoose'
 import { idsOf, sameChoice, toggleChoice } from '../lib/lookupChoice'
+import { EASE_MOVE, MOVE_MS } from '../lib/motion'
 import { handleOptionKeys } from '../lib/optionKeys'
+import { useOffline } from '../queries/useOffline'
 import type { CompanyChoice, CompanyLink } from '../types/game'
 import { MAX_LOOKUP_NAME, type CompanyKind, type Lookup } from '../types/lookup'
-import { XIcon } from './icons'
+import { MoveFirstIcon, XIcon } from './icons'
+import { ContextMenu, MenuItem } from './ContextMenu'
 import { CountryFlag } from './CountryFlag'
 import { EasedHeight } from './EasedHeight'
 import { Emoji } from './Emoji'
@@ -65,10 +73,29 @@ export function MultiSelectDropdown({
   const [chosenAtFirst] = useState(chosen)
 
   const selectedIds = idsOf(chosen)
-  // Without those of the library until its list is in.
-  const companies = chosen
-    .map((choice) => ({ choice, company: 'id' in choice ? options.find(({ id }) => id === choice.id) : undefined }))
-    .filter(({ choice, company }) => company || 'name' in choice)
+  const companies = new Map(
+    chosen.flatMap((choice): [string, ChosenCompany][] => {
+      if (!('id' in choice)) return [[`new-${choice.name}`, { choice, name: choice.name, country: choice.country }]]
+      const record = options.find(({ id }) => id === choice.id)
+      // Not in the list, which may be on its way.
+      if (!record) return []
+      // The record's own country always wins: saving never replaces it.
+      const country = record.country || links.find((link) => link.id === choice.id)?.country
+      return [[String(choice.id), { choice, record, name: record.name, country }]]
+    }),
+  )
+  const keys = [...companies.keys()]
+  const order = useChipOrder({
+    boxRef: triggerRef,
+    keys,
+    onOrder: (ordered) => {
+      const shown = ordered.map((key) => companies.get(key)!.choice)
+      onChange([...shown, ...chosen.filter((choice) => !shown.includes(choice))])
+    },
+  })
+  const movable = useOffline() ? false : keys.length > 1
+  const held = order.held !== null && companies.get(order.held)
+  const marked = order.marked !== null && companies.get(order.marked)
   const trimmedQuery = query.trim()
   const foldedQuery = foldCase(trimmedQuery)
   const filtered = options.filter((o) => foldCase(o.name).includes(foldedQuery))
@@ -90,32 +117,53 @@ export function MultiSelectDropdown({
     <div className="flex flex-col gap-1.5">
       <span className="text-[13px] font-medium text-ink-muted">{label}</span>
 
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        {...pressProps}
-        className="flex min-h-9 w-full flex-wrap items-center gap-1 rounded-control bg-field shadow-field px-2 py-1.5 text-left disabled:opacity-50"
-      >
-        {companies.length === 0 && <span className="px-0.5 text-sm text-ink-faint">{placeholder}</span>}
-        {companies.map(({ choice, company }) => (
-          <Company
-            key={'id' in choice ? choice.id : `new-${choice.name}`}
-            kind={kind}
-            company={company}
-            name={company?.name ?? ('name' in choice ? choice.name : '')}
-            country={
-              'id' in choice
-                ? // The record's own country always wins: saving never replaces it.
-                  company?.country || links.find((link) => link.id === choice.id)?.country
-                : choice.country
-            }
-            appears={!chosenAtFirst.some((other) => sameChoice(other, choice))}
-            onRemove={() => onChange(toggleChoice(chosen, choice))}
-          />
-        ))}
-      </button>
+      <DndContext sensors={order.sensors} autoScroll={false} accessibility={{ announcements: SILENT }} {...order.dragProps}>
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          {...pressProps}
+          {...order.keyProps}
+          className="relative flex min-h-9 w-full flex-wrap items-center gap-1 rounded-control bg-field shadow-field px-2 py-1.5 text-left disabled:opacity-50"
+        >
+          {keys.length === 0 && <span className="px-0.5 text-sm text-ink-faint">{placeholder}</span>}
+          {order.shown.map((key) => {
+            const company = companies.get(key)!
+            return (
+              <Company
+                key={key}
+                id={key}
+                kind={kind}
+                company={company}
+                appears={!chosenAtFirst.some((other) => sameChoice(other, company.choice))}
+                movable={movable}
+                held={key === order.held}
+                marked={key === order.marked}
+                onMoveFirst={movable && key !== keys[0] ? () => order.moveFirst(key) : undefined}
+                onRemove={() => onChange(toggleChoice(chosen, company.choice))}
+              />
+            )
+          })}
+        </button>
+        {createPortal(
+          <DragOverlay dropAnimation={{ duration: MOVE_MS, easing: EASE_MOVE }}>
+            {held && (
+              // Over the field's own colour, as the chip's lets through what is under it.
+              <span className="flex cursor-grabbing rounded-[4px] bg-field shadow-thumb *:pointer-events-none">
+                <span className={CHIP}>
+                  <CompanyName company={held} />
+                  <XIcon className="size-3 text-ink-faint" />
+                </span>
+              </span>
+            )}
+          </DragOverlay>,
+          document.body,
+        )}
+      </DndContext>
+      <span role="status" className="sr-only">
+        {marked && `${marked.name}, ${keys.indexOf(order.marked!) + 1} of ${keys.length}`}
+      </span>
 
       <Popover
         ref={panelRef}
@@ -164,53 +212,120 @@ export function MultiSelectDropdown({
   )
 }
 
-/** One of the companies picked, with what takes it out again, and the way to
- * its games (see useGamesLink). */
-function Company({
-  kind,
-  company,
-  name,
-  country,
-  appears,
-  onRemove,
-}: {
-  kind: CompanyKind
+const CHIP = 'inline-flex items-center gap-1 rounded-[4px] bg-hover px-1.5 py-0.5 text-xs font-medium text-ink'
+
+/** What dnd-kit would say of a drag, to a screen reader that cannot start
+ * one: the arrow keys have a text of their own. */
+const SILENT = {
+  onDragStart: () => undefined,
+  onDragOver: () => undefined,
+  onDragEnd: () => undefined,
+  onDragCancel: () => undefined,
+}
+
+/** One of the companies picked, as it shows. */
+interface ChosenCompany {
+  choice: CompanyChoice
   /** None for one to create. */
-  company: Lookup | undefined
+  record?: Lookup
   name: string
   country: string | null | undefined
+}
+
+function CompanyName({ company: { record, name, country } }: { company: ChosenCompany }) {
+  return (
+    <>
+      {country && <CountryFlag code={country} />}
+      {/* Baseline rather than centre: small capitals centred on a line of
+          lower-case text sit visibly high, while on its baseline they line
+          up with the name's x-height. */}
+      <span className="inline-flex items-baseline gap-1">
+        <Emoji value={name} />
+        {!record && <NewMark />}
+      </span>
+    </>
+  )
+}
+
+/** One of the companies picked, with what takes it out again, the way to its
+ * games (see useGamesLink) and the ways to move it (see useChipOrder). */
+function Company({
+  id,
+  kind,
+  company,
+  appears,
+  movable,
+  held,
+  marked,
+  onMoveFirst,
+  onRemove,
+}: {
+  id: string
+  kind: CompanyKind
+  company: ChosenCompany
   /** Picked just now, so it fades in. */
   appears: boolean
+  movable: boolean
+  held: boolean
+  marked: boolean
+  /** None for the first. */
+  onMoveFirst?: () => void
   onRemove: () => void
 }) {
-  const { triggerProps, menu } = useGamesLink<HTMLSpanElement>(kind, company)
+  const { record, name } = company
+  const { setNodeRef, listeners } = useDraggable({ id, disabled: !movable })
+  // Once: moving it would start the fade again.
+  const [fades, setFades] = useState(appears)
+  const moveFirst = onMoveFirst && (
+    <MenuItem icon={<MoveFirstIcon />} onSelect={onMoveFirst}>
+      Move first
+    </MenuItem>
+  )
+  const link = useGamesLink<HTMLSpanElement>(kind, record, { extra: moveFirst })
+  // One to create has no games to go to: only its place to change.
+  const own = useContextMenu<HTMLSpanElement>()
+  const { triggerProps, menu } = record
+    ? link
+    : {
+        triggerProps: moveFirst ? own.triggerProps : {},
+        menu: moveFirst && (
+          <ContextMenu menu={own.menu} label={name}>
+            {moveFirst}
+          </ContextMenu>
+        ),
+      }
+
   return (
     <>
       <span
-        {...triggerProps}
-        data-tooltip={company ? undefined : 'Created when the game is saved'}
-        className={`inline-flex items-center gap-1 rounded-[4px] bg-hover px-1.5 py-0.5 text-xs font-medium text-ink ${
-          appears ? 'animate-appear' : ''
-        }`}
+        ref={setNodeRef}
+        data-chip={id}
+        data-drag={movable ? '' : undefined}
+        onMouseDown={(event) => {
+          const removes = (event.target as Element).closest('[role="button"]')
+          if (event.button === 0 && !removes) listeners?.onMouseDown(event)
+        }}
+        // The others make room for it.
+        className={`inline-flex ${held ? 'invisible' : ''}`}
       >
-        {country && <CountryFlag code={country} />}
-        {/* Baseline rather than centre: small capitals centred on a line of
-            lower-case text sit visibly high, while on its baseline they line
-            up with the name's x-height. */}
-        <span className="inline-flex items-baseline gap-1">
-          <Emoji value={name} />
-          {!company && <NewMark />}
-        </span>
         <span
-          role="button"
-          tabIndex={-1}
-          onClick={(event) => {
-            event.stopPropagation()
-            onRemove()
-          }}
-          className="text-ink-faint hover:text-ink"
+          {...triggerProps}
+          data-tooltip={record ? undefined : 'Created when the game is saved'}
+          onAnimationEnd={() => setFades(false)}
+          className={`${CHIP} ${fades ? 'animate-appear' : ''} ${marked ? 'ring-2 ring-accent' : ''}`}
         >
-          <XIcon className="size-3" />
+          <CompanyName company={company} />
+          <span
+            role="button"
+            tabIndex={-1}
+            onClick={(event) => {
+              event.stopPropagation()
+              onRemove()
+            }}
+            className="text-ink-faint hover:text-ink"
+          >
+            <XIcon className="size-3" />
+          </span>
         </span>
       </span>
       {/* A click in the menu is not one on the field it is drawn in. */}
