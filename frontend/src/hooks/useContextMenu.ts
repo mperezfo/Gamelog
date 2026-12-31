@@ -162,9 +162,9 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
     'aria-haspopup': 'menu' as const,
     'aria-expanded': open,
     onContextMenu(event: MouseEvent<T>) {
-      // Something inside it with a menu of its own opens that one alone.
-      if ((event.target as Element).closest('[data-context-menu]') !== event.currentTarget) return
       event.preventDefault()
+      // Nor the menu of something around it.
+      event.stopPropagation()
       // Android sends one for a long press too, sometimes before the timer
       // below: that is the same press, not a right-click.
       const press = pressRef.current

@@ -14,9 +14,9 @@ const KEPT_PARAMS = ['view', 'sort', 'sortDir']
 
 interface Links {
   /** The page with only a record's games (`own`), and where a click goes:
-   * that page, or, there already (`isOn`), the one with all of them, and what
-   * a tooltip says of it. */
-  linkFor: (kind: LookupKind, item: Lookup) => { own: string; to: string; tooltip: string; isOn: boolean }
+   * that page, or, there already, the one with all of them, and what a
+   * tooltip says of it. */
+  linkFor: (kind: LookupKind, item: Lookup) => { own: string; to: string; tooltip: string }
   follow: (event: MouseEvent<HTMLAnchorElement>, to: string) => void
   openMenu: (menu: LinkMenuRequest, anchor: HTMLAnchorElement | null) => void
 }
@@ -24,8 +24,6 @@ interface Links {
 interface LinkMenuRequest extends Pick<ContextMenuState, 'source' | 'point'> {
   to: string
   item: Lookup
-  /** See LinkMenu's `inPlace`. */
-  inPlace: boolean
 }
 
 const LinksContext = createContext<Links | null>(null)
@@ -52,7 +50,6 @@ export function FilterLinks({ children }: { children: ReactNode }) {
         own,
         to: isOn ? `/games?${new URLSearchParams(kept)}` : own,
         tooltip: isOn ? 'See all games' : seeGamesOf(kind, item.name),
-        isOn,
       }
     }
   }, [params])
@@ -84,7 +81,6 @@ export function FilterLinks({ children }: { children: ReactNode }) {
           menu={{ ...request, anchorRef, open, close: () => setOpen(false) }}
           // A finger never sees the tooltip.
           header={request.source === 'touch' && <ItemName item={request.item} />}
-          inPlace={request.inPlace}
         />
       )}
     </LinksContext>
@@ -94,54 +90,28 @@ export function FilterLinks({ children }: { children: ReactNode }) {
 /**
  * A platform, genre, developer or publisher of a game in a table, which
  * leaves only its games on the page. The rest of the row still opens the
- * game, and on a touch screen all of it does: the names are too small and
- * too close together there. Nor does Tab stop at it, on its way from row to
- * row.
+ * game. Holding it on a touch screen opens its menu, with its whole name. Tab
+ * does not stop at it, on its way from row to row.
  */
-export function FilterLink({ kind, item, children }: { kind: LookupKind; item: Lookup; children: ReactNode }) {
-  const links = use(LinksContext)
-  if (!links) return children
-  const { to, tooltip } = links.linkFor(kind, item)
-  return (
-    <a
-      href={to}
-      data-tooltip={tooltip}
-      tabIndex={-1}
-      onClick={(event) => links.follow(event, to)}
-      onAuxClick={(event) => event.stopPropagation()}
-      onContextMenu={(event) => {
-        // No tabs to open it in: the row's own menu instead (see useLinkMenu).
-        if (isInstalled()) return
-        event.preventDefault()
-        event.stopPropagation()
-        const point = { x: event.clientX, y: event.clientY }
-        links.openMenu({ source: 'mouse', point, to, item, inPlace: false }, event.currentTarget)
-      }}
-      className="group/name inline-flex max-w-full pointer-coarse:pointer-events-none"
-    >
-      {children}
-    </a>
-  )
-}
-
-/**
- * A FilterLink with only an icon. Its name is in the tooltip, and on a touch
- * screen in the menu that holding it opens. A tap opens the game there, as
- * on the rest of the row.
- */
-export function IconFilterLink({ kind, item, children }: { kind: LookupKind; item: Lookup; children: ReactNode }) {
+export function FilterLink({
+  kind,
+  item,
+  iconOnly = false,
+  children,
+}: {
+  kind: LookupKind
+  item: Lookup
+  /** For one that does not show its name: the tooltip says it, rather than
+   * what a click does. */
+  iconOnly?: boolean
+  children: ReactNode
+}) {
   const links = use(LinksContext)
   const link = links?.linkFor(kind, item)
   const { triggerProps } = useContextMenu<HTMLAnchorElement>(undefined, {
     controlled: {
       open: false,
-      onOpen: (source, point, anchor) => {
-        if (!links || !link) return
-        // For a finger it is the way there, as a tap opens the game. So it is
-        // in the installed app, which has no tabs (see useLinkMenu).
-        const inPlace = !link.isOn && (source === 'touch' || isInstalled())
-        links.openMenu({ source, point, to: link.own, item, inPlace }, anchor)
-      },
+      onOpen: (source, point, anchor) => link && links?.openMenu({ source, point, to: link.own, item }, anchor),
       onClose: () => {},
     },
   })
@@ -150,20 +120,29 @@ export function IconFilterLink({ kind, item, children }: { kind: LookupKind; ite
     <a
       {...triggerProps}
       href={link.to}
-      data-tooltip={item.name}
+      data-tooltip={iconOnly ? item.name : link.tooltip}
       tabIndex={-1}
-      onClick={(event) => {
-        if (window.matchMedia('(pointer: coarse)').matches) event.preventDefault()
-        else links.follow(event, link.to)
-      }}
+      onClick={(event) => links.follow(event, link.to)}
       onAuxClick={(event) => event.stopPropagation()}
-      className="group/name inline-flex max-w-full"
+      onContextMenu={(event) => {
+        // No tabs to open it in: the row's own menu instead (see useLinkMenu).
+        if (!isInstalled()) triggerProps.onContextMenu(event)
+      }}
+      className={[
+        'group/name relative inline-flex max-w-full',
+        // For a finger, as tall as the row, and wider where there is room.
+        'pointer-coarse:after:absolute',
+        iconOnly
+          ? 'pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3'
+          : 'pointer-coarse:after:-inset-x-2 pointer-coarse:after:-inset-y-4',
+      ].join(' ')}
     >
       {children}
     </a>
   )
 }
 
+/** Above the menu of a held one. */
 function ItemName({ item }: { item: Lookup }) {
   return (
     <span className="flex items-center gap-3 text-sm font-medium text-ink">

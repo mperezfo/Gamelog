@@ -1,6 +1,6 @@
 import type { Lookup } from '../types/lookup'
 import { Emoji } from './Emoji'
-import { IconFilterLink } from './FilterLinks'
+import { FilterLink } from './FilterLinks'
 import { LookupIcon } from './LookupIcon'
 import { MoreNames } from './MoreNames'
 
@@ -20,7 +20,7 @@ export function GenreIcons({ genres }: { genres: Lookup[] }) {
     <span className="-ml-1.5 flex items-center">
       {shown.map((genre) => (
         <span key={genre.id} className={`flex ${genre.icon ? 'shrink-0' : 'min-w-0'}`}>
-          <IconFilterLink kind="genres" item={genre}>
+          <FilterLink kind="genres" item={genre} iconOnly>
             <span className="flex h-7 min-w-7 items-center justify-center rounded-control px-1.5 text-[15px] text-ink-muted group-hover/name:bg-ink/10">
               {genre.icon ? (
                 <>
@@ -33,7 +33,7 @@ export function GenreIcons({ genres }: { genres: Lookup[] }) {
                 </span>
               )}
             </span>
-          </IconFilterLink>
+          </FilterLink>
         </span>
       ))}
       <MoreNames items={genres.slice(shown.length)} className="px-1.5" />
