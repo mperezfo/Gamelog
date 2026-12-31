@@ -194,6 +194,12 @@ type Image struct {
 	Kind string
 }
 
+// PreviewURL is all of the image at up to 1280x720, while ThumbURL cuts an
+// artwork to the shape of a screen.
+func (i Image) PreviewURL() string {
+	return strings.Replace(i.URL, "/t_original/", "/t_720p/", 1)
+}
+
 // Images returns the cover and the artworks of a game, the cover first.
 func (c *Client) Images(ctx context.Context, gameID uint64) ([]Image, error) {
 	query := fmt.Sprintf(

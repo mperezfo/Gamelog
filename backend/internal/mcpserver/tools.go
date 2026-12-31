@@ -23,11 +23,7 @@ import (
 type library struct {
 	db     *gorm.DB
 	userID uint64
-	// deletedDays is how many days a deleted game is kept, 0 for until it is
-	// deleted by hand.
-	deletedDays int
-	// igdb is nil when the server has no credentials for it.
-	igdb IGDB
+	Options
 }
 
 func (l library) games() *repository.GameRepository {
@@ -355,6 +351,22 @@ type gameDetail struct {
 // findGame is the one game with that slug or title. None, or several, is the
 // assistant's mistake, said so in words it can act on.
 func (l library) findGame(ctx context.Context, ref string) (*models.Game, error) {
+	matches, err := l.gamesCalled(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	switch len(matches) {
+	case 0:
+		return nil, fmt.Errorf("no game has the slug or title %q: list_games can search titles", strings.TrimSpace(ref))
+	case 1:
+		return &matches[0], nil
+	default:
+		return nil, severalCalled(ref, matches)
+	}
+}
+
+// gamesCalled is the game with that slug, or else those with that title.
+func (l library) gamesCalled(ctx context.Context, ref string) ([]models.Game, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
 		return nil, errors.New("say which game: its slug or its title")
@@ -362,7 +374,7 @@ func (l library) findGame(ctx context.Context, ref string) (*models.Game, error)
 	repo := l.games()
 	game, err := repo.GetBySlug(ctx, ref)
 	if err == nil {
-		return game, nil
+		return []models.Game{*game}, nil
 	}
 	if !errors.Is(err, repository.ErrNotFound) {
 		return nil, unreadable(err)
@@ -371,18 +383,16 @@ func (l library) findGame(ctx context.Context, ref string) (*models.Game, error)
 	if err != nil {
 		return nil, unreadable(err)
 	}
-	switch len(matches) {
-	case 0:
-		return nil, fmt.Errorf("no game has the slug or title %q: list_games can search titles", ref)
-	case 1:
-		return &matches[0], nil
-	default:
-		slugs := make([]string, len(matches))
-		for i, match := range matches {
-			slugs[i] = match.Slug
-		}
-		return nil, fmt.Errorf("%d games are called %q: ask for one of them by its slug, %s", len(matches), ref, strings.Join(slugs, ", "))
+	return matches, nil
+}
+
+// severalCalled asks for the slug of one of the games with that title.
+func severalCalled(title string, matches []models.Game) error {
+	slugs := make([]string, len(matches))
+	for i, match := range matches {
+		slugs[i] = match.Slug
 	}
+	return fmt.Errorf("%d games are called %q: ask for one of them by its slug, %s", len(matches), strings.TrimSpace(title), strings.Join(slugs, ", "))
 }
 
 func (l library) getGame(ctx context.Context, _ *mcp.CallToolRequest, in getGameInput) (*mcp.CallToolResult, gameDetail, error) {

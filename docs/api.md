@@ -215,6 +215,7 @@ The others need a permission. An assistant without it does not see the tool:
 | Tool | Permission | What it does |
 | --- | --- | --- |
 | `search_igdb` | Add games or Edit games | Looks a title up on IGDB, and changes nothing. It needs [IGDB credentials](self-hosting.md#game-metadata-igdb) on the server |
+| `search_covers` | Add games or Edit games | Shows images that could be the cover of a game, and changes nothing. It needs [credentials](self-hosting.md#cover-image-search) for IGDB, SteamGridDB or both |
 | `add_game` | Add games | Adds a game. A title that is already in the library is refused |
 | `edit_game` | Edit games | Changes only the fields it is given, and answers with the values before and after |
 | `delete_game` | Delete games | Moves a game to Deleted, and answers with the date until which it can be restored |
@@ -227,12 +228,19 @@ The others need a permission. An assistant without it does not see the tool:
 - A game still to come that IGDB cannot date to the day gets **TBD**.
 - If IGDB does not answer, nothing changes, and the assistant is told so.
 
+They also accept the address of an image of `search_covers` as `cover_url`. The assistant has to be able to see images, to choose one that looks like the covers of the library:
+
+- `search_covers` answers with 6 covers from all over the library, from the first games added to the last, and up to 16 images of the game. The images are small copies, with the ones closest in shape to those covers first.
+- If those covers are landscape, portrait or square, so are the images. A library without covers gets every shape.
+- `cover_focus` says where the main subject of the image is, for the portrait crop of the lists.
+- An assistant that cannot see images, or finds none that fits, is told to leave the game without a cover and say so. The server cannot check whether it does.
+
 Some rules keep a misunderstanding from doing harm:
 
 - Each call changes one game.
 - The game has to be named by its exact title or its slug. Otherwise nothing changes.
 - A platform, genre, developer or publisher that the library does not have is refused, and the answer names the closest one there is. To create a new one, the assistant has to say so with `create_missing`.
-- The cover and the manual order cannot be changed. Neither can the link to IGDB of a game that has one.
+- The manual order cannot be changed. Neither can the cover or the link to IGDB of a game that has one.
 - Two games cannot be linked to the same IGDB game.
 
 An edit cannot be undone. The old values are only in the answer to the assistant.

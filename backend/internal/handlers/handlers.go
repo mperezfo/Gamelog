@@ -65,11 +65,9 @@ func Register(api huma.API, deps Deps) {
 	registerGames(api, db, deleted, deps.Images.Dir)
 	registerLookups(api, db, deleted)
 	registerDeleted(api, db, deleted)
-	// One for every image the server decodes, whatever for.
-	budget := imagefile.NewBudget()
-	registerPortability(api, db, deps.Images, budget, deps.BackupMaxSize, deps.ScheduledBackups.Dir)
+	registerPortability(api, db, deps.Images, deps.BackupMaxSize, deps.ScheduledBackups.Dir)
 	registerScheduledBackups(api, deps.ScheduledBackups, deps.BackupMaxSize, deps.Now)
-	registerImages(api, deps.Images, budget, deps.Sources.ImageClient)
+	registerImages(api, deps.Images)
 	registerMetadata(api, db, deps.Sources)
 	registerImageSearch(api, imageSearchSources(deps.Sources))
 }
@@ -80,7 +78,8 @@ type Deps struct {
 	Auth *auth.Service
 	// Version is the build's, which the health check reports.
 	Version string
-	Images  Images
+	// Images is where the images the API stores are.
+	Images  imagefile.Storage
 	Sources Sources
 	// ScheduledBackups is how the server takes backups on its own.
 	ScheduledBackups ScheduledBackups
@@ -94,16 +93,6 @@ type Deps struct {
 	Now func() time.Time
 }
 
-// Images is where the API keeps the images it stores, and how large.
-type Images struct {
-	Dir string
-	// MaxSide is how long the longer side of a stored image is at most, 0
-	// for no limit (see imagefile.Normalize).
-	MaxSide int
-	// MaxSize is the largest upload taken, in bytes.
-	MaxSize int64
-}
-
 // Sources are the outside services the API looks games and their images up
 // on. A service is nil when the deployment is not configured for it, and the
 // operations that need it say so rather than fail.
@@ -113,10 +102,6 @@ type Sources struct {
 	IGDB IGDB
 	// SteamGridDB is the other place cover images are searched for.
 	SteamGridDB SteamGridDB
-	// ImageClient downloads the image picked in a search, which only ever
-	// comes from one of the hosts in importHosts. Nil uses a client of its
-	// own; tests pass one that answers for those hosts.
-	ImageClient *http.Client
 }
 
 // statusSchema documents models.Status as an enum whose values come from

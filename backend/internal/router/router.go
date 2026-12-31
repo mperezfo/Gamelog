@@ -16,6 +16,7 @@ import (
 	"github.com/mperezfo/gamelog/internal/auth"
 	"github.com/mperezfo/gamelog/internal/config"
 	"github.com/mperezfo/gamelog/internal/handlers"
+	"github.com/mperezfo/gamelog/internal/imagefile"
 	"github.com/mperezfo/gamelog/internal/mcpserver"
 )
 
@@ -72,11 +73,18 @@ func New(cfg config.Config, db *gorm.DB, authentication *auth.Service, sources h
 	// against the OpenAPI description of the API, which is generated from the
 	// same Go types that validate the requests (see the handlers package).
 	api := humachi.New(r, openAPIConfig())
+	images := imagefile.Storage{
+		Dir:     cfg.ImagesDir,
+		MaxSide: cfg.ImageMaxSide,
+		MaxSize: cfg.ImageMaxSize,
+		// One for every image the server decodes, whatever for.
+		Budget: imagefile.NewBudget(),
+	}
 	handlers.Register(api, handlers.Deps{
 		DB:      db,
 		Auth:    authentication,
 		Version: version,
-		Images:  handlers.Images{Dir: cfg.ImagesDir, MaxSide: cfg.ImageMaxSide, MaxSize: cfg.ImageMaxSize},
+		Images:  images,
 		Sources: sources,
 		ScheduledBackups: handlers.ScheduledBackups{
 			Dir:       cfg.BackupDir,
@@ -97,7 +105,13 @@ func New(cfg config.Config, db *gorm.DB, authentication *auth.Service, sources h
 
 	// Outside Huma too: the MCP server speaks JSON-RPC, not REST, and has
 	// its own way of describing itself to an assistant.
-	r.Handle(mcpserver.Path, mcpserver.Handler(db, authentication, version, cfg.DeletedDays, sources.IGDB))
+	r.Handle(mcpserver.Path, mcpserver.Handler(db, authentication, mcpserver.Options{
+		Version:     version,
+		DeletedDays: cfg.DeletedDays,
+		IGDB:        sources.IGDB,
+		SteamGridDB: sources.SteamGridDB,
+		Images:      images,
+	}))
 
 	return r
 }

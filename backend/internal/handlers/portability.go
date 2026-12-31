@@ -69,7 +69,7 @@ type importBackupOutput struct {
 //
 // backupMaxSize is the largest backup a restore takes, in bytes, 0 for any.
 func registerPortability(
-	api huma.API, db *gorm.DB, stored Images, budget *imagefile.Budget, backupMaxSize int64, backupDir string,
+	api huma.API, db *gorm.DB, stored imagefile.Storage, backupMaxSize int64, backupDir string,
 ) {
 	imagesDir := stored.Dir
 	huma.Register(api, huma.Operation{
@@ -287,7 +287,7 @@ func registerPortability(
 		// are stored at now. Converted only now, once the games and the
 		// account point at them, so that converting moves those references
 		// along.
-		normalized, err := imagefile.NormalizeStored(ctx, db, budget, imagesDir, backup.ImageNames(), stored.MaxSide, false)
+		normalized, err := imagefile.NormalizeStored(ctx, db, stored.Budget, imagesDir, backup.ImageNames(), stored.MaxSide, false)
 		if err != nil {
 			// As above: the restore went through, with the images as they were.
 			slog.Error("converting the restored images", "account", user.Username, "error", err)

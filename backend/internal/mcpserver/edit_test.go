@@ -47,11 +47,18 @@ func (e edited) changes() []string {
 // permissions say, and returns the account's id and the assistant's session.
 func assistant(t *testing.T, permissions models.TokenPermissions) (*gorm.DB, uint64, *mcp.ClientSession) {
 	t.Helper()
+	return assistantOf(t, mcpserver.Options{}, permissions)
+}
+
+// assistantOf is assistant, on a server built from options.
+func assistantOf(t *testing.T, options mcpserver.Options, permissions models.TokenPermissions) (*gorm.DB, uint64, *mcp.ClientSession) {
+	t.Helper()
+	options.DeletedDays = deletedDays
 	db := testsupport.NewDatabase(t)
 	service := auth.NewService(db, auth.Options{Lifetime: time.Hour})
 	player, _ := account(t, service, "player", false)
 	_, token := newToken(t, service, models.APIToken{UserID: player, Assistant: true, TokenPermissions: permissions})
-	server := httptest.NewServer(mcpserver.Handler(db, service, "test", deletedDays, nil))
+	server := httptest.NewServer(mcpserver.Handler(db, service, options))
 	t.Cleanup(server.Close)
 	return db, player, connect(t, server.URL, token)
 }

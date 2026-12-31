@@ -256,7 +256,7 @@ For a game linked to IGDB, the search shows the images of that game. For any oth
 - **IGDB** uses the same credentials as [Game metadata](#game-metadata-igdb).
 - **SteamGridDB** needs an API key. Sign in to SteamGridDB with a Steam account, and open the [API page of your preferences](https://www.steamgriddb.com/profile/preferences/api). Generate a key and set it as `GAMELOG_STEAMGRIDDB_API_KEY`. Animated images and images marked NSFW are left out.
 
-The browser loads the small images of the search straight from IGDB and SteamGridDB. When you pick one, the backend downloads it and stores it like an upload. The library then has its own copy, and does not depend on either site.
+The browser loads the small images of the search straight from IGDB and SteamGridDB. When you pick one, the backend downloads it and stores it like an upload. The library then has its own copy, and does not depend on either site. An [AI assistant](api.md#mcp) can choose a cover too. The backend then downloads the small images as well, to show them to the assistant.
 
 A picked image can be up to 32 MiB when the server downloads it, since some SteamGridDB banners are that large. Once reduced, it has to fit the limit for uploads (8 MiB, or `GAMELOG_IMAGE_MAX_SIZE`). See [Stored images](#stored-images).
 
