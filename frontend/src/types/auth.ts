@@ -23,6 +23,9 @@ export type DateFormat = 'long' | 'ymd' | 'dmy' | 'mdy'
  * its own. */
 export type GamesView = 'table' | 'grid' | 'sections'
 
+/** The same on a phone held upright, which has no room for the table. */
+export type PhoneGamesView = Exclude<GamesView, 'table'>
+
 /** A field the Games page sorts by: the id of its table column. */
 export type GamesSort =
   | 'title'
@@ -75,6 +78,7 @@ export interface Preferences {
   theme: Theme
   date_format: DateFormat
   games_view: GamesView
+  games_view_phone: PhoneGamesView
   /** The order the Games page opens in when its URL carries no `sort`. */
   games_sort: GamesSort
   games_sort_dir: SortDir
@@ -95,6 +99,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   theme: 'system',
   date_format: 'long',
   games_view: 'table',
+  games_view_phone: 'grid',
   games_sort: 'title',
   games_sort_dir: 'asc',
   calendar_view: 'release',

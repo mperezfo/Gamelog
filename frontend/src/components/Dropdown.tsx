@@ -18,11 +18,22 @@ export interface DropdownOption<T extends string> {
   marker?: ReactNode
 }
 
-interface DropdownProps<T extends string> {
+/** Another value chosen from the same list, after a line and under a title of
+ * its own: the same setting for somewhere else. */
+export interface SecondChoice<T extends string> {
+  title: string
+  value: T
+  onChange: (value: T) => void
+  options: DropdownOption<T>[]
+}
+
+interface DropdownProps<T extends string, S extends string> {
   id?: string
   value: T
   onChange: (value: T) => void
   options: DropdownOption<T>[]
+  /** The trigger does not show it, and the search field leaves it alone. */
+  second?: SecondChoice<S>
   /** Shown, dimmed, while `value` matches none of the options. */
   placeholder?: string
   'aria-label'?: string
@@ -66,11 +77,12 @@ interface DropdownProps<T extends string> {
  * paint the focus ring this component exists to avoid. Opened from
  * elsewhere (the palette), it goes back there instead (see useFocusReturn).
  */
-export function Dropdown<T extends string>({
+export function Dropdown<T extends string, S extends string = T>({
   id,
   value,
   onChange,
   options,
+  second,
   placeholder = '',
   'aria-label': ariaLabel,
   title = ariaLabel,
@@ -81,13 +93,14 @@ export function Dropdown<T extends string>({
   onCreate,
   triggerProps,
   ref,
-}: DropdownProps<T>) {
+}: DropdownProps<T, S>) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   // The part of the list that scrolls: under the search field, if it has one.
   const scrollRef = useRef<HTMLDivElement>(null)
   const listId = useId()
+  const secondTitleId = useId()
 
   const selected = options.find((option) => option.value === value)
   // Where focus lands on opening, so the arrow keys continue from there.
@@ -127,11 +140,6 @@ export function Dropdown<T extends string>({
     onClose: () => close(false),
   })
 
-  function pick(next: T, refocus: boolean) {
-    if (next !== value) onChange(next)
-    close(refocus)
-  }
-
   function create(refocus: boolean) {
     onCreate?.(trimmedQuery)
     close(refocus)
@@ -147,6 +155,30 @@ export function Dropdown<T extends string>({
       event.stopPropagation()
       setOpen(false)
     }
+  }
+
+  /** The rows of a choice. `focused` is the one the list opens on. */
+  function rows<V extends string>(choice: Omit<SecondChoice<V>, 'title'>, focused?: V) {
+    return choice.options.map((option) => (
+      <OptionRow
+        key={option.value}
+        role="option"
+        aria-selected={option.value === choice.value}
+        // Out of the Tab order: the arrow keys move through the list, and Tab
+        // leaves it (see Popover).
+        tabIndex={-1}
+        data-autofocus={option.value === focused ? '' : undefined}
+        label={option.label}
+        marker={option.marker}
+        active={option.value === choice.value}
+        onClick={(event) => {
+          if (option.value !== choice.value) choice.onChange(option.value)
+          // A keyboard "click" has no pointer position, which is how a pick by
+          // Enter or Space is told from a tap.
+          close(event.detail === 0)
+        }}
+      />
+    ))
   }
 
   return (
@@ -215,23 +247,7 @@ export function Dropdown<T extends string>({
               aria-label={onCreate ? ariaLabel : undefined}
               className="min-h-0 overflow-y-auto p-1"
             >
-              {shown.map((option) => (
-                <OptionRow
-                  key={option.value}
-                  role="option"
-                  aria-selected={option.value === value}
-                  // Out of the Tab order: the arrow keys move through the list,
-                  // and Tab leaves it (see Popover).
-                  tabIndex={-1}
-                  data-autofocus={!onCreate && option.value === initial ? '' : undefined}
-                  label={option.label}
-                  marker={option.marker}
-                  active={option.value === value}
-                  // A keyboard "click" has no pointer position, which is how a
-                  // pick by Enter or Space is told from a tap.
-                  onClick={(event) => pick(option.value, event.detail === 0)}
-                />
-              ))}
+              {rows({ value, onChange, options: shown }, onCreate ? undefined : initial)}
               {onCreate && shown.length === 0 && !canCreate && <NoMatches />}
               {canCreate && (
                 <CreateRow
@@ -239,6 +255,17 @@ export function Dropdown<T extends string>({
                   tabIndex={-1}
                   onClick={(event) => create(event.detail === 0)}
                 />
+              )}
+              {second && (
+                <div role="group" aria-labelledby={secondTitleId}>
+                  <p
+                    id={secondTitleId}
+                    className="-mx-1 mt-1 border-t border-line px-3 pt-2 pb-1 text-xs font-medium text-ink-faint in-data-sheet:px-4 in-data-sheet:pt-3"
+                  >
+                    {second.title}
+                  </p>
+                  {rows(second)}
+                </div>
               )}
             </div>
           </div>

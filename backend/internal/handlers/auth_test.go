@@ -516,6 +516,7 @@ func TestPreferencesUpdateOnlyWhatIsSent(t *testing.T) {
 		"theme":              "dark",
 		"date_format":        "ymd",
 		"games_view":         "grid",
+		"games_view_phone":   "sections",
 		"games_sort":         "score",
 		"games_sort_dir":     "desc",
 		"calendar_view":      "logged",
@@ -529,9 +530,9 @@ func TestPreferencesUpdateOnlyWhatIsSent(t *testing.T) {
 	var after models.User
 	decode(t, updated, &after)
 	want := models.Preferences{
-		Theme: "dark", DateFormat: "ymd", GamesView: "table", GamesSort: "score", GamesSortDir: "desc",
-		CalendarView: "logged", SearchHidden: []string{"genres", "platforms"}, KeyboardShortcuts: "off",
-		VimKeys: "on",
+		Theme: "dark", DateFormat: "ymd", GamesView: "table", GamesViewPhone: "sections",
+		GamesSort: "score", GamesSortDir: "desc", CalendarView: "logged",
+		SearchHidden: []string{"genres", "platforms"}, KeyboardShortcuts: "off", VimKeys: "on",
 	}
 	if !reflect.DeepEqual(after.Preferences, want) {
 		t.Errorf("preferences = %+v, want %+v", after.Preferences, want)
@@ -540,6 +541,8 @@ func TestPreferencesUpdateOnlyWhatIsSent(t *testing.T) {
 	for _, body := range []map[string]any{
 		{"theme": "sepia"},
 		{"games_view": "table", "calendar_view": "someday"},
+		// A phone has no room for the table.
+		{"games_view_phone": "table"},
 		{"games_sort": "playtime"},
 		{"games_sort_dir": "up"},
 		{"search_hidden": []string{"series"}},
@@ -587,6 +590,9 @@ func TestPreferencesDefaultAndCanBeChanged(t *testing.T) {
 	}
 	if before.GamesView != "table" {
 		t.Errorf("games_view = %q, want it to default to %q", before.GamesView, "table")
+	}
+	if before.GamesViewPhone != "grid" {
+		t.Errorf("games_view_phone = %q, want it to default to %q", before.GamesViewPhone, "grid")
 	}
 	if before.GamesSort != "title" || before.GamesSortDir != "asc" {
 		t.Errorf("games_sort = %q %q, want it to default to title asc", before.GamesSort, before.GamesSortDir)

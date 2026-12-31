@@ -119,6 +119,7 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 		"theme":              "dark",
 		"date_format":        "ymd",
 		"games_view":         "grid",
+		"games_view_phone":   "sections",
 		"games_sort":         "release_date",
 		"games_sort_dir":     "desc",
 		"calendar_view":      "logged",
@@ -173,6 +174,7 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 			Theme        string   `json:"theme"`
 			DateFormat   string   `json:"date_format"`
 			GamesView    string   `json:"games_view"`
+			PhoneView    string   `json:"games_view_phone"`
 			GamesSort    string   `json:"games_sort"`
 			GamesSortDir string   `json:"games_sort_dir"`
 			CalendarView string   `json:"calendar_view"`
@@ -195,11 +197,12 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 		t.Errorf("account.name = %q, want %q", document.Account.Name, "Player One")
 	}
 	if document.Account.Theme != "dark" || document.Account.DateFormat != "ymd" || document.Account.GamesView != "grid" ||
+		document.Account.PhoneView != "sections" ||
 		document.Account.GamesSort != "release_date" || document.Account.GamesSortDir != "desc" ||
 		document.Account.CalendarView != "logged" || !reflect.DeepEqual(document.Account.SearchHidden, []string{"genres"}) ||
 		document.Account.Shortcuts != "off" || document.Account.VimKeys != "on" {
 		t.Errorf("account preferences = %+v, want theme=dark date_format=ymd games_view=grid "+
-			"games_sort=release_date games_sort_dir=desc calendar_view=logged keyboard_shortcuts=off vim_keys=on", document.Account)
+			"games_view_phone=sections games_sort=release_date games_sort_dir=desc calendar_view=logged keyboard_shortcuts=off vim_keys=on", document.Account)
 	}
 
 	otherSession := login(t, bare, "player", testPassword)
@@ -234,6 +237,7 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 		Theme        string   `json:"theme"`
 		DateFormat   string   `json:"date_format"`
 		GamesView    string   `json:"games_view"`
+		PhoneView    string   `json:"games_view_phone"`
 		GamesSort    string   `json:"games_sort"`
 		GamesSortDir string   `json:"games_sort_dir"`
 		CalendarView string   `json:"calendar_view"`
@@ -246,10 +250,10 @@ func TestBackupExportAndImportRoundTrip(t *testing.T) {
 		t.Errorf("account = %+v, want the profile the backup carried", account)
 	}
 	if account.Theme != "dark" || account.DateFormat != "ymd" || account.GamesView != "grid" || account.CalendarView != "logged" ||
-		account.GamesSort != "release_date" || account.GamesSortDir != "desc" ||
+		account.PhoneView != "sections" || account.GamesSort != "release_date" || account.GamesSortDir != "desc" ||
 		!reflect.DeepEqual(account.SearchHidden, []string{"genres"}) || account.Shortcuts != "off" || account.VimKeys != "on" {
 		t.Errorf("restored preferences = %+v, want theme=dark date_format=ymd games_view=grid "+
-			"games_sort=release_date games_sort_dir=desc calendar_view=logged keyboard_shortcuts=off vim_keys=on", account)
+			"games_view_phone=sections games_sort=release_date games_sort_dir=desc calendar_view=logged keyboard_shortcuts=off vim_keys=on", account)
 	}
 
 	login(t, bare, "player", testPassword)
@@ -484,7 +488,7 @@ func TestImportBackupFillsInPreferencesItPredates(t *testing.T) {
 	if !ok {
 		t.Fatal("the backup has no account section")
 	}
-	for _, key := range []string{"theme", "date_format", "games_view", "games_sort", "games_sort_dir", "calendar_view", "search_hidden"} {
+	for _, key := range []string{"theme", "date_format", "games_view", "games_view_phone", "games_sort", "games_sort_dir", "calendar_view", "search_hidden"} {
 		if _, ok := account[key]; !ok {
 			t.Errorf("the backup's account section has no %q to leave out", key)
 		}
@@ -509,13 +513,14 @@ func TestImportBackupFillsInPreferencesItPredates(t *testing.T) {
 
 	// Changed after the backup, so that a restore that kept them would show.
 	expectStatus(t, request(t, handler, http.MethodPut, "/api/auth/preferences", map[string]any{
-		"theme":          "dark",
-		"date_format":    "ymd",
-		"games_view":     "grid",
-		"games_sort":     "score",
-		"games_sort_dir": "desc",
-		"calendar_view":  "logged",
-		"search_hidden":  []string{"games"},
+		"theme":            "dark",
+		"date_format":      "ymd",
+		"games_view":       "grid",
+		"games_view_phone": "sections",
+		"games_sort":       "score",
+		"games_sort_dir":   "desc",
+		"calendar_view":    "logged",
+		"search_hidden":    []string{"games"},
 	}), http.StatusOK, "changing the preferences")
 
 	imported := uploadBackup(t, handler, archive.Bytes())
