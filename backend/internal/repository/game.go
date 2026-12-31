@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/slug"
@@ -73,6 +74,24 @@ type GameRelations struct {
 	// to the IGDB platform they stand for.
 	NewPlatform   *NewLookup
 	PlatformLinks []IGDBLink
+}
+
+// RelationsOf reads back the relations a loaded game has, for an update that
+// says nothing about them not to clear them.
+func RelationsOf(game *models.Game) GameRelations {
+	relations := GameRelations{}
+
+	for _, genre := range game.Genres {
+		relations.GenreIDs = append(relations.GenreIDs, genre.ID)
+	}
+	for _, developer := range game.Developers {
+		relations.DeveloperIDs = append(relations.DeveloperIDs, developer.ID)
+	}
+	for _, publisher := range game.Publishers {
+		relations.PublisherIDs = append(relations.PublisherIDs, publisher.ID)
+	}
+
+	return relations
 }
 
 // GameFilter narrows down a listing. A nil field means "no filter".
@@ -210,6 +229,18 @@ func (r *GameRepository) checkOwnership(tx *gorm.DB, platformID *uint64, rel Gam
 // Get returns a game with its platform and its three relations loaded.
 func (r *GameRepository) Get(ctx context.Context, id uint64) (*models.Game, error) {
 	return r.loadOne(ctx, r.scoped(ctx).Where("games.id = ?", id))
+}
+
+// GetForUpdate is Get for a transaction that goes on to save the game: until
+// it ends, any other save of the game waits. Update writes every field, so a
+// save in between would otherwise be undone by what was read before it.
+func (r *GameRepository) GetForUpdate(ctx context.Context, id uint64) (*models.Game, error) {
+	var game models.Game
+	err := r.scoped(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Select("games.id").Take(&game, id).Error
+	if err != nil {
+		return nil, translate(err)
+	}
+	return r.Get(ctx, id)
 }
 
 // GetBySlug returns a game by its slug, loaded as Get loads one.

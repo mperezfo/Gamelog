@@ -33,15 +33,23 @@ func account(t *testing.T, service *auth.Service, username string, readOnly bool
 	if err := service.Users().Create(ctx, user); err != nil {
 		t.Fatalf("creating %q: %v", username, err)
 	}
+	_, token := newToken(t, service, models.APIToken{UserID: user.ID, ReadOnly: readOnly})
+	return user.ID, token
+}
+
+// newToken stores a token as record describes it, and returns it with the
+// token itself.
+func newToken(t *testing.T, service *auth.Service, record models.APIToken) (*models.APIToken, string) {
+	t.Helper()
 	token, hash, err := auth.NewAPIToken()
 	if err != nil {
 		t.Fatal(err)
 	}
-	record := &models.APIToken{UserID: user.ID, Name: "Assistant", TokenHash: hash, ReadOnly: readOnly}
-	if err := service.APITokens().Create(ctx, record); err != nil {
-		t.Fatalf("creating a token for %q: %v", username, err)
+	record.Name, record.TokenHash = "Assistant", hash
+	if err := service.APITokens().Create(context.Background(), &record); err != nil {
+		t.Fatalf("creating a token: %v", err)
 	}
-	return user.ID, token
+	return &record, token
 }
 
 // addGame adds a game to an account's library, on a platform and with
@@ -170,7 +178,7 @@ func TestTheMCPServerReadsTheTokensLibrary(t *testing.T) {
 		"PC", "Platformer")
 	addGame(t, db, other, models.Game{Title: "Hades II", Status: models.StatusPlaying}, "Switch")
 
-	server := httptest.NewServer(mcpserver.Handler(db, service, "test"))
+	server := httptest.NewServer(mcpserver.Handler(db, service, "test", deletedDays))
 	t.Cleanup(server.Close)
 	session := connect(t, server.URL, token)
 
@@ -246,7 +254,7 @@ func TestTheMCPServerNeedsAToken(t *testing.T) {
 	db := testsupport.NewDatabase(t)
 	service := auth.NewService(db, auth.Options{Lifetime: time.Hour})
 	_, token := account(t, service, "player", false)
-	server := httptest.NewServer(mcpserver.Handler(db, service, "test"))
+	server := httptest.NewServer(mcpserver.Handler(db, service, "test", deletedDays))
 	t.Cleanup(server.Close)
 
 	initialize := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}`
@@ -299,7 +307,7 @@ func TestTheMCPServerLogsATokenItCouldNotCheck(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, mcpserver.Path, nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
-	mcpserver.Handler(db, service, "test").ServeHTTP(rec, req)
+	mcpserver.Handler(db, service, "test", deletedDays).ServeHTTP(rec, req)
 
 	const cause = "database is closed"
 	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), cause) {

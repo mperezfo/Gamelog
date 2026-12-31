@@ -34,6 +34,28 @@ func (r *APITokenRepository) List(ctx context.Context, userID uint64) ([]models.
 	return tokens, translate(err)
 }
 
+// Get returns one of an account's tokens, or ErrNotFound when it has none
+// with that id.
+func (r *APITokenRepository) Get(ctx context.Context, userID, id uint64) (*models.APIToken, error) {
+	var token models.APIToken
+	if err := r.db.WithContext(ctx).Where("user_id = ?", userID).Take(&token, id).Error; err != nil {
+		return nil, translate(err)
+	}
+	return &token, nil
+}
+
+// SetPermissions stores what an assistant's token may do.
+func (r *APITokenRepository) SetPermissions(ctx context.Context, token *models.APIToken) error {
+	return translate(r.db.WithContext(ctx).
+		Model(&models.APIToken{}).
+		Where("user_id = ? AND id = ?", token.UserID, token.ID).
+		Updates(map[string]any{
+			"can_add":    token.CanAdd,
+			"can_edit":   token.CanEdit,
+			"can_delete": token.CanDelete,
+		}).Error)
+}
+
 // Count returns how many tokens an account has.
 func (r *APITokenRepository) Count(ctx context.Context, userID uint64) (int64, error) {
 	var count int64

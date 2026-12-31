@@ -9,6 +9,17 @@ package models
 
 import "time"
 
+// The longest texts a game and a record can have, in characters. The API
+// repeats them in its struct tags, which cannot hold a constant (a test checks
+// that they agree).
+const (
+	MaxTitle = 255
+	// MaxNotes fits its column, a TEXT of 64 KiB, whatever the characters are.
+	MaxNotes = 10000
+	// MaxName is for the name of a genre, developer, publisher or platform.
+	MaxName = 100
+)
+
 // Game is the main entity.
 type Game struct {
 	ID uint64 `gorm:"column:id;primaryKey" json:"id"`

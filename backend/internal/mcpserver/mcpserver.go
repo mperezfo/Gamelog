@@ -1,14 +1,16 @@
-// Package mcpserver lets an AI assistant read a library through the Model
+// Package mcpserver lets an AI assistant use a library through the Model
 // Context Protocol, at /api/mcp.
 //
-// It only ever reads: its tools answer questions about the games of the
-// account a personal API token belongs to, and there is no tool that changes
-// anything. Any token is accepted for that reason, a read-only one or a full
-// one.
+// Its tools answer questions about the games of the account a personal API
+// token belongs to, which any token can do. A tool that changes something is
+// only there for the token of an assistant with that permission: any other
+// token only reads here, also one with full access to the API.
 package mcpserver
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -17,6 +19,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mperezfo/gamelog/internal/auth"
+	"github.com/mperezfo/gamelog/internal/models"
 )
 
 // Path is where the server answers.
@@ -30,23 +33,62 @@ Every game has one status: "wishlist" (wanted), "pending" (in the backlog, not s
 
 Start with library_overview: it gives the counts, and the exact names of the platforms, genres, developers and publishers that list_games filters by.`
 
+// changing is what the instructions go on with when the token allows any
+// change.
+const changing = `
+
+This connection can change the library. Change only what the owner asks for, one game at a time, and never fill in anything else on your own. When it is not clear which game they mean, ask them first. Afterwards, tell them what was done.`
+
+// instructionsFor are the instructions for what a token allows. What it does
+// not allow is said too: an assistant asked for it can then say where to
+// allow it, rather than look for a way around.
+func instructionsFor(token *models.APIToken) string {
+	var can strings.Builder
+	var cannot []string
+	for _, permission := range []struct {
+		has             bool
+		verb, explained string
+	}{
+		{token.CanAdd, "add", "add_game adds a game. Look for it with list_games first: it may be there already under a slightly different title."},
+		{token.CanEdit, "edit", "edit_game changes a game. An edit cannot be undone, so tell the owner the old values it answers with."},
+		{token.CanDelete, "delete", "delete_game deletes a game. Use it only when the owner asks for that game to be deleted, never to correct something. restore_game brings it back."},
+	} {
+		if permission.has {
+			can.WriteString("\n\n" + permission.explained)
+		} else {
+			cannot = append(cannot, permission.verb)
+		}
+	}
+
+	text := instructions
+	if can.Len() > 0 {
+		text += changing + can.String()
+	}
+	if len(cannot) > 0 {
+		text += fmt.Sprintf("\n\nThis connection cannot %s games. If the owner asks for that, tell them that they can allow it for the token of an AI assistant, in Account > API tokens.", strings.Join(cannot, " or "))
+	}
+	return text
+}
+
 // Handler serves the MCP server, for the account of the API token each
-// request carries.
+// request carries. A game deleted through it is kept for deletedDays, as one
+// deleted in the app.
 //
 // It is stateless: every request is answered on its own, with plain JSON, so
 // nothing is kept in memory between requests and nothing streams through the
-// proxy in front.
-func Handler(db *gorm.DB, authentication *auth.Service, version string) http.Handler {
+// proxy in front. It is also what makes a permission apply at once: each
+// request gets the tools its token allows at that moment.
+func Handler(db *gorm.DB, authentication *auth.Service, version string, deletedDays int) http.Handler {
 	// The tools' input and output schemas, derived once rather than for the
 	// server each request builds.
 	schemas := mcp.NewSchemaCache()
 
 	server := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
-		user, ok := auth.UserFrom(r.Context())
+		token, ok := r.Context().Value(tokenKey{}).(*models.APIToken)
 		if !ok {
 			return nil
 		}
-		return newServer(library{db: db, userID: user.ID}, version, schemas)
+		return newServer(library{db: db, userID: token.UserID, deletedDays: deletedDays}, token, version, schemas)
 	}, &mcp.StreamableHTTPOptions{
 		Stateless:    true,
 		JSONResponse: true,
@@ -62,16 +104,19 @@ func Handler(db *gorm.DB, authentication *auth.Service, version string) http.Han
 	return requireToken(authentication, server)
 }
 
+// tokenKey is the context key requireToken stores the request's token under.
+type tokenKey struct{}
+
 // requireToken lets through only a request with a valid API token, and
 // answers any other exactly as the API answers a missing session.
 func requireToken(authentication *auth.Service, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		scheme, token, _ := strings.Cut(r.Header.Get("Authorization"), " ")
-		if !strings.EqualFold(scheme, "Bearer") || token == "" {
+		scheme, secret, _ := strings.Cut(r.Header.Get("Authorization"), " ")
+		if !strings.EqualFold(scheme, "Bearer") || secret == "" {
 			unauthorised(w)
 			return
 		}
-		user, _, err := authentication.ResolveAPIToken(r.Context(), strings.TrimSpace(token))
+		_, token, err := authentication.ResolveAPIToken(r.Context(), strings.TrimSpace(secret))
 		if err != nil {
 			if errors.Is(err, auth.ErrNoSession) {
 				unauthorised(w)
@@ -81,7 +126,7 @@ func requireToken(authentication *auth.Service, next http.Handler) http.Handler 
 			http.Error(w, "could not check the token", http.StatusInternalServerError)
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), user)))
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), tokenKey{}, token)))
 	})
 }
 
@@ -90,11 +135,12 @@ func unauthorised(w http.ResponseWriter) {
 	http.Error(w, "an API token is required: create one on the Account page", http.StatusUnauthorized)
 }
 
-// newServer is the server for one account, with its three tools.
-func newServer(lib library, version string, schemas *mcp.SchemaCache) *mcp.Server {
+// newServer is the server for one account, with the tools that read and the
+// ones its token allows.
+func newServer(lib library, token *models.APIToken, version string, schemas *mcp.SchemaCache) *mcp.Server {
 	server := mcp.NewServer(
 		&mcp.Implementation{Name: "gamelog", Title: "Gamelog", Version: version},
-		&mcp.ServerOptions{Instructions: instructions, SchemaCache: schemas},
+		&mcp.ServerOptions{Instructions: instructionsFor(token), SchemaCache: schemas},
 	)
 
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
@@ -116,6 +162,41 @@ func newServer(lib library, version string, schemas *mcp.SchemaCache) *mcp.Serve
 		Description: "One game in full, notes included, by its slug or its exact title.",
 		Annotations: readOnly,
 	}, lib.getGame)
+
+	// Hints for the assistant's app, which may ask its owner before it runs
+	// one. Nothing makes it, so none of this stands in for the permissions.
+	yes, no := true, false
+	if token.CanAdd {
+		mcp.AddTool(server, &mcp.Tool{
+			Name:        "add_game",
+			Title:       "Add a game",
+			Description: "Adds one game to the library. A title that is already there is refused. Give only what the owner said, or asked to be filled in.",
+			Annotations: &mcp.ToolAnnotations{DestructiveHint: &no, OpenWorldHint: &no},
+		}, lib.addGame)
+	}
+	if token.CanEdit {
+		mcp.AddTool(server, &mcp.Tool{
+			Name:        "edit_game",
+			Title:       "Edit a game",
+			Description: "Changes one game that is already in the library, by its slug or its exact title. Only the fields given change, and the rest stay as they are. To leave a field empty, name it in clear. It answers with what changed, before and after.",
+			// Destructive, since a new value takes the place of the old one.
+			Annotations: &mcp.ToolAnnotations{DestructiveHint: &yes, IdempotentHint: true, OpenWorldHint: &no},
+		}, lib.editGame)
+	}
+	if token.CanDelete {
+		mcp.AddTool(server, &mcp.Tool{
+			Name:        "delete_game",
+			Title:       "Delete a game",
+			Description: "Deletes one game from the library, by its slug or its exact title. It is kept for a while: the answer says until when restore_game can bring it back.",
+			Annotations: &mcp.ToolAnnotations{DestructiveHint: &yes, OpenWorldHint: &no},
+		}, lib.deleteGame)
+		mcp.AddTool(server, &mcp.Tool{
+			Name:        "restore_game",
+			Title:       "Restore a deleted game",
+			Description: "Puts a deleted game back in the library as it was, by its exact title. If several were deleted with that title, the last one. A title that is in the library again is refused.",
+			Annotations: &mcp.ToolAnnotations{DestructiveHint: &no, OpenWorldHint: &no},
+		}, lib.restoreGame)
+	}
 
 	return server
 }

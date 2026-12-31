@@ -124,6 +124,30 @@ func TestOpenAPISortEnumMatchesTheRepository(t *testing.T) {
 	}
 }
 
+func TestOpenAPILengthsMatchTheModels(t *testing.T) {
+	// The lengths are struct tags too. The import and the MCP server take
+	// theirs from the models, and must not store what the app could not save.
+	components, _ := openAPI(t)["components"].(map[string]any)
+	schemas, _ := components["schemas"].(map[string]any)
+	for _, test := range []struct {
+		schema, property string
+		want             int
+	}{
+		{"GameBody", "title", models.MaxTitle},
+		{"GameBody", "notes", models.MaxNotes},
+		{"NewPlatformBody", "name", models.MaxName},
+		{"NewGenreBody", "name", models.MaxName},
+		{"NewLookupBody", "name", models.MaxName},
+	} {
+		schema, _ := schemas[test.schema].(map[string]any)
+		properties, _ := schema["properties"].(map[string]any)
+		property, _ := properties[test.property].(map[string]any)
+		if got, _ := property["maxLength"].(float64); int(got) != test.want {
+			t.Errorf("%s.%s takes %v characters, want %d", test.schema, test.property, property["maxLength"], test.want)
+		}
+	}
+}
+
 func TestOpenAPIImportModeEnumMatchesTheService(t *testing.T) {
 	// Same reason as the sort enum above: the accepted modes are a struct tag,
 	// which cannot be built from service.Modes() at compile time.
