@@ -390,7 +390,7 @@ export function CoverImageField({
 
   // With nothing to cover, the buttons are what the box is for: they only
   // wait for the pointer over a cover, an image or a drawn one.
-  const covered = Boolean(value) || genreArt(game.genres) !== null
+  const covered = Boolean(value) || genreArt(game.genres).length > 0
 
   // The same four in the same places with or without a cover, so that each
   // is always where it was: getting a picture on top, then what to do with
