@@ -6,7 +6,7 @@ Only the latest release is supported. Fixes are not backported: they ship in the
 
 ## Logging in
 
-After a few failed logins for the same username from the same address, further attempts are refused for a while, longer with every failure. How the address is told apart behind a reverse proxy is described in [Accounts](docs/self-hosting.md#accounts).
+After a few failed logins for the same username from the same IP address, further attempts are refused for a while. The wait gets longer with every failure. [Accounts](docs/self-hosting.md#accounts) explains how Gamelog finds the address of each visitor behind a reverse proxy.
 
 ## Reporting a vulnerability
 
