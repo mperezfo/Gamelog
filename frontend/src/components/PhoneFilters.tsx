@@ -83,7 +83,7 @@ export function PhoneFilters({
           </div>
           <div className="p-1 pb-2">
             {fields.map((f) => (
-              <MenuStepRow key={f.key} onClick={() => setStep(f.key)} value={values[f.key] && valueSummary(f, values[f.key])}>
+              <MenuStepRow key={f.key} onClick={() => setStep(f.key)} value={values[f.key] && valueSummary(f, values)}>
                 {f.label}
               </MenuStepRow>
             ))}
@@ -91,16 +91,15 @@ export function PhoneFilters({
         </>
       )
     }
-    const value = values[field.key]
     return (
       <>
         <MenuStepBack onClick={() => setStep('')}>{field.label}</MenuStepBack>
         <FilterValues
           field={field}
-          value={value}
-          onChange={(next) => {
+          values={values}
+          onChange={(key, next) => {
             // Picked again, a single value goes, as one of several does.
-            onChange(field.key, field.kind === 'single' && next === value ? '' : next)
+            onChange(key, field.kind === 'single' && next === values[key] ? '' : next)
             if (field.kind === 'single') setStep(single ? null : '')
           }}
           onDone={close}

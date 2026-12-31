@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand } from '../commands/registry'
@@ -15,6 +15,7 @@ import { PlusIcon, XIcon } from './icons'
 import { MenuStepBack, MenuStepRow, MenuSteps } from './MenuSteps'
 import { NoMatches, OptionRow, OptionSearch } from './OptionList'
 import { Popover } from './Popover'
+import { SearchToggle } from './SearchToggle'
 
 export interface FilterBarProps {
   fields: FilterField[]
@@ -96,6 +97,7 @@ function FilterOptionList({
   onChange,
   onBack,
   onDone,
+  searchExtra,
 }: {
   field: FilterField
   value: string
@@ -104,6 +106,8 @@ function FilterOptionList({
   onBack?: () => void
   /** After a pick by Enter: closes the menu. */
   onDone: () => void
+  /** Inside the search field. */
+  searchExtra?: ReactNode
 }) {
   const [query, setQuery] = useState('')
   const touch = useMediaQuery('(pointer: coarse)')
@@ -132,6 +136,7 @@ function FilterOptionList({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={`Search ${field.label.toLowerCase()}…`}
+          extra={searchExtra}
         />
       )}
       <div
@@ -245,17 +250,36 @@ function FilterRangeEditor({
   )
 }
 
-interface FilterValuesProps {
+interface FilterValuesProps extends Pick<FilterBarProps, 'values' | 'onChange'> {
   field: FilterField
-  value: string
-  onChange: (value: string) => void
   onBack?: () => void
   onDone: () => void
 }
 
 /** What to pick, or to fill in, for a field. */
-export function FilterValues({ field, ...props }: FilterValuesProps) {
-  return field.kind === 'range' ? <FilterRangeEditor field={field} {...props} /> : <FilterOptionList field={field} {...props} />
+export function FilterValues({ field, values, onChange, ...props }: FilterValuesProps) {
+  const { key, matchKey } = field
+  const shared = { ...props, field, value: values[key], onChange: (value: string) => onChange(key, value) }
+  if (field.kind === 'range') return <FilterRangeEditor {...shared} />
+
+  const all = matchKey !== undefined && values[matchKey] === 'all'
+  return (
+    <FilterOptionList
+      {...shared}
+      searchExtra={
+        matchKey &&
+        values[key].includes(',') && (
+          <SearchToggle
+            on={all}
+            onClick={() => onChange(matchKey, all ? '' : 'all')}
+            data-tooltip={all ? 'Show games with any of them' : 'Show only games with all of them'}
+          >
+            {all ? 'Has all' : 'Has any'}
+          </SearchToggle>
+        )
+      }
+    />
+  )
 }
 
 /** The first step of "+ Filter": the fields not in use yet, with a search
@@ -364,9 +388,9 @@ function AddFilterButton({ fields, values, onChange }: FilterBarProps) {
         <MenuStepBack onClick={back}>{field.label}</MenuStepBack>
         <FilterValues
           field={field}
-          value={values[field.key]}
-          onChange={(value) => {
-            onChange(field.key, value)
+          values={values}
+          onChange={(key, value) => {
+            onChange(key, value)
             if (field.kind === 'single') close()
           }}
           onBack={back}
@@ -404,18 +428,15 @@ function AddFilterButton({ fields, values, onChange }: FilterBarProps) {
  * value(s), click the × to drop the filter entirely. */
 function FilterPill({
   field,
-  value,
+  values,
   onChange,
-  onRemove,
   onOpen,
-}: {
+}: Pick<FilterBarProps, 'values' | 'onChange'> & {
   field: FilterField
-  value: string
-  onChange: (value: string) => void
-  onRemove: () => void
   /** Shows its values somewhere else than in a popover of its own. */
   onOpen?: () => void
 }) {
+  const value = values[field.key]
   const [open, setOpen] = useState(false)
   const anchorRef = useRef<HTMLButtonElement>(null)
   const returnFocus = useFocusReturn(open)
@@ -448,13 +469,13 @@ function FilterPill({
         {/* The summary truncates, and never the marker after it. */}
         <span className="max-w-[220px] truncate">
           <span className="text-ink-faint">{field.label}: </span>
-          <span className="font-medium text-ink">{valueSummary(field, value)}</span>
+          <span className="font-medium text-ink">{valueSummary(field, values)}</span>
         </span>
         {marker}
       </button>
       <button
         type="button"
-        onClick={onRemove}
+        onClick={() => onChange(field.key, '')}
         aria-label={`Remove ${field.label} filter`}
         // The pseudo-element stretches it to a 44px touch target.
         className="relative flex size-5 items-center justify-center rounded-full text-ink-faint transition-colors duration-75 before:absolute before:-inset-3 hover:bg-hover hover:text-ink"
@@ -473,11 +494,11 @@ function FilterPill({
         <EasedHeight>
           <FilterValues
             field={field}
-            value={value}
-            onChange={(next) => {
-              onChange(next)
+            values={values}
+            onChange={(key, next) => {
+              onChange(key, next)
               // With nothing left picked, the pill goes, and this with it.
-              if (field.kind === 'single' || !next) setOpen(false)
+              if (field.kind === 'single' || (key === field.key && !next)) setOpen(false)
             }}
             onDone={done}
           />
@@ -534,9 +555,8 @@ export function FilterPills({
       {values[field.key] && (
         <FilterPill
           field={field}
-          value={values[field.key]}
-          onChange={(value) => onChange(field.key, value)}
-          onRemove={() => onChange(field.key, '')}
+          values={values}
+          onChange={onChange}
           onOpen={onOpen && (() => onOpen(field.key))}
         />
       )}
