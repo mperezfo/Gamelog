@@ -460,6 +460,12 @@ func (c *Client) queryOnce(ctx context.Context, endpoint, body string, target an
 // many at once have to wait for: an assistant looks for the covers of several
 // games at the same time.
 func (c *Client) waitForTurn(ctx context.Context) error {
+	// Checked first: when a turn is free at once, the select below could pick it
+	// even if the request is already cancelled.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
 	c.turnsMu.Lock()
 	now := c.now()
 	at := now
