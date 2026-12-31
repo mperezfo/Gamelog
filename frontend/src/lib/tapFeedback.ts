@@ -1,7 +1,7 @@
 /** What counts as tappable. Anything else that is clickable (a table row, a
  * `div` with an `onClick`) opts in with a `data-tap-target` attribute; a
  * button that should stay silent opts out with `data-no-tap`. */
-const TARGETS = 'button, a[href], summary, [role="button"], [role="option"], [role="menuitem"], [data-tap-target]'
+export const TARGETS = 'button, a[href], summary, [role="button"], [role="option"], [role="menuitem"], [data-tap-target]'
 const INERT = ':disabled, [aria-disabled="true"], [data-no-tap]'
 
 /** How long a touch waits before its ripple shows, unless it ends first (a

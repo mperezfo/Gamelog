@@ -113,8 +113,13 @@ The console never shows passwords, tokens, recovery codes or invite links. The s
 
 `gamelog.help()` lists a few helpers:
 
+- `gamelog.hitboxes()` draws the areas that answer to a press, with whatever makes them larger than what is seen. An area is red when it is small (under 44 px with a finger, or 24 px with a mouse) or when another one covers part of it. The console lists the red ones. In development builds, **Show the click areas** in Account → About does the same, for a phone.
+- `gamelog.overflow()` marks and lists what sticks out of the page on the right, which makes it scroll sideways or is cut off.
+- `gamelog.freeze(3)` pauses the page in 3 seconds, to inspect a menu or a notice that closes on its own. The developer tools have to be open, and they resume the page.
 - `gamelog.clearCache()` deletes the copy of the library on the device, with its covers, and reloads the page. The app then starts as on a first visit.
-- `gamelog.offline()` and `gamelog.offline(false)` do what **Simulate offline** does (development builds only).
+- `gamelog.offline()` does what **Simulate offline** does (development builds only).
+
+Calling `hitboxes()`, `overflow()` or `offline()` again turns it off. `true` and `false` also work: `gamelog.hitboxes(true)` lists the red areas of the current page when they are already drawn. A reload turns off the first two, but not `offline()`.
 
 Chromium also writes `[Violation]` lines at the Verbose level, for example about a handler that took 150 ms. They come from React's development build and from the developer tools, so they are not a fault of the app. To hide them, type `-Violation` in the console's filter.
 

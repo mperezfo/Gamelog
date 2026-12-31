@@ -1,4 +1,5 @@
 import { Section } from '../../components/Section'
+import { ShowHitboxes } from '../../components/ShowHitboxes'
 import { SimulateCrash } from '../../components/SimulateCrash'
 import { SimulateOffline } from '../../components/SimulateOffline'
 import { SimulateScheduledBackups } from '../../components/SimulateScheduledBackups'
@@ -35,7 +36,9 @@ export function AboutGroup() {
         </dd>
       </dl>
       {import.meta.env.DEV && (
-        <div className="flex flex-col items-start gap-3 border-t border-line pt-4">
+        // Far enough for the touch area of one switch not to cover the next.
+        <div className="flex flex-col items-start gap-7 border-t border-line pt-4">
+          <ShowHitboxes />
           <SimulateOffline />
           <SimulateCrash />
           <SimulateScheduledBackups />
