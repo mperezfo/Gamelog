@@ -59,7 +59,12 @@ export function SearchBox({
               type="button"
               onClick={() => onChange('')}
               aria-label="Clear search"
-              className="relative flex size-5 items-center justify-center rounded-full text-ink-faint transition-colors duration-75 before:absolute before:-inset-3 hover:bg-hover hover:text-ink"
+              className={[
+                'relative flex size-5 items-center justify-center rounded-full text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink',
+                // What answers to a press is larger, up to the extra controls.
+                'before:absolute before:-inset-3',
+                extra ? 'before:-left-0.5' : '',
+              ].join(' ')}
             >
               <XIcon className="size-3.5" />
             </button>
