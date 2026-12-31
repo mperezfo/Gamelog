@@ -18,14 +18,14 @@ import (
 type addGameInput struct {
 	Title         string   `json:"title" jsonschema:"The game's own title, in full."`
 	Status        string   `json:"status" jsonschema:"wishlist, pending, playing or played. Ask the owner if it is not clear."`
-	Score         *float64 `json:"score,omitempty" jsonschema:"From 0 to 10, with one decimal, for a played game."`
+	Score         *float64 `json:"score,omitempty" jsonschema:"From 0 to 10, with one decimal."`
 	Notes         string   `json:"notes,omitempty"`
-	Platform      string   `json:"platform,omitempty" jsonschema:"By name."`
+	Platform      string   `json:"platform,omitempty" jsonschema:"The name of the platform the owner plays the game on."`
 	Genres        []string `json:"genres,omitempty" jsonschema:"By name, the main one first."`
 	Developers    []string `json:"developers,omitempty" jsonschema:"By name."`
 	Publishers    []string `json:"publishers,omitempty" jsonschema:"By name."`
 	ReleaseDate   string   `json:"release_date,omitempty" jsonschema:"YYYY-MM-DD, or TBD for a game announced but not dated yet."`
-	LoggedDate    string   `json:"logged_date,omitempty" jsonschema:"YYYY-MM-DD: when it was started, logged or finished."`
+	LoggedDate    string   `json:"logged_date,omitempty" jsonschema:"YYYY-MM-DD: usually the day it was finished."`
 	IGDBID        uint64   `json:"igdb_id,omitempty" jsonschema:"From search_igdb: links the game to that one, and takes from it the release date, the developers and the publishers that are left out."`
 	CoverURL      string   `json:"cover_url,omitempty" jsonschema:"The cover: an address search_covers gave, copied whole."`
 	CoverFocus    *float64 `json:"cover_focus,omitempty" jsonschema:"Goes with every cover_url: where the main subject of that image is, which the lists show a portrait crop of: from 0 (left) to 1 (right), or from 0 (top) to 1 (bottom) in an image narrower than 3:4."`

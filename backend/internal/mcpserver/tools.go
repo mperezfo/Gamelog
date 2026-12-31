@@ -55,13 +55,13 @@ type gameRow struct {
 	Slug        string        `json:"slug" jsonschema:"What get_game takes to find the game."`
 	Title       string        `json:"title"`
 	Status      models.Status `json:"status" jsonschema:"wishlist, pending, playing or played."`
-	Score       *float64      `json:"score,omitempty" jsonschema:"From 0 to 10, for a played game."`
+	Score       *float64      `json:"score,omitempty" jsonschema:"From 0 to 10, with one decimal."`
 	Platform    string        `json:"platform,omitempty"`
 	Genres      []string      `json:"genres,omitempty" jsonschema:"The main one first."`
 	Developers  []string      `json:"developers,omitempty"`
 	Publishers  []string      `json:"publishers,omitempty"`
 	ReleaseDate string        `json:"release_date,omitempty" jsonschema:"YYYY-MM-DD, or TBD for a game announced but not dated yet."`
-	LoggedDate  string        `json:"logged_date,omitempty" jsonschema:"YYYY-MM-DD: when it was started, logged or finished."`
+	LoggedDate  string        `json:"logged_date,omitempty" jsonschema:"YYYY-MM-DD: usually the day it was finished."`
 }
 
 func rowOf(game *models.Game) gameRow {
