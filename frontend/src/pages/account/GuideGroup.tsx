@@ -236,7 +236,8 @@ export function GuideGroup() {
           <P>
             <B>Filter</B> shows only some of the games. The filters are the status, the platform, the genre, the
             developer, the publisher, the country, the year of release and the year played. Two more filters are the
-            time between the release and the day a game was played, and a missing field, such as the cover. <B>Sort</B>{' '}
+            time between the release and the day a game was played, and a missing field, such as the cover. With
+            several genres picked, <B>All of these</B> shows only the games that have every one of them. <B>Sort</B>{' '}
             changes the order of the covers.
           </P>
           <P>

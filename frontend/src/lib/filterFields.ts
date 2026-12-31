@@ -19,6 +19,9 @@ export interface FilterField {
    * lib/range for how it is written). */
   kind: 'single' | 'multi' | 'range'
   options: FilterOption[]
+  /** For a `multi`, the key of whether a game needs every value picked
+   * (`all`) or any of them (empty). Without one, any of them does. */
+  matchKey?: string
   /** How the value reads on the pill, in place of its option labels. */
   summary?: (value: string) => string
   /** For a range, which of two bounds is the larger (negative when `a` is
@@ -28,10 +31,12 @@ export interface FilterField {
 
 /** How a field's current value(s) read on its pill: up to two option
  * labels, then a "+N" for the rest, rather than every one spelled out. */
-export function valueSummary(field: FilterField, raw: string): string {
+export function valueSummary(field: FilterField, values: Record<string, string>): string {
+  const raw = values[field.key]
   if (field.summary) return field.summary(raw)
-  const values = raw ? raw.split(',') : []
-  const labels = values.map((v) => field.options.find((o) => o.value === v)?.label ?? v)
-  if (labels.length <= 2) return labels.join(', ')
-  return `${labels.slice(0, 2).join(', ')} +${labels.length - 2}`
+  const picked = raw ? raw.split(',') : []
+  const labels = picked.map((v) => field.options.find((o) => o.value === v)?.label ?? v)
+  const all = labels.length > 1 && field.matchKey && values[field.matchKey] === 'all' ? 'all of ' : ''
+  if (labels.length <= 2) return all + labels.join(', ')
+  return `${all}${labels.slice(0, 2).join(', ')} +${labels.length - 2}`
 }
