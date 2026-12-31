@@ -36,7 +36,7 @@ export function AboutGroup() {
         </dd>
       </dl>
       {import.meta.env.DEV && (
-        // Far enough for the touch area of one switch not to cover the next.
+        // Enough space for the touch area of a switch not to cover the next one.
         <div className="flex flex-col items-start gap-7 border-t border-line pt-4">
           <ShowHitboxes />
           <SimulateOffline />

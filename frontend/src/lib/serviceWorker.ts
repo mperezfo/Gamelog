@@ -53,9 +53,9 @@ export async function clearImageCache() {
   await caches.delete(IMAGES_CACHE)
 }
 
-/** Takes the service worker off the device, with all it keeps. Without the
- * worker gone too, the next page load would find it installed and leave the
- * app's own files out of the device for good. */
+/** Removes the service worker from the device, with all its caches. If only the
+ * caches were deleted, the worker would still be installed on the next page
+ * load, and the app's own files would never be stored again. */
 export async function removeServiceWorker() {
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     const registration = await navigator.serviceWorker.getRegistration()

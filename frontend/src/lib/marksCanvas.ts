@@ -1,4 +1,4 @@
-/** A box on the screen, in CSS pixels from its top left corner. */
+/** A box in CSS pixels, measured from the top left corner of the viewport. */
 export interface Rect {
   left: number
   top: number
@@ -9,35 +9,38 @@ export interface Rect {
 /** Something to draw over the page. */
 export interface Mark {
   rect: Rect
-  /** Drawn in red, with what is wrong beside it. */
+  /** What is wrong, if anything. The mark is then drawn in red, with this text
+   * beside it. */
   problem?: string
-  /** The part of it that is wrong, filled in. */
+  /** The parts of the box that are wrong, filled with a stronger red. */
   parts?: Rect[]
 }
 
-/** One of the things that can be drawn (see pageMarks.ts). */
+/** A kind of mark that can be drawn over the page, such as the click areas
+ * (see pageMarks.ts). */
 export interface PageMarks {
-  /** One at a time, with a null for each thing looked at that has none, so
-   * that the search can stop halfway (see drawMarks). */
+  /** Yields the marks one at a time. It can yield null for an element that
+   * needs no mark, so that the search can also pause there (see drawMarks). */
   find: () => Iterable<Mark | null>
-  /** Says in the console what there is to see. */
+  /** Logs what is marked on the page. */
   report: () => void
 }
 
-/** How long the page has to be still before what is drawn over it is worked
- * out again. */
+/** How long to wait before drawing the marks again. A scroll or a resize
+ * restarts the wait. Other changes do not. */
 const SETTLE_MS = 120
 
-/** How long the search goes on before it lets the page go on. */
+/** How long the search runs before it pauses to keep the page responsive. */
 const SLICE_MS = 10
 
 /** Above everything the app draws. */
 const ON_TOP = '2147483647'
 
 /**
- * Draws over the page what `find` finds on it, and again each time something
- * moves or changes. A press goes through it, and so does what `find` asks
- * the browser about a point. Answers with a function that takes it off.
+ * Draws the marks that `find` yields over the page, and draws them again each
+ * time something moves or changes. The canvas ignores the pointer, so presses
+ * and `elementFromPoint` reach the page under it. Returns a function that
+ * removes the marks.
  */
 export function drawMarks(find: PageMarks['find']): () => void {
   const canvas = document.createElement('canvas')
@@ -50,16 +53,16 @@ export function drawMarks(find: PageMarks['find']): () => void {
     pointerEvents: 'none',
     zIndex: ON_TOP,
   })
-  // Outside the body, whose changes are watched below.
+  // Outside the body, so that the observer below does not react to it.
   document.documentElement.append(canvas)
 
   let timer: ReturnType<typeof setTimeout> | undefined
-  /** The search going on, dropped once the page moves. */
+  /** The search in progress, if any. A scroll or a resize cancels it. */
   let search: symbol | undefined
   async function draw() {
     timer = undefined
-    // It finishes first, or a page that never stops changing would get
-    // nothing drawn.
+    // The search in progress has to finish first. Otherwise, a page that never
+    // stops changing would never get its marks.
     if (search) {
       drawSoon()
       return
@@ -80,7 +83,8 @@ export function drawMarks(find: PageMarks['find']): () => void {
   function drawSoon() {
     timer ??= setTimeout(draw, SETTLE_MS)
   }
-  /** What is drawn would be left behind while the page scrolls. */
+  /** Hides the marks until the page stops moving. Otherwise, they would stay in
+   * place while the page scrolls. */
   function drawOnceStill() {
     search = undefined
     clearTimeout(timer)
@@ -112,7 +116,7 @@ function paint(canvas: HTMLCanvasElement, marks: Mark[]) {
   const context = canvas.getContext('2d')
   if (!context) return
   const scale = window.devicePixelRatio
-  // Setting its size clears it too.
+  // Setting the size of the canvas also clears it.
   canvas.width = Math.round(window.innerWidth * scale)
   canvas.height = Math.round(window.innerHeight * scale)
   context.scale(scale, scale)
@@ -121,7 +125,7 @@ function paint(canvas: HTMLCanvasElement, marks: Mark[]) {
   const fine = theme.getPropertyValue('--gl-accent')
   const wrong = theme.getPropertyValue('--gl-danger')
 
-  // What is wrong goes last, over the rest.
+  // The marks with a problem are drawn last, on top of the rest.
   const problems = marks.filter((mark) => mark.problem)
   for (const { rect } of marks.filter((mark) => !mark.problem)) box(context, rect, fine, 0.1)
   for (const { rect, parts = [] } of problems) {
@@ -137,7 +141,8 @@ function box(context: CanvasRenderingContext2D, { left, top, right, bottom }: Re
   context.globalAlpha = fill
   context.fillRect(left, top, right - left, bottom - top)
   context.globalAlpha = 1
-  // A light line inside the coloured one, to tell it from a cover.
+  // A light line inside the coloured one, so that the box stands out against
+  // the cover of a game.
   context.lineWidth = 1
   context.strokeStyle = 'rgb(255 255 255 / 0.7)'
   context.strokeRect(left + 1.5, top + 1.5, right - left - 3, bottom - top - 3)
@@ -147,8 +152,9 @@ function box(context: CanvasRenderingContext2D, { left, top, right, bottom }: Re
 
 const LABEL_HEIGHT = 13
 
-/** Beside the box, on the first side where it covers none of what is `taken`,
- * or above it when there is none. Answers with where it is. */
+/** Draws `text` next to the box, on the first side where it fits on the screen
+ * without covering anything in `taken`, or above the box if there is no such
+ * side. Returns the area that the text takes up. */
 function label(context: CanvasRenderingContext2D, rect: Rect, text: string, colour: string, taken: Rect[]): Rect {
   context.font = '600 10px system-ui, sans-serif'
   context.textBaseline = 'middle'

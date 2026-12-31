@@ -6,6 +6,14 @@ Rules for working on Gamelog. The workflow itself is in [`docs/development.md`](
 
 Everything in the repository is written in English: code, comments, log and error messages, UI copy, documentation, configuration comments, commit messages, branch names and pull requests. This holds even when you are asked for a change in another language.
 
+## Writing
+
+Every text must be correct, natural English that its reader understands on first reading. This includes UI copy, console and log messages, API errors, documentation, code comments, commits, issues and pull requests.
+
+Before you show a change, or publish an issue or a pull request, have a separate agent review the new and changed texts. Tell it to follow [`docs/text-review.md`](docs/text-review.md). Also tell it who reads each text, but not what you meant to say. Give it code comments inside their source files, and every other text without its code.
+
+Check each correction against the code before you apply it, and compare what the reviewer understood with what the code does. When you tell the maintainer about the change, list the new texts that users can see.
+
 ## Structure
 
 Monorepo with two independently deployable units:

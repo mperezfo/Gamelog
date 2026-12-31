@@ -105,7 +105,7 @@ The app writes a line to the browser console for each event, in development and 
 
 - `ERRO` and `WARN`: a crash, a slow request, a request that failed or was refused, or a server or device that goes offline.
 - `INFO`: the result of an action, such as a game saved or a backup restored, or the connection coming back.
-- `DEBU`: details, such as what a page shows, the copy loaded from the device or a command that ran. Chromium hides these lines until **Verbose** is on in the **Default levels** menu.
+- `DEBU`: details, such as what a page shows, the copy of the library loaded from the device or a command that ran. Chromium hides these lines until **Verbose** is on in the **Default levels** menu.
 
 When the server fails (500), the line ends with a code, such as `code=k3f9x2`. The console does not show the cause. It is in the server's log, on the line with the same code. In production: `docker compose logs gamelog | grep k3f9x2`.
 
@@ -113,20 +113,20 @@ The console never shows passwords, tokens, recovery codes or invite links. The s
 
 `gamelog.help()` lists a few helpers:
 
-- `gamelog.hitboxes()` draws the areas that answer to a press, with whatever makes them larger than what is seen. An area is red when it is small (under 44 px with a finger, or 24 px with a mouse) or when another one covers part of it. The console lists the red ones. In development builds, **Show the click areas** in Account → About does the same, for a phone.
-- `gamelog.overflow()` marks and lists what sticks out of the page on the right, which makes it scroll sideways or is cut off.
-- `gamelog.freeze(3)` pauses the page in 3 seconds, to inspect a menu or a notice that closes on its own. The developer tools have to be open, and they resume the page.
-- `gamelog.requests()` lists the last 100 requests to the API, also those from before the console was open, with the time, the status, how long each took and, for a server error, its code. A click on the name of a column sorts by it. Requests for images are not listed.
-- `gamelog.report()` describes the version, the browser, the screen, the connection and the last errors, to paste in an issue. `copy(gamelog.report())` copies it. It leaves out titles, user names and the address of the server, but read it before you paste it: an error message can say something unexpected.
-- `gamelog.games()` returns a copy of the library, to look through it with JavaScript: `gamelog.games().filter((game) => game.score > 9)`.
+- `gamelog.hitboxes()` shows the click area of each control, including any part that extends beyond the visible control. An area is red when it is too small (under 44 px for touch, or 24 px for a mouse) or when another one covers part of it. The console lists the red areas. Phones have no console, so development builds also have the switch **Show the click areas** in Account → About, which does the same.
+- `gamelog.overflow()` highlights and lists the elements that overflow the page to the right. These elements either make the page scroll sideways or are cut off.
+- `gamelog.freeze(3)` pauses the page after 3 seconds, to inspect a menu or a notice that closes on its own. The developer tools have to be open, and you resume the page from there.
+- `gamelog.requests()` lists the last 100 requests to the API, including those sent before the console was opened. The table shows the time, the status and the duration of each request and, for a server error, its code. Click the name of a column to sort by it. Requests for images are not listed.
+- `gamelog.report()` returns a report on the version, the browser, the screen, the connection and the latest errors, to paste into an issue. `copy(gamelog.report())` copies it. The report leaves out titles, user names and the address of the server. Read the report before you paste it, because an unusual error message can still contain something private.
+- `gamelog.games()` returns a copy of the library, to explore it with JavaScript: `gamelog.games().filter((game) => game.score > 9)`.
 - `gamelog.ping()` measures the response time of the server over five requests. It also shows whether the server can reach its database, the difference between its clock and this device's, and its version. If something fails, it says whether the server, its database or a proxy in front of it is the cause.
 - `gamelog.refresh()` fetches the data from the server again without reloading the page, and says which lists changed, for example `changed=games`, or `changed=nothing` if none did. A game that is open for editing does not update until you close it and open it again.
 - `gamelog.storage()` lists what the app stores on the device: the number of items, their size and when the last one was saved. It also says how many covers are not stored. The total size comes from the browser, and can be larger than the sum of the rows. Covers are only stored by the production build, and only when it is served over HTTPS or from `localhost`.
-- `gamelog.clearCache()` deletes the copy of the library on the device, with its covers, and reloads the page. The app then starts as on a first visit.
-- `gamelog.reset()` deletes everything the app keeps on the device and reloads the page: what `clearCache()` deletes, the app's own files and the settings of the device, such as the size of the covers. The account stays signed in. When the server does not answer, it deletes nothing, because the app would not open again.
-- `gamelog.offline()` does what **Simulate offline** does (development builds only).
+- `gamelog.clearCache()` deletes the copy of the library on the device, covers included, and reloads the page. The app then starts as on a first visit.
+- `gamelog.reset()` deletes everything the app stores on the device, and reloads the page. That includes what `clearCache()` deletes, the app's own files and the settings stored on the device, such as the size of the covers. The account stays signed in. If the server does not respond, nothing is deleted, because the app would not load again without it.
+- `gamelog.offline()` starts or stops simulating offline mode, like the switch **Simulate offline** in Account → About. Both only exist in development builds.
 
-Calling `hitboxes()`, `overflow()` or `offline()` again turns it off. `true` and `false` also work: `gamelog.hitboxes(true)` lists the red areas of the current page when they are already drawn. A reload turns off the first two, but not `offline()`.
+`hitboxes()`, `overflow()` and `offline()` turn on with the first call and off with the next one. You can also pass `true` or `false`. For example, `gamelog.hitboxes(true)` keeps the areas on, and lists the red ones of the current page again. A reload turns off the first two, but not `offline()`.
 
 Chromium also writes `[Violation]` lines at the Verbose level, for example about a handler that took 150 ms. They come from React's development build and from the developer tools, so they are not a fault of the app. To hide them, type `-Violation` in the console's filter.
 
@@ -200,7 +200,7 @@ Text in the app, the guide included, has to be easy to read on the first pass:
 
 The documentation under `docs/` follows the same rules, except that it may address the reader as "you".
 
-When something changes, rewrite the whole paragraph instead of adding a sentence to it. Then read the page as somebody who does not know Gamelog. Rewrite anything that needs a second read.
+When something changes, rewrite the whole paragraph instead of adding a sentence to it. Then read the page as somebody who does not know Gamelog. Rewrite anything that needs a second read. AI agents also have every text reviewed by another agent, which follows [Reviewing texts](text-review.md).
 
 The **Tips** group of the Account page (`frontend/src/pages/account/TipsGroup.tsx`) lists what is hard to find without being told, such as shortcuts, gestures and menus. Each tip is one or two short sentences, in a group named after the part of the app where it is used. A tip only shows on the devices where it works. The list stays at about ten tips on each device, so a new tip often takes the place of another. What the screen already shows needs no tip. What needs explaining goes in the guide. A pull request that changes or removes something a tip describes also updates the tip.
 

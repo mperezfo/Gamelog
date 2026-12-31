@@ -1,6 +1,6 @@
 /**
- * A few helpers on `window.gamelog`, for whoever has the console open:
- * `gamelog.help()` lists them, and the welcome points to it.
+ * Helpers on `window.gamelog`, to call from the browser console.
+ * `gamelog.help()` lists them, and the welcome message mentions it.
  */
 
 import type { QueryClient } from '@tanstack/react-query'
@@ -18,8 +18,7 @@ import { recentRequests } from './requestLog'
 import { clearImageCache, removeServiceWorker } from './serviceWorker'
 import { forgetStored } from './storage'
 
-/** What is turned on and off does the opposite of now when called without
- * saying which. */
+/** The helpers with an `on` argument work as a toggle when it is left out. */
 interface Helpers {
   help: () => void
   hitboxes: (on?: boolean) => void
@@ -44,7 +43,7 @@ declare global {
 
 const OFFLINE_ROW: [string, string] = [
   'gamelog.offline()',
-  'Makes every request fail as if the server were gone, or lets them through again',
+  'Starts or stops simulating offline mode, in which every request to the server fails',
 ]
 
 export function installConsoleHelpers(queryClient: QueryClient) {
@@ -53,17 +52,17 @@ export function installConsoleHelpers(queryClient: QueryClient) {
       printRows(
         [
           ['gamelog.help()', 'Lists these helpers'],
-          ['gamelog.hitboxes()', 'Shows or hides what answers to a press, in red where it is small or covered in part'],
-          ['gamelog.overflow()', 'Shows or hides what sticks out of the page, and makes it scroll sideways'],
-          ['gamelog.freeze(3)', 'Pauses the page in 3 seconds, to inspect what closes on its own'],
-          ['gamelog.requests()', 'Lists the last requests to the server, also those from before the console was open'],
-          ['gamelog.report()', 'Describes this browser and the last errors, for an issue: copy(gamelog.report())'],
-          ['gamelog.games()', 'Gives a copy of the library, to look through it with JavaScript'],
+          ['gamelog.hitboxes()', 'Shows or hides the click areas, in red if they are too small or partly covered'],
+          ['gamelog.overflow()', 'Highlights the elements that overflow the page to the right, or stops highlighting them'],
+          ['gamelog.freeze(3)', 'Pauses the page after 3 seconds, to inspect menus and notices that close on their own'],
+          ['gamelog.requests()', 'Lists the latest requests to the server, including those sent before the console was opened'],
+          ['gamelog.report()', 'Returns a report on this browser and the latest errors, to paste into an issue: copy(gamelog.report())'],
+          ['gamelog.games()', 'Returns a copy of the library, to explore it with JavaScript'],
           ['gamelog.ping()', 'Measures the response time of the server, and checks its database and its clock'],
           ['gamelog.refresh()', 'Fetches the data from the server again, and says what changed'],
           ['gamelog.storage()', 'Lists what the app stores on this device, with its size and age'],
-          ['gamelog.clearCache()', 'Deletes the copy on this device and its covers, then reloads'],
-          ['gamelog.reset()', 'Deletes everything the app keeps on this device, its settings included, then reloads'],
+          ['gamelog.clearCache()', 'Deletes the copy of the library on this device, covers included, then reloads the page'],
+          ['gamelog.reset()', 'Deletes everything the app stores on this device, settings included, then reloads the page'],
           ...(import.meta.env.DEV ? [OFFLINE_ROW] : []),
         ],
         22,
@@ -79,8 +78,8 @@ export function installConsoleHelpers(queryClient: QueryClient) {
     },
 
     freeze(seconds = 3) {
-      info('Pausing the page', { in: `${seconds}s`, hint: 'The developer tools have to stay open, and resume it.' })
-      // Not a statement of its own, which the build leaves out.
+      info('Pausing the page', { in: `${seconds}s`, hint: 'Keep the developer tools open: the page can only be resumed from there.' })
+      // Inside a Function, because the build removes a plain `debugger` statement.
       setTimeout(new Function('debugger') as () => void, seconds * 1000)
     },
 
@@ -88,14 +87,14 @@ export function installConsoleHelpers(queryClient: QueryClient) {
       printRequests(recentRequests())
     },
 
-    // Text rather than a promise of it: copy() would take the promise.
+    // Not async, because copy() would copy the promise instead of the text.
     report() {
       return report(queryClient)
     },
 
     games() {
       const games = queryClient.getQueryData<Game[]>(queryKeys.library)
-      if (!games) warn('There is no library to read', { hint: 'It takes an account with games, signed in.' })
+      if (!games) warn('The library is not loaded', { hint: 'It loads after signing in.' })
       return structuredClone(games ?? [])
     },
 
@@ -126,8 +125,9 @@ export function installConsoleHelpers(queryClient: QueryClient) {
       await printStorage()
     },
 
-    // The copy is written again as soon as anything is read, so the page
-    // reloads at once: it then starts from the server, as on a first visit.
+    // The app saves the copy of the library again as soon as it fetches
+    // anything, so the page is reloaded right after the copy is deleted. It then
+    // loads everything from the server, as on a first visit.
     async clearCache() {
       await clearOfflineCache()
       await clearImageCache()
@@ -138,7 +138,7 @@ export function installConsoleHelpers(queryClient: QueryClient) {
       try {
         await getHealth()
       } catch {
-        warn('Nothing was deleted', { hint: 'The server does not answer, and without it the app would not open again.' })
+        warn('Nothing was deleted', { hint: 'The server did not respond, and the app would not load again without it.' })
         return
       }
       await clearOfflineCache()
@@ -149,7 +149,7 @@ export function installConsoleHelpers(queryClient: QueryClient) {
   }
 
   if (import.meta.env.DEV) {
-    // The same as the switch in Account, About.
+    // Does the same as the switch in Account → About.
     helpers.offline = (on = !isOfflineSimulated()) => {
       setOfflineSimulated(on)
       void queryClient.invalidateQueries()
