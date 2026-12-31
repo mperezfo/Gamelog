@@ -73,7 +73,8 @@ export interface Game {
   /** What IGDB calls that game, from the server's copy: null (or missing,
    * in a copy on the device from before it existed) while there is none. */
   igdb_name?: string | null
-  /** In the order they were picked in: the first is the game's main genre. */
+  /** In the order they were picked in, as the developers and publishers are:
+   * the first is the game's main genre. */
   genres?: Lookup[]
   developers?: Lookup[]
   publishers?: Lookup[]
@@ -101,17 +102,17 @@ export interface GameInput {
   platform_id?: number | null
   /** Like every other field, left out unlinks it: always echo it back. */
   igdb_id?: number | null
-  /** In order, the main genre first. */
+  /** The three in order, the main genre first. */
   genre_ids?: number[]
   developer_ids?: number[]
   publisher_ids?: number[]
   /** Created along with the game, in the same transaction, so a form that is
    * abandoned or a save that fails leaves no unused record behind. A name the
-   * library already has is attached rather than created again. A genre goes
-   * at its position among the game's, or after them without one. */
-  new_genres?: { name: string; position?: number }[]
-  new_developers?: NewLookup[]
-  new_publishers?: NewLookup[]
+   * library already has is attached rather than created again. Each goes at
+   * its position among the game's, or after them without one. */
+  new_genres?: Placed<{ name: string }>[]
+  new_developers?: Placed<NewLookup>[]
+  new_publishers?: Placed<NewLookup>[]
   /** Ties existing records to the IGDB company each stands for. */
   developer_links?: CompanyLink[]
   publisher_links?: CompanyLink[]
@@ -121,6 +122,8 @@ export interface GameInput {
   /** Ties an existing platform to an IGDB platform it stands for. */
   platform_link?: PlatformLink | null
 }
+
+type Placed<T> = T & { position?: number }
 
 /** A platform to create when the game is saved. */
 export interface NewPlatform {
@@ -138,6 +141,10 @@ export interface PlatformLink {
 /** A genre picked for a game: one of the library's, or one to create when
  * the game is saved. In a list, the first is the game's main genre. */
 export type GenreChoice = { id: number } | { name: string }
+
+/** The same for a developer or publisher. A list of them has an order, and
+ * its first is no more than the first. */
+export type CompanyChoice = { id: number } | NewLookup
 
 /** A developer or publisher to create when the game is saved. */
 export interface NewLookup {

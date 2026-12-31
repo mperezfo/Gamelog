@@ -3,7 +3,7 @@ import { memo, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useGamesLink } from '../hooks/useGamesLink'
 import { foldCase } from '../lib/fuzzy'
 import { compareNames } from '../lib/gameSort'
-import { sameGenre, toggleGenre } from '../lib/genreChoice'
+import { sameChoice, toggleChoice } from '../lib/lookupChoice'
 import { useGames } from '../queries/useGames'
 import { useOffline } from '../queries/useOffline'
 import type { Game, GenreChoice } from '../types/game'
@@ -69,7 +69,7 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
 
   const uses = useMemo(() => countUses(games ?? []), [games])
   const items = useMemo(() => {
-    const isIn = (list: GenreChoice[], choice: GenreChoice) => list.some((other) => sameGenre(other, choice))
+    const isIn = (list: GenreChoice[], choice: GenreChoice) => list.some((other) => sameChoice(other, choice))
     const toItems = (choice: GenreChoice): Item[] => {
       if ('name' in choice) return [{ key: `new:${foldCase(choice.name)}`, name: choice.name, choice }]
       return options.filter(({ id }) => id === choice.id).map(itemOf)
@@ -86,7 +86,7 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
   const found = useMemo(() => find(items, name), [items, name])
   const creates = name !== '' && !found.some((item) => foldCase(item.name) === foldCase(name))
   const target = name ? found[cursor] : undefined
-  const isChosen = (choice: GenreChoice) => chosen.some((other) => sameGenre(other, choice))
+  const isChosen = (choice: GenreChoice) => chosen.some((other) => sameChoice(other, choice))
 
   function type(value: string) {
     // The chips keep their room, so that what is under them stays put.
@@ -99,7 +99,7 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
     setCursor(0)
   }
   function toggle(choice: GenreChoice) {
-    onChange(toggleGenre(chosen, choice))
+    onChange(toggleChoice(chosen, choice))
     // Open still, for the next one.
     if (name) type('')
   }
@@ -204,12 +204,12 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
               item={item}
               spare={spare}
               on={isChosen(item.choice)}
-              main={chosen.length > 0 && sameGenre(chosen[0], item.choice)}
+              main={chosen.length > 0 && sameChoice(chosen[0], item.choice)}
               several={chosen.length > 1}
               locked={offline}
               target={item === target}
               onClick={() => toggle(item.choice)}
-              onMakeMain={() => onChange([item.choice, ...chosen.filter((other) => !sameGenre(other, item.choice))])}
+              onMakeMain={() => onChange([item.choice, ...chosen.filter((other) => !sameChoice(other, item.choice))])}
             />
           )}
         >

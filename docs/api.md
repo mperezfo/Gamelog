@@ -104,11 +104,11 @@ A genre has an `icon`: an emoji, or one of the icons of the app. Those are writt
 
 When you read a game, the API answers with its full genres, developers, publishers and platform. When you write a game, send only their ids (`genre_ids`, `developer_ids`, `publisher_ids`, `platform_id`). That way, saving a game never renames a genre by accident. `PUT` replaces the whole game: anything left out of the body is cleared.
 
-The genres of a game are in order, and the first one is its main genre. The API answers with them in the order of `genre_ids`. Developers and publishers are always in alphabetical order.
+The genres, developers and publishers of a game are in order. The API answers with them in the order of `genre_ids`, `developer_ids` and `publisher_ids`. The first genre is the main genre of the game. The first developer and the first publisher have no special meaning.
 
 The same request can also create genres, developers, publishers and platforms, or link them to IGDB, with these fields:
 
-- `new_genres`, `new_developers` and `new_publishers` name items to add to the game. The ones the library does not have are created. A new genre goes after the ones in `genre_ids`, or at its `position` among them: `0` makes it the main genre.
+- `new_genres`, `new_developers` and `new_publishers` name items to add to the game. The ones the library does not have are created. A new item goes after the ones given by id, or at its `position` among them. With the position `0` it goes first, which makes a genre the main one.
 - `developer_links` and `publisher_links` link existing developers and publishers to their IGDB company.
 - `new_platform` and `platform_link` do the same for the platform.
 

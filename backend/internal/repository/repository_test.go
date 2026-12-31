@@ -196,55 +196,26 @@ func TestGameCreateWithRelations(t *testing.T) {
 	}
 }
 
-func TestGameCompaniesStartWithLetters(t *testing.T) {
-	f := newFixture(t)
-	ctx := context.Background()
-
-	var ids []uint64
-	for _, name := range []string{"4A Games", "¡Hola! Studio", "Supergiant", "Árbol"} {
-		developer := models.Developer{Record: models.Record{Name: name}}
-		if err := f.developers.Create(ctx, &developer); err != nil {
-			t.Fatalf("creating %s: %v", name, err)
-		}
-		ids = append(ids, developer.ID)
-	}
-	game := models.Game{Title: "Civilization VI", Status: models.StatusPlaying}
-	if err := f.games.Create(ctx, &game, repository.GameRelations{DeveloperIDs: ids}); err != nil {
-		t.Fatalf("Create: %v", err)
-	}
-
-	got, err := f.games.Get(ctx, game.ID)
-	if err != nil {
-		t.Fatalf("Get: %v", err)
-	}
-	var names []string
-	for _, developer := range got.Developers {
-		names = append(names, developer.Name)
-	}
-	if want := []string{"Árbol", "Supergiant", "¡Hola! Studio", "4A Games"}; !slices.Equal(names, want) {
-		t.Errorf("developers read as %q, want %q", names, want)
-	}
-}
-
-// genreNames is the names of a game's genres as they are read, in order.
-func genreNames(game *models.Game) []string {
-	names := make([]string, 0, len(game.Genres))
-	for _, genre := range game.Genres {
-		names = append(names, genre.Name)
+// namesOf is the names of a game's genres, developers or publishers as they
+// are read, in order.
+func namesOf[T repository.Lookup](records []T) []string {
+	names := make([]string, 0, len(records))
+	for _, record := range records {
+		names = append(names, repository.RecordOf(&record).Name)
 	}
 	return names
 }
 
-// createGenres creates a genre with each name and returns their ids.
-func createGenres(t *testing.T, f *fixture, names ...string) []uint64 {
+// createRecords creates a record with each name and returns their ids.
+func createRecords[T repository.Lookup](t *testing.T, repo *repository.LookupRepository[T], names ...string) []uint64 {
 	t.Helper()
 	ids := make([]uint64, 0, len(names))
 	for _, name := range names {
-		genre := models.Genre{Record: models.Record{Name: name}}
-		if err := f.genres.Create(context.Background(), &genre); err != nil {
+		id, err := repo.FindOrCreate(context.Background(), name)
+		if err != nil {
 			t.Fatalf("creating %s: %v", name, err)
 		}
-		ids = append(ids, genre.ID)
+		ids = append(ids, id)
 	}
 	return ids
 }
@@ -255,7 +226,7 @@ func TestGameGenresKeepTheirOrder(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
-	ids := createGenres(t, f, "Action RPG", "Open world", "Soulslike")
+	ids := createRecords(t, f.genres, "Action RPG", "Open world", "Soulslike")
 	actionRPG, openWorld, soulslike := ids[0], ids[1], ids[2]
 
 	game := models.Game{Title: "Elden Ring", Status: models.StatusPlayed}
@@ -275,10 +246,10 @@ func TestGameGenresKeepTheirOrder(t *testing.T) {
 	if len(games) != 2 {
 		t.Fatalf("listed %d games, want 2", len(games))
 	}
-	if got, want := genreNames(&games[0]), []string{"Action RPG", "Soulslike"}; !slices.Equal(got, want) {
+	if got, want := namesOf(games[0].Genres), []string{"Action RPG", "Soulslike"}; !slices.Equal(got, want) {
 		t.Errorf("Bloodborne's genres = %q, want %q", got, want)
 	}
-	if got, want := genreNames(&games[1]), []string{"Soulslike", "Action RPG", "Open world"}; !slices.Equal(got, want) {
+	if got, want := namesOf(games[1].Genres), []string{"Soulslike", "Action RPG", "Open world"}; !slices.Equal(got, want) {
 		t.Errorf("Elden Ring's genres = %q, want %q", got, want)
 	}
 
@@ -289,32 +260,85 @@ func TestGameGenresKeepTheirOrder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
-	if names, want := genreNames(got), []string{"Open world", "Soulslike"}; !slices.Equal(names, want) {
+	if names, want := namesOf(got.Genres), []string{"Open world", "Soulslike"}; !slices.Equal(names, want) {
 		t.Errorf("after the update, Elden Ring's genres = %q, want %q", names, want)
 	}
 }
 
-// TestGenreOrderMigrationStartsByName runs migration 00037 over games written
-// before it: their genres keep the order they were read in until then, by
-// name, those that start with a letter first.
-func TestGenreOrderMigrationStartsByName(t *testing.T) {
+// TestGameCompaniesKeepTheirOrder: a game's developers and its publishers are
+// read in the order they were written in, each in their own.
+func TestGameCompaniesKeepTheirOrder(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
-	ids := createGenres(t, f, "4X", "¡Party!", "Strategy", "Ábaco")
-	several := models.Game{Title: "Civilization VI", Status: models.StatusPlaying}
-	if err := f.games.Create(ctx, &several, repository.GameRelations{GenreIDs: ids}); err != nil {
+	developers := createRecords(t, f.developers, "Arkane Studios", "MercurySteam", "Nintendo EPD")
+	publishers := createRecords(t, f.publishers, "Bandai Namco", "Nintendo")
+
+	game := models.Game{Title: "Metroid Dread", Status: models.StatusPlayed}
+	err := f.games.Create(ctx, &game, repository.GameRelations{
+		DeveloperIDs: []uint64{developers[1], developers[2], developers[0]},
+		PublisherIDs: []uint64{publishers[1], publishers[0]},
+	})
+	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	single := models.Game{Title: "Into the Breach", Status: models.StatusPlayed}
-	if err := f.games.Create(ctx, &single, repository.GameRelations{GenreIDs: ids[2:3]}); err != nil {
+	// Another game with some of them the other way round.
+	other := models.Game{Title: "Another", Status: models.StatusPlayed}
+	err = f.games.Create(ctx, &other, repository.GameRelations{DeveloperIDs: developers[:2], PublisherIDs: publishers})
+	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 
-	if err := f.db.Exec("ALTER TABLE game_genres DROP COLUMN position").Error; err != nil {
-		t.Fatalf("going back to before the migration: %v", err)
+	games, err := f.games.List(ctx, repository.GameFilter{Sort: "title"})
+	if err != nil {
+		t.Fatalf("List: %v", err)
 	}
-	migration, err := migrations.FS.ReadFile("00037_genre_order.sql")
+	if len(games) != 2 {
+		t.Fatalf("listed %d games, want 2", len(games))
+	}
+	for _, tc := range []struct {
+		what      string
+		got, want []string
+	}{
+		{"the other's developers", namesOf(games[0].Developers), []string{"Arkane Studios", "MercurySteam"}},
+		{"the other's publishers", namesOf(games[0].Publishers), []string{"Bandai Namco", "Nintendo"}},
+		{"Metroid Dread's developers", namesOf(games[1].Developers), []string{"MercurySteam", "Nintendo EPD", "Arkane Studios"}},
+		{"Metroid Dread's publishers", namesOf(games[1].Publishers), []string{"Nintendo", "Bandai Namco"}},
+	} {
+		if !slices.Equal(tc.got, tc.want) {
+			t.Errorf("%s = %q, want %q", tc.what, tc.got, tc.want)
+		}
+	}
+
+	err = f.games.Update(ctx, &game, repository.GameRelations{
+		DeveloperIDs: []uint64{developers[2], developers[1]},
+		PublisherIDs: publishers,
+	})
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	got, err := f.games.Get(ctx, game.ID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if names, want := namesOf(got.Developers), []string{"Nintendo EPD", "MercurySteam"}; !slices.Equal(names, want) {
+		t.Errorf("developers after the update = %q, want %q", names, want)
+	}
+	if names, want := namesOf(got.Publishers), []string{"Bandai Namco", "Nintendo"}; !slices.Equal(names, want) {
+		t.Errorf("publishers after the update = %q, want %q", names, want)
+	}
+}
+
+// rerunMigration takes the position out of the tables, as they were before
+// the migration that adds it, and runs that migration again.
+func rerunMigration(t *testing.T, f *fixture, name string, tables ...string) {
+	t.Helper()
+	for _, table := range tables {
+		if err := f.db.Exec("ALTER TABLE " + table + " DROP COLUMN position").Error; err != nil {
+			t.Fatalf("going back to before the migration: %v", err)
+		}
+	}
+	migration, err := migrations.FS.ReadFile(name)
 	if err != nil {
 		t.Fatalf("reading the migration: %v", err)
 	}
@@ -326,6 +350,26 @@ func TestGenreOrderMigrationStartsByName(t *testing.T) {
 			t.Fatalf("running the migration: %v", err)
 		}
 	}
+}
+
+// TestGenreOrderMigrationStartsByName runs migration 00037 over games written
+// before it: their genres keep the order they were read in until then, by
+// name, those that start with a letter first.
+func TestGenreOrderMigrationStartsByName(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+
+	ids := createRecords(t, f.genres, "4X", "¡Party!", "Strategy", "Ábaco")
+	several := models.Game{Title: "Civilization VI", Status: models.StatusPlaying}
+	if err := f.games.Create(ctx, &several, repository.GameRelations{GenreIDs: ids}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	single := models.Game{Title: "Into the Breach", Status: models.StatusPlayed}
+	if err := f.games.Create(ctx, &single, repository.GameRelations{GenreIDs: ids[2:3]}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	rerunMigration(t, f, "00037_genre_order.sql", "game_genres")
 
 	for _, tc := range []struct {
 		id   uint64
@@ -338,9 +382,39 @@ func TestGenreOrderMigrationStartsByName(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Get: %v", err)
 		}
-		if names := genreNames(got); !slices.Equal(names, tc.want) {
+		if names := namesOf(got.Genres); !slices.Equal(names, tc.want) {
 			t.Errorf("%s's genres = %q, want %q", got.Title, names, tc.want)
 		}
+	}
+}
+
+// TestCompanyOrderMigrationStartsByName does the same with migration 00038,
+// for developers and publishers.
+func TestCompanyOrderMigrationStartsByName(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+
+	names := []string{"4A Games", "¡Hola! Studio", "Supergiant", "Árbol"}
+	game := models.Game{Title: "Civilization VI", Status: models.StatusPlaying}
+	err := f.games.Create(ctx, &game, repository.GameRelations{
+		DeveloperIDs: createRecords(t, f.developers, names...),
+		PublisherIDs: createRecords(t, f.publishers, names[1:]...),
+	})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	rerunMigration(t, f, "00038_company_order.sql", "game_developers", "game_publishers")
+
+	got, err := f.games.Get(ctx, game.ID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if names, want := namesOf(got.Developers), []string{"Árbol", "Supergiant", "¡Hola! Studio", "4A Games"}; !slices.Equal(names, want) {
+		t.Errorf("developers = %q, want %q", names, want)
+	}
+	if names, want := namesOf(got.Publishers), []string{"Árbol", "Supergiant", "¡Hola! Studio"}; !slices.Equal(names, want) {
+		t.Errorf("publishers = %q, want %q", names, want)
 	}
 }
 

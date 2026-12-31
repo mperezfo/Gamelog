@@ -84,8 +84,8 @@ type GameEntry struct {
 
 	Platform   *string  `json:"platform" doc:"Name of the platform the game was played on." example:"Nintendo Switch"`
 	Genres     []string `json:"genres" doc:"Names of the genres of the game, the main one first."`
-	Developers []string `json:"developers" doc:"Names of the developers of the game."`
-	Publishers []string `json:"publishers" doc:"Names of the publishers of the game."`
+	Developers []string `json:"developers" doc:"Names of the developers of the game, in order."`
+	Publishers []string `json:"publishers" doc:"Names of the publishers of the game, in order."`
 }
 
 // Date is a calendar date with no time and no zone, which is what the

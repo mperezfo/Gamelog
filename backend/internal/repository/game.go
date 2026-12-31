@@ -49,16 +49,16 @@ func (r *GameRepository) scoped(ctx context.Context) *gorm.DB {
 // that the library may not have yet. They are created in the same
 // transaction as the game, so a write that fails leaves nothing behind.
 type GameRelations struct {
-	// GenreIDs are in order, the game's main genre first. The order of the
-	// other two means nothing.
+	// The three are in order. The first genre is the game's main one; the
+	// first developer or publisher is no more than the first.
 	GenreIDs     []uint64
 	DeveloperIDs []uint64
 	PublisherIDs []uint64
 
 	// NewGenres, NewDevelopers and NewPublishers are found by name, or
 	// created, and attached on top of GenreIDs, DeveloperIDs and
-	// PublisherIDs, or, for a genre, at its Position among them. A genre has no
-	// IGDB record, so NewGenres carry no link.
+	// PublisherIDs, or at their Position among them. A genre has no IGDB
+	// record, so NewGenres carry no link.
 	NewGenres     []NewLookup
 	NewDevelopers []NewLookup
 	NewPublishers []NewLookup
@@ -121,17 +121,12 @@ type GameStats struct {
 
 // relationTable is the join table of one of the three N:M relations, and
 // its column for the other side, so that the three share one code path.
-type relationTable struct {
-	table, column string
-	// ordered is whether it keeps the order of its rows (see migration
-	// 00037).
-	ordered bool
-}
+type relationTable struct{ table, column string }
 
 var (
-	genresTable     = relationTable{"game_genres", "genre_id", true}
-	developersTable = relationTable{"game_developers", "developer_id", false}
-	publishersTable = relationTable{"game_publishers", "publisher_id", false}
+	genresTable     = relationTable{"game_genres", "genre_id"}
+	developersTable = relationTable{"game_developers", "developer_id"}
+	publishersTable = relationTable{"game_publishers", "publisher_id"}
 )
 
 // Create inserts a game together with its relations, in a transaction.
@@ -236,16 +231,16 @@ func (r *GameRepository) Resolve(ctx context.Context, ref string) (uint64, error
 	return game.ID, nil
 }
 
-// load runs query for games, every read's way: with the platform, the genres
-// in the game's own order, the developers and publishers by name, and the
-// name of the IGDB game each is linked to.
+// load runs query for games, every read's way: with the platform, the genres,
+// developers and publishers in the game's own order, and the name of the IGDB
+// game each is linked to.
 func (r *GameRepository) load(ctx context.Context, query *gorm.DB) ([]models.Game, error) {
 	var games []models.Game
 	err := query.
 		Preload("Platform").
 		Preload("Genres").
-		Preload("Developers", orderByName).
-		Preload("Publishers", orderByName).
+		Preload("Developers").
+		Preload("Publishers").
 		Find(&games).Error
 	if err != nil {
 		return nil, translate(err)
@@ -254,7 +249,14 @@ func (r *GameRepository) load(ctx context.Context, query *gorm.DB) ([]models.Gam
 	for i := range games {
 		loaded = append(loaded, &games[i])
 	}
-	if err := r.sortGenres(ctx, loaded); err != nil {
+	db := r.db.WithContext(ctx)
+	if err := sortRelation(db, genresTable, loaded, func(game *models.Game) []models.Genre { return game.Genres }); err != nil {
+		return nil, err
+	}
+	if err := sortRelation(db, developersTable, loaded, func(game *models.Game) []models.Developer { return game.Developers }); err != nil {
+		return nil, err
+	}
+	if err := sortRelation(db, publishersTable, loaded, func(game *models.Game) []models.Publisher { return game.Publishers }); err != nil {
 		return nil, err
 	}
 	if err := r.attachIGDBNames(ctx, loaded); err != nil {
@@ -263,13 +265,13 @@ func (r *GameRepository) load(ctx context.Context, query *gorm.DB) ([]models.Gam
 	return games, nil
 }
 
-// sortGenres puts the genres of each game in the game's own order, the main
-// one first. Preload cannot: it reads the genres on their own, without the
-// join table that has their position.
-func (r *GameRepository) sortGenres(ctx context.Context, games []*models.Game) error {
+// sortRelation puts one of the three relations of each game in the game's own
+// order (see migrations 00037 and 00038). Preload cannot: it reads the records
+// on their own, without the join table that has their position.
+func sortRelation[T Lookup](db *gorm.DB, rel relationTable, games []*models.Game, of func(*models.Game) []T) error {
 	var several []uint64
 	for _, game := range games {
-		if len(game.Genres) > 1 {
+		if len(of(game)) > 1 {
 			several = append(several, game.ID)
 		}
 	}
@@ -279,22 +281,24 @@ func (r *GameRepository) sortGenres(ctx context.Context, games []*models.Game) e
 
 	var rows []struct {
 		GameID   uint64
-		GenreID  uint64
+		RecordID uint64
 		Position int
 	}
-	err := r.db.WithContext(ctx).Table(genresTable.table).Where("game_id IN ?", several).Find(&rows).Error
+	err := db.Table(rel.table).
+		Select("game_id, "+rel.column+" AS record_id, position").
+		Where("game_id IN ?", several).
+		Find(&rows).Error
 	if err != nil {
 		return translate(err)
 	}
-	type pair struct{ game, genre uint64 }
+	type pair struct{ game, record uint64 }
 	positions := make(map[pair]int, len(rows))
 	for _, row := range rows {
-		positions[pair{row.GameID, row.GenreID}] = row.Position
+		positions[pair{row.GameID, row.RecordID}] = row.Position
 	}
 	for _, game := range games {
-		slices.SortStableFunc(game.Genres, func(a, b models.Genre) int {
-			return cmp.Compare(positions[pair{game.ID, a.ID}], positions[pair{game.ID, b.ID}])
-		})
+		position := func(record T) int { return positions[pair{game.ID, RecordOf(&record).ID}] }
+		slices.SortStableFunc(of(game), func(a, b T) int { return cmp.Compare(position(a), position(b)) })
 	}
 	return nil
 }
@@ -666,21 +670,14 @@ func replaceRelations(tx *gorm.DB, gameID uint64, rel GameRelations) error {
 			continue
 		}
 
-		columns, row := "game_id, "+meta.column, "(?, ?)"
-		if meta.ordered {
-			columns, row = columns+", position", "(?, ?, ?)"
-		}
 		values := make([]any, 0, len(unique)*3)
-		for i, id := range unique {
-			values = append(values, gameID, id)
-			if meta.ordered {
-				values = append(values, i)
-			}
+		for position, id := range unique {
+			values = append(values, gameID, id, position)
 		}
-		rows := strings.Repeat(", "+row, len(unique))[2:]
+		rows := strings.Repeat(", (?, ?, ?)", len(unique))[2:]
 
 		if err := tx.Exec(
-			fmt.Sprintf("INSERT INTO %s (%s) VALUES %s", meta.table, columns, rows),
+			fmt.Sprintf("INSERT INTO %s (game_id, %s, position) VALUES %s", meta.table, meta.column, rows),
 			values...,
 		).Error; err != nil {
 			return err
@@ -703,11 +700,6 @@ func dedupe(ids []uint64) []uint64 {
 	}
 	return out
 }
-
-// orderByName keeps preloaded relations in a stable, readable order: by name,
-// those that start with a number or a symbol after the rest, as the frontend
-// sorts names (see compareNames in gameSort.ts).
-func orderByName(db *gorm.DB) *gorm.DB { return db.Order(`name REGEXP '^\\p{L}' DESC, name`) }
 
 // FindByTitle returns the games whose title matches, loaded as Get loads
 // one. The comparison is the column's collation, so it

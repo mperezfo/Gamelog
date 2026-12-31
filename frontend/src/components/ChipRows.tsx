@@ -1,15 +1,13 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
 import { FOLD_TIMING, OPEN_TIMING, scrollAlong, scrollerOf, slideHeight, type Scrolled } from '../lib/slideHeight'
+import { MOVE_TIMING, placeOf, slidePlace, type Place } from '../lib/slidePlace'
 import { ChevronDownIcon } from './icons'
 
 /** Rows of chips before the rest folds away. */
 const ROWS = 2
 /** Between two chips, as `gap-1.5` has it. */
 const GAP = 6
-/** How a chip goes to a new place: as the app's `--ease-move`, which a
- * script cannot read. */
-const MOVE_TIMING: KeyframeAnimationOptions = { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
 
 export const CHIP = 'inline-flex items-center gap-1 rounded-control px-2 py-1 text-xs font-medium disabled:opacity-50'
 
@@ -161,8 +159,7 @@ function rowsOf(widths: number[], room: number): number[] {
 function useMoves(boxRef: RefObject<HTMLDivElement | null>, room: number, open: boolean): () => void {
   // How tall it was, and where the page was, as it was folded or opened.
   const turned = useRef<{ height: number; along: Scrolled | null } | null>(null)
-  const last = useRef({ room: 0, places: new Map<string, { x: number; y: number }>() })
-  const slides = useRef(new WeakMap<Element, Animation>())
+  const last = useRef({ room: 0, places: new Map<string, Place>() })
 
   useLayoutEffect(() => {
     const box = boxRef.current
@@ -173,26 +170,16 @@ function useMoves(boxRef: RefObject<HTMLDivElement | null>, room: number, open: 
     const timing = from ? (open ? OPEN_TIMING : FOLD_TIMING) : MOVE_TIMING
 
     const before = last.current.room === room ? last.current.places : null
-    const places = new Map<string, { x: number; y: number }>()
+    const places = new Map<string, Place>()
     for (const element of box.querySelectorAll<HTMLElement>('[data-chip]')) {
       // The button that folds is one, whatever it says.
       const key = element.hasAttribute('aria-expanded') ? 'fold' : element.dataset.chip!
-      const now = { x: element.offsetLeft, y: element.offsetTop }
       const then = before?.get(key)
-      places.set(key, now)
-      if (still || !then || (then.x === now.x && then.y === now.y)) continue
+      places.set(key, placeOf(element))
+      if (still || !then) continue
       // Opening shows it as the box gets to it, rather than over the chips.
       if (from && open && key === 'fold') continue
-      const slide = slides.current.get(element)
-      const { m41, m42 } = new DOMMatrix(slide?.playState === 'running' ? getComputedStyle(element).transform : undefined)
-      slide?.cancel()
-      slides.current.set(
-        element,
-        element.animate(
-          [{ transform: `translate(${then.x + m41 - now.x}px, ${then.y + m42 - now.y}px)` }, { transform: 'none' }],
-          timing,
-        ),
-      )
+      slidePlace(element, then, timing)
     }
     last.current = { room, places }
 

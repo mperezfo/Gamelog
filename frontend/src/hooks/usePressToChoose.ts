@@ -28,8 +28,9 @@ export function usePressToChoose({ open, onOpen, onClose }: PressToChooseOptions
     const trigger = event.currentTarget
     if (open || trigger.disabled || event.pointerType !== 'mouse' || event.button !== 0) return
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-    // A button of its own inside this one, such as the × of a company.
-    if ((event.target as Element).closest('button, [role="button"]') !== trigger) return
+    // A button of its own inside this one, such as the × of a company, or
+    // something to drag, which opens the list as it is let go instead.
+    if ((event.target as Element).closest('button, [role="button"], [data-drag]') !== trigger) return
 
     const { clientX, clientY } = event
     function handleRelease(release: globalThis.MouseEvent) {
