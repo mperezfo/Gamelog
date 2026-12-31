@@ -2,7 +2,7 @@ import type { ColumnDef, SortingFn } from '@tanstack/react-table'
 
 import { FilterLink } from '../components/FilterLinks'
 import { GameTitleCell } from '../components/GameTitleCell'
-import { GenreTag } from '../components/GenreTag'
+import { GENRES_IN_LINE, GenreIcons } from '../components/GenreIcons'
 import { Pill } from '../components/Pill'
 import { PlatformBadge } from '../components/PlatformBadge'
 import { formatDate, formatScore } from '../lib/format'
@@ -34,16 +34,17 @@ function namesOf(items: Lookup[] | undefined): string | undefined {
 }
 
 /** What a row says after its title (see DataTable's `rowText`), or null for
- * one that may take more than a line: with several names in a cell, or a
- * genre too long for its column. */
+ * one that may take more than a line: with several developers or publishers,
+ * or with more genres than fit in one. */
 export function gameRowText(game: Game, dateFormat: DateFormat): string | null {
-  const names = [game.genres, game.developers, game.publishers].map((items) => items ?? [])
-  if (names.some((items) => items.length > 1) || names[0].some((genre) => genre.name.length > 20)) return null
+  const { genres = [], developers = [], publishers = [] } = game
+  if (developers.length > 1 || publishers.length > 1) return null
+  if (genres.length > 1 && (genres.length > GENRES_IN_LINE || genres.some(({ icon }) => !icon))) return null
   return [
     STATUS_LABELS[game.status],
     formatScore(game.score),
     game.platform?.name,
-    ...names.map(([item]) => item?.name),
+    ...[...genres, ...developers, ...publishers].map(({ name }) => name),
     game.release_date_tbd ? 'TBD' : formatDate(game.release_date, dateFormat),
     formatDate(game.logged_date, dateFormat),
   ]
@@ -57,7 +58,7 @@ export function gameColumns(dateFormat: DateFormat, descending: boolean): Column
   {
     accessorKey: 'title',
     header: 'Title',
-    size: 260,
+    size: 340,
     sortingFn: byName,
     cell: GameTitleCell,
   },
@@ -95,21 +96,12 @@ export function gameColumns(dateFormat: DateFormat, descending: boolean): Column
   {
     id: 'genres',
     header: 'Genres',
-    size: 220,
+    size: 110,
     accessorFn: (game) => namesOf(game.genres),
     sortingFn: byName,
     cell: (info) => {
       const genres = info.row.original.genres ?? []
-      if (genres.length === 0) return null
-      return (
-        <span className="flex flex-wrap gap-x-2 gap-y-0.5">
-          {genres.map((genre) => (
-            <FilterLink key={genre.id} kind="genres" item={genre}>
-              <GenreTag genre={genre} />
-            </FilterLink>
-          ))}
-        </span>
-      )
+      return genres.length === 0 ? null : <GenreIcons genres={genres} />
     },
   },
   {

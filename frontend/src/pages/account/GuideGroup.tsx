@@ -148,10 +148,10 @@ export function GuideGroup() {
             arrow keys mark another.
           </P>
           <P>
-            A game can have several genres. The first one picked is the main genre, in a stronger blue, which the game
-            shows on the Dashboard. To make another one the main genre, point at it and click its{' '}
-            <InlineIcon icon={StarIcon} /> star. On a phone, the star is always there. <B>Make main genre</B>, in the menu
-            of the genre, does the same.
+            A game can have several genres. The first one picked is the main genre, in a stronger blue. On the Dashboard, a
+            game shows the icons of all its genres and the name of the main one. To make another one the main genre, point
+            at it and click its <InlineIcon icon={StarIcon} /> star. On a phone, the star is always there.{' '}
+            <B>Make main genre</B>, in the menu of the genre, does the same.
           </P>
           <P>
             To see every game of a genre, right-click the genre in a game's panel. On a phone, touch and hold it. A menu
@@ -216,8 +216,8 @@ export function GuideGroup() {
           <List>
             <li>
               <B>Table</B>: a row for each game. Click a column header to sort by that column. Click it again to reverse
-              the order. Click a platform, a genre, a developer or a publisher to show only its games. Click it again to
-              show every game.
+              the order. Genres are icons: point at one to see its name. Click a platform, a genre, a developer or a
+              publisher to show only its games. Click it again to show every game.
             </li>
             <li>
               <B>Grid</B>: the covers of the games.

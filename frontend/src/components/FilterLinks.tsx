@@ -80,14 +80,25 @@ export function FilterLinks({ children }: { children: ReactNode }) {
  * too close together there. Nor does Tab stop at it, on its way from row to
  * row.
  */
-export function FilterLink({ kind, item, children }: { kind: LookupKind; item: Lookup; children: ReactNode }) {
+export function FilterLink({
+  kind,
+  item,
+  tooltip: ownTooltip,
+  children,
+}: {
+  kind: LookupKind
+  item: Lookup
+  /** In place of what a click does: the name, where only an icon shows. */
+  tooltip?: string
+  children: ReactNode
+}) {
   const links = use(LinksContext)
   if (!links) return children
   const { to, tooltip } = links.linkFor(kind, item)
   return (
     <a
       href={to}
-      data-tooltip={tooltip}
+      data-tooltip={ownTooltip ?? tooltip}
       tabIndex={-1}
       onClick={(event) => links.follow(event, to)}
       onAuxClick={(event) => event.stopPropagation()}
