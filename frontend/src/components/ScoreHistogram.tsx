@@ -71,7 +71,7 @@ export function ScoreHistogram({ bins, average, activeKey, pinnedKey, onPreview,
       {average != null && (
         <p className="flex items-center gap-1.5 text-[11px] text-ink-faint">
           <span className="h-3 border-l border-dashed border-ink-faint" aria-hidden="true" />
-          <span className="tabular-nums">Average {formatScore(average)}</span>
+          Average {formatScore(average)}
         </p>
       )}
     </div>

@@ -111,7 +111,7 @@ function CoverScore({ score, pictured, small }: { score: number; pictured: boole
         // A layer of its own: the browser moves text to whole pixels and an
         // icon not, so the two came apart by up to one, depending on where
         // the page put them. In a layer they move together.
-        'items-center gap-1 font-semibold tabular-nums will-change-transform',
+        'items-center gap-1 font-semibold will-change-transform',
         small ? 'bottom-1 left-1.5 text-xs leading-4' : 'bottom-[5px] left-[7px] text-sm leading-[18px]',
         // Small figures need an edge as well as the shade on a white cover.
         pictured ? 'drop-shadow-[0_0_1.5px_rgb(0_0_0/0.6)]' : 'text-ink-muted',

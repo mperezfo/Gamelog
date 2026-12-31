@@ -651,7 +651,7 @@ function Figure({ label, value, tooltip }: { label: string; value: ReactNode; to
       tabIndex={tooltip ? 0 : undefined}
     >
       <dt className="text-xs text-ink-faint">{label}</dt>
-      <dd className="text-2xl font-semibold tracking-tight text-ink tabular-nums">
+      <dd className="text-2xl font-semibold tracking-tight text-ink">
         {value}
         {tooltip && <span className="sr-only">, {tooltip}</span>}
       </dd>
