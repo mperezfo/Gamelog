@@ -116,7 +116,11 @@ The console never shows passwords, tokens, recovery codes or invite links. The s
 - `gamelog.hitboxes()` draws the areas that answer to a press, with whatever makes them larger than what is seen. An area is red when it is small (under 44 px with a finger, or 24 px with a mouse) or when another one covers part of it. The console lists the red ones. In development builds, **Show the click areas** in Account → About does the same, for a phone.
 - `gamelog.overflow()` marks and lists what sticks out of the page on the right, which makes it scroll sideways or is cut off.
 - `gamelog.freeze(3)` pauses the page in 3 seconds, to inspect a menu or a notice that closes on its own. The developer tools have to be open, and they resume the page.
+- `gamelog.requests()` lists the last 100 requests to the API, also those from before the console was open, with the time, the status, how long each took and, for a server error, its code. A click on the name of a column sorts by it. Requests for images are not listed.
+- `gamelog.report()` describes the version, the browser, the screen, the connection and the last errors, to paste in an issue. `copy(gamelog.report())` copies it. It leaves out titles, user names and the address of the server, but read it before you paste it: an error message can say something unexpected.
+- `gamelog.games()` returns a copy of the library, to look through it with JavaScript: `gamelog.games().filter((game) => game.score > 9)`.
 - `gamelog.clearCache()` deletes the copy of the library on the device, with its covers, and reloads the page. The app then starts as on a first visit.
+- `gamelog.reset()` deletes everything the app keeps on the device and reloads the page: what `clearCache()` deletes, the app's own files and the settings of the device, such as the size of the covers. The account stays signed in. When the server does not answer, it deletes nothing, because the app would not open again.
 - `gamelog.offline()` does what **Simulate offline** does (development builds only).
 
 Calling `hitboxes()`, `overflow()` or `offline()` again turns it off. `true` and `false` also work: `gamelog.hitboxes(true)` lists the red areas of the current page when they are already drawn. A reload turns off the first two, but not `offline()`.
