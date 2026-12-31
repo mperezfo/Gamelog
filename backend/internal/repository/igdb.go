@@ -29,7 +29,7 @@ type IGDBLink struct {
 type NewLookup struct {
 	Name string
 	// Position is where it goes among the game's own records, from 0, or nil
-	// for after them. Only the genres have an order (see GameRelations).
+	// for after them.
 	Position *int
 	IGDBID   *uint64
 	// Country is the IGDB company's, as in IGDBLink.

@@ -392,6 +392,15 @@ export function PencilIcon(props: IconProps) {
   )
 }
 
+/** An arrow up to a line: to the first place of a row. */
+export function MoveFirstIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4.5 5v14M20 12H9M13.5 7.5 9 12l4.5 4.5" />
+    </Icon>
+  )
+}
+
 /** A two-pane layout: the standard "toggle sidebar" glyph most apps with a
  * collapsible left nav use. Always drawn the same way regardless of state
  * (see Sidebar's own pin/unpin button): the action it performs is what

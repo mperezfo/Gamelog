@@ -183,8 +183,8 @@ type ImportGame struct {
 
 	Platform   *string `json:"platform,omitempty" nullable:"true" doc:"Name of the platform. Created if the library does not have it yet." example:"Nintendo Switch"`
 	Genres     Names   `json:"genres,omitempty" doc:"Names of the genres, the main one first. Any that the library does not have yet are created."`
-	Developers Names   `json:"developers,omitempty" doc:"Names of the developers. Any that the library does not have yet are created."`
-	Publishers Names   `json:"publishers,omitempty" doc:"Names of the publishers. Any that the library does not have yet are created."`
+	Developers Names   `json:"developers,omitempty" doc:"Names of the developers, in order. Any that the library does not have yet are created."`
+	Publishers Names   `json:"publishers,omitempty" doc:"Names of the publishers, in order. Any that the library does not have yet are created."`
 }
 
 // UnmarshalJSON reads the fields under any of their accepted names.

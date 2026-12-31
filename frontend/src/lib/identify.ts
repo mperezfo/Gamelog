@@ -2,8 +2,8 @@
  * change in it, and the choices made on the way for its companies and
  * platform. The panels are IdentifyPanel and IdentifyConfirm. */
 
-import { foldCase } from './fuzzy'
-import type { CompanyLink, NewLookup, NewPlatform, PlatformLink } from '../types/game'
+import { sameChoice } from './lookupChoice'
+import type { CompanyChoice, CompanyLink, NewPlatform, PlatformLink } from '../types/game'
 import { MAX_LOOKUP_NAME, type Lookup } from '../types/lookup'
 import type { CompanyMatch, GameCandidate, PlatformMatch } from '../types/metadata'
 
@@ -27,11 +27,11 @@ export interface IdentifyCurrent {
 }
 
 /** What one role (developers or publishers) resolves to: records the library
- * already has, links to write for them, and records to create on save. */
+ * already has and records to create on save, in IGDB's order, and links to
+ * write for the first ones. */
 export interface CompanyResolution {
-  ids: number[]
+  chosen: CompanyChoice[]
   links: CompanyLink[]
-  pending: NewLookup[]
 }
 
 /** What Apply hands back to the form: every field present replaces what the
@@ -72,12 +72,15 @@ export function defaultChoice(item: CompanyMatch | PlatformMatch | undefined): C
 
 /** Turns the choices for one role into what the form writes on save. */
 export function resolve(companies: CompanyMatch[], choices: Choice[]): CompanyResolution {
-  const resolution: CompanyResolution = { ids: [], links: [], pending: [] }
+  const resolution: CompanyResolution = { chosen: [], links: [] }
+  const choose = (choice: CompanyChoice) => {
+    if (!resolution.chosen.some((other) => sameChoice(other, choice))) resolution.chosen.push(choice)
+  }
 
   companies.forEach((company, index) => {
     const choice = choices[index]
     if (choice.kind === 'existing') {
-      if (!resolution.ids.includes(choice.id)) resolution.ids.push(choice.id)
+      choose({ id: choice.id })
       // Already linked to that very record: nothing new to remember.
       const alreadyLinked = company.match?.reason === 'linked' && company.match.id === choice.id
       if (!alreadyLinked)
@@ -87,14 +90,11 @@ export function resolve(companies: CompanyMatch[], choices: Choice[]): CompanyRe
           ...(company.country ? { country: company.country } : {}),
         })
     } else if (choice.kind === 'create') {
-      const name = recordName(company.name)
-      if (!resolution.pending.some((p) => foldCase(p.name) === foldCase(name))) {
-        resolution.pending.push({
-          name,
-          igdb_company_id: company.igdb_company_id,
-          ...(company.country ? { country: company.country } : {}),
-        })
-      }
+      choose({
+        name: recordName(company.name),
+        igdb_company_id: company.igdb_company_id,
+        ...(company.country ? { country: company.country } : {}),
+      })
     }
   })
 
@@ -147,5 +147,5 @@ export function changesPlatform(resolution: PlatformResolution, current: number 
 }
 
 export function isEmpty(resolution: CompanyResolution): boolean {
-  return resolution.ids.length === 0 && resolution.pending.length === 0
+  return resolution.chosen.length === 0
 }

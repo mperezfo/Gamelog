@@ -60,7 +60,9 @@ func TestExportAndImportRoundTrip(t *testing.T) {
 	otherGenreID := createLookup(t, handler, "/api/genres", "2D platformer")
 	lastGenreID := createLookup(t, handler, "/api/genres", "Action")
 	developerID := createLookup(t, handler, "/api/developers", "Team Cherry")
+	otherDeveloperID := createLookup(t, handler, "/api/developers", "Aspyr")
 	publisherID := createLookup(t, handler, "/api/publishers", "Team Cherry")
+	otherPublisherID := createLookup(t, handler, "/api/publishers", "Fangamer")
 
 	created := request(t, handler, http.MethodPost, "/api/games", map[string]any{
 		"title":           "Hollow Knight",
@@ -73,8 +75,8 @@ func TestExportAndImportRoundTrip(t *testing.T) {
 		"logged_date":     "2026-01-15T00:00:00Z",
 		"platform_id":     platformID,
 		"genre_ids":       []uint64{genreID, otherGenreID, lastGenreID},
-		"developer_ids":   []uint64{developerID},
-		"publisher_ids":   []uint64{publisherID},
+		"developer_ids":   []uint64{developerID, otherDeveloperID},
+		"publisher_ids":   []uint64{publisherID, otherPublisherID},
 		"igdb_id":         14593,
 	})
 	expectStatus(t, created, http.StatusCreated, "creating a game")
@@ -104,6 +106,12 @@ func TestExportAndImportRoundTrip(t *testing.T) {
 	}
 	if want := []string{"Metroidvania", "2D platformer", "Action"}; !slices.Equal(game.Genres, want) {
 		t.Errorf("genres = %v, want them written by name, in the game's order: %v", game.Genres, want)
+	}
+	if want := []string{"Team Cherry", "Aspyr"}; !slices.Equal(game.Developers, want) {
+		t.Errorf("developers = %v, want %v", game.Developers, want)
+	}
+	if want := []string{"Team Cherry", "Fangamer"}; !slices.Equal(game.Publishers, want) {
+		t.Errorf("publishers = %v, want %v", game.Publishers, want)
 	}
 	if game.IGDBID == nil || *game.IGDBID != 14593 {
 		t.Errorf("igdb_id = %v, want 14593", game.IGDBID)

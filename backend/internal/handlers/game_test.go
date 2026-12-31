@@ -370,6 +370,30 @@ func TestGameWritePlacesNewGenres(t *testing.T) {
 	expectStatus(t, rec, http.StatusUnprocessableEntity, "a genre at a negative position")
 }
 
+// TestGameWritePlacesNewCompanies: a developer or a publisher created with the
+// game goes where its position says too, each among their own.
+func TestGameWritePlacesNewCompanies(t *testing.T) {
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+
+	rec := request(t, handler, http.MethodPost, "/api/games", map[string]any{
+		"title": "Hollow Knight", "status": models.StatusPlayed, "position": 1,
+		"developer_ids":  []uint64{createLookup(t, handler, "/api/developers", "Aspyr")},
+		"new_developers": []map[string]any{{"name": "Team Cherry", "position": 0}},
+		"publisher_ids":  []uint64{createLookup(t, handler, "/api/publishers", "Team Cherry")},
+		"new_publishers": []map[string]any{{"name": "Fangamer"}},
+	})
+	expectStatus(t, rec, http.StatusCreated, "creating a game")
+	var game models.Game
+	decode(t, rec, &game)
+
+	if len(game.Developers) != 2 || game.Developers[0].Name != "Team Cherry" || game.Developers[1].Name != "Aspyr" {
+		t.Errorf("developers = %+v, want Team Cherry, then Aspyr", game.Developers)
+	}
+	if len(game.Publishers) != 2 || game.Publishers[0].Name != "Team Cherry" || game.Publishers[1].Name != "Fangamer" {
+		t.Errorf("publishers = %+v, want Team Cherry, then Fangamer", game.Publishers)
+	}
+}
+
 // TestGameWriteCreatesGenres: a genre named rather than numbered is created
 // with the game, and one the library has, spelled differently, is attached
 // rather than created again, once even when also given by id.

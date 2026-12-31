@@ -14,10 +14,10 @@ import { useLookups } from '../queries/useLookups'
 import { useMetadataCapabilities } from '../queries/useMetadata'
 import { useOffline } from '../queries/useOffline'
 import { foldCase } from '../lib/fuzzy'
-import { sameGenre } from '../lib/genreChoice'
 import type { IdentifyCurrent, IdentifyResult } from '../lib/identify'
+import { idsOf, namesOf, newOf, sameChoices } from '../lib/lookupChoice'
 import type { Lookup } from '../types/lookup'
-import type { CompanyLink, Game, GameInput, GameStatus, GenreChoice, NewLookup, NewPlatform, PlatformLink } from '../types/game'
+import type { CompanyChoice, CompanyLink, Game, GameInput, GameStatus, GenreChoice, NewPlatform, PlatformLink } from '../types/game'
 import { GAME_STATUSES, MAX_NOTES, MAX_TITLE, STATUS_LABELS } from '../types/game'
 import { Button } from './Button'
 import { CoverImageField } from './CoverImageField'
@@ -78,8 +78,8 @@ function formValues(game: Game | undefined) {
     platformId: game?.platform_id ? String(game.platform_id) : '',
     igdbId: game?.igdb_id ?? null,
     genres: (game?.genres ?? []).map((g): GenreChoice => ({ id: g.id })),
-    developerIds: (game?.developers ?? []).map((d) => d.id),
-    publisherIds: (game?.publishers ?? []).map((p) => p.id),
+    developers: (game?.developers ?? []).map((d): CompanyChoice => ({ id: d.id })),
+    publishers: (game?.publishers ?? []).map((p): CompanyChoice => ({ id: p.id })),
   }
 }
 
@@ -102,20 +102,6 @@ interface GameFormProps {
   actionsNotice?: ReactNode
   /** Puts the cursor in Title once the form is there, for a new game. */
   focusTitle?: boolean
-}
-
-/** Same members, regardless of order: good enough for the ids of developers
- * and publishers, which come out of a multi-select in whatever order they
- * were toggled. */
-function sameIds(a: number[], b: number[]): boolean {
-  if (a.length !== b.length) return false
-  const sorted = [...b].sort((x, y) => x - y)
-  return [...a].sort((x, y) => x - y).every((id, index) => id === sorted[index])
-}
-
-/** The same genres in the same order, whose first is the game's main one. */
-function sameGenres(a: GenreChoice[], b: GenreChoice[]): boolean {
-  return a.length === b.length && a.every((choice, index) => sameGenre(choice, b[index]))
 }
 
 /**
@@ -176,15 +162,12 @@ export function GameForm({
   const [pickedIgdb, setPickedIgdb] = useState<{ id: number; name: string } | null>(null)
   // The IGDB game Unlink just took off, for Undo to put back.
   const [unlinkedIgdbId, setUnlinkedIgdbId] = useState<number | null>(null)
-  // In order, the ones to create on save among the others.
+  // In order, the ones to create when the game is saved among the others:
+  // never before, so that abandoning the form leaves nothing behind.
   const [chosenGenres, setChosenGenres] = useState(initial.genres)
-  const [developerIds, setDeveloperIds] = useState(initial.developerIds)
-  const [publisherIds, setPublisherIds] = useState(initial.publisherIds)
-  // Developers and publishers to create, and links to IGDB to write, when the
-  // game is saved: never before, so that abandoning the form leaves nothing
-  // behind. A game never starts with any.
-  const [pendingDevelopers, setPendingDevelopers] = useState<NewLookup[]>([])
-  const [pendingPublishers, setPendingPublishers] = useState<NewLookup[]>([])
+  const [chosenDevelopers, setChosenDevelopers] = useState(initial.developers)
+  const [chosenPublishers, setChosenPublishers] = useState(initial.publishers)
+  // Links to IGDB to write, on save as well. A game never starts with any.
   const [developerLinks, setDeveloperLinks] = useState<CompanyLink[]>([])
   const [publisherLinks, setPublisherLinks] = useState<CompanyLink[]>([])
   // The same for the platform: a platform to create, from Identify or typed
@@ -211,11 +194,9 @@ export function GameForm({
     loggedDate !== initial.loggedDate ||
     platformId !== initial.platformId ||
     igdbId !== initial.igdbId ||
-    !sameGenres(chosenGenres, initial.genres) ||
-    !sameIds(developerIds, initial.developerIds) ||
-    !sameIds(publisherIds, initial.publisherIds) ||
-    pendingDevelopers.length > 0 ||
-    pendingPublishers.length > 0 ||
+    !sameChoices(chosenGenres, initial.genres) ||
+    !sameChoices(chosenDevelopers, initial.developers) ||
+    !sameChoices(chosenPublishers, initial.publishers) ||
     developerLinks.length > 0 ||
     publisherLinks.length > 0 ||
     pendingPlatform !== null ||
@@ -229,14 +210,8 @@ export function GameForm({
     igdbId,
     platformId: platformId && platformId !== PENDING_PLATFORM ? Number(platformId) : null,
     platform: pendingPlatform?.name ?? (platforms.data ?? []).find((p) => String(p.id) === platformId)?.name ?? '',
-    developers: [
-      ...(developers.data ?? []).filter((d) => developerIds.includes(d.id)).map((d) => d.name),
-      ...pendingDevelopers.map((d) => d.name),
-    ],
-    publishers: [
-      ...(publishers.data ?? []).filter((p) => publisherIds.includes(p.id)).map((p) => p.name),
-      ...pendingPublishers.map((p) => p.name),
-    ],
+    developers: namesOf(chosenDevelopers, developers.data ?? []),
+    publishers: namesOf(chosenPublishers, publishers.data ?? []),
   }
 
   // What Apply chose, held until the panel has finished closing: changing
@@ -301,14 +276,12 @@ export function GameForm({
       }
     }
     if (result.developers) {
-      setDeveloperIds(result.developers.ids)
+      setChosenDevelopers(result.developers.chosen)
       setDeveloperLinks(result.developers.links)
-      setPendingDevelopers(result.developers.pending)
     }
     if (result.publishers) {
-      setPublisherIds(result.publishers.ids)
+      setChosenPublishers(result.publishers.chosen)
       setPublisherLinks(result.publishers.links)
-      setPendingPublishers(result.publishers.pending)
     }
   }
 
@@ -396,16 +369,16 @@ export function GameForm({
       // the game's.
       platform_link: platformLink && String(platformLink.id) === platformId ? platformLink : null,
       igdb_id: igdbId,
-      genre_ids: chosenGenres.flatMap((choice) => ('id' in choice ? [choice.id] : [])),
-      developer_ids: developerIds,
-      publisher_ids: publisherIds,
-      new_genres: chosenGenres.flatMap((choice, position) => ('id' in choice ? [] : [{ name: choice.name, position }])),
-      new_developers: pendingDevelopers,
-      new_publishers: pendingPublishers,
+      genre_ids: idsOf(chosenGenres),
+      developer_ids: idsOf(chosenDevelopers),
+      publisher_ids: idsOf(chosenPublishers),
+      new_genres: newOf(chosenGenres),
+      new_developers: newOf(chosenDevelopers),
+      new_publishers: newOf(chosenPublishers),
       // A link only matters while its record is still on the game: one
       // deselected after Identify is dropped along with it.
-      developer_links: developerLinks.filter((link) => developerIds.includes(link.id)),
-      publisher_links: publisherLinks.filter((link) => publisherIds.includes(link.id)),
+      developer_links: developerLinks.filter((link) => idsOf(chosenDevelopers).includes(link.id)),
+      publisher_links: publisherLinks.filter((link) => idsOf(chosenPublishers).includes(link.id)),
     }
 
     if (game) {
@@ -702,22 +675,18 @@ export function GameForm({
             kind="developers"
             label="Developers"
             options={developers.data ?? []}
-            selectedIds={developerIds}
-            onChange={setDeveloperIds}
+            chosen={chosenDevelopers}
+            onChange={setChosenDevelopers}
             placeholder="Select developers…"
-            pending={pendingDevelopers}
-            onPendingChange={setPendingDevelopers}
             links={developerLinks}
           />
           <MultiSelectDropdown
             kind="publishers"
             label="Publishers"
             options={publishers.data ?? []}
-            selectedIds={publisherIds}
-            onChange={setPublisherIds}
+            chosen={chosenPublishers}
+            onChange={setChosenPublishers}
             placeholder="Select publishers…"
-            pending={pendingPublishers}
-            onPendingChange={setPendingPublishers}
             links={publisherLinks}
           />
         </div>
