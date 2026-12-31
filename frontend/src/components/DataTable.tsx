@@ -21,10 +21,8 @@ interface DataTableProps<T> {
     renderRow: (triggerProps: ContextMenuTriggerProps<HTMLTableRowElement>) => ReactElement,
   ) => ReactElement
   /** What a row says after its first cell, for one far from the screen: it is
-   * drawn as that cell and this text alone (see useNearItems). None for a row
-   * that may take more than one line, which is always drawn whole, so that
-   * its height is right. */
-  rowText: (row: T) => string | null
+   * drawn as that cell and this text alone (see useNearItems). */
+  rowText: (row: T) => string
   /** See useOpening. */
   opening: boolean
   /** The body, whose rows the arrow keys move through (see
@@ -32,7 +30,7 @@ interface DataTableProps<T> {
   bodyRef?: (body: HTMLTableSectionElement | null) => void
 }
 
-/** A row of one line, in pixels. */
+/** Every row's, in pixels: whatever a cell has, it goes in one line. */
 const ROW_HEIGHT = 53
 
 /**
@@ -186,7 +184,7 @@ function PlainDataRow<T>({ row, handlers, clickable, rowMenu, farText }: DataRow
         className={['border-b border-line last:scroll-mb-3', clickable ? 'cursor-pointer hover:bg-hover' : ''].join(' ')}
       >
         {(near ? cells : cells.slice(0, 1)).map((cell) => (
-          <td key={cell.id} className="px-3 py-2 text-ink">
+          <td key={cell.id} className="px-3 py-2 whitespace-nowrap text-ink">
             {flexRender(cell.column.columnDef.cell, { ...cell.getContext(), near })}
           </td>
         ))}

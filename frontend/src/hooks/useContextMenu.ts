@@ -163,6 +163,8 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
     'aria-expanded': open,
     onContextMenu(event: MouseEvent<T>) {
       event.preventDefault()
+      // Nor the menu of something around it.
+      event.stopPropagation()
       // Android sends one for a long press too, sometimes before the timer
       // below: that is the same press, not a right-click.
       const press = pressRef.current
@@ -188,6 +190,13 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
     },
     onTouchStart(event: TouchEvent<T>) {
       endPress()
+      // Held for something inside it: a menu of its own, or a tooltip (see
+      // Tooltips). Android's own event for a long press is not a right-click
+      // here either.
+      if ((event.target as Element).closest('[data-context-menu], [data-tooltip-hold]') !== event.currentTarget) {
+        lastTouchRef.current = performance.now()
+        return
+      }
       if (event.touches.length !== 1) return
       const { clientX: x, clientY: y } = event.touches[0]
       const press: Press = {
