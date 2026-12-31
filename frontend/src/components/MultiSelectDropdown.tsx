@@ -4,8 +4,9 @@ import { foldCase } from '../lib/fuzzy'
 import { useFocusReturn } from '../hooks/useFocusReturn'
 import { useGamesLink } from '../hooks/useGamesLink'
 import { usePressToChoose } from '../hooks/usePressToChoose'
+import { idsOf, sameChoice, toggleChoice } from '../lib/lookupChoice'
 import { handleOptionKeys } from '../lib/optionKeys'
-import type { CompanyLink, NewLookup } from '../types/game'
+import type { CompanyChoice, CompanyLink } from '../types/game'
 import { MAX_LOOKUP_NAME, type CompanyKind, type Lookup } from '../types/lookup'
 import { XIcon } from './icons'
 import { CountryFlag } from './CountryFlag'
@@ -19,17 +20,13 @@ interface MultiSelectDropdownProps {
   kind: CompanyKind
   label: string
   options: Lookup[]
-  selectedIds: number[]
-  onChange: (ids: number[]) => void
+  /** The ones picked, in the game's order. One the library does not have
+   * comes from Identify or from a name typed in the list, and shows marked
+   * "new". It is not created until the form is saved, so a form abandoned
+   * midway leaves no unused record behind. */
+  chosen: CompanyChoice[]
+  onChange: (chosen: CompanyChoice[]) => void
   placeholder: string
-  /** Records to create when the form is saved, shown as chips marked "new"
-   * next to the selected ones. */
-  pending: NewLookup[]
-  /** Lets the query itself become a new option when nothing matches it (a
-   * developer or publisher that doesn't exist yet), added to `pending`.
-   * Nothing is created until the form is saved, so a form abandoned midway
-   * leaves no unused record behind. */
-  onPendingChange: (pending: NewLookup[]) => void
   /** Links to IGDB companies to write when the form is saved, from
    * Identify. A selected record with no country yet shows the one its link
    * brings, as it will once saved. */
@@ -47,11 +44,9 @@ export function MultiSelectDropdown({
   kind,
   label,
   options,
-  selectedIds,
+  chosen,
   onChange,
   placeholder,
-  pending,
-  onPendingChange,
   links,
 }: MultiSelectDropdownProps) {
   const [open, setOpen] = useState(false)
@@ -67,37 +62,28 @@ export function MultiSelectDropdown({
 
   const { panelRef, triggerProps: pressProps } = usePressToChoose({ open, onOpen: () => setOpen(true), onClose: close })
   // Only what is chosen since then fades in.
-  const [chosenAtFirst] = useState(selectedIds)
+  const [chosenAtFirst] = useState(chosen)
 
-  const selected = options.filter((o) => selectedIds.includes(o.id))
+  const selectedIds = idsOf(chosen)
+  // Without those of the library until its list is in.
+  const companies = chosen
+    .map((choice) => ({ choice, company: 'id' in choice ? options.find(({ id }) => id === choice.id) : undefined }))
+    .filter(({ choice, company }) => company || 'name' in choice)
   const trimmedQuery = query.trim()
   const foldedQuery = foldCase(trimmedQuery)
   const filtered = options.filter((o) => foldCase(o.name).includes(foldedQuery))
   // Compared the way the database compares names, ignoring case and accents:
   // a name it would take for an existing record is never offered as new.
-  const exactMatch = [...options, ...pending].some((o) => foldCase(o.name) === foldedQuery)
+  const exactMatch = [...options, ...chosen].some((o) => 'name' in o && foldCase(o.name) === foldedQuery)
   const canCreate = trimmedQuery !== '' && !exactMatch
 
   // `byKeyboard` as in Dropdown: only then does focus go back.
-  function select(id: number, byKeyboard: boolean) {
-    onChange(selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id])
+  function select(choice: CompanyChoice, byKeyboard: boolean) {
+    onChange(toggleChoice(chosen, choice))
     // Closes rather than staying open for another pick: picking one
     // developer or publisher is the common case, and reopening for a second
     // one is one click away.
     close(byKeyboard)
-  }
-
-  function remove(id: number) {
-    onChange(selectedIds.filter((x) => x !== id))
-  }
-
-  function create(byKeyboard: boolean) {
-    onPendingChange([...pending, { name: trimmedQuery }])
-    close(byKeyboard)
-  }
-
-  function removePending(name: string) {
-    onPendingChange(pending.filter((p) => p.name !== name))
   }
 
   return (
@@ -112,46 +98,22 @@ export function MultiSelectDropdown({
         {...pressProps}
         className="flex min-h-9 w-full flex-wrap items-center gap-1 rounded-control bg-field shadow-field px-2 py-1.5 text-left disabled:opacity-50"
       >
-        {selected.length === 0 && pending.length === 0 && (
-          <span className="px-0.5 text-sm text-ink-faint">{placeholder}</span>
-        )}
-        {selected.map((option) => (
+        {companies.length === 0 && <span className="px-0.5 text-sm text-ink-faint">{placeholder}</span>}
+        {companies.map(({ choice, company }) => (
           <Company
-            key={option.id}
+            key={'id' in choice ? choice.id : `new-${choice.name}`}
             kind={kind}
-            company={option}
-            // The record's own country always wins: saving never replaces it.
-            country={option.country || links.find((link) => link.id === option.id)?.country}
-            appears={!chosenAtFirst.includes(option.id)}
-            onRemove={() => remove(option.id)}
+            company={company}
+            name={company?.name ?? ('name' in choice ? choice.name : '')}
+            country={
+              'id' in choice
+                ? // The record's own country always wins: saving never replaces it.
+                  company?.country || links.find((link) => link.id === choice.id)?.country
+                : choice.country
+            }
+            appears={!chosenAtFirst.some((other) => sameChoice(other, choice))}
+            onRemove={() => onChange(toggleChoice(chosen, choice))}
           />
-        ))}
-        {pending.map((item) => (
-          <span
-            key={`new-${item.name}`}
-            data-tooltip="Created when the game is saved"
-            className="inline-flex animate-appear items-center gap-1 rounded-[4px] bg-hover px-1.5 py-0.5 text-xs font-medium text-ink"
-          >
-            {item.country && <CountryFlag code={item.country} />}
-            {/* Baseline rather than centre: small capitals centred on a line
-                of lower-case text sit visibly high, while on its baseline
-                they line up with the name's x-height. */}
-            <span className="inline-flex items-baseline gap-1">
-              <Emoji value={item.name} />
-              <NewMark />
-            </span>
-            <span
-              role="button"
-              tabIndex={-1}
-              onClick={(event) => {
-                event.stopPropagation()
-                removePending(item.name)
-              }}
-              className="text-ink-faint hover:text-ink"
-            >
-              <XIcon className="size-3" />
-            </span>
-          </span>
         ))}
       </button>
 
@@ -189,11 +151,11 @@ export function MultiSelectDropdown({
                 label={option.name}
                 icon={option.country && <CountryFlag code={option.country} />}
                 active={selectedIds.includes(option.id)}
-                onClick={(event) => select(option.id, event.detail === 0)}
+                onClick={(event) => select({ id: option.id }, event.detail === 0)}
               />
             ))}
             {canCreate && (
-              <CreateRow name={trimmedQuery} tabIndex={-1} onClick={(event) => create(event.detail === 0)} />
+              <CreateRow name={trimmedQuery} tabIndex={-1} onClick={(event) => select({ name: trimmedQuery }, event.detail === 0)} />
             )}
           </div>
         </EasedHeight>
@@ -206,16 +168,19 @@ export function MultiSelectDropdown({
  * its games (see useGamesLink). */
 function Company({
   kind,
-  appears,
   company,
+  name,
   country,
+  appears,
   onRemove,
 }: {
   kind: CompanyKind
+  /** None for one to create. */
+  company: Lookup | undefined
+  name: string
+  country: string | null | undefined
   /** Picked just now, so it fades in. */
   appears: boolean
-  company: Lookup
-  country: string | null | undefined
   onRemove: () => void
 }) {
   const { triggerProps, menu } = useGamesLink<HTMLSpanElement>(kind, company)
@@ -223,12 +188,19 @@ function Company({
     <>
       <span
         {...triggerProps}
+        data-tooltip={company ? undefined : 'Created when the game is saved'}
         className={`inline-flex items-center gap-1 rounded-[4px] bg-hover px-1.5 py-0.5 text-xs font-medium text-ink ${
           appears ? 'animate-appear' : ''
         }`}
       >
         {country && <CountryFlag code={country} />}
-        <Emoji value={company.name} />
+        {/* Baseline rather than centre: small capitals centred on a line of
+            lower-case text sit visibly high, while on its baseline they line
+            up with the name's x-height. */}
+        <span className="inline-flex items-baseline gap-1">
+          <Emoji value={name} />
+          {!company && <NewMark />}
+        </span>
         <span
           role="button"
           tabIndex={-1}
