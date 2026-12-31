@@ -19,14 +19,26 @@ import (
 	"github.com/mperezfo/gamelog/internal/repository"
 )
 
-// library is one account's games, as the tools read them.
+// library is one account's games, as the tools read and change them.
 type library struct {
 	db     *gorm.DB
 	userID uint64
+	// deletedDays is how many days a deleted game is kept, 0 for until it is
+	// deleted by hand.
+	deletedDays int
 }
 
 func (l library) games() *repository.GameRepository {
 	return repository.NewGameRepository(l.db, l.userID)
+}
+
+// statusCalled is the status an assistant names.
+func statusCalled(name string) (models.Status, error) {
+	status := models.Status(strings.ToLower(strings.TrimSpace(name)))
+	if !status.Valid() {
+		return "", fmt.Errorf("no status is called %q: it is one of wishlist, pending, playing or played", name)
+	}
+	return status, nil
 }
 
 // unreadable stands in for an error from the database, which is logged
@@ -246,9 +258,9 @@ func (row gameRow) cells() []string {
 func (l library) listGames(ctx context.Context, _ *mcp.CallToolRequest, in listGamesInput) (*mcp.CallToolResult, any, error) {
 	filter := repository.GameFilter{Sort: in.Sort, Descending: in.Descending}
 	if in.Status != "" {
-		status := models.Status(strings.ToLower(strings.TrimSpace(in.Status)))
-		if !status.Valid() {
-			return nil, nil, fmt.Errorf("no status is called %q: it is one of wishlist, pending, playing or played", in.Status)
+		status, err := statusCalled(in.Status)
+		if err != nil {
+			return nil, nil, err
 		}
 		filter.Status = &status
 	}
@@ -338,32 +350,43 @@ type gameDetail struct {
 	AddedDate string `json:"added_date" jsonschema:"YYYY-MM-DD: when it was added to the library."`
 }
 
-func (l library) getGame(ctx context.Context, _ *mcp.CallToolRequest, in getGameInput) (*mcp.CallToolResult, gameDetail, error) {
-	ref := strings.TrimSpace(in.Game)
+// findGame is the one game with that slug or title. None, or several, is the
+// assistant's mistake, said so in words it can act on.
+func (l library) findGame(ctx context.Context, ref string) (*models.Game, error) {
+	ref = strings.TrimSpace(ref)
 	if ref == "" {
-		return nil, gameDetail{}, errors.New("say which game: its slug or its title")
+		return nil, errors.New("say which game: its slug or its title")
 	}
 	repo := l.games()
 	game, err := repo.GetBySlug(ctx, ref)
-	if errors.Is(err, repository.ErrNotFound) {
-		var matches []models.Game
-		if matches, err = repo.FindByTitle(ctx, ref); err == nil {
-			switch len(matches) {
-			case 0:
-				return nil, gameDetail{}, fmt.Errorf("no game has the slug or title %q: list_games can search titles", ref)
-			case 1:
-				game = &matches[0]
-			default:
-				slugs := make([]string, len(matches))
-				for i, match := range matches {
-					slugs[i] = match.Slug
-				}
-				return nil, gameDetail{}, fmt.Errorf("%d games are called %q: ask for one of them by its slug, %s", len(matches), ref, strings.Join(slugs, ", "))
-			}
-		}
+	if err == nil {
+		return game, nil
 	}
+	if !errors.Is(err, repository.ErrNotFound) {
+		return nil, unreadable(err)
+	}
+	matches, err := repo.FindByTitle(ctx, ref)
 	if err != nil {
-		return nil, gameDetail{}, unreadable(err)
+		return nil, unreadable(err)
+	}
+	switch len(matches) {
+	case 0:
+		return nil, fmt.Errorf("no game has the slug or title %q: list_games can search titles", ref)
+	case 1:
+		return &matches[0], nil
+	default:
+		slugs := make([]string, len(matches))
+		for i, match := range matches {
+			slugs[i] = match.Slug
+		}
+		return nil, fmt.Errorf("%d games are called %q: ask for one of them by its slug, %s", len(matches), ref, strings.Join(slugs, ", "))
+	}
+}
+
+func (l library) getGame(ctx context.Context, _ *mcp.CallToolRequest, in getGameInput) (*mcp.CallToolResult, gameDetail, error) {
+	game, err := l.findGame(ctx, in.Game)
+	if err != nil {
+		return nil, gameDetail{}, err
 	}
 
 	detail := gameDetail{gameRow: rowOf(game), AddedDate: game.CreatedAt.Format(time.DateOnly)}

@@ -140,6 +140,10 @@ func authenticate(api huma.API, ctx huma.Context, service *Service) (*models.Use
 			failed(err, "an API token")
 			return nil, false
 		}
+		if token.Assistant {
+			huma.WriteErr(api, ctx, http.StatusForbidden, "this token is for an AI assistant: it only works with the MCP server")
+			return nil, false
+		}
 		if sessionOnly(ctx.Operation()) {
 			huma.WriteErr(api, ctx, http.StatusForbidden, "an API token cannot do this: sign in instead")
 			return nil, false

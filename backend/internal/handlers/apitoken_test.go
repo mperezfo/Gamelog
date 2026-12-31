@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -125,4 +126,76 @@ func TestOnlyTheirOwnerSeesAndRevokesTokens(t *testing.T) {
 		http.StatusNotFound, "revoking another account's token")
 	expectStatus(t, request(t, admin, http.MethodPost, "/api/tokens", map[string]any{"name": "Admin", "password": testPassword}),
 		http.StatusForbidden, "the admin creating a token")
+}
+
+func TestAnAssistantsTokenOnlyWorksWithTheMCPServer(t *testing.T) {
+	db := testsupport.NewDatabase(t)
+	bare := newBareRouter(db, false)
+	player := signedIn(t, bare, db, "player", false)
+	other := signedIn(t, bare, db, "other", false)
+
+	create := func(body map[string]any) *httptest.ResponseRecorder {
+		body["name"], body["password"] = "Claude", testPassword
+		return request(t, player, http.MethodPost, "/api/tokens", body)
+	}
+	for _, permission := range []string{"can_add", "can_edit", "can_delete"} {
+		expectStatus(t, create(map[string]any{permission: true}),
+			http.StatusUnprocessableEntity, "giving "+permission+" to a token that is not an assistant's")
+	}
+	rec := create(map[string]any{"assistant": true})
+	expectStatus(t, rec, http.StatusCreated, "creating an assistant's token")
+	var token struct {
+		models.APIToken
+		Token string `json:"token"`
+	}
+	decode(t, rec, &token)
+	if !token.Assistant || token.TokenPermissions != (models.TokenPermissions{}) {
+		t.Errorf("created token = %+v, want an assistant's that only reads", token.APIToken)
+	}
+
+	// The API refuses it, reads included: what it may do is for the MCP
+	// server's tools alone to say.
+	assistant := bearerHandler{handler: bare, token: token.Token}
+	for _, op := range []struct{ method, path string }{
+		{http.MethodGet, "/api/games"},
+		{http.MethodPost, "/api/games"},
+		{http.MethodGet, "/api/auth/me"},
+		{http.MethodGet, "/api/export"},
+		{http.MethodPut, "/api/tokens/" + itoa(token.ID)},
+	} {
+		expectStatus(t, request(t, assistant, op.method, op.path, map[string]any{}),
+			http.StatusForbidden, op.method+" "+op.path+" with an assistant's token")
+	}
+
+	// Any change of its permissions needs the password.
+	change := func(browser http.Handler, body map[string]any) *httptest.ResponseRecorder {
+		return request(t, browser, http.MethodPut, "/api/tokens/"+itoa(token.ID), body)
+	}
+	permissions := func(add, edit, remove bool, password string) map[string]any {
+		return map[string]any{"can_add": add, "can_edit": edit, "can_delete": remove, "password": password}
+	}
+	stored := func() models.TokenPermissions {
+		var list []models.APIToken
+		decode(t, request(t, player, http.MethodGet, "/api/tokens", nil), &list)
+		return list[0].TokenPermissions
+	}
+	expectStatus(t, change(player, permissions(true, true, true, testPassword)), http.StatusOK, "giving every permission")
+	if got, want := stored(), (models.TokenPermissions{CanAdd: true, CanEdit: true, CanDelete: true}); got != want {
+		t.Errorf("stored permissions = %+v, want %+v", got, want)
+	}
+	expectStatus(t, change(player, permissions(true, false, false, testPassword)), http.StatusOK, "taking two away")
+
+	expectStatus(t, change(player, permissions(false, true, false, "")),
+		http.StatusUnprocessableEntity, "changing them without the password")
+	expectStatus(t, change(player, permissions(false, false, false, "not the password")),
+		http.StatusUnauthorized, "changing them with a wrong password")
+	expectStatus(t, change(other, permissions(false, true, false, testPassword)),
+		http.StatusNotFound, "changing those of another account's token")
+	if got, want := stored(), (models.TokenPermissions{CanAdd: true}); got != want {
+		t.Errorf("stored permissions after the refused changes = %+v, want %+v", got, want)
+	}
+
+	script, _ := createAPIToken(t, player, "Script", false)
+	expectStatus(t, request(t, player, http.MethodPut, "/api/tokens/"+itoa(script.ID), permissions(false, true, false, testPassword)),
+		http.StatusUnprocessableEntity, "giving a permission to a script's token")
 }

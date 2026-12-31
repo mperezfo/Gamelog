@@ -39,6 +39,7 @@ PUT    /api/auth/profile                    display name and profile picture
 PUT    /api/auth/preferences                theme and view settings
 GET    /api/tokens                          your API tokens, never the tokens themselves
 POST   /api/tokens                          creates one, shown only once
+PUT    /api/tokens/{id}                     changes what an AI assistant can do
 DELETE /api/tokens/{id}                     revokes one
 POST   /api/mcp                             the MCP server, for an AI assistant (see MCP)
 
@@ -163,6 +164,8 @@ A token works until it is revoked. Changing the password keeps the tokens, and a
 - A read-only token can only use `GET` and `HEAD`.
 - No token can change the password, manage the recovery codes or the tokens, or restore a backup. Those need a signed-in browser.
 
+A token for an AI assistant is different: it only works with the [MCP server](#mcp). The rest of the API answers `403`.
+
 The admin account has no tokens. A wrong or revoked token gets the same answer as no session. The limits on failed logins do not apply to tokens, since a token is too random to guess.
 
 A page from another origin cannot write, even with a session. Gamelog reads the `Sec-Fetch-Site` and `Origin` headers, which every browser sends, and answers `403` when they name another origin. Another port of the same host is another origin too. Scripts send neither header, so this does not affect them.
@@ -183,13 +186,35 @@ Failures come back as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem
 
 ## MCP
 
-`/api/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. It lets an AI assistant answer questions about a library, such as "which platformers did I score highest?". The assistant can only read.
+`/api/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. It lets an AI assistant answer questions about a library, such as "which platformers did I score highest?". It can also change the library, if its token allows it: "I finished Hades yesterday, give it a 9".
 
-The server accepts any API token of the account, read-only or not, but not a session cookie. The transport is MCP's Streamable HTTP, without state and in plain JSON. There are three tools:
+Create a token for each assistant in **Account → API tokens → AI assistants**. It can always read. Adding, editing and deleting games are three separate permissions, and all of them are off at first. Changing them later asks for the password, and applies from the next request of the assistant.
+
+The server also accepts the other API tokens of the account, but they can only read here, even with full access to the API. It does not accept a session cookie. The transport is MCP's Streamable HTTP, without state and in plain JSON.
+
+Every token has these tools:
 
 - `library_overview`: the number of games in each status, the average score, and the first and last logged dates. It also lists every platform, genre, developer and publisher, with how many games each one has.
 - `list_games`: a tab-separated table of games. It can filter them by status, platform, genre, developer, publisher or part of the title, and sort them. One answer is enough for a whole library.
 - `get_game`: one game in full, notes included, by its title or by its slug (the last part of the address of its page).
+
+The others need a permission. An assistant without it does not see the tool:
+
+| Tool | Permission | What it does |
+| --- | --- | --- |
+| `add_game` | Add games | Adds a game. A title that is already in the library is refused |
+| `edit_game` | Edit games | Changes only the fields it is given, and answers with the values before and after |
+| `delete_game` | Delete games | Moves a game to Deleted, and answers with the date until which it can be restored |
+| `restore_game` | Delete games | Puts a deleted game back, as long as no other game has its title |
+
+Some rules keep a misunderstanding from doing harm:
+
+- Each call changes one game.
+- The game has to be named by its exact title or its slug. Otherwise nothing changes.
+- A platform, genre, developer or publisher that the library does not have is refused, and the answer names the closest one there is. To create a new one, the assistant has to say so with `create_missing`.
+- The cover, the manual order and the link to IGDB cannot be changed.
+
+An edit cannot be undone. The old values are only in the answer to the assistant.
 
 **Account → API tokens** shows the address of the MCP server. A client that can send its own header needs that address and a token. Its configuration usually looks like this:
 
@@ -205,7 +230,7 @@ The server accepts any API token of the account, read-only or not, but not a ses
 }
 ```
 
-The connectors built into the assistants' own apps do not work with Gamelog. They need OAuth, which Gamelog does not have.
+The apps of the assistants can have connectors of their own. They connect from the Internet, so the server has to be reachable from there. Gamelog has no OAuth, so the connector also has to accept a fixed token in a header. Claude's do, according to its documentation, but this has not been tried with Gamelog.
 
 The tools are in `backend/internal/mcpserver`. They do not use Huma, so they are not in the OpenAPI document.
 

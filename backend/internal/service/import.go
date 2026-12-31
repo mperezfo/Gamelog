@@ -110,15 +110,11 @@ type textLimit struct {
 }
 
 var (
-	titleLimit = textLimit{max: 255}
-	// notesLimit is the API's (see handlers.gameBody), shorter than the
-	// column: an import does not store notes the app could not save.
-	notesLimit = textLimit{max: 10000}
+	titleLimit = textLimit{max: models.MaxTitle}
+	notesLimit = textLimit{max: models.MaxNotes}
 	urlLimit   = textLimit{max: 2048}
-	// nameLimit is the API's own limit for the four simple entities (see
-	// handlers.lookupBody), the shortest of their columns.
-	nameLimit = textLimit{max: 100}
-	iconLimit = textLimit{max: 100}
+	nameLimit  = textLimit{max: models.MaxName}
+	iconLimit  = textLimit{max: 100}
 )
 
 // fits reports whether text is within the limit.
@@ -577,7 +573,7 @@ func (r *importRun) buildGame(
 		game.LoggedDate = current.LoggedDate
 		game.PlatformID = current.PlatformID
 		game.IGDBID = current.IGDBID
-		relations = currentRelations(current)
+		relations = repository.RelationsOf(current)
 	}
 
 	if entry.Status != nil {
@@ -750,24 +746,6 @@ func (r *importRun) resolve(ctx context.Context, port lookupPort, name string, c
 		*created++
 	}
 	return id, nil
-}
-
-// currentRelations reads back the relations a game already has, so that an
-// entry which says nothing about them does not clear them.
-func currentRelations(game *models.Game) repository.GameRelations {
-	relations := repository.GameRelations{}
-
-	for _, genre := range game.Genres {
-		relations.GenreIDs = append(relations.GenreIDs, genre.ID)
-	}
-	for _, developer := range game.Developers {
-		relations.DeveloperIDs = append(relations.DeveloperIDs, developer.ID)
-	}
-	for _, publisher := range game.Publishers {
-		relations.PublisherIDs = append(relations.PublisherIDs, publisher.ID)
-	}
-
-	return relations
 }
 
 // foldTagline returns the notes an entry sets once its tagline, which has no

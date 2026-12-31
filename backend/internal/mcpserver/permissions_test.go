@@ -1,0 +1,104 @@
+package mcpserver_test
+
+import (
+	"context"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/mperezfo/gamelog/internal/auth"
+	"github.com/mperezfo/gamelog/internal/mcpserver"
+	"github.com/mperezfo/gamelog/internal/models"
+	"github.com/mperezfo/gamelog/internal/repository"
+	"github.com/mperezfo/gamelog/internal/testsupport"
+)
+
+// TestATokenOnlyHasTheToolsItAllows: each permission brings its own tools
+// and no other, neither a full token from before there were permissions nor
+// an assistant without any can change a thing, and a permission taken away is
+// gone at once.
+func TestATokenOnlyHasTheToolsItAllows(t *testing.T) {
+	ctx := context.Background()
+	db := testsupport.NewDatabase(t)
+	service := auth.NewService(db, auth.Options{Lifetime: time.Hour})
+	player, full := account(t, service, "player", false)
+	addGame(t, db, player, models.Game{Title: "Celeste", Status: models.StatusPlaying}, "")
+	server := httptest.NewServer(mcpserver.Handler(db, service, "test", deletedDays))
+	t.Cleanup(server.Close)
+
+	// A call to each tool that would change the library if it went through.
+	writes := map[string]map[string]any{
+		"add_game":     {"title": "Hades", "status": "pending"},
+		"edit_game":    {"game": "celeste", "status": "played"},
+		"delete_game":  {"game": "celeste"},
+		"restore_game": {"title": "Celeste"},
+	}
+	// expect checks which of those a session has, and that the others are
+	// refused also when called without being offered.
+	expect := func(name string, session *mcp.ClientSession, want ...string) {
+		t.Helper()
+		tools, err := session.ListTools(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, tool := range tools.Tools {
+			if !tool.Annotations.ReadOnlyHint {
+				got = append(got, tool.Name)
+			}
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s is offered %q, want %q", name, got, want)
+		}
+		for tool, args := range writes {
+			if slices.Contains(want, tool) {
+				continue
+			}
+			if result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args}); err == nil && !result.IsError {
+				t.Errorf("%s got %s through", name, tool)
+			}
+		}
+		games, err := repository.NewGameRepository(db, player).List(ctx, repository.GameFilter{})
+		if err != nil || len(games) != 1 || games[0].Status != models.StatusPlaying {
+			t.Fatalf("%s changed the library: %+v (%v)", name, games, err)
+		}
+	}
+
+	expect("a full token", connect(t, server.URL, full))
+	for name, test := range map[string]struct {
+		permissions models.TokenPermissions
+		want        []string
+		cannot      string
+	}{
+		"an assistant that only reads": {models.TokenPermissions{}, nil, "cannot add or edit or delete games"},
+		"one that adds":                {models.TokenPermissions{CanAdd: true}, []string{"add_game"}, "cannot edit or delete games"},
+		"one that edits":               {models.TokenPermissions{CanEdit: true}, []string{"edit_game"}, "cannot add or delete games"},
+		"one that deletes":             {models.TokenPermissions{CanDelete: true}, []string{"delete_game", "restore_game"}, "cannot add or edit games"},
+	} {
+		record, token := newToken(t, service, models.APIToken{UserID: player, Assistant: true, TokenPermissions: test.permissions})
+		session := connect(t, server.URL, token)
+		expect(name, session, test.want...)
+
+		told := session.InitializeResult().Instructions
+		if !strings.Contains(told, test.cannot) {
+			t.Errorf("%s is told %q, want %q in it", name, told, test.cannot)
+		}
+		for tool := range writes {
+			if strings.Contains(told, tool) != slices.Contains(test.want, tool) {
+				t.Errorf("the instructions of %s are wrong about %s: %q", name, tool, told)
+			}
+		}
+
+		// Taken away while the assistant is connected.
+		record.TokenPermissions = models.TokenPermissions{}
+		if err := service.APITokens().SetPermissions(ctx, record); err != nil {
+			t.Fatal(err)
+		}
+		expect(name+", no longer", session)
+	}
+}

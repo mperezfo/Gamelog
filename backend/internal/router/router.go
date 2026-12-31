@@ -97,7 +97,7 @@ func New(cfg config.Config, db *gorm.DB, authentication *auth.Service, sources h
 
 	// Outside Huma too: the MCP server speaks JSON-RPC, not REST, and has
 	// its own way of describing itself to an assistant.
-	r.Handle(mcpserver.Path, mcpserver.Handler(db, authentication, version))
+	r.Handle(mcpserver.Path, mcpserver.Handler(db, authentication, version, cfg.DeletedDays))
 
 	return r
 }
@@ -184,8 +184,8 @@ func openAPIConfig() huma.Config {
 		"browser then sends on its own, including from the console on this page, " +
 		"once you have logged in through it. A script or another service sends a " +
 		"personal API token instead, as `Authorization: Bearer <token>` (see the API " +
-		"tokens tag). The same token also opens a read-only MCP server at `/api/mcp`, for " +
-		"an AI assistant. Each account sees only its own: games, and the genres, " +
+		"tokens tag). There is also an MCP server at `/api/mcp`, for an AI assistant with a " +
+		"token of its own. Each account sees only its own: games, and the genres, " +
 		"developers, publishers and platforms it created."
 
 	// No `servers` list on purpose: with none, a client resolves the paths

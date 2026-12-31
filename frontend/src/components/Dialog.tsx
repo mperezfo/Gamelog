@@ -12,6 +12,8 @@ interface DialogProps {
   onClose: () => void
   /** A small panel from `sm` up, for something that needs little room. */
   small?: boolean
+  /** A small panel too, but as tall as what it holds, for a form. */
+  fit?: boolean
   children: ReactNode
 }
 
@@ -26,7 +28,7 @@ interface DialogProps {
  * ancestor makes `fixed` position against itself instead of the viewport
  * (see Popover).
  */
-export function Dialog({ open, 'aria-label': ariaLabel, onClose, small = false, children }: DialogProps) {
+export function Dialog({ open, 'aria-label': ariaLabel, onClose, small = false, fit = false, children }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const [closing, closed] = useClosing(open)
   // What it showed last while open, to keep showing as it fades out.
@@ -41,14 +43,18 @@ export function Dialog({ open, 'aria-label': ariaLabel, onClose, small = false, 
   })
 
   // Focus moves in, so that keys reach the dialog, and back to where it was
-  // on the way out, as the fade-out starts.
+  // on the way out, as the fade-out starts, unless something else took it
+  // already (a token just created, to copy).
   useEffect(() => {
     if (!open) return
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const panel = panelRef.current
     const first = panel?.querySelector<HTMLElement>('[data-dialog-focus]') ?? panel
     first?.focus()
-    return () => previous?.focus()
+    return () => {
+      const now = document.activeElement
+      if (!now || now === document.body || panel?.contains(now)) previous?.focus()
+    }
   }, [open])
 
   // Escape closes the dialog alone, not the game modal under it, which
@@ -106,7 +112,11 @@ export function Dialog({ open, 'aria-label': ariaLabel, onClose, small = false, 
           'pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
           // A fixed height rather than one that follows the content, so
           // that the panel does not jump as results come in.
-          small ? 'sm:h-[min(85vh,30rem)] sm:max-w-md' : 'sm:h-[min(85vh,56rem)] sm:max-w-5xl',
+          fit
+            ? 'sm:h-auto sm:max-h-[85vh] sm:max-w-md'
+            : small
+              ? 'sm:h-[min(85vh,30rem)] sm:max-w-md'
+              : 'sm:h-[min(85vh,56rem)] sm:max-w-5xl',
           'sm:rounded-control sm:pt-0 sm:pb-0',
           'sm:shadow-dialog',
         ].join(' ')}

@@ -83,7 +83,7 @@ function backupsSummary(scheduled: ScheduledBackups | undefined): string {
 
 /** How many tokens there are, in a few words. */
 function tokensSummary(tokens: ApiToken[] | undefined): string {
-  if (!tokens || tokens.length === 0) return 'For scripts and other services'
+  if (!tokens || tokens.length === 0) return 'For scripts and AI assistants'
   return tokens.length === 1 ? '1 token' : `${tokens.length} tokens`
 }
 

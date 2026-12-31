@@ -60,10 +60,23 @@ type APIToken struct {
 	Name   string `gorm:"column:name" json:"name" doc:"What the token is for, as its owner named it." example:"Home Assistant"`
 	// TokenHash is the SHA-256 of the token. The token itself is only ever
 	// shown once, when it is created.
-	TokenHash  []byte     `gorm:"column:token_hash" json:"-"`
-	ReadOnly   bool       `gorm:"column:read_only" json:"read_only" doc:"Whether the token is refused anything that writes."`
+	TokenHash []byte `gorm:"column:token_hash" json:"-"`
+	ReadOnly  bool   `gorm:"column:read_only" json:"read_only" doc:"Whether the token is refused anything that writes."`
+	// Assistant marks a token for an AI assistant. Only the MCP server takes
+	// it: the rest of the API would let it past the permissions below, which
+	// only the MCP server's tools know of.
+	Assistant bool `gorm:"column:assistant" json:"assistant" doc:"Whether the token is for an AI assistant: it only works with the MCP server."`
+	TokenPermissions
 	CreatedAt  time.Time  `gorm:"column:created_at" json:"created_at" doc:"When the token was created." example:"2026-12-14T18:00:00Z"`
 	LastUsedAt *time.Time `gorm:"column:last_used_at" json:"last_used_at" doc:"When the token was last used, to within a few minutes. Null while it never has been." example:"2026-12-14T18:05:00Z"`
+}
+
+// TokenPermissions are what an assistant's token may do besides reading. None
+// for any other token.
+type TokenPermissions struct {
+	CanAdd    bool `gorm:"column:can_add" json:"can_add" doc:"Whether an assistant can add games with the token."`
+	CanEdit   bool `gorm:"column:can_edit" json:"can_edit" doc:"Whether an assistant can edit games with the token."`
+	CanDelete bool `gorm:"column:can_delete" json:"can_delete" doc:"Whether an assistant can delete games with the token, and restore them."`
 }
 
 // TableName is the table APIToken is stored in.

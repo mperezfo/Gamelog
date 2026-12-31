@@ -1,43 +1,97 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 
 import { Button } from '../../components/Button'
 import { Field } from '../../components/Field'
 import { CopyField } from '../../components/CopyField'
+import { Dialog } from '../../components/Dialog'
 import { Empty } from '../../components/Empty'
-import { TrashIcon, XIcon } from '../../components/icons'
+import { PencilIcon, TrashIcon, XIcon } from '../../components/icons'
 import { ErrorNotice } from '../../components/Notice'
 import { RowActions } from '../../components/RowActions'
 import { Section } from '../../components/Section'
 import { showOnce } from '../../components/showOnce'
 import { Switch } from '../../components/Switch'
-import { useApiTokens, useCreateApiToken, useRevokeApiToken } from '../../queries/useApiTokens'
+import { useApiTokens, useCreateApiToken, useRevokeApiToken, useUpdateApiToken } from '../../queries/useApiTokens'
 import { useOffline } from '../../queries/useOffline'
 import { usePreference } from '../../queries/useSession'
 import { ago, formatDayOf } from '../../lib/format'
-import { MAX_TOKEN_NAME, type ApiToken, type CreatedApiToken } from '../../types/apiToken'
+import { tokenAccess } from '../../lib/tokenAccess'
+import { MAX_TOKEN_NAME, type ApiToken, type CreatedApiToken, type TokenPermissions } from '../../types/apiToken'
 import { MAX_PASSWORD } from '../../types/auth'
 
-/** The account's personal API tokens: made, listed and revoked here. */
+/** The account's personal API tokens: made, listed, changed and revoked here.
+ * Those for AI assistants are apart, with the address they connect to. */
 export function ApiTokensGroup() {
   const tokens = useApiTokens()
   const offline = useOffline()
+
+  return (
+    <>
+      {!offline && <ErrorNotice error={tokens.error} />}
+      <TokensSection
+        title="Scripts and services"
+        description={
+          <>
+            A token lets a script or another service use the library through the API. It works until it is revoked.{' '}
+            <a href="/api/docs" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+              API docs
+            </a>
+          </>
+        }
+        create="New token"
+        empty="No API tokens yet."
+        tokens={tokens.data?.filter((token) => !token.assistant)}
+      />
+      <hr className="border-line" />
+      <TokensSection
+        assistant
+        title="AI assistants"
+        description="An assistant that supports MCP can answer questions about the library, and change it if allowed. It connects to the server address with a token of its own."
+        create="New assistant"
+        empty="No AI assistants yet."
+        tokens={tokens.data?.filter((token) => token.assistant)}
+      />
+    </>
+  )
+}
+
+interface TokensSectionProps {
+  title: string
+  description: ReactNode
+  /** Whether these are the tokens of AI assistants. */
+  assistant?: boolean
+  /** What making one is called. */
+  create: string
+  /** Said when there are none. */
+  empty: string
+  /** Undefined until they are known. */
+  tokens: ApiToken[] | undefined
+}
+
+/** One kind of token: what it is for, the ones there are, and making one. */
+function TokensSection({ title, description, assistant = false, create, empty, tokens }: TokensSectionProps) {
+  const [creating, setCreating] = useState(false)
   // The token just created, the one time it can be shown.
   const [created, setCreated] = useState<CreatedApiToken | null>(null)
 
   return (
-    <>
-      <Section
-        asPage
-        title="API tokens"
-        description="Lets a script or another service read or change the library through the API. A token works until it is revoked."
-      >
-        {created && <NewToken token={created} onDone={() => setCreated(null)} />}
+    <Section title={title} description={description} action={<Button onClick={() => setCreating(true)}>{create}</Button>}>
+      {assistant && (
+        <div className="flex flex-col gap-1.5 sm:max-w-[420px]">
+          <Label>Server address</Label>
+          {/* The MCP server, at the same origin as the page. */}
+          <CopyField value={`${window.location.origin}/api/mcp`} label="The MCP server's address" />
+        </div>
+      )}
 
-        {!offline && <ErrorNotice error={tokens.error} />}
-        {tokens.data?.length === 0 && <Empty>No API tokens yet.</Empty>}
-        {tokens.data && tokens.data.length > 0 && (
+      {created && <NewToken token={created} onDone={() => setCreated(null)} />}
+
+      {tokens?.length === 0 && <Empty>{empty}</Empty>}
+      {tokens && tokens.length > 0 && (
+        <div>
+          {assistant && <Label>Assistants</Label>}
           <ul className="flex flex-col">
-            {tokens.data.map((token) => (
+            {tokens.map((token) => (
               <TokenRow
                 key={token.id}
                 token={token}
@@ -46,30 +100,39 @@ export function ApiTokensGroup() {
               />
             ))}
           </ul>
-        )}
-
-        <CreateToken onCreated={setCreated} />
-
-        <a
-          href="/api/docs"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-fit text-xs text-accent hover:underline"
-        >
-          API docs
-        </a>
-      </Section>
-
-      {/* The MCP server, at the same origin as the page. */}
-      <Section
-        title="AI assistants"
-        description="AI assistants that support MCP can answer questions about the library. They connect to this address with any token of this account. They can only read."
-      >
-        <div className="sm:max-w-[420px]">
-          <CopyField value={`${window.location.origin}/api/mcp`} label="The MCP server's address" />
         </div>
-      </Section>
-    </>
+      )}
+
+      <FormDialog title={create} open={creating} onClose={() => setCreating(false)}>
+        <CreateToken
+          assistant={assistant}
+          onCreated={(token) => {
+            setCreated(token)
+            setCreating(false)
+          }}
+          onCancel={() => setCreating(false)}
+        />
+      </FormDialog>
+    </Section>
+  )
+}
+
+function Label({ children }: { children: string }) {
+  return <p className="text-[13px] font-medium text-ink-muted">{children}</p>
+}
+
+/** A form over the page. It starts afresh each time it opens. */
+function FormDialog({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: ReactNode }) {
+  return (
+    <Dialog open={open} aria-label={title} onClose={onClose} fit>
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 pt-4 pb-3 sm:px-5">
+        <h2 className="min-w-0 truncate text-base font-semibold tracking-tight text-ink">{title}</h2>
+        <Button variant="ghost" className="shrink-0 px-2" onClick={onClose} aria-label="Close">
+          <XIcon />
+        </Button>
+      </div>
+      <div className="min-h-0 overflow-y-auto p-4 sm:p-5">{children}</div>
+    </Dialog>
   )
 }
 
@@ -80,6 +143,7 @@ const TOKEN_TOUCH_MINUTES = 5
 /** One token: what it is for, what it can do, and whether it is in use. */
 function TokenRow({ token, onRevoked }: { token: ApiToken; onRevoked: () => void }) {
   const dateFormat = usePreference('date_format')
+  const [changing, setChanging] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const revoke = useRevokeApiToken()
 
@@ -90,7 +154,7 @@ function TokenRow({ token, onRevoked }: { token: ApiToken; onRevoked: () => void
           <p className="flex items-center gap-2 text-sm text-ink">
             <span className="truncate font-medium">{token.name}</span>
             <span className="shrink-0 rounded-[3px] bg-sunken px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">
-              {token.read_only ? 'Read only' : 'Full access'}
+              {tokenAccess(token)}
             </span>
           </p>
           <p className="mt-0.5 text-xs text-ink-faint">
@@ -100,17 +164,34 @@ function TokenRow({ token, onRevoked }: { token: ApiToken; onRevoked: () => void
           </p>
         </div>
         <RowActions name={token.name}>
+          {token.assistant && (
+            <Button
+              variant="ghost"
+              data-tooltip="Permissions"
+              aria-label={`Permissions of ${token.name}`}
+              onClick={() => setChanging(true)}
+              className="px-2"
+            >
+              <PencilIcon />
+            </Button>
+          )}
           <Button
             variant="danger"
             data-tooltip="Revoke"
             aria-label={`Revoke ${token.name}`}
-            onClick={() => setConfirming((shown) => !shown)}
+            onClick={() => setConfirming((open) => !open)}
             className="px-2"
           >
             <TrashIcon />
           </Button>
         </RowActions>
       </div>
+
+      {token.assistant && (
+        <FormDialog title={token.name} open={changing} onClose={() => setChanging(false)}>
+          <ChangePermissions token={token} onDone={() => setChanging(false)} />
+        </FormDialog>
+      )}
 
       {/* Confirmed in place, like deleting an account. */}
       {confirming && (
@@ -152,7 +233,7 @@ function NewToken({ token, onDone }: { token: CreatedApiToken; onDone: () => voi
     <div ref={showOnce} role="group" aria-label="New API token" className="flex flex-col gap-2 rounded-control bg-accent-soft p-3">
       <div className="flex items-start justify-between gap-3">
         <p className="text-[13px] text-ink">
-          <span className="font-medium">{token.name}</span> is ready. Copy it now: it will not be shown again.
+          <span className="font-medium">{token.name}</span> is ready. Copy its token now: it will not be shown again.
         </p>
         <button
           type="button"
@@ -170,75 +251,74 @@ function NewToken({ token, onDone }: { token: CreatedApiToken; onDone: () => voi
   )
 }
 
-/** Making a token: a name, whether it may write, and the account's
- * password. */
-function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => void }) {
-  const [open, setOpen] = useState(false)
-  const [name, setName] = useState('')
-  const [password, setPassword] = useState('')
-  // Read only unless asked otherwise: most uses only read.
-  const [readOnly, setReadOnly] = useState(true)
-  const create = useCreateApiToken()
+/** What a token can do besides reading, a switch for each. */
+function CanDo({ children }: { children: ReactNode }) {
+  return (
+    <div role="group" aria-label="What it can do" className="flex flex-col gap-2.5">
+      <div>
+        <Label>What it can do</Label>
+        <p className="mt-0.5 text-xs text-ink-faint">It can always read the library.</p>
+      </div>
+      {children}
+    </div>
+  )
+}
 
-  function close() {
-    setName('')
-    setPassword('')
-    setReadOnly(true)
-    setOpen(false)
-    create.reset()
-  }
+/** One of those switches. Its text is the same on and off, so that nothing
+ * below moves. */
+function CanDoSwitch({ title, text, checked, onChange }: { title: string; text: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <Switch checked={checked} onChange={onChange}>
+      <span className="flex flex-col text-left">
+        <span className="text-[13px] font-medium text-ink">{title}</span>
+        <span className="text-ink-faint">{text}</span>
+      </span>
+    </Switch>
+  )
+}
+
+const NO_PERMISSIONS: TokenPermissions = { can_add: false, can_edit: false, can_delete: false }
+
+function PermissionsField({ value, onChange }: { value: TokenPermissions; onChange: (value: TokenPermissions) => void }) {
+  return (
+    <CanDo>
+      <CanDoSwitch title="Add games" text="Adds new games." checked={value.can_add} onChange={(can_add) => onChange({ ...value, can_add })} />
+      <CanDoSwitch
+        title="Edit games"
+        text="Changes the games there are."
+        checked={value.can_edit}
+        onChange={(can_edit) => onChange({ ...value, can_edit })}
+      />
+      <CanDoSwitch
+        title="Delete games"
+        text="Deleted games can be restored from Deleted."
+        checked={value.can_delete}
+        onChange={(can_delete) => onChange({ ...value, can_delete })}
+      />
+    </CanDo>
+  )
+}
+
+/** Changes what an assistant can do. It asks for the account's password, as
+ * making a token does. */
+function ChangePermissions({ token, onDone }: { token: ApiToken; onDone: () => void }) {
+  const [permissions, setPermissions] = useState<TokenPermissions>({
+    can_add: token.can_add,
+    can_edit: token.can_edit,
+    can_delete: token.can_delete,
+  })
+  const [password, setPassword] = useState('')
+  const update = useUpdateApiToken()
+  const changed = (['can_add', 'can_edit', 'can_delete'] as const).some((name) => permissions[name] !== token[name])
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!name.trim()) return
-    create.mutate(
-      { name: name.trim(), readOnly, password },
-      {
-        onSuccess: (token) => {
-          onCreated(token)
-          close()
-        },
-      },
-    )
-  }
-
-  if (!open) {
-    return (
-      <div>
-        <Button onClick={() => setOpen(true)}>New token</Button>
-      </div>
-    )
+    update.mutate({ id: token.id, change: { ...permissions, password } }, { onSuccess: onDone })
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4 sm:max-w-[320px]">
-      <Field
-        label="Name"
-        hint="What the token is for, to tell it apart from others."
-        autoComplete="off"
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        autoFocus
-        required
-        maxLength={MAX_TOKEN_NAME}
-      />
-      <div>
-        <Switch checked={readOnly} onChange={setReadOnly}>
-          Read only
-        </Switch>
-        {/* Both lines in one cell, the other one hidden: the room is the
-            longer one's either way, so that switching moves nothing below. */}
-        <div className="mt-1 grid text-xs text-ink-faint">
-          <p className={`[grid-area:1/1] ${readOnly ? '' : 'invisible'}`} aria-hidden={!readOnly}>
-            It can read the library, but not change it.
-          </p>
-          <p className={`[grid-area:1/1] ${readOnly ? 'invisible' : ''}`} aria-hidden={readOnly}>
-            It can do anything the account can, except change the password, restore a backup, or manage tokens and
-            recovery codes.
-          </p>
-        </div>
-      </div>
-
+    <form onSubmit={submit} className="flex flex-col gap-5">
+      <PermissionsField value={permissions} onChange={setPermissions} />
       <Field
         label="Password"
         type="password"
@@ -248,14 +328,74 @@ function CreateToken({ onCreated }: { onCreated: (token: CreatedApiToken) => voi
         onChange={(event) => setPassword(event.target.value)}
         required
       />
+      <ErrorNotice error={update.error} />
+      <div className="flex gap-2">
+        <Button type="submit" variant="primary" pending={update.isPending} disabled={!changed || !password}>
+          Save
+        </Button>
+        <Button onClick={onDone}>Cancel</Button>
+      </div>
+    </form>
+  )
+}
 
+/** Making a token: a name, what it can do, and the account's password. */
+function CreateToken({ assistant, onCreated, onCancel }: { assistant: boolean; onCreated: (token: CreatedApiToken) => void; onCancel: () => void }) {
+  const [name, setName] = useState('')
+  const [password, setPassword] = useState('')
+  // Read only unless asked otherwise: most uses only read.
+  const [fullAccess, setFullAccess] = useState(false)
+  const [permissions, setPermissions] = useState(NO_PERMISSIONS)
+  const create = useCreateApiToken()
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!name.trim()) return
+    create.mutate(
+      { name: name.trim(), assistant, read_only: !fullAccess, ...permissions, password },
+      { onSuccess: onCreated },
+    )
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-5">
+      <Field
+        label="Name"
+        hint={assistant ? 'Which assistant it is, to tell it apart from others.' : 'What the token is for, to tell it apart from others.'}
+        autoComplete="off"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        data-dialog-focus=""
+        required
+        maxLength={MAX_TOKEN_NAME}
+      />
+      {assistant ? (
+        <PermissionsField value={permissions} onChange={setPermissions} />
+      ) : (
+        <CanDo>
+          <CanDoSwitch
+            title="Full access"
+            text="Does anything the account can, except change the password, restore a backup, or manage tokens and recovery codes."
+            checked={fullAccess}
+            onChange={setFullAccess}
+          />
+        </CanDo>
+      )}
+      <Field
+        label="Password"
+        type="password"
+        autoComplete="current-password"
+        maxLength={MAX_PASSWORD}
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        required
+      />
       <ErrorNotice error={create.error} />
-
       <div className="flex gap-2">
         <Button type="submit" variant="primary" pending={create.isPending} disabled={!name.trim() || !password}>
           Create
         </Button>
-        <Button onClick={close}>Cancel</Button>
+        <Button onClick={onCancel}>Cancel</Button>
       </div>
     </form>
   )

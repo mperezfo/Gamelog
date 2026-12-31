@@ -173,7 +173,7 @@ Some values are too long or not valid. A game with a title over 255 characters i
 
 ## From the command line
 
-Create an API token in **Account → API tokens**, with **Read only** off. Use the token in place of `glt_...`:
+Create an API token in **Account → API tokens**, with **Full access** on. Use the token in place of `glt_...`:
 
 ```sh
 # Export the library
