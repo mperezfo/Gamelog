@@ -83,7 +83,7 @@ type GameEntry struct {
 	IGDBID         *uint64  `json:"igdb_id" doc:"IGDB game the game was identified as. Null when it was not." example:"26192"`
 
 	Platform   *string  `json:"platform" doc:"Name of the platform the game was played on." example:"Nintendo Switch"`
-	Genres     []string `json:"genres" doc:"Names of the genres of the game."`
+	Genres     []string `json:"genres" doc:"Names of the genres of the game, the main one first."`
 	Developers []string `json:"developers" doc:"Names of the developers of the game."`
 	Publishers []string `json:"publishers" doc:"Names of the publishers of the game."`
 }

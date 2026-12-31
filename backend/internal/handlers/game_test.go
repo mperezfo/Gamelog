@@ -326,6 +326,50 @@ func TestNamesOfNothingButSpacesAreRejected(t *testing.T) {
 	}
 }
 
+// TestGameWritePlacesNewGenres: a genre created with the game goes where its
+// position says among the others, or after them without one, and so does one
+// the library already has.
+func TestGameWritePlacesNewGenres(t *testing.T) {
+	handler := newRouter(t, testsupport.NewDatabase(t), false)
+	action := createLookup(t, handler, "/api/genres", "Action")
+	puzzle := createLookup(t, handler, "/api/genres", "Puzzle")
+
+	for _, tc := range []struct {
+		title string
+		new   []map[string]any
+		want  []string
+	}{
+		{"At the end", []map[string]any{{"name": "Rhythm"}}, []string{"Puzzle", "Action", "Rhythm"}},
+		{"First", []map[string]any{{"name": "Rhythm", "position": 0}}, []string{"Rhythm", "Puzzle", "Action"}},
+		{"Between", []map[string]any{{"name": "Rhythm", "position": 1}, {"name": "Party", "position": 3}},
+			[]string{"Puzzle", "Rhythm", "Action", "Party"}},
+		{"Past the end", []map[string]any{{"name": "Rhythm", "position": 9}}, []string{"Puzzle", "Action", "Rhythm"}},
+		{"Given twice", []map[string]any{{"name": "ACTION", "position": 0}}, []string{"Action", "Puzzle"}},
+	} {
+		rec := request(t, handler, http.MethodPost, "/api/games", map[string]any{
+			"title": tc.title, "status": models.StatusPlayed, "position": 1,
+			"genre_ids": []uint64{puzzle, action}, "new_genres": tc.new,
+		})
+		expectStatus(t, rec, http.StatusCreated, "creating "+tc.title)
+		var game models.Game
+		decode(t, rec, &game)
+
+		names := make([]string, 0, len(game.Genres))
+		for _, genre := range game.Genres {
+			names = append(names, genre.Name)
+		}
+		if !slices.Equal(names, tc.want) {
+			t.Errorf("%s: genres = %q, want %q", tc.title, names, tc.want)
+		}
+	}
+
+	rec := request(t, handler, http.MethodPost, "/api/games", map[string]any{
+		"title": "Before the first", "status": models.StatusPlayed, "position": 1,
+		"new_genres": []map[string]any{{"name": "Rhythm", "position": -1}},
+	})
+	expectStatus(t, rec, http.StatusUnprocessableEntity, "a genre at a negative position")
+}
+
 // TestGameWriteCreatesGenres: a genre named rather than numbered is created
 // with the game, and one the library has, spelled differently, is attached
 // rather than created again, once even when also given by id.

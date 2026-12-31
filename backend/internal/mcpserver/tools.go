@@ -47,7 +47,7 @@ type gameRow struct {
 	Status      models.Status `json:"status" jsonschema:"wishlist, pending, playing or played."`
 	Score       *float64      `json:"score,omitempty" jsonschema:"From 0 to 10, for a played game."`
 	Platform    string        `json:"platform,omitempty"`
-	Genres      []string      `json:"genres,omitempty"`
+	Genres      []string      `json:"genres,omitempty" jsonschema:"The main one first."`
 	Developers  []string      `json:"developers,omitempty"`
 	Publishers  []string      `json:"publishers,omitempty"`
 	ReleaseDate string        `json:"release_date,omitempty" jsonschema:"YYYY-MM-DD, or TBD for a game announced but not dated yet."`

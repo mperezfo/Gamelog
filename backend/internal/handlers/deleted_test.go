@@ -48,6 +48,9 @@ func TestDeletedGameIsRestoredAsItWas(t *testing.T) {
 	expectStatus(t, created, http.StatusCreated, "creating a genre")
 	var genre models.Genre
 	decode(t, created, &genre)
+	// Still in the library when the game comes back, and before the other one
+	// by name.
+	secondID := createLookup(t, handler, "/api/genres", "Action")
 
 	cover := "/api/images/" + strings.Repeat("a", 64) + ".jpg"
 	created = request(t, handler, http.MethodPost, "/api/games", map[string]any{
@@ -61,7 +64,7 @@ func TestDeletedGameIsRestoredAsItWas(t *testing.T) {
 		"cover_zoom":      1.5,
 		"logged_date":     "2026-01-15T00:00:00Z",
 		"platform_id":     platformID,
-		"genre_ids":       []uint64{genre.ID},
+		"genre_ids":       []uint64{genre.ID, secondID},
 		"developer_ids":   []uint64{developerID},
 	})
 	expectStatus(t, created, http.StatusCreated, "creating a game")
@@ -109,9 +112,10 @@ func TestDeletedGameIsRestoredAsItWas(t *testing.T) {
 	if back.Platform == nil || back.Platform.ID != platformID || len(back.Developers) != 1 || back.Developers[0].ID != developerID {
 		t.Errorf("restored relations = %+v %+v, want the records still in the library linked", back.Platform, back.Developers)
 	}
-	// The genre deleted after the game came back with it, icon and all.
-	if len(back.Genres) != 1 || back.Genres[0].Name != "Metroidvania" || back.Genres[0].Icon == nil || *back.Genres[0].Icon != "🗺️" {
-		t.Errorf("restored genres = %+v, want Metroidvania back with its icon", back.Genres)
+	// The genre deleted after the game came back with it, icon and all, and
+	// is still its main one.
+	if len(back.Genres) != 2 || back.Genres[1].ID != secondID || back.Genres[0].Name != "Metroidvania" || back.Genres[0].Icon == nil || *back.Genres[0].Icon != "🗺️" {
+		t.Errorf("restored genres = %+v, want Metroidvania back with its icon, then Action", back.Genres)
 	}
 
 	if left := listDeleted(t, handler); len(left) != 0 {

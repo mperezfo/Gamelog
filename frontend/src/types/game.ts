@@ -73,6 +73,7 @@ export interface Game {
   /** What IGDB calls that game, from the server's copy: null (or missing,
    * in a copy on the device from before it existed) while there is none. */
   igdb_name?: string | null
+  /** In the order they were picked in: the first is the game's main genre. */
   genres?: Lookup[]
   developers?: Lookup[]
   publishers?: Lookup[]
@@ -100,13 +101,15 @@ export interface GameInput {
   platform_id?: number | null
   /** Like every other field, left out unlinks it: always echo it back. */
   igdb_id?: number | null
+  /** In order, the main genre first. */
   genre_ids?: number[]
   developer_ids?: number[]
   publisher_ids?: number[]
   /** Created along with the game, in the same transaction, so a form that is
    * abandoned or a save that fails leaves no unused record behind. A name the
-   * library already has is attached rather than created again. */
-  new_genres?: { name: string }[]
+   * library already has is attached rather than created again. A genre goes
+   * at its position among the game's, or after them without one. */
+  new_genres?: { name: string; position?: number }[]
   new_developers?: NewLookup[]
   new_publishers?: NewLookup[]
   /** Ties existing records to the IGDB company each stands for. */
@@ -131,6 +134,10 @@ export interface PlatformLink {
   id: number
   igdb_platform_id: number
 }
+
+/** A genre picked for a game: one of the library's, or one to create when
+ * the game is saved. In a list, the first is the game's main genre. */
+export type GenreChoice = { id: number } | { name: string }
 
 /** A developer or publisher to create when the game is saved. */
 export interface NewLookup {
