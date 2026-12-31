@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { COMMANDS, listingOf, PLACES, placesOf, type CommandSpec, type Place } from '../../commands/catalogue'
-import { ChevronRightIcon, CropIcon, SearchIcon } from '../../components/icons'
+import { ChevronRightIcon, CropIcon, SearchIcon, StarIcon } from '../../components/icons'
 import { Key, Keys } from '../../components/Key'
 import { Section } from '../../components/Section'
 import { useScheduledBackups } from '../../queries/useBackup'
@@ -143,8 +143,15 @@ export function GuideGroup() {
             platform.
           </P>
           <P>
-            A game can have several genres. The first one picked is the main genre, which the game shows on the
-            Dashboard. To change it, remove the genres and pick them again in another order.
+            A game's panel shows its genres first, and then the ones used most. <B>Show all</B> shows the rest. To find a
+            genre by its name, press <B>+</B> and type. Enter picks the marked one, or removes it if the game has it. The
+            arrow keys mark another.
+          </P>
+          <P>
+            A game can have several genres. The first one picked is the main genre, in a stronger blue, which the game
+            shows on the Dashboard. To make another one the main genre, point at it and click its{' '}
+            <InlineIcon icon={StarIcon} /> star. On a phone, the star is always there. <B>Make main genre</B>, in the menu
+            of the genre, does the same.
           </P>
           <P>
             To see every game of a genre, right-click the genre in a game's panel. On a phone, touch and hold it. A menu

@@ -16,13 +16,14 @@ import { useOffline } from '../queries/useOffline'
 import { foldCase } from '../lib/fuzzy'
 import { sameGenre } from '../lib/genreChoice'
 import type { IdentifyCurrent, IdentifyResult } from '../lib/identify'
+import type { Lookup } from '../types/lookup'
 import type { CompanyLink, Game, GameInput, GameStatus, GenreChoice, NewLookup, NewPlatform, PlatformLink } from '../types/game'
 import { GAME_STATUSES, MAX_NOTES, MAX_TITLE, STATUS_LABELS } from '../types/game'
 import { Button } from './Button'
-import { ChipMultiSelect } from './ChipMultiSelect'
 import { CoverImageField } from './CoverImageField'
 import { DateField } from './DateField'
 import { Field } from './Field'
+import { GenrePicker } from './GenrePicker'
 import { SearchIcon, TrashIcon } from './icons'
 import { IgdbGameMenu } from './IgdbGameMenu'
 import { IgdbLink } from './IgdbLink'
@@ -39,6 +40,10 @@ import { Emoji } from './Emoji'
 /** The Platform field's value while it holds a platform to create on save,
  * which has no id yet. Ids are numbers, so this is never one of them. */
 const PENDING_PLATFORM = 'new'
+
+/** The genres while they load: always the same list, for the picker not to
+ * draw itself again. */
+const NO_GENRES: Lookup[] = []
 
 /** yyyy-mm-dd out of an ISO timestamp, for a `<input type="date">` value. */
 function dateValue(iso: string | null | undefined): string {
@@ -691,13 +696,7 @@ export function GameForm({
         <div className="flex flex-col gap-3">
           {/* Last on a phone, where they take up the most room. */}
           <div className="max-sm:order-last max-sm:mt-2">
-            <ChipMultiSelect
-              label="Genres"
-              options={genres.data ?? []}
-              chosen={chosenGenres}
-              onChange={setChosenGenres}
-              newLabel="New genre"
-            />
+            <GenrePicker options={genres.data ?? NO_GENRES} chosen={chosenGenres} onChange={setChosenGenres} />
           </div>
           <MultiSelectDropdown
             kind="developers"
