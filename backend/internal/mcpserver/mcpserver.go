@@ -51,6 +51,12 @@ const dressing = `
 
 Choose a cover for the game you add too, with search_covers. It shows images of the game next to covers of the library: look at them, take the one closest to those covers in shape and style, and give it to add_game. A game without a cover is better than one with a cover that does not fit: then add it without one, and tell the owner why.`
 
+// completing is what they go on with when the token can edit games, and there
+// is anywhere to look for what they lack.
+const completing = `
+
+When the owner wants many games completed, such as a cover for every game without one, find them with list_games and its missing filter. Do 10 games at most, then stop: tell the owner what was done and how many games are left, and ask whether to go on.`
+
 // instructionsFor are the instructions for what a token allows. What it does
 // not allow is said too: an assistant asked for it can then say where to
 // allow it, rather than look for a way around.
@@ -81,6 +87,9 @@ func (l library) instructionsFor(allowed models.TokenPermissions) string {
 	}
 	if allowed.CanAdd && l.hasCovers() {
 		text += dressing
+	}
+	if allowed.CanEdit && l.hasCovers() {
+		text += completing
 	}
 	if len(cannot) > 0 {
 		text += fmt.Sprintf("\n\nThis connection cannot %s games. If the owner asks for that, tell them that they can allow it for the token of an AI assistant, in Account > API tokens.", strings.Join(cannot, " or "))

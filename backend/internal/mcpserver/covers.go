@@ -420,10 +420,12 @@ func (l library) storeCover(ctx context.Context, raw string, focus *float64) (*n
 		}
 		return nil, nil
 	}
-	at := 0.5
-	if focus != nil {
-		at = *focus
+	// Without it the crop would show the middle of the image, which in a wide
+	// one often leaves its subject out.
+	if focus == nil {
+		return nil, errors.New("cover_url needs cover_focus too, and nothing was changed: look where the main subject of the image is")
 	}
+	at := *focus
 	if at < 0 || at > 1 {
 		return nil, fmt.Errorf("cover_focus goes from 0 to 1, not %v", at)
 	}

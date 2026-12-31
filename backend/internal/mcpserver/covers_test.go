@@ -223,6 +223,22 @@ func TestSearchingCoversTakesAPermissionAndASource(t *testing.T) {
 	}
 }
 
+// TestOnlyAnAssistantThatCanCompleteGamesIsToldHow, and how many to do before
+// it asks.
+func TestOnlyAnAssistantThatCanCompleteGamesIsToldHow(t *testing.T) {
+	told := func(options mcpserver.Options, permissions models.TokenPermissions) bool {
+		_, _, session := assistantOf(t, options, permissions)
+		return strings.Contains(session.InitializeResult().Instructions, "10 games at most")
+	}
+	edits := models.TokenPermissions{CanEdit: true}
+	if !told(deadSpace(storage(t)), edits) {
+		t.Error("an assistant that can edit games is not told how to complete many")
+	}
+	if told(deadSpace(storage(t)), models.TokenPermissions{CanAdd: true}) || told(mcpserver.Options{}, edits) {
+		t.Error("an assistant that cannot complete a game is told how to complete many")
+	}
+}
+
 func TestGivingAGameACover(t *testing.T) {
 	images := storage(t)
 	db, player, session := assistantOf(t, deadSpace(images), models.TokenPermissions{CanAdd: true, CanEdit: true})
@@ -231,18 +247,15 @@ func TestGivingAGameACover(t *testing.T) {
 	// crop, and one of 600x1200 shows 800 of its 1200.
 	for title, test := range map[string]struct {
 		url   string
-		focus any
+		focus float64
 		x, y  float64
 	}{
-		"left as it is": {"https://images.igdb.com/art", nil, 0.5, 0.5},
+		"in the middle": {"https://images.igdb.com/art", 0.5, 0.5, 0.5},
 		"to one side":   {"https://images.igdb.com/art", 0.25, (0.25*1600 - 337.5) / 925, 0.5},
 		"at the edge":   {"https://images.igdb.com/art", 1, 1, 0.5},
 		"near the top":  {"https://images.igdb.com/tall", 0.4, 0.5, (0.4*1200 - 400) / 400},
 	} {
-		args := map[string]any{"title": title, "status": "pending", "cover_url": test.url}
-		if test.focus != nil {
-			args["cover_focus"] = test.focus
-		}
+		args := map[string]any{"title": title, "status": "pending", "cover_url": test.url, "cover_focus": test.focus}
 		if msg := call(t, session, "add_game", args, &added{}); msg != "" {
 			t.Fatal(msg)
 		}
@@ -258,12 +271,12 @@ func TestGivingAGameACover(t *testing.T) {
 	// A game that is there gets one too, but never in place of its own.
 	addGame(t, db, player, models.Game{Title: "Celeste", Status: models.StatusPlayed}, "")
 	var out edited
-	if msg := call(t, session, "edit_game", map[string]any{"game": "celeste", "cover_url": "https://images.igdb.com/art"}, &out); msg != "" ||
+	if msg := call(t, session, "edit_game", map[string]any{"game": "celeste", "cover_url": "https://images.igdb.com/art", "cover_focus": 0.5}, &out); msg != "" ||
 		len(out.Changes) != 1 || out.Changes[0].Field != "cover" || out.Changes[0].Before != "" {
 		t.Errorf("changed %+v (%s), want its cover alone", out.Changes, msg)
 	}
 	before := *gameCalled(t, db, player, "Celeste").CoverImageURL
-	if msg := call(t, session, "edit_game", map[string]any{"game": "celeste", "cover_url": "https://images.igdb.com/tall"}, &out); !strings.Contains(msg, "already has a cover") {
+	if msg := call(t, session, "edit_game", map[string]any{"game": "celeste", "cover_url": "https://images.igdb.com/tall", "cover_focus": 0.5}, &out); !strings.Contains(msg, "already has a cover") {
 		t.Errorf("a second cover was answered %q", msg)
 	}
 	if after := *gameCalled(t, db, player, "Celeste").CoverImageURL; after != before {
@@ -277,9 +290,10 @@ func TestACoverThatCannotBeStoredChangesNothing(t *testing.T) {
 		args map[string]any
 		want string
 	}{
-		"another host":        {map[string]any{"cover_url": "https://intranet.example/art"}, "not an address of search_covers"},
-		"no image there":      {map[string]any{"cover_url": "https://images.igdb.com/missing"}, "could not be downloaded from images.igdb.com"},
-		"something else":      {map[string]any{"cover_url": "https://images.igdb.com/text"}, "not an image"},
+		"another host":        {map[string]any{"cover_url": "https://intranet.example/art", "cover_focus": 0.5}, "not an address of search_covers"},
+		"no image there":      {map[string]any{"cover_url": "https://images.igdb.com/missing", "cover_focus": 0.5}, "could not be downloaded from images.igdb.com"},
+		"something else":      {map[string]any{"cover_url": "https://images.igdb.com/text", "cover_focus": 0.5}, "not an image"},
+		"not framed":          {map[string]any{"cover_url": "https://images.igdb.com/art"}, "needs cover_focus"},
 		"framed out of it":    {map[string]any{"cover_url": "https://images.igdb.com/art", "cover_focus": 2}, "from 0 to 1"},
 		"a focus and nothing": {map[string]any{"cover_focus": 0.5}, "goes with cover_url"},
 	} {

@@ -9,8 +9,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -286,6 +288,40 @@ func TestTokenIsRenewedAfterAnUnauthorizedResponse(t *testing.T) {
 	if len(fake.authHeaders) != 3 || fake.authHeaders[1] != "Bearer token-2" || fake.authHeaders[2] != "Bearer token-2" {
 		t.Errorf("Authorization headers = %v, want the retry and what follows to carry the new token", fake.authHeaders)
 	}
+}
+
+// TestRequestsWaitForTheirTurn: the first ones go at once, and the rest as
+// soon as IGDB takes them, whatever asks for them.
+func TestRequestsWaitForTheirTurn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client := New("id", "secret", testSearchLimit)
+		start := time.Now()
+		sent := make([]time.Duration, 10)
+		var wait sync.WaitGroup
+		for i := range sent {
+			wait.Go(func() {
+				if err := client.waitForTurn(t.Context()); err != nil {
+					t.Error(err)
+				}
+				sent[i] = time.Since(start)
+			})
+		}
+		wait.Wait()
+		slices.Sort(sent)
+		for i, at := range sent {
+			if want := time.Duration(i/maxPerWindow) * window; at != want {
+				t.Errorf("request %d went after %v, want %v", i+1, at, want)
+			}
+		}
+
+		// One that is given up on does not wait.
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		before := time.Now()
+		if err := client.waitForTurn(ctx); !errors.Is(err, context.Canceled) || time.Since(before) != 0 {
+			t.Errorf("a cancelled request waited %v (%v)", time.Since(before), err)
+		}
+	})
 }
 
 func TestSearchReportsAFailedResponse(t *testing.T) {

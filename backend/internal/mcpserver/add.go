@@ -28,7 +28,7 @@ type addGameInput struct {
 	LoggedDate    string   `json:"logged_date,omitempty" jsonschema:"YYYY-MM-DD: when it was started, logged or finished."`
 	IGDBID        uint64   `json:"igdb_id,omitempty" jsonschema:"From search_igdb: links the game to that one, and takes from it the release date, the developers and the publishers that are left out."`
 	CoverURL      string   `json:"cover_url,omitempty" jsonschema:"The cover: an address search_covers gave, copied whole."`
-	CoverFocus    *float64 `json:"cover_focus,omitempty" jsonschema:"Where the main subject of that image is, which the lists show a portrait crop of: from 0 (left) to 1 (right), or from 0 (top) to 1 (bottom) in an image narrower than 3:4."`
+	CoverFocus    *float64 `json:"cover_focus,omitempty" jsonschema:"Goes with every cover_url: where the main subject of that image is, which the lists show a portrait crop of: from 0 (left) to 1 (right), or from 0 (top) to 1 (bottom) in an image narrower than 3:4."`
 	CreateMissing bool     `json:"create_missing,omitempty" jsonschema:"Add the platform, genres, developers and publishers the library does not have yet. Only when the owner wants new ones: without it, a name the library does not have is refused."`
 }
 
