@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+
 import type { Lookup } from '../types/lookup'
 import { Emoji } from './Emoji'
 import { FilterLink } from './FilterLinks'
@@ -21,7 +23,13 @@ export function GenreIcons({ genres }: { genres: Lookup[] }) {
       {shown.map((genre) => (
         <span key={genre.id} className={`flex ${genre.icon ? 'shrink-0' : 'min-w-0'}`}>
           <FilterLink kind="genres" item={genre} iconOnly>
-            <span className="flex h-7 min-w-7 items-center justify-center rounded-control px-1.5 text-[15px] text-ink-muted group-hover/name:bg-ink/10">
+            <span
+              className={[
+                'flex h-7 min-w-7 items-center justify-center rounded-control px-1.5 text-[15px] text-ink-muted',
+                genre.icon && genre.color ? 'group-hover/name:tint-glaze' : 'group-hover/name:bg-ink/10',
+              ].join(' ')}
+              style={{ '--tint': genre.color } as CSSProperties}
+            >
               {genre.icon ? (
                 <>
                   <LookupIcon value={genre.icon} color={genre.color} />
