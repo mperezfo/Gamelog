@@ -22,6 +22,7 @@ import { PhoneFilters } from '../components/PhoneFilters'
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
 import { SearchBox } from '../components/SearchBox'
+import { SearchToggle } from '../components/SearchToggle'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
 import { useArrowSelection } from '../hooks/useArrowSelection'
 import { useConsoleSummary } from '../hooks/useConsoleSummary'
@@ -415,21 +416,15 @@ export function GamesPage() {
   }
   const exactChosen = chosen.exact === '1'
   const exactMatchButton = (
-    <button
-      type="button"
+    <SearchToggle
+      on={exactChosen}
       onClick={() => setFilter('exact', exactChosen ? '' : '1')}
       aria-label="Exact match"
       aria-pressed={exactChosen}
       data-tooltip="Exact match"
-      className={[
-        'relative flex h-5 items-center justify-center rounded-[4px] px-1 text-[10px] font-semibold transition-colors duration-75',
-        // As easy to press as the icons beside it.
-        'max-sm:text-xs max-sm:before:absolute max-sm:before:-inset-2.5',
-        exactChosen ? 'bg-accent-soft text-accent' : 'text-ink-faint hover:bg-hover hover:text-ink-muted',
-      ].join(' ')}
     >
       Aa
-    </button>
+    </SearchToggle>
   )
   const total = games.data?.length ?? 0
   const summary = rows.length === total ? pluralize(total, 'game') : `${rows.length} of ${pluralize(total, 'game')}`

@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand } from '../commands/registry'
@@ -15,7 +15,7 @@ import { PlusIcon, XIcon } from './icons'
 import { MenuStepBack, MenuStepRow, MenuSteps } from './MenuSteps'
 import { NoMatches, OptionRow, OptionSearch } from './OptionList'
 import { Popover } from './Popover'
-import { SegmentedControl } from './SegmentedControl'
+import { SearchToggle } from './SearchToggle'
 
 export interface FilterBarProps {
   fields: FilterField[]
@@ -26,11 +26,6 @@ export interface FilterBarProps {
 }
 
 const SEARCHABLE_THRESHOLD = 6
-
-const MATCH_OPTIONS = [
-  { value: '', label: 'Any of these' },
-  { value: 'all', label: 'All of these' },
-]
 
 /** The same width whatever the field, wide enough for a search box. */
 const POPOVER_CLASS = 'w-60 overflow-hidden'
@@ -102,6 +97,7 @@ function FilterOptionList({
   onChange,
   onBack,
   onDone,
+  searchExtra,
 }: {
   field: FilterField
   value: string
@@ -110,6 +106,8 @@ function FilterOptionList({
   onBack?: () => void
   /** After a pick by Enter: closes the menu. */
   onDone: () => void
+  /** Inside the search field. */
+  searchExtra?: ReactNode
 }) {
   const [query, setQuery] = useState('')
   const touch = useMediaQuery('(pointer: coarse)')
@@ -138,6 +136,7 @@ function FilterOptionList({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={`Search ${field.label.toLowerCase()}…`}
+          extra={searchExtra}
         />
       )}
       <div
@@ -152,8 +151,6 @@ function FilterOptionList({
             <OptionRow
               key={option.value}
               data-row=""
-              // The arrows move through them, and Tab goes past.
-              tabIndex={-1}
               label={option.label}
               marker={option.marker}
               active={active}
@@ -262,25 +259,26 @@ interface FilterValuesProps extends Pick<FilterBarProps, 'values' | 'onChange'> 
 /** What to pick, or to fill in, for a field. */
 export function FilterValues({ field, values, onChange, ...props }: FilterValuesProps) {
   const { key, matchKey } = field
-  const value = values[key]
-  const Values = field.kind === 'range' ? FilterRangeEditor : FilterOptionList
+  const shared = { ...props, field, value: values[key], onChange: (value: string) => onChange(key, value) }
+  if (field.kind === 'range') return <FilterRangeEditor {...shared} />
+
+  const all = matchKey !== undefined && values[matchKey] === 'all'
   return (
-    <div className="flex flex-col">
-      <Values field={field} value={value} onChange={(next) => onChange(key, next)} {...props} />
-      {matchKey && value.includes(',') && (
-        // On the side the menu grows towards, for the list not to move as
-        // this appears: below it, and above it in a sheet.
-        <div className="border-t border-line p-1.5 in-data-sheet:-order-1 in-data-sheet:border-t-0 in-data-sheet:border-b in-data-sheet:px-3 in-data-sheet:py-2">
-          <SegmentedControl
-            aria-label={`${field.label}, match`}
-            options={MATCH_OPTIONS}
-            value={values[matchKey]}
-            onChange={(next) => onChange(matchKey, next)}
-            fill
-          />
-        </div>
-      )}
-    </div>
+    <FilterOptionList
+      {...shared}
+      searchExtra={
+        matchKey &&
+        values[key].includes(',') && (
+          <SearchToggle
+            on={all}
+            onClick={() => onChange(matchKey, all ? '' : 'all')}
+            data-tooltip={all ? 'Show games with any of them' : 'Show only games with all of them'}
+          >
+            {all ? 'Has all' : 'Has any'}
+          </SearchToggle>
+        )
+      }
+    />
   )
 }
 

@@ -30,13 +30,16 @@ export interface FilterField {
 }
 
 /** How a field's current value(s) read on its pill: up to two option
- * labels, then a "+N" for the rest, rather than every one spelled out. */
+ * labels, then a "+N" for the rest, rather than every one spelled out.
+ * "A + B" is for the games with all of them. */
 export function valueSummary(field: FilterField, values: Record<string, string>): string {
   const raw = values[field.key]
   if (field.summary) return field.summary(raw)
   const picked = raw ? raw.split(',') : []
   const labels = picked.map((v) => field.options.find((o) => o.value === v)?.label ?? v)
-  const all = labels.length > 1 && field.matchKey && values[field.matchKey] === 'all' ? 'all of ' : ''
-  if (labels.length <= 2) return all + labels.join(', ')
-  return `${all}${labels.slice(0, 2).join(', ')} +${labels.length - 2}`
+  const all = field.matchKey !== undefined && values[field.matchKey] === 'all'
+  const shown = labels.slice(0, 2).join(all ? ' + ' : ', ')
+  const more = labels.length - 2
+  if (more <= 0) return shown
+  return all ? `${shown} + ${more} more` : `${shown} +${more}`
 }
