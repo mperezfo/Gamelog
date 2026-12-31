@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { openInNewTab } from '../lib/newTab'
@@ -15,11 +15,16 @@ import { useLinkMenu } from './useLinkMenu'
  * Spread `triggerProps` on it and render `menu` beside it. With no `item`, or
  * one not created yet, there is nowhere to go.
  */
-export function useGamesLink<T extends HTMLElement = HTMLButtonElement>(kind: LookupKind, item: Lookup | undefined) {
+export function useGamesLink<T extends HTMLElement = HTMLButtonElement>(
+  kind: LookupKind,
+  item: Lookup | undefined,
+  /** Entries of its own, before the way to its games. */
+  { extra }: { extra?: ReactNode } = {},
+) {
   const to = item ? lookupGamesPath(kind, item) : ''
   const navigate = useNavigate()
   const unsaved = useUnsavedChangesContext()
-  const { triggerProps: menuProps, menu } = useLinkMenu<T>(to, item?.name ?? '', { inPlace: true })
+  const { triggerProps: menuProps, menu } = useLinkMenu<T>(to, item?.name ?? '', { inPlace: true, extra })
   if (!item) return { triggerProps: {}, menu: null }
 
   const triggerProps = {

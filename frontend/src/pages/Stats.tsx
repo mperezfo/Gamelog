@@ -24,6 +24,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../queries/useOffline'
 import { formatScore } from '../lib/format'
 import { daysAfterRelease } from '../lib/releaseAge'
+import { FOLD_TIMING, OPEN_TIMING, slideHeight } from '../lib/slideHeight'
 import {
   averageScore,
   breakdown,
@@ -531,15 +532,6 @@ function undatedMessage(count: number): string {
     : `${count} played games have no logged date, so they won't appear in the charts.`
 }
 
-/** How a phone's list folds back to its first rows. Longer than the app's
- * other moves, as it may go a whole screen. */
-const FOLD_TIMING: KeyframeAnimationOptions = { duration: 250, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
-
-/** How it opens: slower and more even than folding, since most of what
- * opens is below the button, at the foot of the screen, where a quick slide
- * goes unseen. */
-const OPEN_TIMING: KeyframeAnimationOptions = { duration: 350, easing: 'ease-in-out' }
-
 interface FoldProps {
   /** How many rows the list has. */
   total: number
@@ -568,13 +560,7 @@ function Fold({ total, folds, open, onToggle, children }: FoldProps) {
   useLayoutEffect(() => {
     const clip = clipRef.current
     if (open && clip && openedFrom.current !== null) {
-      clip.animate(
-        [
-          { height: `${openedFrom.current}px`, overflow: 'hidden' },
-          { height: `${clip.offsetHeight}px`, overflow: 'hidden' },
-        ],
-        OPEN_TIMING,
-      )
+      slideHeight(clip, openedFrom.current, clip.offsetHeight, OPEN_TIMING)
     }
     openedFrom.current = null
     // Folded: the rows are cut, and the list is that height of itself.
@@ -595,25 +581,16 @@ function Fold({ total, folds, open, onToggle, children }: FoldProps) {
       if (scroller) scroller.scrollTop = start - (from - to)
       return
     }
-    const animation = clip.animate(
-      [
-        { height: `${from}px`, overflow: 'hidden' },
-        { height: `${to}px`, overflow: 'hidden' },
-      ],
+    const animation = slideHeight(
+      clip,
+      from,
+      to,
       { ...FOLD_TIMING, fill: 'forwards' },
+      scroller && { scroller, top: start },
     )
     folding.current = animation
-    function follow() {
-      if (!scroller || folding.current !== animation) return
-      scroller.scrollTop = start - (from - clip.offsetHeight)
-      requestAnimationFrame(follow)
-    }
-    requestAnimationFrame(follow)
     animation.finished.then(
-      () => {
-        if (scroller) scroller.scrollTop = start - (from - to)
-        onToggle(false)
-      },
+      () => onToggle(false),
       () => {},
     )
   }

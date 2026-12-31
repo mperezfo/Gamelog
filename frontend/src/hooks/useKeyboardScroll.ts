@@ -1,5 +1,7 @@
 import { useEffect, type RefObject } from 'react'
 
+import { scrollerOf } from '../lib/slideHeight'
+
 /** More than a browser's own bars take from the page as they come and go, and
  * less than any keyboard, in px. */
 const KEYBOARD_MIN = 100
@@ -15,8 +17,7 @@ const KEYBOARD_MIN = 100
  */
 export function useKeyboardScroll(formRef: RefObject<HTMLElement | null>) {
   useEffect(() => {
-    let scroller = formRef.current?.parentElement
-    while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+    const scroller = scrollerOf(formRef.current)
     if (!scroller || !window.matchMedia('(pointer: coarse)').matches) return
     const box = scroller
 

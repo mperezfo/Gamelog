@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 
 import { useContextMenu } from './useContextMenu'
 import { isInstalled } from '../lib/display'
@@ -22,6 +22,7 @@ export function useLinkMenu<T extends HTMLElement = HTMLAnchorElement>(
     onOpenChange,
     keepFocus,
     inPlace = false,
+    extra,
   }: {
     /** Another ref for the link, for one that needs it too. */
     ref?: (node: T | null) => void
@@ -32,6 +33,8 @@ export function useLinkMenu<T extends HTMLElement = HTMLAnchorElement>(
     keepFocus?: boolean
     /** See LinkMenu's `inPlace`. */
     inPlace?: boolean
+    /** Entries before the link's. */
+    extra?: ReactNode
   } = {},
 ) {
   const { triggerProps, menu } = useContextMenu<T>(ref)
@@ -45,6 +48,10 @@ export function useLinkMenu<T extends HTMLElement = HTMLAnchorElement>(
 
   return {
     triggerProps: enabled ? triggerProps : ({} as Partial<typeof triggerProps>),
-    menu: enabled ? <LinkMenu to={to} label={label} menu={menu} keepFocus={keepFocus} inPlace={inPlace} /> : null,
+    menu: enabled ? (
+      <LinkMenu to={to} label={label} menu={menu} keepFocus={keepFocus} inPlace={inPlace}>
+        {extra}
+      </LinkMenu>
+    ) : null,
   }
 }
