@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import type { ContextMenuState } from '../hooks/useContextMenu'
@@ -15,6 +16,7 @@ export function LinkMenu({
   menu,
   keepFocus,
   inPlace = false,
+  children,
 }: {
   /** Where the link goes: an address of the app's, or of another site. */
   to: string
@@ -26,9 +28,12 @@ export function LinkMenu({
   /** Goes there in the same tab as well: for something that is not itself a
    * link, whose click does something else (see useGamesLink). */
   inPlace?: boolean
+  /** Entries before the link's own. */
+  children?: ReactNode
 }) {
   return (
     <ContextMenu menu={menu} label={label} keepFocus={keepFocus}>
+      {children}
       {inPlace && <ShowGames to={to} name={label} />}
       {!isInstalled() && (
         <MenuItem icon={<ExternalLinkIcon />} onSelect={() => window.open(to, '_blank', 'noopener')}>
