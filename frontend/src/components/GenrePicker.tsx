@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { memo, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 
 import { useGamesLink } from '../hooks/useGamesLink'
 import { foldCase } from '../lib/fuzzy'
@@ -66,8 +66,6 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
   const areaRef = useRef<HTMLDivElement>(null)
   // How tall the chips were before there was anything typed.
   const [height, setHeight] = useState<number>()
-  const plusRef = useRef<HTMLButtonElement>(null)
-  const closedByKey = useRef(false)
 
   const uses = useMemo(() => countUses(games ?? []), [games])
   const items = useMemo(() => {
@@ -89,12 +87,6 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
   const creates = name !== '' && !found.some((item) => foldCase(item.name) === foldCase(name))
   const target = name ? found[cursor] : undefined
   const isChosen = (choice: GenreChoice) => chosen.some((other) => sameGenre(other, choice))
-
-  // Closed with a key, the field gives the focus back to the +.
-  useLayoutEffect(() => {
-    if (!typing && closedByKey.current) plusRef.current?.focus()
-    closedByKey.current = false
-  }, [typing])
 
   function type(value: string) {
     // The chips keep their room, so that what is under them stays put.
@@ -119,10 +111,9 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
       event.preventDefault()
       if (target) toggle(target.choice)
       else if (creates) toggle({ name })
-      else {
-        closedByKey.current = true
-        close()
-      }
+      // Nothing to pick: done with the field. Letting go of the focus closes
+      // it, and Tab goes on from there.
+      else event.currentTarget.blur()
     } else if (name && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       event.preventDefault()
       setCursor((cursor + (event.key === 'ArrowDown' ? 1 : -1) + results) % results)
@@ -130,8 +121,7 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
       // Closes the field alone, not the dialog the form is in.
       event.preventDefault()
       event.stopPropagation()
-      closedByKey.current = true
-      close()
+      event.currentTarget.blur()
     }
   }
 
@@ -185,7 +175,6 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
             </>
           ) : (
             <button
-              ref={plusRef}
               type="button"
               onClick={() => type('')}
               aria-label={FIND}
@@ -288,10 +277,10 @@ interface ChipProps {
 
 const FADE = 'transition-opacity duration-160 ease-in-out'
 
-/** A chosen genre as it becomes the main one, or stops being it, and the star
- * on it. The name changes colour at once with the chip half way: were it to
- * fade too, there is a moment when both are the same blue. */
-const HANDOVER = '[transition:background-color_180ms_ease-in-out,color_0s_90ms]'
+/** A genre that is no longer the main one, and its star: the blue fades,
+ * while the new one has it at once. The name changes colour with the chip half
+ * way: were it to fade too, there is a moment when both are the same blue. */
+const HANDS_OVER = '[transition:background-color_280ms_ease-in-out,color_0s_140ms]'
 
 const COLOURS = {
   main: 'bg-accent text-accent-ink',
@@ -321,6 +310,13 @@ function Chip({ item, spare, on, main, several, locked, target, onClick, onMakeM
   })
   const icon = genre?.icon
   const state = main ? 'main' : on ? 'on' : 'off'
+  // Only from one to the other: picking a genre is as quick as ever.
+  const [last, setLast] = useState(state)
+  const [handsOver, setHandsOver] = useState(false)
+  if (state !== last) {
+    setLast(state)
+    setHandsOver(last === 'main' && state === 'on')
+  }
   // The main one has a star too, for the one pressed to fade out. Under a
   // mouse it takes the icon's place. On a touch screen, or with no icon, it
   // has room of its own, and always shows: filled on the main one, so that
@@ -342,7 +338,7 @@ function Chip({ item, spare, on, main, several, locked, target, onClick, onMakeM
         onClick={onClick}
         className={[
           CHIP,
-          on ? HANDOVER : 'transition-colors duration-75',
+          handsOver ? HANDS_OVER : main ? '' : 'transition-colors duration-75',
           (target ? MARKED : COLOURS)[state],
           room,
         ].join(' ')}
@@ -383,9 +379,12 @@ function Chip({ item, spare, on, main, several, locked, target, onClick, onMakeM
           data-tooltip={starred ? 'Make main genre' : undefined}
           className={[
             'group/star absolute inset-y-0 flex items-center justify-center rounded-control text-xs pointer-coarse:-inset-y-[3px]',
-            HANDOVER,
+            handsOver ? HANDS_OVER : '',
             starred ? 'text-accent' : 'pointer-events-none text-accent-ink',
-            icon ? 'left-0 w-[calc(0.75rem+1.15em)] pointer-coarse:right-0 pointer-coarse:left-auto pointer-coarse:w-7' : 'right-0 w-7',
+            // Up to the name, with the star right over the icon.
+            icon
+              ? 'left-0 w-[calc(0.75rem+1.15em)] pl-1 pointer-coarse:right-0 pointer-coarse:left-auto pointer-coarse:w-7 pointer-coarse:pl-0'
+              : 'right-0 w-7',
           ].join(' ')}
         >
           <span
