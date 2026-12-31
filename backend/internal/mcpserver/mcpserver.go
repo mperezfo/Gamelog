@@ -26,75 +26,80 @@ import (
 // Path is where the server answers.
 const Path = "/api/mcp"
 
+// Some clients give the model the descriptions of the tools, but not the
+// instructions of the server. So each description says everything needed to use
+// its tool well, even when the instructions say it too.
+
+// statuses says what each status means, as the app's guide does.
+const statuses = `Every game has one status. "wishlist" is wanted, not owned yet. "pending" is owned, not started yet. "playing" is in progress. "played" is finished, or abandoned. The owner has every game that is not in the wishlist.`
+
+// wishlistDates says which wishlist games can already be bought. It is the same
+// rule as isUnreleased in the frontend.
+const wishlistDates = `A wishlist game with a release date still to come, or TBD, is not out yet: it cannot be bought or played. Any other wishlist game is out, and the owner has not bought it yet.`
+
+// dateAndPlatform says what the logged date and the platform of a game mean.
+const dateAndPlatform = `The logged date is usually the day the game was finished. The platform is the one the owner plays the game on, not every one it came out on.`
+
 // instructions are what an assistant is told about the server when it
 // connects, before it calls anything.
-const instructions = `Gamelog is a personal game library: the games one person wants, has in the backlog, is playing or has played.
+const instructions = `Gamelog is a personal game library: the games one person wants, owns or has played.
 
-Every game has one status: "wishlist" (wanted), "pending" (in the backlog, not started), "playing" or "played" (finished). A score goes from 0 to 10, with one decimal, and only played games have one. The logged date is when the game was started, logged or finished. A release date of "TBD" means the game is announced but not dated yet.
+` + statuses + ` ` + wishlistDates + `
 
-Start with library_overview: it gives the counts, and the exact names of the platforms, genres, developers and publishers that list_games filters by.`
+A score goes from 0 to 10, with one decimal. ` + dateAndPlatform + ` A release date of "TBD" means the game is announced but not dated yet.
 
-// changing is what the instructions go on with when the token allows any
-// change.
+Start with library_overview: it gives the number of games in each status, and the exact names of the platforms, genres, developers and publishers that list_games filters by.`
+
+// changing is added to the instructions when the token allows any change.
 const changing = `
 
-This connection can change the library. Change only what the owner asks for, one game at a time, and never fill in anything else on your own. When it is not clear which game they mean, ask them first. Afterwards, tell them what was done.`
+This connection can change the library. Change only what the owner asks for, one game at a time, and never fill in anything else on your own. When it is not clear which game they mean, ask them first. After a change, tell them what was done.`
 
-// fillingIn is what the instructions go on with when the token can add games,
-// and the server can look them up.
+// fillingIn is added to the description of add_game when the server can look
+// games up on IGDB.
 const fillingIn = `
 
-When you add a game, look it up with search_igdb first and give add_game its igdb_id: the release date, the developers and the publishers are then filled in. If several results could be the game the owner means, such as a remake and its original, ask them which. If none is, add the game without it and say so.`
+Look the game up with search_igdb before adding it, and give its igdb_id too: the release date, the developers and the publishers are then filled in. If several results could be the game the owner means, such as a remake and its original, ask them which. If no result is the game, add it without an igdb_id and say so.`
 
-// dressing is what they go on with when the server can also look for covers.
+// dressing is added to the description of add_game when the server can look for
+// covers.
 const dressing = `
 
-Choose a cover for the game you add too, with search_covers. It shows images of the game next to covers of the library: look at them, take the one closest to those covers in shape and style, and give it to add_game. A game without a cover is better than one with a cover that does not fit: then add it without one, and tell the owner why.`
+Choose a cover for the game too, with search_covers. It shows images of the game next to covers from the library: look at them, and take the image closest to those covers in shape and style. If no image fits, add the game without a cover and tell the owner why: no cover is better than one that does not fit.`
 
-// completing is what they go on with when the token can edit games, and there
-// is anywhere to look for what they lack.
+// completing is added to the description of edit_game when the server can look
+// for covers.
 const completing = `
 
-When the owner wants many games completed, such as a cover for every game without one, find them with list_games and its missing filter. Do 10 games at most, then stop: tell the owner what was done and how many games are left, and ask whether to go on.`
+When the owner wants missing details filled in for many games, such as a cover for every game without one, find the games with list_games and its "missing" filter. Do 10 games at most, then stop: tell the owner what was done and how many games are left, and ask whether to go on.`
 
-// instructionsFor are the instructions for what a token allows. What it does
-// not allow is said too: an assistant asked for it can then say where to
-// allow it, rather than look for a way around.
-func (l library) instructionsFor(allowed models.TokenPermissions) string {
-	var can strings.Builder
+// instructionsFor returns the instructions for a token with these permissions.
+func instructionsFor(allowed models.TokenPermissions) string {
+	text := instructions
+	if allowed.CanAdd || allowed.CanEdit || allowed.CanDelete {
+		text += changing
+	}
+	return text + notAllowed(allowed)
+}
+
+// notAllowed returns a text that says which changes a token does not allow, or
+// an empty string when it allows all of them. With that text, an assistant that
+// is asked for a change it cannot make can say where to allow it, instead of
+// looking for a workaround.
+func notAllowed(allowed models.TokenPermissions) string {
 	var cannot []string
 	for _, permission := range []struct {
-		has             bool
-		verb, explained string
-	}{
-		{allowed.CanAdd, "add", "add_game adds a game. Look for it with list_games first: it may be there already under a slightly different title."},
-		{allowed.CanEdit, "edit", "edit_game changes a game. An edit cannot be undone, so tell the owner the old values it answers with."},
-		{allowed.CanDelete, "delete", "delete_game deletes a game. Use it only when the owner asks for that game to be deleted, never to correct something. restore_game brings it back."},
-	} {
-		if permission.has {
-			can.WriteString("\n\n" + permission.explained)
-		} else {
+		has  bool
+		verb string
+	}{{allowed.CanAdd, "add"}, {allowed.CanEdit, "edit"}, {allowed.CanDelete, "delete"}} {
+		if !permission.has {
 			cannot = append(cannot, permission.verb)
 		}
 	}
-
-	text := instructions
-	if can.Len() > 0 {
-		text += changing + can.String()
+	if len(cannot) == 0 {
+		return ""
 	}
-	if allowed.CanAdd && l.IGDB != nil {
-		text += fillingIn
-	}
-	if allowed.CanAdd && l.hasCovers() {
-		text += dressing
-	}
-	if allowed.CanEdit && l.hasCovers() {
-		text += completing
-	}
-	if len(cannot) > 0 {
-		text += fmt.Sprintf("\n\nThis connection cannot %s games. If the owner asks for that, tell them that they can allow it for the token of an AI assistant, in Account > API tokens.", strings.Join(cannot, " or "))
-	}
-	return text
+	return fmt.Sprintf("\n\nThis connection cannot %s games. If the owner asks for that, tell them that they can allow it for the token of an AI assistant, in Account > API tokens.", strings.Join(cannot, " or "))
 }
 
 // Options is what the server is built from, besides the libraries and their
@@ -188,26 +193,26 @@ func unauthorised(w http.ResponseWriter) {
 func newServer(lib library, allowed models.TokenPermissions, schemas *mcp.SchemaCache) *mcp.Server {
 	server := mcp.NewServer(
 		&mcp.Implementation{Name: "gamelog", Title: "Gamelog", Version: lib.Version},
-		&mcp.ServerOptions{Instructions: lib.instructionsFor(allowed), SchemaCache: schemas},
+		&mcp.ServerOptions{Instructions: instructionsFor(allowed), SchemaCache: schemas},
 	)
 
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "library_overview",
 		Title:       "Library overview",
-		Description: "How many games there are in each status, the average score of the played ones, the first and last logged dates, and every platform, genre, developer and publisher with how many games it has.",
+		Description: "How many games there are in each status, the average score of the played ones, the first and last logged dates (usually the day a game was finished), and every platform, genre, developer and publisher with how many games it has.\n\n" + statuses + notAllowed(allowed),
 		Annotations: readOnly,
 	}, lib.overview)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_games",
 		Title:       "List games",
-		Description: "The games, filtered and sorted, as a tab-separated table with a header line. Every filter is optional and they all apply together. Names are matched ignoring case and accents. Each game comes without its notes: get_game has them.",
+		Description: "The games, filtered and sorted, as a tab-separated table with a header line. Every filter is optional and they all apply together. Names are matched ignoring case and accents. Each game comes without its notes: get_game has them.\n\n" + statuses + " " + wishlistDates + "\n\n" + dateAndPlatform,
 		Annotations: readOnly,
 	}, lib.listGames)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "get_game",
 		Title:       "Get a game",
-		Description: "One game in full, notes included, by its slug or its exact title.",
+		Description: "One game in full, notes included, by its slug or its exact title.\n\n" + statuses,
 		Annotations: readOnly,
 	}, lib.getGame)
 
@@ -231,18 +236,29 @@ func newServer(lib library, allowed models.TokenPermissions, schemas *mcp.Schema
 		}, lib.searchCovers)
 	}
 	if allowed.CanAdd {
+		description := "Adds one game to the library. A title that is already there is refused. Look for the game with list_games first: it may be there under a slightly different title. Give only the details that the owner mentioned or asked for.\n\n" + statuses
+		if lib.IGDB != nil {
+			description += fillingIn
+		}
+		if lib.hasCovers() {
+			description += dressing
+		}
 		mcp.AddTool(server, &mcp.Tool{
 			Name:        "add_game",
 			Title:       "Add a game",
-			Description: "Adds one game to the library. A title that is already there is refused. Give only what the owner said, or asked to be filled in.",
+			Description: description,
 			Annotations: &mcp.ToolAnnotations{DestructiveHint: &no, OpenWorldHint: &no},
 		}, lib.addGame)
 	}
 	if allowed.CanEdit {
+		description := "Changes one game that is already in the library, by its slug or its exact title. Change only what the owner asks for: the fields that are not given stay as they are. To empty a field, name it in \"clear\". The tool answers with what changed, before and after. An edit cannot be undone, so tell the owner the old values. If it is not clear which game they mean, ask first.\n\n" + statuses
+		if lib.hasCovers() {
+			description += completing
+		}
 		mcp.AddTool(server, &mcp.Tool{
 			Name:        "edit_game",
 			Title:       "Edit a game",
-			Description: "Changes one game that is already in the library, by its slug or its exact title. Only the fields given change, and the rest stay as they are. To leave a field empty, name it in clear. It answers with what changed, before and after.",
+			Description: description,
 			// Destructive, since a new value takes the place of the old one.
 			Annotations: &mcp.ToolAnnotations{DestructiveHint: &yes, IdempotentHint: true, OpenWorldHint: &no},
 		}, lib.editGame)
@@ -251,7 +267,7 @@ func newServer(lib library, allowed models.TokenPermissions, schemas *mcp.Schema
 		mcp.AddTool(server, &mcp.Tool{
 			Name:        "delete_game",
 			Title:       "Delete a game",
-			Description: "Deletes one game from the library, by its slug or its exact title. It is kept for a while: the answer says until when restore_game can bring it back.",
+			Description: "Deletes one game from the library, by its slug or its exact title. Use it only when the owner asks for that game to be deleted, never to correct something. If it is not clear which game they mean, ask first. A deleted game is kept for a while: the answer says until when restore_game can bring it back.",
 			Annotations: &mcp.ToolAnnotations{DestructiveHint: &yes, OpenWorldHint: &no},
 		}, lib.deleteGame)
 		mcp.AddTool(server, &mcp.Tool{

@@ -30,12 +30,12 @@ type editGameInput struct {
 	Status        *string  `json:"status,omitempty" jsonschema:"wishlist, pending, playing or played."`
 	Score         *float64 `json:"score,omitempty" jsonschema:"From 0 to 10, with one decimal."`
 	Notes         *string  `json:"notes,omitempty" jsonschema:"They take the place of all the notes there are. To add to them, read them first with get_game and send them whole."`
-	Platform      *string  `json:"platform,omitempty" jsonschema:"By name."`
+	Platform      *string  `json:"platform,omitempty" jsonschema:"The name of the platform the owner plays the game on."`
 	Genres        []string `json:"genres,omitempty" jsonschema:"By name, every one the game is to have, the main one first: they take the place of the ones it has."`
 	Developers    []string `json:"developers,omitempty" jsonschema:"By name, every one the game is to have."`
 	Publishers    []string `json:"publishers,omitempty" jsonschema:"By name, every one the game is to have."`
 	ReleaseDate   *string  `json:"release_date,omitempty" jsonschema:"YYYY-MM-DD, or TBD for a game announced but not dated yet."`
-	LoggedDate    *string  `json:"logged_date,omitempty" jsonschema:"YYYY-MM-DD: when it was started, logged or finished."`
+	LoggedDate    *string  `json:"logged_date,omitempty" jsonschema:"YYYY-MM-DD: usually the day it was finished."`
 	Clear         []string `json:"clear,omitempty" jsonschema:"The fields to leave empty: score, notes, platform, genres, developers, publishers, release_date or logged_date."`
 	IGDBID        uint64   `json:"igdb_id,omitempty" jsonschema:"From search_igdb: links the game to that one, and takes from it the release date, the developers and the publishers the game does not have. What it has stays."`
 	CoverURL      string   `json:"cover_url,omitempty" jsonschema:"A cover for a game that has none: an address search_covers gave, copied whole."`

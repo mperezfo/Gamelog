@@ -228,7 +228,7 @@ func TestSearchingCoversTakesAPermissionAndASource(t *testing.T) {
 func TestOnlyAnAssistantThatCanCompleteGamesIsToldHow(t *testing.T) {
 	told := func(options mcpserver.Options, permissions models.TokenPermissions) bool {
 		_, _, session := assistantOf(t, options, permissions)
-		return strings.Contains(session.InitializeResult().Instructions, "10 games at most")
+		return strings.Contains(descriptions(t, session)["edit_game"], "10 games at most")
 	}
 	edits := models.TokenPermissions{CanEdit: true}
 	if !told(deadSpace(storage(t)), edits) {

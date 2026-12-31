@@ -86,13 +86,12 @@ func TestATokenOnlyHasTheToolsItAllows(t *testing.T) {
 		session := connect(t, server.URL, token)
 		expect(name, session, test.want...)
 
-		told := session.InitializeResult().Instructions
-		if !strings.Contains(told, test.cannot) {
-			t.Errorf("%s is told %q, want %q in it", name, told, test.cannot)
-		}
-		for tool := range writes {
-			if strings.Contains(told, tool) != slices.Contains(test.want, tool) {
-				t.Errorf("the instructions of %s are wrong about %s: %q", name, tool, told)
+		for where, told := range map[string]string{
+			"the instructions": session.InitializeResult().Instructions,
+			"library_overview": descriptions(t, session)["library_overview"],
+		} {
+			if !strings.Contains(told, test.cannot) {
+				t.Errorf("%s of %s say %q, want %q in it", where, name, told, test.cannot)
 			}
 		}
 
@@ -102,5 +101,50 @@ func TestATokenOnlyHasTheToolsItAllows(t *testing.T) {
 			t.Fatal(err)
 		}
 		expect(name+", no longer", session)
+	}
+}
+
+// descriptions returns the description of each tool a session has, by name.
+func descriptions(t *testing.T, session *mcp.ClientSession) map[string]string {
+	t.Helper()
+	tools, err := session.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, tool := range tools.Tools {
+		out[tool.Name] = tool.Description
+	}
+	return out
+}
+
+// TestEachToolSaysHowToUseIt: some clients do not give the model the
+// instructions, so each description has to say how to use its tool.
+func TestEachToolSaysHowToUseIt(t *testing.T) {
+	_, _, session := assistantOf(t, deadSpace(storage(t)), models.TokenPermissions{CanAdd: true, CanEdit: true, CanDelete: true})
+	got := descriptions(t, session)
+	for tool, rules := range map[string][]string{
+		"library_overview": {`"pending" is owned`},
+		"list_games":       {`"pending" is owned`, "is not out yet", "usually the day the game was finished"},
+		"get_game":         {`"pending" is owned`},
+		"add_game":         {`"pending" is owned`, "list_games first", "search_igdb before adding it", "with search_covers"},
+		"edit_game":        {`"pending" is owned`, "only what the owner asks for", "cannot be undone", "ask first", "10 games at most"},
+		"delete_game":      {"only when the owner asks", "ask first"},
+	} {
+		for _, rule := range rules {
+			if !strings.Contains(got[tool], rule) {
+				t.Errorf("%s does not say %q: %q", tool, rule, got[tool])
+			}
+		}
+	}
+	if strings.Contains(got["library_overview"], "cannot") {
+		t.Errorf("an assistant that can do everything is told it cannot: %q", got["library_overview"])
+	}
+	// Some clients truncate descriptions longer than this.
+	const longest = 2048
+	for tool, description := range got {
+		if len(description) > longest {
+			t.Errorf("the description of %s has %d characters, more than %d", tool, len(description), longest)
+		}
 	}
 }
