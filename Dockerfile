@@ -43,9 +43,23 @@ RUN file /app/server | tee /dev/stderr | grep -q 'statically linked'
 # because the backend never serves static files and self-hosting should
 # stay a single container to run.
 FROM caddy:2-alpine
-RUN apk add --no-cache curl
+RUN apk add --no-cache curl su-exec
+# What Caddy and the backend run as: the container starts as root only to
+# prepare the folders they write to (see entrypoint.sh). 1000 is the first
+# user of most Linux systems, so in a folder of the host the files are
+# usually that user's own.
+RUN adduser -D -H -u 1000 -s /sbin/nologin gamelog && chown -R gamelog: /data
 COPY --from=frontend /app/dist /srv/www
-COPY --from=backend /app/server /app/server
+COPY --from=backend /app/server /app/gamelog
+# `docker compose exec` enters as root, and what a maintenance task writes
+# has to belong to the same user as the rest.
+COPY --chmod=755 <<'EOF' /app/server
+#!/bin/sh
+if [ "$(id -u)" = 0 ]; then
+	exec su-exec gamelog /app/gamelog "$@"
+fi
+exec /app/gamelog "$@"
+EOF
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh

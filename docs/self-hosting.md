@@ -66,6 +66,11 @@ The `db` healthcheck is not only for monitoring: Gamelog needs it to start. Mari
 
 The `gamelog-data` volume holds the covers, the profile pictures and the [backups](#backups) made by the server. Back it up along with the database.
 
+Gamelog does not run as root in the container, but as the user `gamelog`, whose number is 1000. When the container starts, it gives this user the files of `/data` that belong to root, such as the ones from an older version. There are two cases to take into account:
+
+- **Files copied in by hand** may belong to another user, and Gamelog leaves those as they are. If it cannot read them, change their owner: `docker compose exec gamelog chown -R gamelog: /data/images`.
+- **A network folder** may not allow the container to change the owner. Mount an SMB folder with `uid=1000,gid=1000`. For NFS, change the owner on the server. If Gamelog cannot write to a folder, the container stops, and its log names the folder.
+
 To update a deployment:
 
 ```sh
