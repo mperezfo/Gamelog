@@ -749,6 +749,17 @@ func (r *GameRepository) FindByIGDB(ctx context.Context, igdbIDs ...uint64) ([]m
 	return r.load(ctx, r.scoped(ctx).Where("igdb_id IN ?", igdbIDs).Order("games.id"))
 }
 
+// Covers returns the addresses of the stored covers, each once, in the order
+// their games were added.
+func (r *GameRepository) Covers(ctx context.Context) ([]string, error) {
+	var urls []string
+	err := r.scoped(ctx).Model(&models.Game{}).
+		Where("cover_image_url LIKE ?", "/api/images/%").
+		Group("cover_image_url").Order("MIN(games.id)").
+		Pluck("cover_image_url", &urls).Error
+	return urls, translate(err)
+}
+
 // DeleteAll removes every game of this repository's user, and with it every
 // row of the join tables (ON DELETE CASCADE). Other libraries are untouched.
 //

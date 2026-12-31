@@ -16,6 +16,7 @@ import (
 	"github.com/mperezfo/gamelog/internal/config"
 	"github.com/mperezfo/gamelog/internal/handlers"
 	"github.com/mperezfo/gamelog/internal/igdb"
+	"github.com/mperezfo/gamelog/internal/imagefile"
 	"github.com/mperezfo/gamelog/internal/steamgriddb"
 	"github.com/mperezfo/gamelog/internal/testsupport"
 )
@@ -48,9 +49,14 @@ func (f *fakeSteamGridDB) Images(_ context.Context, id uint64) ([]steamgriddb.Im
 
 // newSourcesRouter builds the API around the given outside services.
 func newSourcesRouter(db *gorm.DB, sources handlers.Sources) http.Handler {
+	return newImagesRouter(db, sources, nil)
+}
+
+// newImagesRouter is newSourcesRouter, with images downloaded through client.
+func newImagesRouter(db *gorm.DB, sources handlers.Sources, client *http.Client) http.Handler {
 	r := chi.NewRouter()
 	api := humachi.New(r, huma.DefaultConfig("Gamelog API", "test"))
-	handlers.Register(api, handlers.Deps{DB: db, Auth: newAuthService(db), Version: "test", Images: handlers.Images{Dir: os.TempDir(), MaxSize: config.DefaultImageMaxSizeMiB << 20}, Sources: sources, Now: time.Now})
+	handlers.Register(api, handlers.Deps{DB: db, Auth: newAuthService(db), Version: "test", Images: imagefile.Storage{Dir: os.TempDir(), MaxSize: config.DefaultImageMaxSizeMiB << 20, Client: client}, Sources: sources, Now: time.Now})
 	return r
 }
 

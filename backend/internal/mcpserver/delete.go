@@ -37,8 +37,8 @@ func (l library) deleteGame(ctx context.Context, _ *mcp.CallToolRequest, in dele
 	l.purgeDeleted(ctx)
 
 	out := deleteGameOutput{Title: game.Title}
-	if l.deletedDays > 0 {
-		out.KeptUntil = time.Now().UTC().AddDate(0, 0, l.deletedDays).Format(time.DateOnly)
+	if l.DeletedDays > 0 {
+		out.KeptUntil = time.Now().UTC().AddDate(0, 0, l.DeletedDays).Format(time.DateOnly)
 	}
 	return nil, out, nil
 }
@@ -46,7 +46,7 @@ func (l library) deleteGame(ctx context.Context, _ *mcp.CallToolRequest, in dele
 // purgeDeleted deletes for good what has been kept long enough, as the API
 // does whenever Deleted is read or added to.
 func (l library) purgeDeleted(ctx context.Context) {
-	if _, err := service.PurgeDeleted(ctx, l.db, l.deletedDays, time.Now()); err != nil {
+	if _, err := service.PurgeDeleted(ctx, l.db, l.DeletedDays, time.Now()); err != nil {
 		slog.Error("deleting expired deleted items", "error", err)
 	}
 }

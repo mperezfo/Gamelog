@@ -328,7 +328,7 @@ backend/
     country/         country codes and names, for developers and publishers
     mcpserver/       the MCP server, for an AI assistant
     namematch/       matching IGDB companies and platforms to a library's own
-    imagefile/       stored images: formats, conversion, pruning
+    imagefile/       stored images: formats, downloads, conversion, pruning
     slug/            URL slugs for games and lookups
     testsupport/     throwaway databases for tests
   migrations/        goose SQL migrations, embedded

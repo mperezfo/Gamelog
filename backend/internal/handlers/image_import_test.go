@@ -56,9 +56,7 @@ func TestImageImport(t *testing.T) {
 	defer server.Close()
 
 	db := testsupport.NewDatabase(t)
-	handler := signedIn(t, newSourcesRouter(db, handlers.Sources{
-		ImageClient: &http.Client{Transport: toServer{server}},
-	}), db, "player", false)
+	handler := signedIn(t, newImagesRouter(db, handlers.Sources{}, &http.Client{Transport: toServer{server}}), db, "player", false)
 
 	importImage := func(from string, want int) string {
 		t.Helper()

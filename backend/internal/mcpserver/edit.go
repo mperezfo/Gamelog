@@ -38,6 +38,8 @@ type editGameInput struct {
 	LoggedDate    *string  `json:"logged_date,omitempty" jsonschema:"YYYY-MM-DD: when it was started, logged or finished."`
 	Clear         []string `json:"clear,omitempty" jsonschema:"The fields to leave empty: score, notes, platform, genres, developers, publishers, release_date or logged_date."`
 	IGDBID        uint64   `json:"igdb_id,omitempty" jsonschema:"From search_igdb: links the game to that one, and takes from it the release date, the developers and the publishers the game does not have. What it has stays."`
+	CoverURL      string   `json:"cover_url,omitempty" jsonschema:"A cover for a game that has none: an address search_covers gave, copied whole."`
+	CoverFocus    *float64 `json:"cover_focus,omitempty" jsonschema:"Where the main subject of that image is, which the lists show a portrait crop of: from 0 (left) to 1 (right), or from 0 (top) to 1 (bottom) in an image narrower than 3:4."`
 	CreateMissing bool     `json:"create_missing,omitempty" jsonschema:"Add the platform, genres, developers and publishers the library does not have yet. Only when the owner wants new ones: without it, a name the library does not have is refused."`
 }
 
@@ -64,13 +66,17 @@ func (l library) editGame(ctx context.Context, _ *mcp.CallToolRequest, in editGa
 	if err != nil {
 		return nil, editGameOutput{}, err
 	}
-	out, err := write(ctx, l, func(l library) (editGameOutput, error) { return l.edit(ctx, found.ID, in, from) })
+	cover, err := l.storeCover(ctx, in.CoverURL, in.CoverFocus)
+	if err != nil {
+		return nil, editGameOutput{}, err
+	}
+	out, err := write(ctx, l, func(l library) (editGameOutput, error) { return l.edit(ctx, found.ID, in, from, cover) })
 	return nil, out, err
 }
 
-// edit is editGame inside its transaction, with the IGDB game it names, if
-// any.
-func (l library) edit(ctx context.Context, id uint64, in editGameInput, from *igdb.Game) (editGameOutput, error) {
+// edit is editGame inside its transaction, with the IGDB game and the cover it
+// names, if any.
+func (l library) edit(ctx context.Context, id uint64, in editGameInput, from *igdb.Game, cover *newCover) (editGameOutput, error) {
 	games := l.games()
 	game, err := games.GetForUpdate(ctx, id)
 	if err != nil {
@@ -89,6 +95,9 @@ func (l library) edit(ctx context.Context, id uint64, in editGameInput, from *ig
 			return editGameOutput{}, err
 		}
 		created = append(created, missing...)
+	}
+	if err := cover.dress(game); err != nil {
+		return editGameOutput{}, err
 	}
 	if err := games.Update(ctx, game, relations); err != nil {
 		return editGameOutput{}, unwritable(err)
@@ -112,18 +121,21 @@ func (l library) edit(ctx context.Context, id uint64, in editGameInput, from *ig
 type field struct{ name, value string }
 
 // fieldsOf is a game's fields, always the same ones and in the same order:
-// the columns of list_games, and the notes.
+// the columns of list_games, the notes and the cover.
 func fieldsOf(game *models.Game) []field {
 	cells := rowOf(game).cells()
-	fields := make([]field, 0, len(cells)+1)
+	fields := make([]field, 0, len(cells)+2)
 	for i, cell := range cells {
 		fields = append(fields, field{listColumns[i], cell})
 	}
-	notes := ""
+	notes, cover := "", ""
 	if game.Notes != nil {
 		notes = *game.Notes
 	}
-	return append(fields, field{"notes", notes})
+	if game.CoverImageURL != nil {
+		cover = *game.CoverImageURL
+	}
+	return append(fields, field{"notes", notes}, field{"cover", cover})
 }
 
 // clearable is how each field that can be empty is emptied.
@@ -180,7 +192,7 @@ func (l library) apply(ctx context.Context, game *models.Game, in editGameInput)
 	game.Platform, game.Genres, game.Developers, game.Publishers = nil, nil, nil, nil
 
 	given := in.given()
-	if len(given) == 0 && len(in.Clear) == 0 && in.IGDBID == 0 {
+	if len(given) == 0 && len(in.Clear) == 0 && in.IGDBID == 0 && in.CoverURL == "" {
 		return relations, nil, errors.New("say what to change: no field was given")
 	}
 	for _, name := range in.Clear {

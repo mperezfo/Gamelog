@@ -19,6 +19,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mperezfo/gamelog/internal/auth"
+	"github.com/mperezfo/gamelog/internal/imagefile"
 	"github.com/mperezfo/gamelog/internal/models"
 )
 
@@ -45,10 +46,15 @@ const fillingIn = `
 
 When you add a game, look it up with search_igdb first and give add_game its igdb_id: the release date, the developers and the publishers are then filled in. If several results could be the game the owner means, such as a remake and its original, ask them which. If none is, add the game without it and say so.`
 
+// dressing is what they go on with when the server can also look for covers.
+const dressing = `
+
+Choose a cover for the game you add too, with search_covers. It shows images of the game next to covers of the library: look at them, take the one closest to those covers in shape and style, and give it to add_game. A game without a cover is better than one with a cover that does not fit: then add it without one, and tell the owner why.`
+
 // instructionsFor are the instructions for what a token allows. What it does
 // not allow is said too: an assistant asked for it can then say where to
 // allow it, rather than look for a way around.
-func instructionsFor(allowed models.TokenPermissions, igdb bool) string {
+func (l library) instructionsFor(allowed models.TokenPermissions) string {
 	var can strings.Builder
 	var cannot []string
 	for _, permission := range []struct {
@@ -70,8 +76,11 @@ func instructionsFor(allowed models.TokenPermissions, igdb bool) string {
 	if can.Len() > 0 {
 		text += changing + can.String()
 	}
-	if igdb && allowed.CanAdd {
+	if allowed.CanAdd && l.IGDB != nil {
 		text += fillingIn
+	}
+	if allowed.CanAdd && l.hasCovers() {
+		text += dressing
 	}
 	if len(cannot) > 0 {
 		text += fmt.Sprintf("\n\nThis connection cannot %s games. If the owner asks for that, tell them that they can allow it for the token of an AI assistant, in Account > API tokens.", strings.Join(cannot, " or "))
@@ -79,16 +88,32 @@ func instructionsFor(allowed models.TokenPermissions, igdb bool) string {
 	return text
 }
 
+// Options is what the server is built from, besides the libraries and their
+// accounts.
+type Options struct {
+	Version string
+	// DeletedDays is how many days a deleted game is kept, as one deleted in
+	// the app, 0 for until it is deleted by hand.
+	DeletedDays int
+	// IGDB and SteamGridDB are where games and their covers are looked up,
+	// nil for one the server has no credentials for.
+	IGDB        IGDB
+	SteamGridDB SteamGridDB
+	// Images is where covers are stored.
+	Images imagefile.Storage
+}
+
+// hasCovers reports whether there is anywhere to look for a cover.
+func (o Options) hasCovers() bool { return o.IGDB != nil || o.SteamGridDB != nil }
+
 // Handler serves the MCP server, for the account of the API token each
-// request carries. A game deleted through it is kept for deletedDays, as one
-// deleted in the app. source is where games are looked up, nil when the server
-// has no credentials for it.
+// request carries.
 //
 // It is stateless: every request is answered on its own, with plain JSON, so
 // nothing is kept in memory between requests and nothing streams through the
 // proxy in front. It is also what makes a permission apply at once: each
 // request gets the tools its token allows at that moment.
-func Handler(db *gorm.DB, authentication *auth.Service, version string, deletedDays int, source IGDB) http.Handler {
+func Handler(db *gorm.DB, authentication *auth.Service, options Options) http.Handler {
 	// The tools' input and output schemas, derived once rather than for the
 	// server each request builds.
 	schemas := mcp.NewSchemaCache()
@@ -102,7 +127,7 @@ func Handler(db *gorm.DB, authentication *auth.Service, version string, deletedD
 		if token.Assistant {
 			allowed = token.TokenPermissions
 		}
-		return newServer(library{db: db, userID: token.UserID, deletedDays: deletedDays, igdb: source}, allowed, version, schemas)
+		return newServer(library{db: db, userID: token.UserID, Options: options}, allowed, schemas)
 	}, &mcp.StreamableHTTPOptions{
 		Stateless:    true,
 		JSONResponse: true,
@@ -151,10 +176,10 @@ func unauthorised(w http.ResponseWriter) {
 
 // newServer is the server for one account, with the tools that read and the
 // ones it is allowed.
-func newServer(lib library, allowed models.TokenPermissions, version string, schemas *mcp.SchemaCache) *mcp.Server {
+func newServer(lib library, allowed models.TokenPermissions, schemas *mcp.SchemaCache) *mcp.Server {
 	server := mcp.NewServer(
-		&mcp.Implementation{Name: "gamelog", Title: "Gamelog", Version: version},
-		&mcp.ServerOptions{Instructions: instructionsFor(allowed, lib.igdb != nil), SchemaCache: schemas},
+		&mcp.Implementation{Name: "gamelog", Title: "Gamelog", Version: lib.Version},
+		&mcp.ServerOptions{Instructions: lib.instructionsFor(allowed), SchemaCache: schemas},
 	)
 
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
@@ -180,13 +205,21 @@ func newServer(lib library, allowed models.TokenPermissions, version string, sch
 	// Hints for the assistant's app, which may ask its owner before it runs
 	// one. Nothing makes it, so none of this stands in for the permissions.
 	yes, no := true, false
-	if lib.igdb != nil && (allowed.CanAdd || allowed.CanEdit) {
+	if lib.IGDB != nil && (allowed.CanAdd || allowed.CanEdit) {
 		mcp.AddTool(server, &mcp.Tool{
 			Name:        "search_igdb",
 			Title:       "Search IGDB",
 			Description: "Looks a game up by its title on IGDB, a database of games, and changes nothing. Give the igdb_id of the right result to add_game or edit_game to fill the game in.",
 			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &yes},
 		}, lib.searchIGDB)
+	}
+	if lib.hasCovers() && (allowed.CanAdd || allowed.CanEdit) {
+		mcp.AddTool(server, &mcp.Tool{
+			Name:        "search_covers",
+			Title:       "Search covers",
+			Description: "Shows images that could be the cover of a game without one, next to covers the library has, and changes nothing. It is for an assistant that can see images: give the address of the best one to add_game or edit_game.",
+			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &yes},
+		}, lib.searchCovers)
 	}
 	if allowed.CanAdd {
 		mcp.AddTool(server, &mcp.Tool{

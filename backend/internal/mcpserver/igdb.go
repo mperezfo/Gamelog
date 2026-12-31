@@ -22,19 +22,21 @@ import (
 type IGDB interface {
 	Search(ctx context.Context, title string) ([]igdb.Game, error)
 	Game(ctx context.Context, id uint64) (*igdb.Game, error)
+	Images(ctx context.Context, gameID uint64) ([]igdb.Image, error)
 }
 
-// igdbTimeout bounds one question to IGDB, renewing the token included.
-const igdbTimeout = 8 * time.Second
+// sourceTimeout bounds one question to IGDB or SteamGridDB, renewing the token
+// included.
+const sourceTimeout = 8 * time.Second
 
 // askIGDB makes one call to IGDB. A failure is logged, and told to the
 // assistant in words it can pass on. igdb.ErrNotFound is returned as it is.
 func askIGDB[T any](ctx context.Context, l library, call func(context.Context) (T, error)) (T, error) {
 	var none T
-	if l.igdb == nil {
+	if l.IGDB == nil {
 		return none, errors.New("this server cannot look games up on IGDB: leave igdb_id out")
 	}
-	ctx, cancel := context.WithTimeout(ctx, igdbTimeout)
+	ctx, cancel := context.WithTimeout(ctx, sourceTimeout)
 	defer cancel()
 	out, err := call(ctx)
 	if err != nil && !errors.Is(err, igdb.ErrNotFound) {
@@ -69,7 +71,7 @@ func (l library) searchIGDB(ctx context.Context, _ *mcp.CallToolRequest, in sear
 	if title == "" {
 		return nil, searchIGDBOutput{}, errors.New("say which game: its title")
 	}
-	found, err := askIGDB(ctx, l, func(ctx context.Context) ([]igdb.Game, error) { return l.igdb.Search(ctx, title) })
+	found, err := askIGDB(ctx, l, func(ctx context.Context) ([]igdb.Game, error) { return l.IGDB.Search(ctx, title) })
 	if err != nil {
 		return nil, searchIGDBOutput{}, err
 	}
@@ -135,7 +137,7 @@ func (l library) igdbGame(ctx context.Context, id uint64) (*igdb.Game, error) {
 	if id == 0 {
 		return nil, nil
 	}
-	game, err := askIGDB(ctx, l, func(ctx context.Context) (*igdb.Game, error) { return l.igdb.Game(ctx, id) })
+	game, err := askIGDB(ctx, l, func(ctx context.Context) (*igdb.Game, error) { return l.IGDB.Game(ctx, id) })
 	if errors.Is(err, igdb.ErrNotFound) {
 		return nil, fmt.Errorf("IGDB has no game with the id %d: search_igdb gives them", id)
 	}

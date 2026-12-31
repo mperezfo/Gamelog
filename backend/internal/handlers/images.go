@@ -62,10 +62,8 @@ type getImageOutput struct {
 // Notion-style external URLs are not supported here on purpose: a game's
 // cover_image_url only ever points at a file this deployment has a copy of,
 // so the library survives the day the original hosting page does not.
-func registerImages(api huma.API, images Images, budget *imagefile.Budget, client *http.Client) {
-	dir := images.Dir
-	store := newImageStore(dir, budget)
-	importer := newImageImporter(client, budget, images.MaxSize)
+func registerImages(api huma.API, images imagefile.Storage) {
+	store := newImageStore(images.Dir, images.Budget)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "upload-image",
@@ -84,7 +82,7 @@ func registerImages(api huma.API, images Images, budget *imagefile.Budget, clien
 		Errors:        []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusRequestEntityTooLarge},
 		Middlewares:   huma.Middlewares{limitUpload(api, images.MaxSize, imageTooLarge(images.MaxSize))},
 	}, func(ctx context.Context, input *uploadImageInput) (*uploadImageOutput, error) {
-		return uploadImage(ctx, images, budget, input)
+		return uploadImage(ctx, images, input)
 	})
 
 	huma.Register(api, huma.Operation{
@@ -102,11 +100,11 @@ func registerImages(api huma.API, images Images, budget *imagefile.Budget, clien
 		Errors: []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusRequestEntityTooLarge,
 			http.StatusFailedDependency},
 	}, func(ctx context.Context, input *importImageInput) (*uploadImageOutput, error) {
-		data, err := importer.download(ctx, input.Body.URL)
+		data, err := images.Download(ctx, input.Body.URL)
 		if err != nil {
-			return nil, err
+			return nil, imageError(err)
 		}
-		return storeImage(ctx, images, budget, data)
+		return storeImage(ctx, images, data)
 	})
 
 	huma.Register(api, huma.Operation{
@@ -125,7 +123,7 @@ func registerImages(api huma.API, images Images, budget *imagefile.Budget, clien
 	})
 }
 
-func uploadImage(ctx context.Context, images Images, budget *imagefile.Budget, input *uploadImageInput) (*uploadImageOutput, error) {
+func uploadImage(ctx context.Context, images imagefile.Storage, input *uploadImageInput) (*uploadImageOutput, error) {
 	file := input.RawBody.Data().File
 	defer file.Close()
 	if file.Size > images.MaxSize {
@@ -139,34 +137,40 @@ func uploadImage(ctx context.Context, images Images, budget *imagefile.Budget, i
 	if int64(len(data)) > images.MaxSize {
 		return nil, huma.Error413RequestEntityTooLarge(imageTooLarge(images.MaxSize))
 	}
-	return storeImage(ctx, images, budget, data)
+	return storeImage(ctx, images, data)
 }
 
-// storeImage keeps an image under images.Dir, whether uploaded or imported,
-// and returns the URL it is served from.
-func storeImage(ctx context.Context, images Images, budget *imagefile.Budget, data []byte) (*uploadImageOutput, error) {
-	data, ext, err := imagefile.Normalize(ctx, budget, data, images.MaxSide)
-	if errors.Is(err, imagefile.ErrTooManyPixels) {
-		return nil, huma.Error413RequestEntityTooLarge("this image has too many pixels to be stored: at most 100 million")
-	}
-	if ctx.Err() != nil {
-		return nil, apiError(ctx.Err(), "")
-	}
+// storeImage keeps an image, whether uploaded or imported, and returns the
+// URL it is served from.
+func storeImage(ctx context.Context, images imagefile.Storage, data []byte) (*uploadImageOutput, error) {
+	url, err := images.Save(ctx, data)
 	if err != nil {
-		return nil, huma.Error422UnprocessableEntity(
-			"unsupported image type: only PNG, JPEG, WEBP, GIF and AVIF are accepted")
+		return nil, imageError(err)
 	}
-
-	// Content-addressed: identical bytes already on disk need no second write,
-	// and two uploads of the same cover image collapse onto the same URL.
-	name := imagefile.Name(data, ext)
-	if err := imagefile.Store(filepath.Join(images.Dir, name), data); err != nil {
-		return nil, apiError(err, "")
-	}
-
 	out := &uploadImageOutput{}
-	out.Body.URL = imagefile.URLPrefix + name
+	out.Body.URL = url
 	return out, nil
+}
+
+// imageError maps the ways an image is not downloaded or stored onto HTTP
+// responses.
+func imageError(err error) error {
+	switch {
+	case errors.Is(err, imagefile.ErrNotImportable):
+		return huma.Error422UnprocessableEntity(err.Error())
+	case errors.Is(err, imagefile.ErrTooLarge):
+		return huma.Error413RequestEntityTooLarge(err.Error())
+	case errors.Is(err, imagefile.ErrTooManyPixels):
+		return huma.Error413RequestEntityTooLarge("this image has too many pixels to be stored: at most 100 million")
+	case errors.Is(err, imagefile.ErrUnsupported):
+		return huma.Error422UnprocessableEntity(
+			"unsupported image type: only PNG, JPEG, WEBP, GIF and AVIF are accepted")
+	case errors.As(err, new(*imagefile.DownloadError)):
+		// A 424 rather than a 502, for the reason given in registerMetadata.
+		return huma.NewError(http.StatusFailedDependency, err.Error())
+	default:
+		return apiError(err, "")
+	}
 }
 
 func getImage(ctx context.Context, store *imageStore, input *getImageInput) (*getImageOutput, error) {

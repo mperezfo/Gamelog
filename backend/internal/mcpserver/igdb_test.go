@@ -3,7 +3,6 @@ package mcpserver_test
 import (
 	"context"
 	"errors"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -12,18 +11,18 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"gorm.io/gorm"
 
-	"github.com/mperezfo/gamelog/internal/auth"
 	"github.com/mperezfo/gamelog/internal/igdb"
 	"github.com/mperezfo/gamelog/internal/mcpserver"
 	"github.com/mperezfo/gamelog/internal/models"
 	"github.com/mperezfo/gamelog/internal/repository"
-	"github.com/mperezfo/gamelog/internal/testsupport"
 )
 
-// fakeIGDB answers with its games, or with its error.
+// fakeIGDB answers with its games, and with its images for any of them, or
+// with its error.
 type fakeIGDB struct {
-	games []igdb.Game
-	err   error
+	games  []igdb.Game
+	images []igdb.Image
+	err    error
 }
 
 func (f *fakeIGDB) Search(context.Context, string) ([]igdb.Game, error) { return f.games, f.err }
@@ -40,6 +39,8 @@ func (f *fakeIGDB) Game(_ context.Context, id uint64) (*igdb.Game, error) {
 	return nil, igdb.ErrNotFound
 }
 
+func (f *fakeIGDB) Images(context.Context, uint64) ([]igdb.Image, error) { return f.images, f.err }
+
 // residentEvil is a remake and its original.
 func residentEvil() *fakeIGDB {
 	capcom := igdb.Company{ID: 37, Name: "Capcom", Country: "JP"}
@@ -53,13 +54,7 @@ func residentEvil() *fakeIGDB {
 // lookingUp is assistant, on a server that looks games up on source.
 func lookingUp(t *testing.T, source mcpserver.IGDB, permissions models.TokenPermissions) (*gorm.DB, uint64, *mcp.ClientSession) {
 	t.Helper()
-	db := testsupport.NewDatabase(t)
-	service := auth.NewService(db, auth.Options{Lifetime: time.Hour})
-	player, _ := account(t, service, "player", false)
-	_, token := newToken(t, service, models.APIToken{UserID: player, Assistant: true, TokenPermissions: permissions})
-	server := httptest.NewServer(mcpserver.Handler(db, service, "test", deletedDays, source))
-	t.Cleanup(server.Close)
-	return db, player, connect(t, server.URL, token)
+	return assistantOf(t, mcpserver.Options{IGDB: source}, permissions)
 }
 
 func hasTool(t *testing.T, session *mcp.ClientSession, name string) bool {
