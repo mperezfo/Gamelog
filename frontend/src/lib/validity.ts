@@ -24,7 +24,7 @@ export function validityMessage(control: HTMLInputElement | HTMLTextAreaElement)
       const decimals = step.split('.')[1]?.length ?? 0
       if (decimals === 0 && Number(step) === 1) return 'Use a whole number.'
       if (decimals === 1 && Number(step) === 0.1) return 'Use at most one decimal.'
-      return `Use steps of ${step}.`
+      return `Use a multiple of ${step}.`
     }
     if (validity.typeMismatch) {
       if (control.type === 'email') return 'Enter an email address.'

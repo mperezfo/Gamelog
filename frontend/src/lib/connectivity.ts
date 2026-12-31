@@ -84,8 +84,8 @@ export function isOfflineSimulated(): boolean {
 export function setOfflineSimulated(value: boolean) {
   if (!import.meta.env.DEV || value === simulated) return
   simulated = value
-  if (value) warn('Simulating an unreachable server', { mode: 'read-only' })
-  else info('Stopped simulating an unreachable server')
+  if (value) warn('Simulating offline mode', { mode: 'read-only' })
+  else info('Stopped simulating offline mode')
   store(SIMULATE_KEY, value ? '1' : null)
   notify()
 }

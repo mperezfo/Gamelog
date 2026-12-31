@@ -209,7 +209,7 @@ export function welcome() {
     [['', '']],
     [
       [
-        'Code pasted here runs with the session of the account signed in. Paste only code that is understood and trusted.',
+        'Code pasted here runs with the session of the signed-in account. Paste only code that is understood and trusted.',
         `color: ${FAINT}`,
       ],
     ],

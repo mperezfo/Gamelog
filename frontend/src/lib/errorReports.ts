@@ -28,7 +28,7 @@ export function recentErrors(): readonly ErrorRecord[] {
  */
 export function reportRenderError(failure: unknown) {
   recordError(failure)
-  error('The page could not be drawn', { page: window.location.pathname }, failure)
+  error('The page could not be rendered', { page: window.location.pathname }, failure)
 }
 
 /** Logs unhandled promise rejections, instead of the browser's own message. A
@@ -47,6 +47,6 @@ export function installErrorReports() {
     event.preventDefault()
     if (event.reason instanceof ApiError || event.reason instanceof UnreachableError) return
     recordError(event.reason)
-    error('Something failed in the background', {}, event.reason)
+    error('Unhandled error', {}, event.reason)
   })
 }

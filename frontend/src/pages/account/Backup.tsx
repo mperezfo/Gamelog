@@ -120,7 +120,7 @@ export function ScheduledBackupsSection() {
         {!overdue && !newest && (
           <p
             tabIndex={0}
-            data-tooltip="The server creates it when it starts, if backups are on. Then it checks again every hour. A large library takes a few minutes."
+            data-tooltip="The server creates the first backup when it starts, if scheduled backups are on. After that, it checks every hour whether a new backup is due. Backing up a large library takes a few minutes."
             className="flex w-fit cursor-help items-center gap-1.5 rounded-control text-[13px] text-ink-muted transition-colors duration-75 hover:text-ink focus-visible:text-ink focus-visible:outline-none"
           >
             The first backup is on its way.
@@ -323,12 +323,12 @@ export function RestoreBackup() {
         <div className="rounded-control bg-danger-soft px-3 py-3 text-[13px]">
           <p className="font-medium text-ink">Replace everything with {pendingFile.name}?</p>
           <p className="mt-1 text-ink-muted">
-            Everything but the password, the recovery codes, the API tokens and the{' '}
+            The contents of the backup replace everything except the password, the recovery codes, the API tokens and
+            the{' '}
             <Link to="/account/deleted" className="text-accent hover:underline">
               Deleted section
-            </Link>{' '}
-            is replaced with what the backup holds. A copy of the account as it is now is
-            saved first, so the restore can be undone if needed.
+            </Link>
+            . A copy of the account is saved first. That copy can be used to undo the restore.
           </p>
           <div className="mt-3 flex gap-2">
             <Button variant="danger" onClick={confirmImport} pending={importBackup.isPending}>

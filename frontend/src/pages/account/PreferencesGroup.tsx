@@ -110,7 +110,7 @@ function SearchKindsField({ hidden, onChange }: { hidden: SearchKind[]; onChange
   const shownCount = SEARCH_KINDS.length - hidden.length
 
   return (
-    <div role="group" aria-label="Kinds the search looks through" className="flex flex-wrap gap-1.5">
+    <div role="group" aria-label="Kinds of result to include in the search" className="flex flex-wrap gap-1.5">
       {SEARCH_KINDS.map(({ value, label }) => {
         const shown = !hidden.includes(value)
         const last = shown && shownCount === 1
@@ -187,7 +187,7 @@ export function PreferencesGroup() {
 
       <Section
         title="Search"
-        description="What the search over the whole library looks through. Saved to the account, like the other settings."
+        description="Choose what a search of the whole library includes. The choice is saved to the account, like the other settings."
       >
         <SearchKindsField
           hidden={searchHidden}

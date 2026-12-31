@@ -38,7 +38,7 @@ export function useNewInviteLink() {
   return useMutation({
     mutationFn: newInviteLink,
     onSuccess: (_invite, id) => {
-      info('Made a new invite link', { account: id })
+      info('Created a new invite link', { account: id })
       void queryClient.invalidateQueries({ queryKey: queryKeys.users })
     },
     onError: (error) => showFailure(`Link not created. ${errorMessage(error)}`),

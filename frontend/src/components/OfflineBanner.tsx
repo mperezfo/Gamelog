@@ -64,7 +64,7 @@ function Banner() {
         <CloudOffIcon className="size-3.5 shrink-0" />
         <span className="truncate">
           <span className="font-medium">{simulated ? 'Offline (simulated)' : 'Offline'}</span>
-          <span className="text-warn-ink-muted"> · read-only copy from this device</span>
+          <span className="text-warn-ink-muted"> · read-only copy on this device</span>
           {age && (
             <span className="text-warn-ink-faint">
               <span className="hidden sm:inline">, saved {age.long}</span>

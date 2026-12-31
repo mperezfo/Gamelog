@@ -106,7 +106,7 @@ function useSummaries(user: User | null | undefined): Record<GroupId, string> {
   return {
     profile: user?.name ?? '',
     preferences: `${THEME_NAMES[theme]}, ${formatDate('2023-12-31', dateFormat)}`,
-    security: user ? `Signs in as ${user.username}` : '',
+    security: user ? `Signed in as ${user.username}` : '',
     'api-tokens': tokensSummary(tokens),
     backups: backupsSummary(scheduled),
     deleted: deletedSummary(deleted?.items),

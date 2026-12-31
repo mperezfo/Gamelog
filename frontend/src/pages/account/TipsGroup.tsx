@@ -65,8 +65,8 @@ const GROUPS: { title: string; tips: Tip[] }[] = [
         on: 'phone',
         // The lists only take it where a pinch does not zoom the page.
         text: isInstalled()
-          ? 'Pinch a large cover to see it on the full screen. Swipe it up or down to go back.'
-          : "Pinch the cover in a game's panel to see it on the full screen. Swipe it up or down to go back.",
+          ? 'Pinch a large cover to see it full screen. Swipe it up or down to go back.'
+          : "Pinch the cover in a game's panel to see it full screen. Swipe it up or down to go back.",
       },
       {
         text: (
@@ -108,7 +108,7 @@ const GROUPS: { title: string; tips: Tip[] }[] = [
         on: 'computer',
         text: (
           <>
-            <Keys of={COMMANDS.newGame} /> creates a game. On the Genres page, it creates a genre. The Developers,
+            <Keys of={COMMANDS.newGame} /> adds a game. On the Genres page, it adds a genre. The Developers,
             Publishers and Platforms pages work the same way.
           </>
         ),

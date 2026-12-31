@@ -111,7 +111,7 @@ export function UpcomingRelease({ games, onSelectGame }: UpcomingReleaseProps) {
             {days === null ? (
               <>
                 <span className="mt-1 text-3xl leading-none font-bold text-accent sm:text-4xl">TBD</span>
-                <span className="text-xs font-medium text-ink-muted">Not dated yet</span>
+                <span className="text-xs font-medium text-ink-muted">No release date yet</span>
               </>
             ) : days === 0 ? (
               <span className="mt-1 text-2xl leading-none font-bold text-accent sm:text-3xl">Out now</span>

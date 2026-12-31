@@ -67,7 +67,7 @@ export function useEmptyDeleted() {
   return useMutation({
     mutationFn: emptyDeleted,
     onSuccess: () => {
-      info('Emptied Deleted')
+      info('Emptied the Deleted section')
       void queryClient.invalidateQueries({ queryKey: queryKeys.deleted })
     },
   })

@@ -44,7 +44,7 @@ export function GameNotFound() {
         text="It may have been deleted or renamed."
         actions={
           <Button variant="primary" onClick={() => navigate('/games')}>
-            Go to the games
+            Go to the Games page
           </Button>
         }
       />

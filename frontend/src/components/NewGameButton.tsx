@@ -20,7 +20,7 @@ export function NewGameButton({ className = '' }: { className?: string }) {
       className={`whitespace-nowrap ${className}`}
       onClick={modal.openNew}
       disabled={offline}
-      data-tooltip="Create a game"
+      data-tooltip="Add a game"
       {...key}
     >
       <PlusIcon className="-ml-0.75 size-4" />

@@ -81,7 +81,7 @@ export function Admin({ admin }: { admin: User }) {
 
         <Section
           title="Recovery codes"
-          description="If the password is lost, a recovery code sets a new one. Each code works once. A command on the server can also reset it."
+          description="If the password is lost, a recovery code can be used to set a new password. Each code works once. A command on the server can also reset the password."
         >
           <RecoveryCodes />
         </Section>

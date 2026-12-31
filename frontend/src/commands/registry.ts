@@ -64,7 +64,7 @@ export function commandFor(registry: CommandRegistry, keys: KeyNotation): BoundC
     .filter((bound) => alternatives(bound.command.keys).includes(keys))
     .sort(byPlace)
   if (import.meta.env.DEV && matches.length > 1 && matches[0].group === matches[1].group) {
-    warn('A key runs two commands', { keys, commands: `${matches[0].command.id} ${matches[1].command.id}` })
+    warn('Two commands have the same keyboard shortcut', { keys, commands: `${matches[0].command.id} ${matches[1].command.id}` })
   }
   return matches[0]
 }

@@ -444,7 +444,7 @@ function PlatformSection({
                   selected,
                 )
               }
-              linkTitle="Linked to this IGDB platform when the game is saved"
+              linkTitle="Will be linked to this IGDB platform when the game is saved"
               skippable={false}
               choice={choice}
               records={records}
@@ -515,7 +515,7 @@ function CompanySection({
                     match={company.match}
                     createName={recordName(company.name)}
                     isLinked={(id) => company.match?.reason === 'linked' && company.match.id === id}
-                    linkTitle="Linked to this IGDB company when the game is saved"
+                    linkTitle="Will be linked to this IGDB company when the game is saved"
                     choice={choices[index]}
                     records={records}
                     onChange={(choice) => onChoicesChange(choices.map((c, i) => (i === index ? choice : c)))}

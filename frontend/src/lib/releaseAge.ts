@@ -1,6 +1,7 @@
-/** How long after its release a game was played: the Stats page's "Age
- * when played" bands and the Games page's filter for the same thing, kept
- * in one place so that every band reads as exactly one filter. */
+/** How long after its release a game was played: the bands of "Played
+ * after release" on the Stats page, and the filter of the same name on the
+ * Games page. Both are kept in one place so that each band matches exactly
+ * one value of the filter. */
 
 import type { Game } from '../types/game'
 import { dateOnly, daysBetween } from './dates'

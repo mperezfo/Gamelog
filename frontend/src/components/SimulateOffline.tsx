@@ -20,7 +20,7 @@ export function SimulateOffline() {
         void queryClient.invalidateQueries()
       }}
     >
-      Simulate offline
+      Simulate offline mode
     </Switch>
   )
 }

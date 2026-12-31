@@ -309,7 +309,7 @@ export function DateField({
               requestAnimationFrame(() => focusSegment(order[0]))
             }}
             className="group/tbd -ml-1 inline-flex items-center gap-1 rounded-[4px] bg-hover px-1.5 py-0.5 text-xs font-medium text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
-            aria-label={`${label}: to be determined. Set one`}
+            aria-label={`${label}: to be determined. Set a date`}
             data-tooltip={`To be determined. ${touch ? 'Tap' : 'Click'} to set a date`}
           >
             TBD
@@ -364,7 +364,7 @@ export function DateField({
           // the eye goes by, sits in the lower part of its box, and its
           // bottom then lines up with the digits' baseline.
           className="absolute top-1/2 right-2.5 -mt-px -translate-y-1/2 text-ink-faint transition-colors duration-75 enabled:hover:text-ink-muted disabled:opacity-50"
-          aria-label={`Open the date picker for ${label}`}
+          aria-label={`Open the date picker for the ${label.toLowerCase()}`}
           data-tooltip="Pick a date"
           aria-haspopup="dialog"
           aria-expanded={picking}

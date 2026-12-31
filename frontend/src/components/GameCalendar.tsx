@@ -287,7 +287,7 @@ export function GameCalendar({ games, onSelectGame }: GameCalendarProps) {
         anchorRef={dayAnchorRef}
         open={isPhone && openGames.length > 0}
         onClose={() => setOpenDay(null)}
-        aria-label="Games of the day"
+        aria-label="Games on this day"
         title={openDay ? formatDate(openDay, dateFormat) : undefined}
         className="flex w-64 flex-col gap-1 p-1.5 in-data-sheet:pt-0"
       >
@@ -341,7 +341,7 @@ function CoverDay({
           onPointerEnter={() => preloadImage(first.cover_image_url)}
           onClick={(event) => (dayGames.length === 1 ? onOpenGame(first) : onToggle(event.currentTarget))}
           // A cover alone says nothing to a screen reader.
-          aria-label={dayGames.length === 1 ? first.title : `All ${dayGames.length} games of the day`}
+          aria-label={dayGames.length === 1 ? first.title : `All ${dayGames.length} games on this day`}
           // White, for the press's ripple to read over the picture.
           className={`relative flex min-h-0 w-full flex-1 rounded-[3px] text-white ${isUnreleased(first) ? UNRELEASED_RING : ''}`}
         >
@@ -407,13 +407,13 @@ function MoreGames({ date, dayGames, onOpenGame }: { date: string; dayGames: Gam
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        aria-label={`All ${dayGames.length} games of the day`}
+        aria-label={`All ${dayGames.length} games on this day`}
         className={`self-start rounded-[3px] px-1 text-[10px] leading-3 transition-colors duration-75 hover:text-ink ${open ? 'text-ink' : 'text-ink-faint'}`}
       >
         +{dayGames.length - MAX_PER_DAY} more
       </button>
       <PressShield open={open} onClose={() => setOpen(false)} />
-      <Popover anchorRef={anchorRef} open={open} onClose={() => setOpen(false)} placement="bottom-start" aria-label="Games of the day">
+      <Popover anchorRef={anchorRef} open={open} onClose={() => setOpen(false)} placement="bottom-start" aria-label="Games on this day">
         <GamesPreview
           heading={formatDate(date, dateFormat)}
           games={open ? dayGames : []}

@@ -42,12 +42,12 @@ export function GamesStats({ stats, total, dateFormat }: GamesStatsProps) {
       )}
       {stats.releaseSpan && (
         <span data-tooltip={stats.releaseRange ?? undefined}>
-          Release range: <Value widest={widestSpan}>{stats.releaseSpan}</Value>
+          Span of release dates: <Value widest={widestSpan}>{stats.releaseSpan}</Value>
         </span>
       )}
       {stats.loggedSpan && (
         <span data-tooltip={stats.loggedRange ?? undefined}>
-          Logged range: <Value widest={widestSpan}>{stats.loggedSpan}</Value>
+          Span of logged dates: <Value widest={widestSpan}>{stats.loggedSpan}</Value>
         </span>
       )}
     </div>

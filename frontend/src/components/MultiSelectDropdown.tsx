@@ -278,7 +278,7 @@ function Company({
   const [fades, setFades] = useState(appears)
   const moveFirst = onMoveFirst && (
     <MenuItem icon={<MoveFirstIcon />} onSelect={onMoveFirst}>
-      Move first
+      Move to the front
     </MenuItem>
   )
   const link = useGamesLink<HTMLSpanElement>(kind, record, { extra: moveFirst })

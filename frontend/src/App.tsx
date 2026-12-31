@@ -86,7 +86,7 @@ function logRestoredCopy() {
   if (queries.length === 0) return
   const games = queryClient.getQueryData<unknown[]>(queryKeys.library)
   const saved = Math.max(...queries.map((query) => query.state.dataUpdatedAt))
-  debug('Restored the copy on this device', {
+  debug('Loaded the data saved on this device', {
     ...(games ? { games: games.length } : {}),
     saved: ago(saved),
   })

@@ -21,7 +21,7 @@ export function registerServiceWorker() {
     // means the app is kept on this device for the first time.
     let updated = navigator.serviceWorker.controller !== null
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      info(updated ? 'Updated the copy of the app on this device' : 'Kept the app on this device for offline use')
+      info(updated ? 'Updated the copy of the app on this device' : 'Saved the app on this device for offline use')
       updated = true
       navigator.serviceWorker.controller?.postMessage({ type: 'cache-images', urls: imagesToCache })
     })

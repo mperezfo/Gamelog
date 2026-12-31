@@ -273,7 +273,7 @@ export function LookupPage({ kind, title }: LookupPageProps) {
                 variant="primary"
                 onClick={() => switchTo('new')}
                 disabled={offline}
-                data-tooltip={`Create a ${KIND_NOUN[kind]}`}
+                data-tooltip={`Add a ${KIND_NOUN[kind]}`}
                 {...newEntryKey}
               >
                 <PlusIcon className="-ml-0.75 size-4" />
