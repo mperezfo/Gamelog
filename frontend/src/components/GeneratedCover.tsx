@@ -23,8 +23,9 @@ interface GeneratedCoverProps {
 const MIDDLE = 'inset-[14%] group-has-[~[role=img]]/cover:inset-[34%_8%_8%_34%]'
 
 /**
- * The cover of a game that has none, drawn by the app: its title over its
- * genre's colour, and the genre's icon running off a corner. With no genre
+ * The cover of a game that has none, drawn by the app: its title over the
+ * colour of its main genre, which turns to the second's towards the bottom,
+ * and the main one's icon running off a corner. With no genre
  * it is a pale grey and the title alone, so that it reads as a game with
  * something missing.
  *
@@ -37,8 +38,9 @@ const MIDDLE = 'inset-[14%] group-has-[~[role=img]]/cover:inset-[34%_8%_8%_34%]'
  * a screen reader: the title is always written next to it as well.
  */
 export function GeneratedCover({ game, small, titled = false, className = '' }: GeneratedCoverProps) {
-  const art = genreArt(game.genres)
+  const [art = null, second = null] = genreArt(game.genres)
   const emoji = useEmojiArt(art?.emoji ? art.src : null)
+  const secondEmoji = useEmojiArt(second?.emoji ? second.src : null)
   const fine = useFineIcon(art && !art.emoji && !small ? art.src : null)
   const picture = art?.emoji ? emoji?.src : small ? art?.src : fine
   const lettered = !small && (art !== null || !titled)
@@ -49,12 +51,20 @@ export function GeneratedCover({ game, small, titled = false, className = '' }: 
       className={[
         'group/cover absolute inset-0 isolate overflow-hidden [container-type:size] select-none',
         art ? 'cover-tint text-white' : 'cover-blank',
+        second ? '[--tint-hold:30%]' : '',
         // A game not out yet (UNRELEASED_IMAGE) fades less than a picture
         // does, for its title to be read.
         '[&.opacity-60]:opacity-80',
         className,
       ].join(' ')}
-      style={art ? ({ '--tint': coverTint(art.color ?? emoji?.color) } as CSSProperties) : undefined}
+      style={
+        art
+          ? ({
+              '--tint': coverTint(art.color ?? emoji?.color),
+              '--tint-end': second && coverTint(second.color ?? secondEmoji?.color),
+            } as CSSProperties)
+          : undefined
+      }
     >
       {picture && (
         <span

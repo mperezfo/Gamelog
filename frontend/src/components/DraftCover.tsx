@@ -8,13 +8,14 @@ const FADE_OUT = 'animate-disappear motion-reduce:hidden'
 
 /**
  * The cover drawn for the game being edited, which follows the form: the
- * title as it is typed, and a change of genre by fading into the next one's
- * cover, or out with none left. Shows nothing for a game with no genre.
+ * title as it is typed, and a change of genres by fading into the cover of
+ * the new ones, or out with none left. Shows nothing for a game with no genre.
  */
 export function DraftCover({ game }: { game: CoverSubject }) {
   const { genres } = game
-  const art = genreArt(genres)
-  const look = art && `${art.src} ${art.color}`
+  const look = genreArt(genres)
+    .map(({ src, color }) => `${src} ${color}`)
+    .join()
   const [current, setCurrent] = useState({ look, genres })
   // What the current one fades in over, or what fades out.
   const [previous, setPrevious] = useState<typeof current | null>(null)
