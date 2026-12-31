@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"math"
 	"net"
 	"net/http"
@@ -419,8 +418,7 @@ func registerSetup(api huma.API, service *auth.Service) {
 func currentUser(ctx context.Context) (*models.User, error) {
 	user, ok := auth.UserFrom(ctx)
 	if !ok {
-		slog.Error("a handler that needs an account ran without one")
-		return nil, huma.Error500InternalServerError(ServerError)
+		return nil, ServerFailure(errors.New("a handler that needs an account ran without one"))
 	}
 	return user, nil
 }

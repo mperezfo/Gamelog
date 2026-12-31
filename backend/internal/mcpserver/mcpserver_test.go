@@ -1,9 +1,11 @@
 package mcpserver_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -272,5 +274,38 @@ func TestTheMCPServerNeedsAToken(t *testing.T) {
 		if res.StatusCode != want {
 			t.Errorf("with %s: status %d, want %d", name, res.StatusCode, want)
 		}
+	}
+}
+
+// TestTheMCPServerLogsATokenItCouldNotCheck: why a token could not be
+// checked is in the log, and not in the answer.
+func TestTheMCPServerLogsATokenItCouldNotCheck(t *testing.T) {
+	db := testsupport.NewDatabase(t)
+	service := auth.NewService(db, auth.Options{Lifetime: time.Hour})
+	_, token := account(t, service, "player", true)
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatalf("obtaining the connection pool: %v", err)
+	}
+	if err := sqlDB.Close(); err != nil {
+		t.Fatalf("closing the connection pool: %v", err)
+	}
+
+	var log bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+
+	req := httptest.NewRequest(http.MethodPost, mcpserver.Path, nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	mcpserver.Handler(db, service, "test").ServeHTTP(rec, req)
+
+	const cause = "database is closed"
+	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), cause) {
+		t.Errorf("answered %d %q, want a 500 that does not say why", rec.Code, rec.Body)
+	}
+	if !strings.Contains(log.String(), cause) {
+		t.Errorf("the log does not say %q: %s", cause, &log)
 	}
 }

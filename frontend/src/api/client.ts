@@ -20,11 +20,14 @@ import { error, warn } from '../lib/console'
 /** Error for a response with an HTTP status outside the 2xx range. */
 export class ApiError extends Error {
   readonly status: number
+  /** For a failure of the server, what finds its cause in the server's log. */
+  readonly code?: string
 
-  constructor(status: number, detail: string) {
+  constructor(status: number, detail: string, code?: string) {
     super(detail)
     this.name = 'ApiError'
     this.status = status
+    this.code = code
   }
 
   /** Whether the request failed for want of a session. */
@@ -132,14 +135,20 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
 /**
  * Writes a failed request to the console: a refusal (4xx) as a warning,
  * since what was sent is what needs changing, and a failure of the server
- * (5xx) as an error.
+ * (5xx) as an error, with the code its cause has in the server's log.
  *
  * A 401 to a read is left out. It is how the app learns that nobody is
  * signed in (see getCurrentUser), not a failure.
  */
 function reportFailure(request: string, failure: ApiError, elapsed: number) {
   if (failure.unauthorised && request.startsWith('GET ')) return
-  const fields = { status: failure.status, request, duration: `${elapsed}ms`, detail: errorMessage(failure) }
+  const fields = {
+    status: failure.status,
+    request,
+    duration: `${elapsed}ms`,
+    detail: errorMessage(failure),
+    ...(failure.code ? { code: failure.code } : {}),
+  }
   if (failure.status >= 500) error('The server failed', fields)
   else warn('The server refused a request', fields)
 }
@@ -152,20 +161,23 @@ function reportFailure(request: string, failure: ApiError, elapsed: number) {
  * "validation failed" there, and lists what failed in `errors`: the first of
  * those is said instead, with the field it is about. An answer with neither
  * (a proxy's HTML error page, say) falls back to naming the status, which is
- * at least true.
+ * at least true. A failure of the server has its code in `instance`.
  */
 async function readError(response: Response): Promise<ApiError> {
   let detail = `The server answered with an error (${response.status})`
+  let code: string | undefined
   try {
     const body = (await response.json()) as {
       detail?: string
+      instance?: string
       errors?: { message?: string; location?: string }[]
     }
     detail = validationMessage(body.errors?.[0]) || body.detail || detail
+    code = body.instance
   } catch {
     // Not JSON. The status is all there is to say.
   }
-  return new ApiError(response.status, detail)
+  return new ApiError(response.status, detail, code)
 }
 
 /** One schema error as a sentence: "Release date: expected string to be
