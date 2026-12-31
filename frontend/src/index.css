@@ -289,12 +289,14 @@
 
 /*
  * A genre's colour as the background of a cover the app draws (see
- * GeneratedCover), or the main one's turning to the second's
- * (`--tint-end`), from below the title (`--tint-hold`). Only the hue and the colourfulness are kept: the
+ * GeneratedCover). Only the hue and the colourfulness are kept: the
  * lightness is one that white text reads on whatever the colour, the same on
  * either theme, as a picture's would be. Yellows are drawn a little lighter,
  * so as not to turn brown, and blues a little darker; towards the bottom
  * each hue turns to its deeper neighbour.
+ *
+ * With a second genre, the bottom is of its colour instead (`--tint-end`),
+ * and the main one's stays as it is down to `--tint-hold`, behind the title.
  */
 @utility cover-tint {
   background: linear-gradient(

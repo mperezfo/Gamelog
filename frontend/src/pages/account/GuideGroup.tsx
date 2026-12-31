@@ -130,7 +130,8 @@ export function GuideGroup() {
               chooses the part of the image shown in the grid. Drag the image until the frame holds the right part, or
               move the frame with the arrow keys. To zoom, use the slider, the mouse wheel or a pinch. Right-click the
               cover (touch and hold it on a phone) to open it in a new tab or save it. A game without an image gets a
-              drawn cover with its title. That cover has the icon and the colour of the game's main genre.
+              drawn cover with its title. That cover has the icon and the colour of the game's main genre, and
+              the colour of the second genre at the bottom.
             </li>
             <li>
               <B>Notes</B>: anything else worth keeping about the game. Web addresses in the notes become links.
