@@ -261,7 +261,7 @@ An edit cannot be undone. The old values are only in the answer to the assistant
 }
 ```
 
-The apps of the assistants can have connectors of their own. They connect from the Internet, so the server has to be reachable from there. Gamelog has no OAuth, so the connector also has to accept a fixed token in a header. Claude's do, according to its documentation, but this has not been tried with Gamelog.
+Some assistants connect to MCP servers through connectors, which are set up in the assistant's own app. The connection comes from the Internet, so the server has to be reachable from there. Gamelog has no OAuth, so the connector has to be able to send a fixed token in a header. Claude's connectors can do this, and they work with Gamelog.
 
 The tools are in `backend/internal/mcpserver`. They do not use Huma, so they are not in the OpenAPI document.
 
