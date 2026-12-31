@@ -15,6 +15,38 @@
 # On a stop signal, both are asked to stop and waited for before this script
 # exits: once it is gone the container is, and every process still in it is
 # killed outright, a backend finishing its in-flight requests included.
+#
+# The container starts as root, which only hands the folders of the data over
+# to the user `gamelog` and starts this script again as that user. One started
+# as another user already (`user:` in the compose file) skips it.
+
+fail() {
+	echo "gamelog: $1" >&2
+	exit 1
+}
+
+# Tried for real: on a network folder, the permissions can say otherwise.
+writable() {
+	probe=$(su-exec gamelog mktemp "$1/.write-test-XXXXXX" 2>/dev/null) && su-exec gamelog rm "$probe"
+}
+
+if [ "$(id -u)" = 0 ]; then
+	su-exec gamelog true ||
+		fail 'cannot switch to the user gamelog. Allow the capabilities SETUID and SETGID, or start the container with user: "1000:1000".'
+
+	for dir in /data "$GAMELOG_IMAGES_DIR" "$GAMELOG_BACKUP_DIR"; do
+		[ -n "$dir" ] || continue
+		mkdir -p "$dir"
+		# What an older version wrote as root. Anything of another user stays
+		# as it is, such as the files of a database kept in the same folder.
+		find "$dir/" -user root -exec chown -h gamelog: {} + 2>/dev/null
+		writable "$dir" || chown gamelog: "$dir" 2>/dev/null
+		writable "$dir" ||
+			fail "cannot write to $dir. It has to belong to the user 1000: change its owner on the host with chown -R 1000:1000, or on the server of a network folder."
+	done
+
+	exec su-exec gamelog "$0" "$@"
+fi
 
 /app/server &
 server_pid=$!
