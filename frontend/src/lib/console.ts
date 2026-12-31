@@ -168,17 +168,19 @@ export function printElements(rows: [label: string, ...elements: Element[]][]) {
   for (const [label, ...elements] of rows) console.log(`%c${label}`, `color: ${MUTED}`, ...elements)
 }
 
-/** Lists requests in the browser's own table, which sorts by any column. */
+/** Lists requests in the browser's own table, which sorts by any column. It
+ * always starts with the name of each row, so that is the time rather than a
+ * number. Two rows cannot share a name: those of the same second get a space
+ * more, which does not show. Paths go without the `/api` they all start with,
+ * since a narrow console cuts them short. */
 export function printRequests(records: readonly RequestRecord[]) {
-  console.table(
-    records.map(({ at, method, path, status, duration, code }) => ({
-      time: timeOf(new Date(at)),
-      request: `${method} /api${path}`,
-      status,
-      ms: duration,
-      ...(code ? { code } : {}),
-    })),
-  )
+  const rows: Record<string, Record<string, string | number>> = {}
+  for (const { at, method, path, status, duration, code } of records) {
+    let time = timeOf(new Date(at))
+    while (time in rows) time += ' '
+    rows[time] = { request: `${method} ${path}`, status, ms: duration, ...(code ? { code } : {}) }
+  }
+  console.table(rows)
 }
 
 /** Says hello in the console, once, as the app starts: the banner, where to

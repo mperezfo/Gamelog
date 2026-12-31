@@ -28,7 +28,10 @@ function utc(instant: number): string {
 /** A path or a message without what could tell whose it is: the address of
  * the server, what a page is searched for or filtered by, the title in a
  * game's address, and whatever a message quotes. From the first quote to the
- * last, since what is quoted can have quotes in it. */
+ * last, since what is quoted can have quotes in it.
+ *
+ * Only a game has a name in its address. If another page ever does, it goes
+ * here too, or the name would end up in a public issue. */
 function anonymous(text: string): string {
   return text
     .replaceAll(window.location.origin, '')
