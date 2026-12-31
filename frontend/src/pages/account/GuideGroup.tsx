@@ -144,7 +144,8 @@ export function GuideGroup() {
           </P>
           <P>
             A game's panel shows its genres first, and then the ones used most. <B>Show all</B> shows the rest. To find a
-            genre by its name, press <B>+</B> and type. Enter picks the marked one, and the arrow keys mark another.
+            genre by its name, press <B>+</B> and type. Enter picks the marked one, or removes it if the game has it. The
+            arrow keys mark another.
           </P>
           <P>
             A game can have several genres. The first one picked is the main genre, in a stronger blue, which the game

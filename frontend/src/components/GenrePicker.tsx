@@ -106,10 +106,10 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
     setDraft(null)
     setCursor(0)
   }
-  function add(choice: GenreChoice) {
-    if (!isChosen(choice)) onChange([...chosen, choice])
+  function toggle(choice: GenreChoice) {
+    onChange(toggleGenre(chosen, choice))
     // Open still, for the next one.
-    type('')
+    if (name) type('')
   }
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     const results = found.length + (creates ? 1 : 0)
@@ -117,8 +117,8 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
     if (event.key === 'Enter' && !(event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
       // Rather than submitting the form around the chips.
       event.preventDefault()
-      if (target) add(target.choice)
-      else if (creates) add({ name })
+      if (target) toggle(target.choice)
+      else if (creates) toggle({ name })
       else {
         closedByKey.current = true
         close()
@@ -138,10 +138,16 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
   return (
     <div
       className="flex flex-col gap-1.5"
-      // Pressing a chip while typing leaves the field as it is: closing it
-      // first would move the chip from under the pointer.
+      // A press outside the field closes it, as it takes the focus. One on a
+      // chip does so once it is done, for the chip not to move from under the
+      // pointer, and not at all on one that was found by typing.
       onMouseDown={(event) => {
-        if (typing && !(event.target instanceof HTMLInputElement)) event.preventDefault()
+        const pressed = event.target as Element
+        if (typing && pressed.tagName !== 'INPUT' && pressed.closest('[data-chip], [data-field]')) event.preventDefault()
+      }}
+      onClick={(event) => {
+        const chip = (event.target as Element).closest<HTMLElement>('[data-chip]')
+        if (typing && !name && chip) (chip.querySelector('button') ?? chip).focus({ preventScroll: true })
       }}
     >
       <span className="text-[13px] font-medium text-ink-muted">Genres</span>
@@ -149,11 +155,12 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
         {/* One box that is the + and then the field, for one to grow into the
             other, over the room the chips leave for it. */}
         <span
+          data-field=""
           className={[
             'absolute top-0 left-0 flex h-6 items-center gap-1 overflow-hidden rounded-control px-1.5 text-xs font-medium',
-            'transition-[width,background-color,box-shadow] duration-200 ease-(--ease-move) motion-reduce:transition-none',
+            'transition-[width,background-color] duration-200 ease-(--ease-move) motion-reduce:transition-none',
             typing
-              ? 'bg-surface text-ink-faint shadow-[inset_0_0_0_1px_var(--gl-accent)]'
+              ? 'bg-sunken text-ink-faint'
               : 'bg-sunken text-ink-muted has-disabled:opacity-50 has-enabled:hover:bg-hover has-enabled:hover:text-ink',
           ].join(' ')}
           style={{ width: typing ? FIELD_WIDTH : PLUS_WIDTH }}
@@ -212,10 +219,7 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
               several={chosen.length > 1}
               locked={offline}
               target={item === target}
-              onClick={() => {
-                onChange(toggleGenre(chosen, item.choice))
-                if (name) type('')
-              }}
+              onClick={() => toggle(item.choice)}
               onMakeMain={() => onChange([item.choice, ...chosen.filter((other) => !sameGenre(other, item.choice))])}
             />
           )}
@@ -224,8 +228,8 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
             <button
               type="button"
               data-chip="create"
-              onClick={() => add({ name })}
-              className={`${CHIP} text-accent transition-colors duration-75 hover:bg-accent-soft ${target ? '' : 'ring-1 ring-accent'}`}
+              onClick={() => toggle({ name })}
+              className={`${CHIP} transition-colors duration-75 ${target ? 'text-accent hover:bg-accent-soft' : MARKED.off}`}
             >
               <PlusIcon className="-ml-0.5 size-3.5" />
               <span>
@@ -234,10 +238,10 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
             </button>
           )}
         </ChipRows>
-        {/* What Enter would pick, for a screen reader: the chip only has a
-            ring. */}
+        {/* What Enter would do, for a screen reader: the chip is only
+            darker. */}
         <span role="status" className="sr-only">
-          {target ? target.name : creates ? `Create ${name}` : ''}
+          {target ? `${isChosen(target.choice) ? 'Remove ' : ''}${target.name}` : creates ? `Create ${name}` : ''}
         </span>
       </div>
     </div>
@@ -284,6 +288,25 @@ interface ChipProps {
 
 const FADE = 'transition-opacity duration-160 ease-in-out'
 
+/** A chosen genre as it becomes the main one, or stops being it, and the star
+ * on it. The name changes colour at once with the chip half way: were it to
+ * fade too, there is a moment when both are the same blue. */
+const HANDOVER = '[transition:background-color_180ms_ease-in-out,color_0s_90ms]'
+
+const COLOURS = {
+  main: 'bg-accent text-accent-ink',
+  on: 'bg-accent-soft text-accent',
+  off: 'bg-sunken text-ink-muted enabled:hover:bg-hover enabled:hover:text-ink',
+}
+
+/** The one Enter picks: a step darker than it is, as blue is for those the
+ * game has. */
+const MARKED = {
+  main: 'bg-[color-mix(in_oklab,var(--gl-accent)_72%,black)] text-accent-ink',
+  on: 'bg-[color-mix(in_oklab,var(--gl-accent)_26%,transparent)] text-accent',
+  off: 'bg-[color-mix(in_oklab,var(--gl-ink)_12%,var(--gl-sunken))] text-ink',
+}
+
 /** One genre to turn on or off, with the way to its games (see
  * useGamesLink), and the star that makes it the main one. */
 function Chip({ item, spare, on, main, several, locked, target, onClick, onMakeMain }: ChipProps) {
@@ -297,6 +320,7 @@ function Chip({ item, spare, on, main, several, locked, target, onClick, onMakeM
     ),
   })
   const icon = genre?.icon
+  const state = main ? 'main' : on ? 'on' : 'off'
   // The main one has a star too, for the one pressed to fade out. Under a
   // mouse it takes the icon's place. On a touch screen, or with no icon, it
   // has room of its own, and always shows: filled on the main one, so that
@@ -318,10 +342,9 @@ function Chip({ item, spare, on, main, several, locked, target, onClick, onMakeM
         onClick={onClick}
         className={[
           CHIP,
-          'relative transition-colors duration-75',
-          on ? 'bg-accent-soft text-accent' : 'bg-sunken text-ink-muted enabled:hover:bg-hover enabled:hover:text-ink',
+          on ? HANDOVER : 'transition-colors duration-75',
+          (target ? MARKED : COLOURS)[state],
           room,
-          target ? 'ring-1 ring-accent' : '',
         ].join(' ')}
       >
         {icon && (
@@ -340,30 +363,8 @@ function Chip({ item, spare, on, main, several, locked, target, onClick, onMakeM
           </span>
         )}
         <Emoji value={name} />
-        {!genre && <NewMark onAccent={false} />}
+        {!genre && <NewMark onAccent={main} />}
         {main && several && <span className="sr-only">, main genre</span>}
-        {/* The main one's solid blue, over the chip: it spreads from the
-            star, and goes back into it once another is the main one. The name
-            is always whole, in one colour or the other. */}
-        <span
-          aria-hidden="true"
-          className={[
-            CHIP,
-            room,
-            'absolute inset-0 bg-accent text-accent-ink transition-[clip-path] ease-out motion-reduce:transition-none',
-            main ? 'duration-260' : 'duration-200',
-          ].join(' ')}
-          style={{ clipPath: `circle(${main ? 150 : 0}% at 15px 50%)` }}
-        >
-          {icon && (
-            // Fades in as the star goes, and stays until the blue is gone.
-            <span className={`flex ${main ? FADE : 'opacity-0 transition-opacity delay-200 duration-0'}`}>
-              <LookupIcon value={icon} color={null} />
-            </span>
-          )}
-          <Emoji value={name} />
-          {!genre && <NewMark onAccent />}
-        </span>
       </button>
       {hasStar && (
         <button
@@ -382,6 +383,7 @@ function Chip({ item, spare, on, main, several, locked, target, onClick, onMakeM
           data-tooltip={starred ? 'Make main genre' : undefined}
           className={[
             'group/star absolute inset-y-0 flex items-center justify-center rounded-control text-xs pointer-coarse:-inset-y-[3px]',
+            HANDOVER,
             starred ? 'text-accent' : 'pointer-events-none text-accent-ink',
             icon ? 'left-0 w-[calc(0.75rem+1.15em)] pointer-coarse:right-0 pointer-coarse:left-auto pointer-coarse:w-7' : 'right-0 w-7',
           ].join(' ')}
