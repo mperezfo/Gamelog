@@ -7,6 +7,7 @@ import { BarList } from '../components/BarList'
 import { Dropdown } from '../components/Dropdown'
 import { Empty } from '../components/Empty'
 import { Fade } from '../components/Fade'
+import { GenreMap } from '../components/GenreMap'
 import { ChevronDownIcon, ChevronLeftIcon, WarningIcon, XIcon } from '../components/icons'
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
@@ -43,6 +44,8 @@ import {
   type BreakdownKind,
   type Highlight,
 } from '../lib/stats'
+import { PrototypePanel } from '../prototype/PrototypePanel'
+import { useVariant } from '../prototype/variants'
 import type { Game } from '../types/game'
 import { isCompanyKind } from '../types/lookup'
 
@@ -76,6 +79,15 @@ const BREAKDOWN_OPTIONS: SegmentedOption<BreakdownKind>[] = [
   { value: 'publishers', label: 'Publishers' },
 ]
 
+const GENRES = BREAKDOWN_OPTIONS.findIndex(({ value }) => value === 'genres')
+
+type View = 'time' | 'map'
+
+const VIEW_OPTIONS: SegmentedOption<View>[] = [
+  { value: 'time', label: 'Over time' },
+  { value: 'map', label: 'Genre map' },
+]
+
 /** Whether the developers' and publishers' breakdown lists the companies or
  * the countries they are from. */
 const BY_COUNTRY_OPTIONS: SegmentedOption<boolean>[] = [
@@ -102,6 +114,12 @@ export function Stats() {
   // A step in history: Back from a year goes back to all of them, rather
   // than leaving the page.
   const yearParam = useHistoryParam('year')
+  // The slug of the genre whose island is open on the map. Back closes it.
+  const island = useHistoryParam('island')
+  const [chosenView, setView] = useState<View>('time')
+  const view = island.value ? 'map' : chosenView
+  const viewId = useId()
+  const wholePage = useVariant('place') === 'page'
   const [kind, setKind] = useState<BreakdownKind>('platforms')
   // Developers and publishers can also be grouped by where they are from.
   // Kept while moving between the two tabs, so as to compare them.
@@ -142,6 +160,11 @@ export function Stats() {
   // The lists opened past their first rows with "Show all", by what they
   // list.
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  function pickView(next: View) {
+    setView(next)
+    setPreview(null)
+    if (next !== 'map') island.clear()
+  }
   function pickKind(next: BreakdownKind) {
     setKind(next)
     setPreview(null)
@@ -206,6 +229,18 @@ export function Stats() {
     `${games.isPending}:${played.length > 0}:${age.median != null}`,
   )
 
+  const viewTabs = (className: string) => (
+    <SegmentedControl
+      aria-label="View"
+      options={VIEW_OPTIONS}
+      value={view}
+      onChange={pickView}
+      tabsId={viewId}
+      fill={!wide}
+      className={wide ? className : ''}
+    />
+  )
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-(--page-pad) py-5 sm:py-6">
       <PageHeader title="Stats">
@@ -221,6 +256,9 @@ export function Stats() {
           />
         )}
       </PageHeader>
+
+      <PrototypePanel />
+      {wholePage && viewTabs('self-start')}
 
       {!offline && <ErrorNotice error={games.error} />}
 
@@ -262,7 +300,7 @@ export function Stats() {
           ) : (
             <>
               <Section
-                title={year ? `Played in ${year}` : 'Played per year'}
+                title={year ? `Played in ${year}` : view === 'map' ? 'Played by genre' : 'Played per year'}
                 aside={
                   <div className="flex min-w-0 items-center gap-1">
                     <Fade className="min-w-0">
@@ -293,16 +331,33 @@ export function Stats() {
                   </div>
                 }
               >
-                <PlayedChart
-                  buckets={buckets}
-                  year={year}
-                  onOpenGame={openGame}
-                  highlight={active}
-                  onSelect={year ? undefined : pickYear}
-                />
+                {!wholePage && viewTabs('self-start')}
+                <div role="tabpanel" id={`${viewId}-panel-${view === 'map' ? 1 : 0}`} aria-labelledby={`${viewId}-${view === 'map' ? 1 : 0}`}>
+                  {view === 'map' ? (
+                    <GenreMap
+                      games={scoped}
+                      rows={rowsByKind[GENRES]}
+                      active={active}
+                      onPreview={setPreview}
+                      onPin={togglePin}
+                      onOpenGame={openGame}
+                      into={island.value}
+                      onEnter={island.set}
+                      onLeave={island.clear}
+                    />
+                  ) : (
+                    <PlayedChart
+                      buckets={buckets}
+                      year={year}
+                      onOpenGame={openGame}
+                      highlight={active}
+                      onSelect={year ? undefined : pickYear}
+                    />
+                  )}
+                </div>
               </Section>
 
-              <div className="grid grid-cols-1 gap-8 lg:grid-cols-5 lg:gap-10">
+              <div className={wholePage && view === 'map' ? 'hidden' : 'grid grid-cols-1 gap-8 lg:grid-cols-5 lg:gap-10'}>
                 <div ref={leftColumnRef} className="lg:col-span-3">
                   <Section
                     title="Breakdown"
