@@ -1,4 +1,4 @@
-import type { Game, GameInput } from '../types/game'
+import type { Game, GameChanges, GameInput } from '../types/game'
 import { apiFetch, apiSend } from './client'
 
 /** The whole library: the app filters, sorts and counts it on the device. */
@@ -15,8 +15,8 @@ export function createGame(input: GameInput): Promise<Game> {
   return apiSend<Game>('/games', 'POST', input)
 }
 
-export function updateGame(id: number, input: GameInput): Promise<Game> {
-  return apiSend<Game>(`/games/${id}`, 'PUT', input)
+export function updateGame(id: number, changes: GameChanges): Promise<Game> {
+  return apiSend<Game>(`/games/${id}`, 'PATCH', changes)
 }
 
 /** Deletes a game, keeping it in Deleted: the answer names its copy there,

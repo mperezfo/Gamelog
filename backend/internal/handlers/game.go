@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
@@ -81,6 +83,36 @@ type gameBody struct {
 
 	NewPlatform  *newPlatformBody  `json:"new_platform,omitempty" doc:"Platform to play the game on, by name: created if the library does not have it yet, and attached in place of platform_id. A name already in the library, ignoring case and accents, is attached rather than created again."`
 	PlatformLink *platformLinkBody `json:"platform_link,omitempty" doc:"Link from an existing platform to an IGDB platform it stands for, written along with the game. Unlike a company, an IGDB platform can stand for several platforms, and keeps the ones it was linked to."`
+
+	// sent is the JSON of the request, which only gamePatch keeps.
+	sent []byte
+}
+
+// gamePatch is gameBody as PATCH takes it: every field is optional, since only
+// the ones sent change.
+type gamePatch gameBody
+
+// TransformSchema implements huma.SchemaTransformer.
+func (gamePatch) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
+	s.Required = nil
+	return s
+}
+
+// UnmarshalJSON keeps the raw JSON as well as the decoded values, because the
+// values alone do not show whether a field was left out or null.
+func (p *gamePatch) UnmarshalJSON(data []byte) error {
+	p.sent = bytes.Clone(data)
+	return json.Unmarshal(data, (*gameBody)(p))
+}
+
+// applyTo overwrites the fields of body with the ones that were sent.
+func (p gamePatch) applyTo(body *gameBody) error {
+	// A release date takes priority over TBD (see ReleaseDateTBD), so when only
+	// TBD is sent, the date the game has must be removed.
+	if p.ReleaseDateTBD && p.ReleaseDate == nil {
+		body.ReleaseDate = nil
+	}
+	return json.Unmarshal(p.sent, body)
 }
 
 // newLookupBody is a developer or publisher a game write names rather than
@@ -223,6 +255,30 @@ func (b gameBody) model(id uint64) (*models.Game, repository.GameRelations) {
 		}
 }
 
+// bodyOf is the body of a PUT that leaves the game as it is.
+func bodyOf(game *models.Game) gameBody {
+	relations := repository.RelationsOf(game)
+	return gameBody{
+		Title:          game.Title,
+		Status:         game.Status,
+		Position:       game.Position,
+		Score:          game.Score,
+		Notes:          game.Notes,
+		CoverImageURL:  game.CoverImageURL,
+		CoverFocalX:    game.CoverFocalX,
+		CoverFocalY:    game.CoverFocalY,
+		CoverZoom:      game.CoverZoom,
+		ReleaseDate:    game.ReleaseDate,
+		ReleaseDateTBD: game.ReleaseDateTBD,
+		LoggedDate:     game.LoggedDate,
+		PlatformID:     game.PlatformID,
+		IGDBID:         game.IGDBID,
+		GenreIDs:       relations.GenreIDs,
+		DeveloperIDs:   relations.DeveloperIDs,
+		PublisherIDs:   relations.PublisherIDs,
+	}
+}
+
 // GameRef is the path of the single-game operations.
 //
 // Ref is a string rather than a uint64 because it accepts either the game's
@@ -240,6 +296,11 @@ type createGameInput struct {
 type updateGameInput struct {
 	GameRef
 	Body gameBody
+}
+
+type patchGameInput struct {
+	GameRef
+	Body gamePatch
 }
 
 // resolveGame turns a GameRef's Ref, an id or a slug, into the numeric id
@@ -455,16 +516,56 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted, imagesDir string)
 		}
 
 		game, relations := input.Body.model(id)
-		// A tab opened before the images were shrunk sends the cover's old
-		// name. The game already has the new one, so that is kept.
-		if imagefile.Missing(imagesDir, game.CoverImageURL) {
-			stored, err := repo.Get(ctx, id)
-			if err != nil {
-				return nil, apiError(err, "no game with that id")
-			}
-			game.CoverImageURL = stored.CoverImageURL
+		if err := keepCover(ctx, repo, imagesDir, game); err != nil {
+			return nil, apiError(err, "no game with that id")
 		}
 		if err := repo.Update(ctx, game, relations); err != nil {
+			return nil, apiError(err, "no game with that id")
+		}
+		return reloadGame(ctx, repo, id)
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "patch-game",
+		Method:      http.MethodPatch,
+		Path:        "/api/games/{id}",
+		Summary:     "Change some fields of a game",
+		Description: "Changes only the fields in the body. The other fields stay as they are, even if they were changed after you read the game. " +
+			"A null clears a field that can be empty. " +
+			"If cover_image_url names a stored image that no longer exists, the game keeps the cover it has.",
+		Tags:     []string{"Games"},
+		Metadata: auth.AllowTokens(auth.EditGames),
+		Errors:   []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusUnprocessableEntity},
+	}, func(ctx context.Context, input *patchGameInput) (*gameOutput, error) {
+		repo, err := library(ctx, db)
+		if err != nil {
+			return nil, err
+		}
+		id, err := resolveGame(ctx, repo, input.Ref)
+		if err != nil {
+			return nil, err
+		}
+
+		err = db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			repo, err := library(ctx, tx)
+			if err != nil {
+				return err
+			}
+			stored, err := repo.GetForUpdate(ctx, id)
+			if err != nil {
+				return err
+			}
+			body := bodyOf(stored)
+			if err := input.Body.applyTo(&body); err != nil {
+				return err
+			}
+			game, relations := body.model(id)
+			if err := keepCover(ctx, repo, imagesDir, game); err != nil {
+				return err
+			}
+			return repo.Update(ctx, game, relations)
+		}, repository.GameWrites)
+		if err != nil {
 			return nil, apiError(err, "no game with that id")
 		}
 		return reloadGame(ctx, repo, id)
@@ -497,6 +598,21 @@ func registerGames(api huma.API, db *gorm.DB, deleted Deleted, imagesDir string)
 		deleted.purge(ctx, db)
 		return newDeleteOutput(kept), nil
 	})
+}
+
+// keepCover keeps the game's current cover when the one in the request no
+// longer exists. Shrinking the stored images renames them, so a tab that was
+// opened before that may still send the cover's old name.
+func keepCover(ctx context.Context, repo *repository.GameRepository, imagesDir string, game *models.Game) error {
+	if !imagefile.Missing(imagesDir, game.CoverImageURL) {
+		return nil
+	}
+	stored, err := repo.Get(ctx, game.ID)
+	if err != nil {
+		return err
+	}
+	game.CoverImageURL = stored.CoverImageURL
+	return nil
 }
 
 // reloadGame reads a game back after a write, so that created and updated

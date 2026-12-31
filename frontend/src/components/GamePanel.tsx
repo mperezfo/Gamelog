@@ -262,12 +262,10 @@ export function GamePanel({ game, onClose, closing, onExited }: GamePanelProps) 
 
             <GameForm
               inPanel
-              // Keyed by which game this is: GameForm seeds its fields from
-              // `game` only once, via useState, so swapping to a different game
-              // (or from the blank "new game" form to an existing one, as the
-              // duplicate-title notice's "Open it" link does) has to remount it
-              // rather than leave it showing the previous game's stale fields.
-              key={game?.slug ?? 'new'}
+              // Each game has its own form: going to another game (as the
+              // duplicate-title notice's "Open it" link does) must not carry
+              // over the edits made here.
+              key={game?.id ?? 'new'}
               game={game}
               onSaved={closeNow}
               onDeleted={closeNow}

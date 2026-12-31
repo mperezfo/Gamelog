@@ -82,13 +82,10 @@ export interface Game {
   updated_at: string
 }
 
-/** The writable half of a game: what create and update send. */
+/** The writable half of a game: what creating one sends. */
 export interface GameInput {
   title: string
   status: GameStatus
-  /** Required by the API: a PUT that leaves it out resets it to 0, since a
-   * write replaces every field. Always echo back the current value unless
-   * deliberately reordering. */
   position: number
   score?: number | null
   notes?: string | null
@@ -100,7 +97,6 @@ export interface GameInput {
   release_date_tbd?: boolean
   logged_date?: string | null
   platform_id?: number | null
-  /** Like every other field, left out unlinks it: always echo it back. */
   igdb_id?: number | null
   /** The three in order, the main genre first. */
   genre_ids?: number[]
@@ -122,6 +118,10 @@ export interface GameInput {
   /** Ties an existing platform to an IGDB platform it stands for. */
   platform_link?: PlatformLink | null
 }
+
+/** What saving a game sends: only the fields to change. The rest stay as they
+ * are on the server. */
+export type GameChanges = Partial<GameInput>
 
 type Placed<T> = T & { position?: number }
 

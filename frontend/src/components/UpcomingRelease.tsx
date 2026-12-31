@@ -8,7 +8,6 @@ import { useIgdbReleaseDates, useMetadataCapabilities } from '../queries/useMeta
 import { usePreference } from '../queries/useSession'
 import { coverFocalStyle, preloadImage } from '../lib/cover'
 import { formatDate } from '../lib/format'
-import { gameInput } from '../lib/gameInput'
 import { showFailure } from '../lib/notice'
 import { daysUntilRelease, isUnreleased, upcomingGames } from '../lib/upcoming'
 import type { Game } from '../types/game'
@@ -228,7 +227,7 @@ function ApplyDate({ game, date }: { game: Game; date: string }) {
       disabled={update.isPending}
       onClick={() =>
         update
-          .mutateAsync({ id: game.id, input: gameInput(game, { release_date: `${date}T00:00:00Z` }) })
+          .mutateAsync({ id: game.id, changes: { release_date: `${date}T00:00:00Z`, release_date_tbd: false } })
           .catch((error: unknown) => showFailure(`Not saved. ${errorMessage(error)}`))
       }
       className="relative z-10 font-medium text-accent hover:underline disabled:opacity-50"

@@ -122,6 +122,11 @@ func TestSavingAGameKeepsItsCoverWhenTheOneSentIsMissing(t *testing.T) {
 		t.Errorf("crop = %v at zoom %v, want the one sent", after.CoverFocalX, after.CoverZoom)
 	}
 
+	patched := request(t, handler, http.MethodPatch, itemPath("/api/games", game.ID), map[string]any{"cover_image_url": oldCover})
+	expectStatus(t, patched, http.StatusOK, "changing only the cover, with the old name")
+	decode(t, patched, &game)
+	expectImage(t, game.CoverImageURL, newCover, "changing only the cover, with the old name")
+
 	other := uploadWide(t, handler, 200)
 	expectImage(t, save(other, "saving another cover").CoverImageURL, other, "saving another cover")
 

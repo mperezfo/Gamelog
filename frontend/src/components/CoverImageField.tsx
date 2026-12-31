@@ -37,23 +37,26 @@ import { ErrorNotice } from './Notice'
 import { Popover } from './Popover'
 import { SheetAction } from './SheetAction'
 
-interface CoverImageFieldProps {
-  /** A small one, cropped as the library shows it, for the narrow form of a
-   * phone. Its actions are in a sheet (see CoverSheet), and its errors in a
-   * row of their own of the grid it goes in. */
-  small?: boolean
+/** A cover and its crop, which only makes sense on that image. */
+interface CoverValue {
   /** The stored path (e.g. `/api/images/…`), or empty for no cover. */
-  value: string
-  onChange: (url: string) => void
+  url: string
   /** Where the portrait crop (GameCoverCard, aspect 3:4) is centred, as a
    * fraction of the image's width/height. Null means centred. */
   focalX: number | null
   focalY: number | null
-  onFocalChange: (x: number | null, y: number | null) => void
   /** How far to zoom in on the portrait crop, anchored at the focal point.
    * Null means no zoom (1). */
   zoom: number | null
-  onZoomChange: (zoom: number | null) => void
+}
+
+interface CoverImageFieldProps {
+  /** A small cover, cropped as in the library, for the narrow layout of the
+   * form on a phone. Its actions are in a sheet (see CoverSheet), and its
+   * errors take a separate row in the parent grid. */
+  small?: boolean
+  value: CoverValue
+  onChange: (cover: CoverValue) => void
   /** Shows the cover without any way to replace, crop or remove it. */
   readOnly?: boolean
   /** What the Search image button looks the game up with. The button is
@@ -116,13 +119,8 @@ function CoverButton({ label, ...props }: ComponentProps<typeof Button> & { labe
  */
 export function CoverImageField({
   small = false,
-  value,
+  value: { url: value, ...crop },
   onChange,
-  focalX,
-  focalY,
-  onFocalChange,
-  zoom,
-  onZoomChange,
   readOnly = false,
   imageSearch,
   onBusyChange,
@@ -245,7 +243,7 @@ export function CoverImageField({
   }, [value, sizeUnknown, pointed, showOverlay, sheetOpen, viewing, loadedSize])
 
   // The small one is the portrait crop itself, as everywhere in the library.
-  const saved = { cover_focal_x: focalX, cover_focal_y: focalY, cover_zoom: zoom }
+  const saved = { cover_focal_x: crop.focalX, cover_focal_y: crop.focalY, cover_zoom: crop.zoom }
   const coverStyle = small
     ? coverFocalStyle(saved)
     : coverAspect?.url === value && boxAspect
@@ -287,9 +285,7 @@ export function CoverImageField({
   /** Makes url the cover. A new image starts uncropped: the old crop was
    * chosen for another picture. */
   function applyImage(url: string) {
-    onChange(url)
-    onFocalChange(null, null)
-    onZoomChange(null)
+    onChange({ url, focalX: null, focalY: null, zoom: null })
     setShowOverlay(false)
   }
 
@@ -439,11 +435,8 @@ export function CoverImageField({
       <CoverCropEditor
         src={value}
         aspect={coverAspect!.aspect}
-        crop={{ focalX, focalY, zoom }}
-        onChange={(crop) => {
-          onFocalChange(crop.focalX, crop.focalY)
-          onZoomChange(crop.zoom)
-        }}
+        crop={crop}
+        onChange={(crop) => onChange({ url: value, ...crop })}
         onClosed={() => {
           doneHere.current = true
           setCropping(false)

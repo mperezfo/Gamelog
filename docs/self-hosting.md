@@ -188,6 +188,16 @@ Offline mode works in a browser tab and in the installed app, on a phone or a co
 
 "Offline" is about the server, not the device. For example, a phone with a good connection is offline too when it cannot reach a server at home. The admin account has no library, so it has nothing to read offline.
 
+## Editing in several places
+
+An account can be open in several tabs and on several devices at once, and an AI assistant can edit the library too. When a game is saved, only the fields that were changed are saved. For example, if the score is changed on a phone and the notes on a computer, both changes are kept.
+
+If the same field is changed in two places, the last save wins. Gamelog does not warn about it, and the earlier value is lost.
+
+Changes made elsewhere do not appear in an open game at once. They appear the next time the app loads the library from the server, for example when the connection comes back. The fields being edited keep what was typed.
+
+This applies only to games. Saving a genre, developer, publisher or platform saves all of its fields.
+
 ## Configuration
 
 Everything is configured through environment variables. Each variable has a default meant for local development, so set only the ones that differ. See also [`.env.example`](../.env.example).

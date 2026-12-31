@@ -261,6 +261,8 @@ func TestLibrariesAreSeparate(t *testing.T) {
 	expectStatus(t, request(t, bob, http.MethodPut, target, map[string]any{
 		"title": "Not yours", "status": "pending", "position": 1,
 	}), http.StatusNotFound, "bob overwriting alice's game")
+	expectStatus(t, request(t, bob, http.MethodPatch, target, map[string]any{"title": "Not yours"}),
+		http.StatusNotFound, "bob changing alice's game")
 
 	// Alice's export is hers alone, and bob's is empty.
 	var export struct {

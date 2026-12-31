@@ -61,7 +61,8 @@ GET    /api/games?status=&platform_id=&genre_id=&developer_id=&publisher_id=&sor
 GET    /api/games/stats      same filters, returns count, average score and date range
 POST   /api/games
 GET    /api/games/{id}
-PUT    /api/games/{id}
+PATCH  /api/games/{id}               changes only the fields in the body
+PUT    /api/games/{id}               replaces the whole game
 DELETE /api/games/{id}               answers with deleted_id, its copy in Deleted
 
 GET/POST            /api/genres        (same for developers, publishers, platforms)
@@ -103,7 +104,14 @@ To list the games of a genre, developer, publisher or platform, filter `GET /api
 
 A genre has an `icon`: an emoji, or one of the icons of the app. Those are written as `tabler:<name>`, `lucide:<name>` or `uix:<name>` (`tabler:swords`, `lucide:anvil`), from [Tabler](https://tabler.io/icons), [Lucide](https://lucide.dev/icons) and [UIX](https://github.com/mdrakibshekh/uix-icons). A genre also has a `color`, for its icon. A platform has a `color` and no icon. A developer or a publisher has a `country`, as an ISO 3166-1 two-letter code (`"JP"`), which the app shows as a flag.
 
-When you read a game, the API answers with its full genres, developers, publishers and platform. When you write a game, send only their ids (`genre_ids`, `developer_ids`, `publisher_ids`, `platform_id`). That way, saving a game never renames a genre by accident. `PUT` replaces the whole game: anything left out of the body is cleared.
+When you read a game, the API answers with its full genres, developers, publishers and platform. When you write a game, send only their ids (`genre_ids`, `developer_ids`, `publisher_ids`, `platform_id`). That way, saving a game never renames a genre by accident.
+
+There are two ways to change a game:
+
+- `PATCH` changes only the fields in the body. A field left out stays as it is, and `null` clears a field that can be empty. A list, such as `genre_ids`, replaces the one the game has. The app saves games this way.
+- `PUT` replaces the whole game. A field left out is cleared.
+
+Use `PATCH` unless you mean to replace everything. If a game changes after you read it, a `PUT` with the values you read undoes that change. A `PATCH` can only undo changes to the fields it contains: if two requests change the same field, the last one wins.
 
 The genres, developers and publishers of a game are in order. The API answers with them in the order of `genre_ids`, `developer_ids` and `publisher_ids`. The first genre is the main genre of the game. The first developer and the first publisher have no special meaning.
 
@@ -121,7 +129,7 @@ The entries of `new_developers`, `new_publishers`, `developer_links` and `publis
 
 An IGDB company is linked to one developer and one publisher at most. Linking the company to another developer moves the link. An IGDB platform can be linked to several platforms, since a "PC" and a "Steam Deck" are both IGDB's PC. Linking the IGDB platform to another of your platforms adds a link. `DELETE /api/developers/{id}/igdb/{igdb_id}` removes one link, and publishers and platforms have the same route.
 
-A game has the `igdb_id` of the IGDB game it is linked to. As with any other field, a `PUT` without it removes the link. The API also answers with `igdb_name`, the title IGDB gives that game, which is read-only. `igdb_name` is `null` until Gamelog has read the title from IGDB. `GET /api/metadata/release-dates` reads the title again, since the title of an unreleased game may still change.
+A game has the `igdb_id` of the IGDB game it is linked to. To remove the link, send `null` in a `PATCH`. The API also answers with `igdb_name`, the title IGDB gives that game, which is read-only. `igdb_name` is `null` until Gamelog has read the title from IGDB. `GET /api/metadata/release-dates` reads the title again, since the title of an unreleased game may still change.
 
 Deleting a game, genre, developer, publisher or platform keeps a copy of it in Deleted. The answer to the delete has a `deleted_id`. To bring it back, use `POST /api/deleted/{id}/restore` with that id. The copy uses the export format (see [Import and export](import-export.md)).
 
@@ -163,12 +171,12 @@ A token works until it is revoked. Changing the password keeps the tokens, and a
 
 A token can always read. What else it can do is chosen when it is created, and can be changed later with the password:
 
-| Permission   | What it allows                                         |
-| ------------ | ------------------------------------------------------ |
-| Add games    | `POST /api/games`, and storing an image                |
-| Edit games   | `PUT /api/games/{id}`, and storing an image            |
-| Delete games | `DELETE /api/games/{id}`, and restoring a deleted game |
-| Full access  | Everything the account can do, except what is below    |
+| Permission   | What it allows                                          |
+| ------------ | ------------------------------------------------------- |
+| Add games    | `POST /api/games`, and storing an image                 |
+| Edit games   | `PATCH` and `PUT /api/games/{id}`, and storing an image |
+| Delete games | `DELETE /api/games/{id}`, and restoring a deleted game  |
+| Full access  | Everything the account can do, except what is below     |
 
 Adding or editing a game can also create its genres, developers, publishers and platform, or link them to IGDB, in the same request. Doing that on its own needs full access, and so does everything else that writes, such as an import.
 
