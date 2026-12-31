@@ -188,6 +188,12 @@ export function useContextMenu<T extends HTMLElement = HTMLElement>(
     },
     onTouchStart(event: TouchEvent<T>) {
       endPress()
+      // Held for its tooltip instead (see Tooltips). Android's own event for
+      // a long press is not a right-click here either.
+      if ((event.target as Element).closest('[data-tooltip-hold]')) {
+        lastTouchRef.current = performance.now()
+        return
+      }
       if (event.touches.length !== 1) return
       const { clientX: x, clientY: y } = event.touches[0]
       const press: Press = {

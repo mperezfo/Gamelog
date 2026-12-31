@@ -216,8 +216,9 @@ export function GuideGroup() {
           <List>
             <li>
               <B>Table</B>: a row for each game. Click a column header to sort by that column. Click it again to reverse
-              the order. Genres are icons: point at one to see its name. Click a platform, a genre, a developer or a
-              publisher to show only its games. Click it again to show every game.
+              the order. Genres are icons: point at one to see its name, or touch and hold it on a tablet. A number, such as
+              +2, counts the names that do not fit, and shows them the same way. Click a platform, a genre, a developer or
+              a publisher to show only its games. Click it again to show every game.
             </li>
             <li>
               <B>Grid</B>: the covers of the games.
