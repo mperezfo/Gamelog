@@ -81,9 +81,9 @@ export function GuideGroup() {
           </List>
           <P>
             On a wide screen, the Dashboard shows a board with one column for each status. Drag a game to another column
-            to change its status. The games of a column are sorted by their logged date, which is usually the day the
-            game was finished. The most recent ones come first. Games with the same logged date can be dragged into
-            another order.
+            to change its status. The games in a column are sorted by their logged date, which is usually the day the
+            game was finished. The most recent ones come first. Games without a logged date come last. Games with the
+            same logged date, or without one, can be dragged into another order.
           </P>
           <P>
             On a smaller screen, the board has a tab for each status. Swipe to move between the tabs. To change a game's
@@ -107,7 +107,7 @@ export function GuideGroup() {
             </li>
             <li>
               <B>Logged date</B>: usually the day the game was finished. It can be any other day that matters for the
-              game. The board, Stats and the <B>Played year</B> filter use this date. The calendar shows release dates,
+              game. The board, Stats and the <B>Year played</B> filter use this date. The calendar shows release dates,
               and can show logged dates instead. A played game without a logged date does not appear in the charts in
               Stats. For such a game, the field has a <B>Today</B> button, which fills in today's date.
             </li>
@@ -123,15 +123,17 @@ export function GuideGroup() {
               <B>
                 <InlineIcon icon={SearchIcon} /> Search for an image
               </B>{' '}
-              shows images from IGDB and SteamGridDB to choose from.{' '}
+              shows images to choose from. They come from IGDB and from SteamGridDB, an online collection of game
+              covers.{' '}
               <B>
                 <InlineIcon icon={CropIcon} /> Set the portrait crop
               </B>{' '}
-              chooses the part of the image shown in the grid. Drag the image until the frame holds the right part, or
-              move the frame with the arrow keys. To zoom, use the slider, the mouse wheel or a pinch. Right-click the
-              cover (touch and hold it on a phone) to open it in a new tab or save it. A game without an image gets a
-              drawn cover with its title. That cover has the icon and the colour of the game's main genre, and
-              the colour of the second genre at the bottom.
+              opens the image with a frame over it. The covers in the rest of the app show only the part inside the
+              frame. Drag the image until the frame holds the right part, or move the frame with the arrow keys. To
+              zoom, use the slider or the mouse wheel, or pinch the image. Right-click the cover (touch and hold it on a
+              phone) to open it in a new tab or save it. If a game has no image, Gamelog makes a cover with its title.
+              That cover has the icon and the colour of the game's main genre, which is the first one picked. If the
+              game has a second genre, its colour is at the bottom.
             </li>
             <li>
               <B>Notes</B>: anything else worth keeping about the game. Web addresses in the notes become links.
@@ -144,42 +146,44 @@ export function GuideGroup() {
             platform.
           </P>
           <P>
-            A game's panel shows its genres first, and then the ones used most. <B>Show all</B> shows the rest. To find a
-            genre by its name, press <B>+</B> and type. Enter picks the marked one, or removes it if the game has it. The
-            arrow keys mark another.
+            In a game's panel, the list of genres starts with the genres of the game. The ones used most in the library
+            come next. <B>Show all</B> shows the rest. To find a genre by its name, press <B>+</B> and type.{' '}
+            <Key>Enter</Key> picks the highlighted genre, or removes it if the game already has it. The arrow keys
+            highlight another genre.
           </P>
           <P>
-            A game can have several genres. The first one picked is the main genre, in a stronger blue. On the Dashboard, a
-            game shows the icons of all its genres and the name of the main one. To make another one the main genre, point
-            at it and click its <InlineIcon icon={StarIcon} /> star. On a phone, the star is always there.{' '}
-            <B>Make main genre</B>, in the menu of the genre, does the same.
+            A game can have several genres. The first one picked is the main genre, shown in a stronger blue. On the
+            Dashboard, a game shows the icons of all its genres and the name of the main one. To make another genre the
+            main one, point at it and click its <InlineIcon icon={StarIcon} /> star. On a phone, the star is always
+            visible. Another way is to right-click the genre (touch and hold it on a phone) and pick{' '}
+            <B>Make main genre</B>.
           </P>
           <P>
-            A game can also have several developers and publishers. The table of the Games page shows the first one, and
-            how many more there are. To change their order in a game's panel, drag one with the mouse to another place.
-            On a phone, touch and hold one and pick <B>Move first</B>. With the keyboard, <Key>←</Key> <Key>→</Key> mark
-            one, and <Key>Shift</Key>+<Key>←</Key> <Key>→</Key> move it.
+            A game can also have several developers and publishers. The table on the Games page shows the first of each,
+            and how many more there are. To change their order in a game's panel, drag one with the mouse to another
+            place. On a phone, touch and hold one and pick <B>Move to the front</B>. With the keyboard, <Key>←</Key>{' '}
+            <Key>→</Key> select one, and <Key>Shift</Key>+<Key>←</Key> <Key>→</Key> move it.
           </P>
           <P>
             To see every game of a genre, right-click the genre in a game's panel. On a phone, touch and hold it. A menu
-            opens, with options to show the games here or in a new tab. <Key>Ctrl</Key>+click shows them here without
-            the menu. Developers, publishers and platforms work the same way.
+            opens, with options to show the games in the same tab or in a new one. <Key>Ctrl</Key>+click shows them in
+            the same tab, without opening the menu. Developers, publishers and platforms work the same way.
           </P>
           <P>
-            On a phone, tap the cover to see the whole image. The buttons to search for an image, upload one or crop it
-            are under it. Tap the image there to see it on the full screen, where it can be zoomed. Swipe the image up
-            or down to go back.
+            On a phone, tap the cover in a game's panel to see the whole image. Below it are buttons to search for
+            another image, upload one or crop the current one. Tap the image to see it full screen, where it can be
+            zoomed. Swipe it up or down to go back.
           </P>
           <P>
-            In the installed app, pinch a large cover on the Dashboard or on the Games page to see it on the full screen
-            too.
+            When Gamelog is installed as an app, pinching a large cover on the Dashboard or on the Games page also shows
+            it full screen. The last section of this guide explains how to install the app.
           </P>
           <P>On a phone, swipe a game's panel to the right to close it.</P>
         </GuideSection>
 
         <GuideSection id="identify">
           <P>
-            The <B>Identify</B> button of a game's panel looks up the title on IGDB. Pressing <Key>Enter</Key> in the
+            The <B>Identify</B> button in a game's panel looks up the title on IGDB. Pressing <Key>Enter</Key> in the
             title field does the same. Identify can fill in the title, the release date, the platform, the developers
             and the publishers.
           </P>
@@ -197,11 +201,12 @@ export function GuideGroup() {
             to open the IGDB page, to identify the game again or to unlink it.
           </P>
           <P>
-            The quickest way to add a game is to type its title, press Identify and pick a cover with{' '}
+            The quickest way to add a game is to press <B>New game</B> (<B>+</B> on a phone), type the title and
+            press <B>Identify</B>. After that, pick a cover with{' '}
             <B>
               <InlineIcon icon={SearchIcon} /> Search for an image
-            </B>
-            .
+            </B>{' '}
+            and save the game.
           </P>
         </GuideSection>
 
@@ -224,8 +229,9 @@ export function GuideGroup() {
             <li>
               <B>Table</B>: a row for each game. Click a column header to sort by that column. Click it again to reverse
               the order. Click a platform, a genre, a developer or a publisher to show only its games. Click it again to
-              show every game. Genres are icons: point at one to see its name. A number, such as +2, counts the names that
-              do not fit: point at it to see them. On a tablet, touch and hold any of these instead.
+              show every game. Genres are icons: point at one to see its name. A number, such as +2, says how many more
+              genres, developers or publishers the game has: point at it to see their names. On a tablet, touch and hold
+              the icon or the number instead.
             </li>
             <li>
               <B>Grid</B>: the covers of the games.
@@ -236,26 +242,27 @@ export function GuideGroup() {
             </li>
           </List>
           <P>
-            The search box on this page shows the games whose title matches the text typed, or comes close to it. With
-            the <B>Aa</B> button on, the title has to contain exactly that text. Capital letters and accents do not
-            matter.
+            The search box on the Games page shows the games whose title matches the text typed, or comes close to it.
+            With the <B>Aa</B> button on, the title has to contain exactly that text. Capital letters and accents do not
+            matter, whether the button is on or off.
           </P>
           <P>
             <B>Filter</B> shows only some of the games. The filters are the status, the platform, the genre, the
-            developer, the publisher, the country, the year of release and the year played. Two more filters are the
-            time between the release and the day a game was played, and a missing field, such as the cover. With
-            several genres picked, <B>Has any</B> appears beside the search of the list: the games shown have at least one
-            of them. Click it to change it to <B>Has all</B>, which shows only the games with every one of them.{' '}
-            <B>Sort</B> changes the order of the covers.
+            developer, the publisher, the country of the developer or the publisher, the year of release and the year
+            played. Two more filters are the time between the release and the day a game was played, and a missing
+            field, such as the cover. When several genres are picked, <B>Has any</B> appears beside the search box in the
+            list of genres: the games shown have at least one of those genres. Click it to change it to <B>Has all</B>,
+            which shows only the games with every one of them. <B>Sort</B> changes the order of the covers.
           </P>
           <P>
             On a phone, these controls are three buttons at the top of the page. They open the search box, the filters,
             and a menu with the view, the size of the covers and their order.
           </P>
           <P>
-            The games shown can be downloaded as a CSV file.{' '}
-            <AppLink to="/account/preferences">Account → Preferences</AppLink> sets the view and the order the page
-            opens with. The view can be different on a phone.
+            <B>Download as CSV</B>, at the top of the Games page, saves a file with the games shown there. Any
+            spreadsheet program can open it. On a phone, the option is in the same menu as the view and the sort
+            order. <AppLink to="/account/preferences">Account → Preferences</AppLink> sets the view and the sort order
+            the page opens with. A different view can be set there for phones.
           </P>
         </GuideSection>
 
@@ -273,14 +280,14 @@ export function GuideGroup() {
             genres, developers and publishers. On a phone, swipe to move between the tabs.
           </P>
           <P>
-            Two more charts are <B>Scores</B> and <B>Age when played</B>. The first shows how many games have each
+            Two more charts are <B>Scores</B> and <B>Played after release</B>. The first shows how many games have each
             score. The second shows how long after their release the games were played.
           </P>
           <P>
             Point at a number, a bar or a row to preview its games. On a phone, touch and hold it instead. Click a row
-            of the breakdown to highlight its games in the chart at the top. A bar of Scores or a row of Age when played
-            does the same. Click again to remove the highlight. The arrow at the end of a row opens its games on the
-            Games page.
+            of the breakdown to highlight its games in the chart at the top. Clicking a bar in <B>Scores</B> or a row
+            in <B>Played after release</B> does the same. Click again to remove the highlight. The arrow at the end of a
+            row opens its games on the Games page.
           </P>
         </GuideSection>
 
@@ -315,8 +322,8 @@ export function GuideGroup() {
           </P>
           <P>
             A backup is restored on the same page. The library, the profile and the preferences in the file replace
-            those of the account. The password, the recovery codes, the API tokens (keys that let other programs use the
-            account) and Deleted stay as they are.
+            those of the account. Some things stay as they are: the password, the recovery codes (for when the password
+            is lost), the API tokens (keys that let other programs use the account) and everything in Deleted.
           </P>
           <P>
             Restore a backup to move to another server, or to recover from a lost one. Restoring does not merge two
@@ -397,8 +404,8 @@ export function GuideGroup() {
             </li>
             <li>
               <Key>Ctrl</Key> <Key>J</Key> and <Key>Ctrl</Key> <Key>K</Key> move down and up a list while typing in its
-              search box. In the command palette, <Key>Ctrl</Key> <Key>K</Key> then moves up and no longer closes it.
-              Press <Key>Esc</Key> to close the palette.
+              search box. This also works in the command palette: there, <Key>Ctrl</Key> <Key>K</Key> moves up instead
+              of closing it. Press <Key>Esc</Key> to close the palette.
             </li>
             <li>
               <Key>Ctrl</Key> <Key>D</Key> and <Key>Ctrl</Key> <Key>U</Key> go down and up half a screen.
@@ -462,7 +469,7 @@ function DeletedText() {
   const days = data?.keep_days
   const kept =
     days === undefined
-      ? 'They are kept there for as long as the server says.'
+      ? "How long they are kept depends on the server's settings."
       : days === 0
         ? 'They are kept there until they are deleted by hand.'
         : `They are deleted for good after ${days === 1 ? 'a day' : `${days} days`}.`
@@ -488,8 +495,8 @@ function ScheduledBackupsText() {
   return (
     <>
       <P>
-        The server can also back up every account once a day. These backups are listed under <B>Scheduled</B>, where
-        each one can be downloaded.
+        The server can also back up every account once a day. The backups of this account are listed under{' '}
+        <B>Scheduled</B>, where each one can be downloaded.
         {data &&
           (data.enabled ? ' Scheduled backups are on for this server.' : ' Scheduled backups are off for this server.')}
       </P>
@@ -508,8 +515,8 @@ function ScheduledBackupsText() {
         has more details.
       </P>
       <P>
-        The person who runs the server can also back up every account by hand, for example before an update. Those
-        backups are listed under <B>Made by the admin</B>.
+        The person who runs the server (the admin) can also back up every account by hand, for example before an
+        update. The backups of this account made that way are listed under <B>Made by the admin</B>.
       </P>
     </>
   )

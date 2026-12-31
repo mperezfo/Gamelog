@@ -73,7 +73,7 @@ export function IgdbGameMenu({ id, name, title, unlinked, onIdentify, onUnlink, 
         anchorRef={buttonRef}
         open={open}
         onClose={() => setOpen(false)}
-        aria-label="Link to IGDB"
+        aria-label="IGDB link"
         title={name ? `${name} on IGDB` : 'Linked to IGDB'}
         className="p-1 pt-0"
       >

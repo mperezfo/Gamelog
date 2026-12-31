@@ -28,7 +28,7 @@ export function useUpdateApiToken() {
   return useMutation({
     mutationFn: ({ id, change }: { id: number; change: TokenAccessChange }) => updateApiToken(id, change),
     onSuccess: (token) => {
-      info('Changed what an API token can do', { name: token.name, access: tokenAccess(token) })
+      info('Changed the permissions of an API token', { name: token.name, access: tokenAccess(token) })
       void queryClient.invalidateQueries({ queryKey: queryKeys.apiTokens })
     },
   })

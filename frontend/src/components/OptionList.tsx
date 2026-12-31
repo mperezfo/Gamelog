@@ -104,7 +104,7 @@ export function CreateRow({ name, ...props }: { name: string } & Omit<ComponentP
       {...props}
     >
       <PlusIcon className="size-3.5 shrink-0" />
-      <span className="truncate">{`Create "${name}"`}</span>
+      <span className="truncate">{`Create “${name}”`}</span>
     </button>
   )
 }

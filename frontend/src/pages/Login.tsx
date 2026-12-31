@@ -97,7 +97,7 @@ export function Login() {
           maxLength={MAX_PASSWORD}
           minLength={recovering ? minLength : undefined}
           autoComplete={recovering ? 'new-password' : 'current-password'}
-          hint={recovering ? `At least ${minLength} characters. The code can't be used again.` : undefined}
+          hint={recovering ? `At least ${minLength} characters. The recovery code works only once.` : undefined}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           required
@@ -132,7 +132,7 @@ export function Login() {
               <button type="button" onClick={switchMode} className={MODE_LINK}>
                 Use a recovery code
               </button>
-              , or ask the admin of this server to set a new one.
+              , or ask the admin of this server to set a new password.
             </>
           )}
         </p>

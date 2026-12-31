@@ -407,7 +407,7 @@ export function Stats() {
                   </Section>
 
                   {age.median != null && (
-                    <Section title="Age when played">
+                    <Section title="Played after release">
                       <p className="text-xs text-ink-muted">Usually played {formatYears(age.median)} after release.</p>
                       {/* A scale rather than a ranking: every band shows, in
                           order, rather than the top few. */}

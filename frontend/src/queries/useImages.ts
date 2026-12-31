@@ -18,7 +18,7 @@ export function useUploadImage() {
 export function useImportImage() {
   return useMutation({
     mutationFn: importImage,
-    onSuccess: (_result, url) => info('Copied an image', { from: new URL(url).hostname }),
+    onSuccess: (_result, url) => info('Imported an image', { from: new URL(url).hostname }),
   })
 }
 

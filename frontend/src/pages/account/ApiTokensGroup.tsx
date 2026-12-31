@@ -193,8 +193,8 @@ function TokenRow({ token, onRevoked }: { token: ApiToken; onRevoked: () => void
       {confirming && (
         <div className="flex flex-col gap-3 pb-4 sm:max-w-[420px]">
           <p className="text-[13px] leading-relaxed text-ink-muted">
-            Revoking <span className="font-medium text-ink">{token.name}</span> stops anything that uses it
-            straight away. This cannot be undone.
+            Anything that uses the <span className="font-medium text-ink">{token.name}</span> token will lose access
+            immediately. This cannot be undone.
           </p>
           <ErrorNotice error={revoke.error} />
           <div className="flex gap-2">
@@ -275,14 +275,14 @@ function PermissionsField({ assistant, value, onChange }: PermissionsFieldProps)
       </div>
       <PermissionSwitch
         title="Add games"
-        text="Adds new games."
+        text="Can add new games."
         checked={full || value.can_add}
         onChange={(can_add) => onChange({ ...value, can_add })}
         disabled={full}
       />
       <PermissionSwitch
         title="Edit games"
-        text="Changes the games there are."
+        text="Can change games that are already in the library."
         checked={full || value.can_edit}
         onChange={(can_edit) => onChange({ ...value, can_edit })}
         disabled={full}
@@ -297,7 +297,7 @@ function PermissionsField({ assistant, value, onChange }: PermissionsFieldProps)
       {!assistant && (
         <PermissionSwitch
           title="Full access"
-          text="Does anything the account can, except change the password, restore a backup, or manage tokens and recovery codes."
+          text="Can do anything the account can, except change the password, restore a backup, or manage tokens and recovery codes."
           checked={full}
           onChange={(on) => onChange({ ...value, read_only: !on })}
         />

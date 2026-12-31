@@ -58,7 +58,7 @@ export function GamesViewButton({
     <>
       <BarButton
         ref={buttonRef}
-        aria-label="View and order"
+        aria-label="View and sort order"
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
@@ -66,7 +66,7 @@ export function GamesViewButton({
         <SlidersIcon className="size-5.5" />
         {sorted && <span className="absolute top-2 right-1.5 size-1.5 rounded-full bg-accent ring-2 ring-canvas" />}
       </BarButton>
-      <Popover anchorRef={buttonRef} open={open} onClose={() => setOpen(false)} aria-label="View and order">
+      <Popover anchorRef={buttonRef} open={open} onClose={() => setOpen(false)} aria-label="View and sort order">
         <div className="flex flex-col gap-5 px-4 pt-1 pb-3">
           <Group label="View">
             <SegmentedControl aria-label="View" options={VIEWS} value={view} onChange={onView} fill />
@@ -75,7 +75,7 @@ export function GamesViewButton({
             <SegmentedControl aria-label="Cover size" options={SIZES} value={coverSize} onChange={onCoverSize} fill />
           </Group>
           <Group
-            label="Order"
+            label="Sort by"
             action={
               sorted && (
                 <button

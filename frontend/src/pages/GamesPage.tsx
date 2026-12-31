@@ -231,7 +231,7 @@ export function GamesPage() {
       { key: 'publisherCountry', label: 'Publisher country', kind: 'multi', options: countryOptions(publishers.data ?? []) },
       { key: 'platform', label: 'Platform', kind: 'multi', options: (platforms.data ?? []).map((p) => ({ value: p.slug, label: p.name })) },
       { key: 'releaseYear', label: 'Release year', kind: 'single', options: releaseYears.map((year) => ({ value: year, label: year })) },
-      { key: 'playedYear', label: 'Played year', kind: 'single', options: playedYears.map((year) => ({ value: year, label: year })) },
+      { key: 'playedYear', label: 'Year played', kind: 'single', options: playedYears.map((year) => ({ value: year, label: year })) },
       {
         key: 'playedAfter',
         label: 'Played after release',

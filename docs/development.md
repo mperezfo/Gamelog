@@ -88,7 +88,7 @@ The [offline mode](self-hosting.md#offline-mode) has two parts. One is the copy 
 There are two ways to go offline in development:
 
 - Stop the backend. The Vite proxy then answers 502, as Caddy does in production, and the app goes offline. When the backend is back, the app notices within a few seconds.
-- Tick **Simulate offline** in Account → About, which only exists in development builds. Every request then fails, as if the server were gone. The setting stays on after a reload, so you can also see the app start from its copy.
+- Tick **Simulate offline mode** in Account → About, which only exists in development builds. Every request then fails, as if the server were gone. The setting stays on after a reload, so you can also see the app start from its copy.
 
 To try the service worker too, use a production build. `vite preview` also proxies `/api` to the backend:
 
@@ -124,7 +124,7 @@ The console never shows passwords, tokens, recovery codes or invite links. The s
 - `gamelog.storage()` lists what the app stores on the device: the number of items, their size and when the last one was saved. It also says how many covers are not stored. The total size comes from the browser, and can be larger than the sum of the rows. Covers are only stored by the production build, and only when it is served over HTTPS or from `localhost`.
 - `gamelog.clearCache()` deletes the copy of the library on the device, covers included, and reloads the page. The app then starts as on a first visit.
 - `gamelog.reset()` deletes everything the app stores on the device, and reloads the page. That includes what `clearCache()` deletes, the app's own files and the settings stored on the device, such as the size of the covers. The account stays signed in. If the server does not respond, nothing is deleted, because the app would not load again without it.
-- `gamelog.offline()` starts or stops simulating offline mode, like the switch **Simulate offline** in Account → About. Both only exist in development builds.
+- `gamelog.offline()` starts or stops simulating offline mode, like the switch **Simulate offline mode** in Account → About. Both only exist in development builds.
 
 `hitboxes()`, `overflow()` and `offline()` turn on with the first call and off with the next one. You can also pass `true` or `false`. For example, `gamelog.hitboxes(true)` keeps the areas on, and lists the red ones of the current page again. A reload turns off the first two, but not `offline()`.
 

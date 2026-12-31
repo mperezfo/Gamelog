@@ -62,7 +62,7 @@ export function DeletedGroup() {
       title="Deleted"
       description={
         days > 0
-          ? `Deleted items are kept here for ${days} ${days === 1 ? 'day' : 'days'}. Until then, they can be restored.`
+          ? `Deleted items are kept here for ${days} ${days === 1 ? 'day' : 'days'}. During that time, they can be restored.`
           : 'Deleted items are kept here. They can be restored.'
       }
     >
@@ -114,7 +114,7 @@ function DeletedRow({ item }: { item: DeletedItem }) {
                 }
               >
                 {' · '}
-                <span data-tooltip={`Deleted for good ${when(item.expires_at, dateFormat)}`}>{left.text}</span>
+                <span data-tooltip={`Will be deleted for good ${when(item.expires_at, dateFormat)}`}>{left.text}</span>
               </span>
             )}
           </p>

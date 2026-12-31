@@ -140,7 +140,7 @@ export function LookupForm({
         <p className="text-xs leading-relaxed text-ink-faint">
           {links.ids.length > 0 ? (
             <>
-              Linked to IGDB as {links.ids.length === 1 ? IGDB_NOUN[links.kind].one : IGDB_NOUN[links.kind].many}
+              Linked to IGDB {links.ids.length === 1 ? IGDB_NOUN[links.kind].one : IGDB_NOUN[links.kind].many}
               {links.ids.map((id) => {
                 const dropped = unlinking.includes(id)
                 return (

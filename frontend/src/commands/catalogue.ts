@@ -133,7 +133,7 @@ export const COMMANDS = defineCommands({
   newGame: { where: ['dashboard', 'games'], label: 'New game', icon: PlusIcon, keys: 'N' },
   searchFromDashboard: { where: 'dashboard', label: 'Search everything', keys: '/', palette: 'never' },
   // The calendar's controls, found by typing their name.
-  calendarToday: { where: 'dashboard', label: 'Today', guideLabel: 'Back to this month', icon: CalendarIcon, palette: 'typed' },
+  calendarToday: { where: 'dashboard', label: 'Go to today', guideLabel: 'Back to this month', icon: CalendarIcon, palette: 'typed' },
   calendarNext: { where: 'dashboard', label: 'Next month', icon: ChevronRightIcon, palette: 'typed' },
   calendarPrevious: { where: 'dashboard', label: 'Previous month', icon: ChevronLeftIcon, palette: 'typed' },
   calendarRelease: { where: 'dashboard', label: 'Show release dates', icon: CalendarIcon, palette: 'typed' },

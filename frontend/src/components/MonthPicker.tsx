@@ -72,7 +72,7 @@ export function MonthPicker({ month, onChange }: MonthPickerProps) {
         anchorRef={pickerButtonRef}
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        aria-label="Pick the month"
+        aria-label="Pick a month"
         title="Go to month"
         className="flex items-center gap-1.5 p-2 in-data-sheet:gap-2 in-data-sheet:px-4 in-data-sheet:pt-0 in-data-sheet:pb-4"
       >

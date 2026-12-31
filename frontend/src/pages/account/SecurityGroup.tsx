@@ -18,7 +18,7 @@ export function SecurityGroup({ user }: { user: User }) {
       </Section>
       <Section
         title="Recovery codes"
-        description="If the password is lost, a recovery code sets a new one. Each code works once."
+        description="If the password is lost, a recovery code can be used to set a new password. Each code works once."
       >
         <RecoveryCodes />
       </Section>

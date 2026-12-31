@@ -14,7 +14,7 @@ export function useGenerateRecoveryCodes() {
   return useMutation({
     mutationFn: generateRecoveryCodes,
     onSuccess: ({ codes }) => {
-      info('Made new recovery codes', { count: codes.length })
+      info('Generated new recovery codes', { count: codes.length })
       void queryClient.invalidateQueries({ queryKey: queryKeys.recoveryCodes })
     },
   })

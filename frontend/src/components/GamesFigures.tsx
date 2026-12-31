@@ -28,8 +28,8 @@ export function GamesFigures({ stats, total, summary }: { stats: GamesStatsData;
         <dl className="grid grid-cols-2 gap-6 px-5 pt-3 pb-7 tabular-nums">
           <Figure label="Games" value={String(stats.count)} detail={stats.count === total ? null : `of ${total}`} />
           <Figure label="Average score" value={stats.average?.toFixed(1)} />
-          <Figure label="Release range" value={stats.releaseSpan} detail={stats.releaseRange} />
-          <Figure label="Logged range" value={stats.loggedSpan} detail={stats.loggedRange} />
+          <Figure label="Span of release dates" value={stats.releaseSpan} detail={stats.releaseRange} />
+          <Figure label="Span of logged dates" value={stats.loggedSpan} detail={stats.loggedRange} />
         </dl>
       </Popover>
     </>
