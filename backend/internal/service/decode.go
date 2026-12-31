@@ -177,7 +177,7 @@ type ImportGame struct {
 	ReleaseDate *Date `json:"release_date,omitempty" doc:"Release date of the game."`
 	// Strict, unlike most fields here: only this app writes it.
 	ReleaseDateTBD *bool `json:"release_date_tbd,omitempty" doc:"Whether the game's release has not been dated yet. True clears a release date the game has, unless the entry gives one, which wins."`
-	LoggedDate     *Date `json:"logged_date,omitempty" doc:"When the game was started, logged or finished."`
+	LoggedDate     *Date `json:"logged_date,omitempty" doc:"Usually the day the game was finished."`
 
 	IGDBID *IDList `json:"igdb_id,omitempty" doc:"IGDB game the game was identified as, as a number or a string. Empty unlinks it; anything that is not one id is left out, with a warning."`
 
