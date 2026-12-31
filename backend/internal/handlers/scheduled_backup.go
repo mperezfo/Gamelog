@@ -29,19 +29,19 @@ type ScheduledBackups struct {
 }
 
 type retentionBody struct {
-	Daily   int `json:"daily" doc:"How many of the last days that have a backup keep their newest."`
-	Weekly  int `json:"weekly" doc:"How many of the last ISO weeks that have a backup keep their newest."`
-	Monthly int `json:"monthly" doc:"How many of the last months that have a backup keep their newest."`
+	Daily   int `json:"daily" doc:"How many daily backups are kept: the newest one of each day, for the most recent days that have any."`
+	Weekly  int `json:"weekly" doc:"How many weekly backups are kept: the newest one of each ISO week, for the most recent ISO weeks that have any."`
+	Monthly int `json:"monthly" doc:"How many monthly backups are kept: the newest one of each month, for the most recent months that have any."`
 }
 
 type storedBackupBody struct {
-	Date      string    `json:"date" format:"date" doc:"The day it was taken on, which names it." example:"2026-12-13"`
+	Date      string    `json:"date" format:"date" doc:"The day the backup was taken, which also identifies it." example:"2026-12-13"`
 	Size      int64     `json:"size" doc:"Its size, in bytes."`
 	TakenAt   time.Time `json:"taken_at" doc:"When it was written."`
 	Games     *int      `json:"games" nullable:"true" doc:"How many games it holds, or null when the file cannot be read as a backup."`
-	KeptFor   string    `json:"kept_for" enum:"day,week,month" doc:"What it is kept as: one of the last days, or the newest backup of one of the last weeks or months. A week or a month counts once it is over, since until then a newer backup takes its place."`
+	KeptFor   string    `json:"kept_for" enum:"day,week,month" doc:"Why the backup is kept: as the backup of one of the last days, or as the newest of one of the last weeks or months. A week or a month only counts once it is over, because until then a newer backup can replace this one."`
 	KeptUntil string    `json:"kept_until" format:"date" doc:"The last day it is expected to be kept, if a backup is taken every day from now on." example:"2027-10-31"`
-	TooLarge  bool      `json:"too_large" doc:"Whether it is larger than this server restores (GAMELOG_BACKUP_MAX_SIZE)."`
+	TooLarge  bool      `json:"too_large" doc:"Whether it is larger than the maximum size this server can restore (GAMELOG_BACKUP_MAX_SIZE)."`
 }
 
 // copyBeforeRestoreBody is the copy of the account taken before its last
@@ -50,16 +50,16 @@ type copyBeforeRestoreBody struct {
 	Size     int64     `json:"size" doc:"Its size in bytes."`
 	TakenAt  time.Time `json:"taken_at" doc:"When it was taken, just before the restore."`
 	Games    *int      `json:"games" nullable:"true" doc:"How many games it holds, or null when the file cannot be read as a backup."`
-	TooLarge bool      `json:"too_large" doc:"Whether it is larger than this server restores (GAMELOG_BACKUP_MAX_SIZE)."`
+	TooLarge bool      `json:"too_large" doc:"Whether it is larger than the maximum size this server can restore (GAMELOG_BACKUP_MAX_SIZE)."`
 }
 
 // adminBackupBody is a backup of the account the admin made by hand.
 type adminBackupBody struct {
-	ID       string    `json:"id" doc:"Names it for GET /api/backup/by-admin/{id}: when it was made, in the server's time." example:"2026-12-28_10-15-07"`
+	ID       string    `json:"id" doc:"Id of the backup, for GET /api/backup/by-admin/{id}. It is the time the backup was made, in the server's time zone." example:"2026-12-28_10-15-07"`
 	Size     int64     `json:"size" doc:"Its size in bytes."`
 	TakenAt  time.Time `json:"taken_at" doc:"When it was written."`
 	Games    *int      `json:"games" nullable:"true" doc:"How many games it holds, or null when the file cannot be read as a backup."`
-	TooLarge bool      `json:"too_large" doc:"Whether it is larger than this server restores (GAMELOG_BACKUP_MAX_SIZE)."`
+	TooLarge bool      `json:"too_large" doc:"Whether it is larger than the maximum size this server can restore (GAMELOG_BACKUP_MAX_SIZE)."`
 }
 
 type scheduledBackupsOutput struct {
@@ -109,10 +109,11 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreM
 		Method:      http.MethodGet,
 		Path:        "/api/backup/scheduled",
 		Summary:     "List your scheduled backups",
-		Description: "Whether the server takes backups on its own, how many it keeps, and the ones " +
-			"kept for your account. They are turned on in the server's configuration, the same " +
-			"for every account. Also the backups of your account the admin made by hand, and the " +
-			"copy taken before its last restore.",
+		Description: "Returns whether the server makes scheduled backups, how many it keeps, and the ones " +
+			"it has kept for your account. It also returns the backups of your account that the " +
+			"admin made by hand, and the copy made before your account was last restored. " +
+			"Scheduled backups are turned on in the server's configuration, for every account at " +
+			"once.",
 		Tags:   []string{portabilityTag},
 		Errors: []int{http.StatusUnauthorized},
 	}, func(ctx context.Context, _ *struct{}) (*scheduledBackupsOutput, error) {
@@ -203,11 +204,11 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreM
 		// Already checked against the date format.
 		day, err := time.Parse(time.DateOnly, input.Date)
 		if err != nil || !scheduled.Retention.Enabled() {
-			return nil, huma.Error404NotFound("no backup of that day")
+			return nil, huma.Error404NotFound("no backup from that day")
 		}
 		backup, err := backups.Find(scheduled.Dir, user, day)
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, huma.Error404NotFound("no backup of that day")
+			return nil, huma.Error404NotFound("no backup from that day")
 		}
 		if err != nil {
 			return nil, apiError(err, "")
@@ -215,7 +216,7 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreM
 		file, err := os.Open(backup.Path)
 		if errors.Is(err, os.ErrNotExist) {
 			// Pruned since it was found.
-			return nil, huma.Error404NotFound("no backup of that day")
+			return nil, huma.Error404NotFound("no backup from that day")
 		}
 		if err != nil {
 			return nil, apiError(err, "")
@@ -266,8 +267,8 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreM
 		Method:      http.MethodGet,
 		Path:        beforeRestorePath,
 		Summary:     "Download the copy taken before the last restore",
-		Description: "Returns your account as it was just before its last restore, the same .zip " +
-			"GET /api/backup gives. Restore it with POST /api/backup to undo that restore.",
+		Description: "Returns your account as it was just before its last restore, as a .zip in the same " +
+			"format as GET /api/backup. Restore it with POST /api/backup to undo that restore.",
 		Tags:   []string{portabilityTag},
 		Errors: []int{http.StatusUnauthorized, http.StatusNotFound},
 		Responses: map[string]*huma.Response{
@@ -289,7 +290,7 @@ func registerScheduledBackups(api huma.API, scheduled ScheduledBackups, restoreM
 			}
 		}
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, huma.Error404NotFound("this account has not been restored")
+			return nil, huma.Error404NotFound("there is no copy of this account from before a restore")
 		}
 		return nil, apiError(err, "")
 	})

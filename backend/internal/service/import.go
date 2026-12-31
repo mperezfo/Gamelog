@@ -89,7 +89,7 @@ type ImportReport struct {
 	DryRun bool   `json:"dry_run" doc:"Whether the import was rolled back instead of committed."`
 
 	Created Counts `json:"created" doc:"Records created."`
-	Updated Counts `json:"updated" doc:"Records written over."`
+	Updated Counts `json:"updated" doc:"Existing records that were overwritten."`
 	Deleted Counts `json:"deleted" doc:"Records removed before loading the document. Only the replace mode deletes anything, and only games, except in a backup restore, which replaces the platforms, genres, developers and publishers too."`
 
 	Skipped  []Note `json:"skipped" doc:"Entries that could not be imported. Everything else in the document still was."`
@@ -496,7 +496,8 @@ func (r *importRun) importGames(ctx context.Context, entries []ImportGame, mode 
 		}
 		if len(matches) == 1 && claims[matches[0].ID] > 1 {
 			r.skip("games", index, title, fmt.Sprintf(
-				"the library already holds a game with this title and the document has %d, so there is no telling which one is that game",
+				"the library already holds a game with this title and the document has %d with the same "+
+					"title, so it is not possible to tell which of those is the one in the library",
 				claims[matches[0].ID]))
 			continue
 		}
@@ -617,7 +618,8 @@ func (r *importRun) buildGame(
 	game.Notes = r.applyText(index, title, "notes", notesLimit, foldTagline(entry.Tagline, entry.Notes, game.Notes), game.Notes)
 	game.CoverImageURL = r.applyText(index, title, "cover_image_url", urlLimit, entry.CoverImageURL, game.CoverImageURL)
 	if current != nil && r.imagesDir != "" && imagefile.Missing(r.imagesDir, game.CoverImageURL) {
-		r.warn("games", index, title, "its cover_image_url is a stored image that no longer exists, so the game kept the cover it has")
+		r.warn("games", index, title, "its cover_image_url points to a stored image that no longer exists, so the game kept "+
+			"the cover it had")
 		game.CoverImageURL = current.CoverImageURL
 	}
 
@@ -658,7 +660,8 @@ func (r *importRun) buildGame(
 			game.IGDBID = nil
 		default:
 			r.warn("games", index, title,
-				"a game is linked to one IGDB game, and its igdb_id was not a single IGDB id, so it was left out")
+				"a game can be linked to only one IGDB game, and its igdb_id was not a single IGDB "+
+					"id, so the igdb_id was left out")
 		}
 	}
 

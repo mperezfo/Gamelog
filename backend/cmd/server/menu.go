@@ -40,7 +40,7 @@ const menuText = `
 
   ` + faint + `IMAGES` + off + `
   ` + accent + `1` + off + `  Delete unused images      ` + faint + `Those no game or account uses` + off + `
-  ` + accent + `2` + off + `  Shrink large images       ` + faint + `Scale down the heavy ones, and convert AVIF` + off + `
+  ` + accent + `2` + off + `  Shrink large images       ` + faint + `Scale them down, and convert AVIF` + off + `
 
   ` + faint + `ACCOUNTS` + off + `
   ` + accent + `3` + off + `  Back up every account     ` + faint + `For example, before an update` + off + `
@@ -111,7 +111,7 @@ func (m *menu) pruneImages(ctx context.Context) error {
 	case len(found.Pruned) > 0:
 		say("%s checked, %d not used (%s).", checked, len(found.Pruned), size(found.Freed()))
 	case found.StrayThumbnails > 0:
-		say("%s checked, none to delete. %s left from deleted ones (%s).",
+		say("%s checked, none to delete. %s left over from deleted images (%s).",
 			checked, count(found.StrayThumbnails, "thumbnail"), size(found.Freed()))
 	default:
 		say("%s checked, none to delete.", checked)
@@ -218,7 +218,7 @@ func (m *menu) backUp(ctx context.Context) error {
 		saved++
 	}
 	if saved > 0 {
-		say("Done. They are in %s, and in the app under Account, Backups.", m.cfg.BackupDir)
+		say("Done. The backups are in %s, and in the app under Account, Backups.", m.cfg.BackupDir)
 	}
 	return nil
 }
@@ -242,7 +242,7 @@ func (m *menu) resetAdmin(ctx context.Context) error {
 	if err := setAdminPassword(ctx, m.authentication, password); err != nil {
 		return err
 	}
-	say("Password changed. Every session and API token of the admin has ended.")
+	say("Password changed. All the sessions and API tokens of the admin have been revoked.")
 	say("After several failed sign-ins, signing in can still be locked for up to 15 minutes.")
 	return nil
 }

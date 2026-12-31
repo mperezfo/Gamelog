@@ -159,7 +159,7 @@ const maxBackupEntry = 64 << 20 // 64 MiB
 const contentsPerArchive = 4
 
 // errBackupTooLarge is a backup whose files decompress past those caps.
-var errBackupTooLarge = errors.New("the backup decompresses into more than a backup can hold")
+var errBackupTooLarge = errors.New("the backup is too large once decompressed")
 
 // Backup is what a backup .zip holds.
 type Backup struct {
@@ -281,7 +281,7 @@ func (b *Backup) StoreImages(dir string) error {
 		}
 		ext := filepath.Ext(image.Name)
 		if imagefile.Name(content, ext) != image.Name {
-			slog.Warn("left out a restored image whose name is not the hash of its content", "name", image.Name)
+			slog.Warn("skipped an image in a backup because its name is not the hash of its content", "name", image.Name)
 			continue
 		}
 		if err := imagefile.Store(filepath.Join(dir, image.Name), content); err != nil {

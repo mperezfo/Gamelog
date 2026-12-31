@@ -190,17 +190,18 @@ func openAPIConfig() huma.Config {
 	cfg.DocsPath = ""
 
 	cfg.Info.Description = "REST API of Gamelog, a self-hosted game tracker.\n\n" +
-		"Every path is relative to the origin serving this document, so the " +
-		"requests issued from this page go to the same deployment you are " +
-		"reading it on.\n\n" +
-		"Everything but logging in and the first-run setup needs a session. A " +
-		"session is an `HttpOnly` cookie that `POST /api/auth/login` sets, which a " +
-		"browser then sends on its own, including from the console on this page, " +
-		"once you have logged in through it. A script or another service sends a " +
-		"personal API token instead, as `Authorization: Bearer <token>` (see the API " +
-		"tokens tag). There is also an MCP server at `/api/mcp`, for an AI assistant with a " +
-		"token of its own. Each account sees only its own: games, and the genres, " +
-		"developers, publishers and platforms it created."
+		"Every path is relative to the origin serving this document, so the requests issued " +
+		"from this page go to the same deployment you are reading it on.\n\n" +
+		"Most requests need a session. The exceptions are logging in and out, the first-run " +
+		"setup, using an invite link, getting back in with a recovery code, and the health " +
+		"check. A session is an `HttpOnly` cookie that `POST /api/auth/login` sets. Once you " +
+		"have logged in, the browser sends the cookie on its own, including with the requests " +
+		"issued from this page.\n\n" +
+		"A script or another service sends a personal API token instead, as `Authorization: " +
+		"Bearer <token>` (see the API tokens tag). There is also an MCP server at `/api/mcp`, " +
+		"for an AI assistant with a token of its own.\n\n" +
+		"Each account sees only its own games, and only the genres, developers, publishers " +
+		"and platforms it created."
 
 	// No `servers` list on purpose: with none, a client resolves the paths
 	// against the origin the document was served from. That is what makes the

@@ -23,7 +23,7 @@ import (
 // a request to reach the database and fail there on length.
 type lookupBody struct {
 	Name string  `json:"name" minLength:"1" maxLength:"100" pattern:"\\S" patternDescription:"more than blank space" doc:"Name. Unique, and compared ignoring case and accents." example:"Metroidvania"`
-	Icon *string `json:"icon,omitempty" maxLength:"100" doc:"Shown next to the name: an emoji, or \"tabler:<name>\", \"lucide:<name>\" or \"uix:<name>\" for one of the Tabler, Lucide or UIX icons the app draws (\"tabler:swords\"). Genres only. Stored without the blank space around it; nothing but blank space clears it." example:"🗺️"`
+	Icon *string `json:"icon,omitempty" maxLength:"100" doc:"Shown next to the name: an emoji, or \"tabler:<name>\", \"lucide:<name>\" or \"uix:<name>\" for one of the Tabler, Lucide or UIX icons the app draws (\"tabler:swords\"). Genres only. Blank space at the start and end is removed. Sending only blank space clears the icon." example:"🗺️"`
 	// Icon has a column on genres only (migrations 00019 and 00022), and is
 	// ignored for the other three like country is.
 	//
@@ -36,7 +36,7 @@ type lookupBody struct {
 	// silently ignore it, the same trade-off made for icon and country: one
 	// schema in the documentation rather than a near-duplicate endpoint per
 	// entity.
-	Color *string `json:"color,omitempty" pattern:"^#[0-9a-fA-F]{6}$" doc:"Hex color. A platform's, or the colour of a genre's icon when it is one of the app's own icons rather than an emoji. Platforms and genres only." example:"#3b82f6"`
+	Color *string `json:"color,omitempty" pattern:"^#[0-9a-fA-F]{6}$" doc:"Hex colour of a platform, or of a genre's icon when it is one of the app's own icons rather than an emoji. Platforms and genres only." example:"#3b82f6"`
 }
 
 // RecordID is the path of the operations on one genre, developer, publisher
@@ -79,7 +79,7 @@ type lookupMeta struct {
 
 type unlinkIGDBInput struct {
 	RecordID
-	IGDBID uint64 `path:"igdb_id" doc:"IGDB's id for the company or platform to unlink it from." example:"9346"`
+	IGDBID uint64 `path:"igdb_id" doc:"IGDB's id for the company or platform to unlink the record from." example:"9346"`
 }
 
 // registerLookups registers the CRUD of the four simple entities.
@@ -253,10 +253,10 @@ func registerLookup[T repository.Lookup](
 		Method:      http.MethodDelete,
 		Path:        item,
 		Summary:     "Delete a " + meta.singular,
-		Description: "Refused with 409 while any game still carries the " + meta.singular + ": " +
-			"take it off those games first, so that no game loses it as a side effect. " +
-			"The " + meta.singular + " is kept in Deleted (see GET /api/deleted): the answer names its copy there, " +
-			"which POST /api/deleted/{id}/restore brings back, to undo the delete.",
+		Description: "Refused with 409 while any game still has the " + meta.singular + ", so that no game loses " +
+			"it as a side effect. Remove the " + meta.singular + " from those games first.\n\n" +
+			"The " + meta.singular + " is moved to Deleted (see GET /api/deleted). The response gives the id " +
+			"of the deleted item. To undo the deletion, use that id with POST /api/deleted/{id}/restore.",
 		Tags:   tags,
 		Errors: []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusConflict},
 	}, func(ctx context.Context, input *RecordID) (*deleteOutput, error) {
@@ -280,8 +280,9 @@ func registerLookup[T repository.Lookup](
 		Method:      http.MethodDelete,
 		Path:        item + "/igdb/{igdb_id}",
 		Summary:     "Unlink a " + meta.singular + " from an " + meta.igdb,
-		Description: "Forgets that the " + meta.singular + " stands for that " + meta.igdb + ", which a game's " +
-			"Identify would otherwise suggest it for. Neither the " + meta.singular + " nor its games change.",
+		Description: "Removes the link between the " + meta.singular + " and that " + meta.igdb + ". While the link " +
+			"exists, identifying a game on IGDB suggests the " + meta.singular + " for that " + meta.igdb + ". " +
+			"Neither the " + meta.singular + " nor its games change.",
 		Tags:          tags,
 		DefaultStatus: http.StatusNoContent,
 		Errors:        []int{http.StatusUnauthorized, http.StatusNotFound},
@@ -291,7 +292,7 @@ func registerLookup[T repository.Lookup](
 			return nil, err
 		}
 		if err := repo.UnlinkIGDB(ctx, input.ID, input.IGDBID); err != nil {
-			return nil, apiError(err, "no "+meta.singular+" with that id linked to that "+meta.igdb)
+			return nil, apiError(err, "no "+meta.singular+" with that id is linked to that "+meta.igdb)
 		}
 		return nil, nil
 	})
