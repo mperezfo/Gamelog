@@ -11,7 +11,7 @@ export const scenes = [
     path: '/stats',
     async prepare(page) {
       await page.click('Genres')
-      await page.click('Adventure')
+      await page.click('Action-adventure')
     },
   },
   { name: 'desktop/games-grid', path: '/games' },
