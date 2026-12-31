@@ -1,7 +1,9 @@
 package router
 
 import (
+	"bytes"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -82,8 +84,14 @@ func TestClientAddressTrustsOnlyTheBundledProxy(t *testing.T) {
 }
 
 // TestAPanicAnswersWithASentence: a panic answers as any other failure of
-// the server, and says nothing of what it was.
+// the server, and says nothing of what it was: the line of the log with the
+// same code does.
 func TestAPanicAnswersWithASentence(t *testing.T) {
+	var log bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+
 	handler := recoverPanics(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		panic("index out of range [3]")
 	}))
@@ -99,5 +107,8 @@ func TestAPanicAnswersWithASentence(t *testing.T) {
 	}
 	if strings.Contains(rec.Body.String(), "index") {
 		t.Errorf("the answer says what went wrong: %s", rec.Body)
+	}
+	if body.Instance == "" || !strings.Contains(log.String(), "index out of range [3]\" code="+body.Instance) {
+		t.Errorf("the log does not say what went wrong with the code %q: %s", body.Instance, &log)
 	}
 }

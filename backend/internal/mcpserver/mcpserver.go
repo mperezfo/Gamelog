@@ -9,6 +9,7 @@ package mcpserver
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -76,6 +77,7 @@ func requireToken(authentication *auth.Service, next http.Handler) http.Handler 
 				unauthorised(w)
 				return
 			}
+			slog.Error("the MCP server could not check an API token", "error", err)
 			http.Error(w, "could not check the token", http.StatusInternalServerError)
 			return
 		}

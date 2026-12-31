@@ -3,6 +3,7 @@ package router
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -114,10 +115,11 @@ func recoverPanics(next http.Handler) http.Handler {
 			if failure == http.ErrAbortHandler {
 				panic(failure)
 			}
+			answer := handlers.ServerFailure(fmt.Errorf("panic: %v", failure))
 			middleware.PrintPrettyStack(failure)
 			w.Header().Set("Content-Type", "application/problem+json")
 			w.WriteHeader(http.StatusInternalServerError)
-			_ = json.NewEncoder(w).Encode(huma.Error500InternalServerError(handlers.ServerError))
+			_ = json.NewEncoder(w).Encode(answer)
 		}()
 		next.ServeHTTP(w, r)
 	})

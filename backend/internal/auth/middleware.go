@@ -2,7 +2,7 @@ package auth
 
 import (
 	"errors"
-	"log/slog"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -125,8 +125,10 @@ func Middleware(api huma.API, service *Service) func(huma.Context, func(huma.Con
 func authenticate(api huma.API, ctx huma.Context, service *Service) (*models.User, bool) {
 	failed := func(err error, what string) {
 		if !errors.Is(err, ErrNoSession) {
-			slog.Error("could not resolve "+what, "error", err)
-			huma.WriteErr(api, ctx, http.StatusInternalServerError, "something went wrong on the server")
+			// The error is logged rather than answered (see ServerFailure in
+			// the handlers package).
+			huma.WriteErr(api, ctx, http.StatusInternalServerError, "something went wrong on the server",
+				fmt.Errorf("could not resolve %s: %w", what, err))
 			return
 		}
 		unauthorised(api, ctx)
