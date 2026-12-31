@@ -276,10 +276,10 @@ export function GuideGroup() {
             Pick a year to see the whole page for that year. In the chart of all years, click a year to see its months.
           </P>
           <P>
-            The chart at the top has two views. <B>Over time</B> shows how many games were played each year or month.{' '}
-            <B>Genre map</B> has an island for each genre. Every game is on the island of its main genre, and the ring
-            around its cover shows its second genre. Genres that have games in common are close to each other on the
-            map. Click an island to zoom in on its games. Click outside it to go back to the map.
+            Stats has two views. <B>Over time</B> has the charts, and starts with the games played each year or month.{' '}
+            <B>Genre map</B> has an island for each genre: the more games it has, the larger the island. Genres that have
+            games in common are close to each other on the map. Click an island to see the games that have it as their
+            main genre. Click outside it to go back to the map.
           </P>
           <P>
             The <B>Breakdown</B> has a row for each platform, with its number of games. Other tabs do the same for

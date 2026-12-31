@@ -33,7 +33,7 @@ export function PrototypePanel() {
   return createPortal(
     <div
       data-prototype
-      className="fixed bottom-20 left-2 z-[90] text-ink select-none"
+      className="fixed right-2 bottom-20 z-[90] text-ink select-none"
       style={{ transform: `translate(${place.x}px, ${place.y}px)` }}
       onMouseDown={(event) => event.preventDefault()}
     >

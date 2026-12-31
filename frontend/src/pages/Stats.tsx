@@ -1,8 +1,9 @@
 import { startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand } from '../commands/registry'
+import { BarButton } from '../components/BarButton'
 import { BarList } from '../components/BarList'
 import { Dropdown } from '../components/Dropdown'
 import { Empty } from '../components/Empty'
@@ -11,10 +12,13 @@ import { GenreMap } from '../components/GenreMap'
 import { ChevronDownIcon, ChevronLeftIcon, WarningIcon, XIcon } from '../components/icons'
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
+import { NavIcon } from '../components/NavIcon'
 import { PageHeader } from '../components/PageHeader'
 import { PlayedChart } from '../components/PlayedChart'
+import { Popover } from '../components/Popover'
 import { ScoreHistogram } from '../components/ScoreHistogram'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
+import { SheetRow } from '../components/SheetRow'
 import { useConsoleSummary } from '../hooks/useConsoleSummary'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useHistoryParam } from '../hooks/useHistoryParam'
@@ -23,6 +27,7 @@ import { useGameModal } from '../hooks/useGameModal'
 import { useGames } from '../queries/useGames'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useOffline } from '../queries/useOffline'
+import { usePhone } from '../hooks/usePhone'
 import { formatScore } from '../lib/format'
 import { daysAfterRelease } from '../lib/releaseAge'
 import { FOLD_TIMING, OPEN_TIMING, slideHeight } from '../lib/slideHeight'
@@ -79,13 +84,17 @@ const BREAKDOWN_OPTIONS: SegmentedOption<BreakdownKind>[] = [
   { value: 'publishers', label: 'Publishers' },
 ]
 
-const GENRES = BREAKDOWN_OPTIONS.findIndex(({ value }) => value === 'genres')
-
 type View = 'time' | 'map'
 
 const VIEW_OPTIONS: SegmentedOption<View>[] = [
   { value: 'time', label: 'Over time' },
   { value: 'map', label: 'Genre map' },
+]
+
+/** The same on a phone, where the view is the title of the page. */
+const PHONE_VIEWS: { value: View; label: string; icon: string }[] = [
+  { value: 'time', label: 'Stats', icon: '/stats' },
+  { value: 'map', label: 'Genre map', icon: 'genre-map' },
 ]
 
 /** Whether the developers' and publishers' breakdown lists the companies or
@@ -116,10 +125,11 @@ export function Stats() {
   const yearParam = useHistoryParam('year')
   // The slug of the genre whose island is open on the map. Back closes it.
   const island = useHistoryParam('island')
-  const [chosenView, setView] = useState<View>('time')
-  const view = island.value ? 'map' : chosenView
+  const location = useLocation()
+  const navigate = useNavigate()
+  const view: View = island.value || new URLSearchParams(location.search).get('view') === 'map' ? 'map' : 'time'
   const viewId = useId()
-  const wholePage = useVariant('place') === 'page'
+  const phone = usePhone()
   const [kind, setKind] = useState<BreakdownKind>('platforms')
   // Developers and publishers can also be grouped by where they are from.
   // Kept while moving between the two tabs, so as to compare them.
@@ -160,10 +170,18 @@ export function Stats() {
   // The lists opened past their first rows with "Show all", by what they
   // list.
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  /** Changes the address in place, with no island open on the map. */
+  function replaceAddress(update: (params: URLSearchParams) => void, added: string[] = []) {
+    const params = new URLSearchParams(location.search)
+    params.delete('island')
+    update(params)
+    navigate({ search: params.toString() }, { replace: true, state: { params: added } })
+  }
   function pickView(next: View) {
-    setView(next)
+    if (next === view) return
     setPreview(null)
-    if (next !== 'map') island.clear()
+    setPinned(null)
+    replaceAddress((params) => (next === 'map' ? params.set('view', next) : params.delete('view')))
   }
   function pickKind(next: BreakdownKind) {
     setKind(next)
@@ -197,7 +215,10 @@ export function Stats() {
   useCommand(COMMANDS.changePeriod, { run: () => periodRef.current?.click(), enabled: years.length > 0 })
 
   function pickYear(value: string) {
-    if (value) yearParam.set(value)
+    // The step in history that the island was becomes the year's.
+    if (island.value && value !== year) {
+      replaceAddress((params) => (value ? params.set('year', value) : params.delete('year')), value && !year ? ['year'] : [])
+    } else if (value) yearParam.set(value)
     else yearParam.clear()
   }
 
@@ -226,24 +247,52 @@ export function Stats() {
     wide ? age.bands.length : 0,
     // The columns only exist once there is something played to show, and
     // the age list only once something has a release date.
-    `${games.isPending}:${played.length > 0}:${age.median != null}`,
+    `${games.isPending}:${played.length > 0}:${age.median != null}:${view}`,
   )
 
-  const viewTabs = (className: string) => (
-    <SegmentedControl
-      aria-label="View"
-      options={VIEW_OPTIONS}
-      value={view}
-      onChange={pickView}
-      tabsId={viewId}
-      fill={!wide}
-      className={wide ? className : ''}
-    />
-  )
+  const mapShown = view === 'map' && played.length > 0
+  // The genre whose island is open, which a phone has as its title.
+  const openGenre =
+    phone && island.value ? scoped.find((game) => game.genres?.[0]?.slug === island.value)?.genres?.[0] : undefined
+  const switcher = useVariant('switcher')
+  const titleRef = useRef<HTMLDivElement>(null)
+  const [viewsOpen, setViewsOpen] = useState(false)
+  const other: View = view === 'map' ? 'time' : 'map'
+  const switches = phone && played.length > 0 && !openGenre
+  const viewName = PHONE_VIEWS.find(({ value }) => value === view)!.label
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-(--page-pad) py-5 sm:py-6">
-      <PageHeader title="Stats">
+      <PageHeader
+        title={
+          openGenre ? (
+            openGenre.name
+          ) : switches && switcher === 'names' ? (
+            <span className="flex gap-3.5">
+              {PHONE_VIEWS.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={value === view}
+                  onClick={() => pickView(value)}
+                  className={`h-10 transition-colors duration-150 ${value === view ? 'text-ink' : 'text-ink-faint'}`}
+                >
+                  {value === 'map' ? 'Map' : label}
+                </button>
+              ))}
+            </span>
+          ) : switches && switcher === 'toggle' ? (
+            <button type="button" onClick={() => pickView(other)} className="flex h-10 items-center gap-1.5">
+              {viewName}
+              <SwapIcon />
+            </button>
+          ) : (
+            (switches && switcher === 'sheet' && viewName) || 'Stats'
+          )
+        }
+        onBack={openGenre && island.clear}
+        menu={switches && switcher === 'sheet' ? { open: viewsOpen, onOpen: () => setViewsOpen(true) } : undefined}
+      >
         {years.length > 0 && (
           <Dropdown
             ref={periodRef}
@@ -255,10 +304,38 @@ export function Stats() {
             className="h-8 rounded-control px-2 text-sm font-medium text-ink transition-colors duration-75 enabled:hover:bg-hover"
           />
         )}
+        {switches && switcher === 'icon' && (
+          <BarButton onClick={() => pickView(other)} aria-label={PHONE_VIEWS.find(({ value }) => value === other)!.label}>
+            <NavIcon to={other === 'map' ? 'genre-map' : '/stats'} filled={false} className="size-[22px]" />
+          </BarButton>
+        )}
       </PageHeader>
+      <Popover anchorRef={titleRef} open={viewsOpen && phone} onClose={() => setViewsOpen(false)} aria-label="View" className="p-1 pb-2">
+        {PHONE_VIEWS.map(({ value, label, icon }) => (
+          <SheetRow
+            key={value}
+            icon={icon}
+            label={label}
+            current={value === view}
+            onClick={() => {
+              setViewsOpen(false)
+              pickView(value)
+            }}
+          />
+        ))}
+      </Popover>
 
       <PrototypePanel />
-      {wholePage && viewTabs('self-start')}
+      {!phone && (
+        <SegmentedControl
+          aria-label="View"
+          options={VIEW_OPTIONS}
+          value={view}
+          onChange={pickView}
+          tabsId={viewId}
+          className="self-start"
+        />
+      )}
 
       {!offline && <ErrorNotice error={games.error} />}
 
@@ -268,28 +345,30 @@ export function Stats() {
 
       {games.data && (
         <>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
-            <Figure
-              label={year ? `Played in ${year}` : 'Played'}
-              value={
-                <span className="flex items-center gap-1.5">
-                  {year ? scoped.length : playedTotal}
-                  {undated > 0 && <UndatedMark count={undated} />}
-                </span>
-              }
-            />
-            <Figure
-              label="Average score"
-              value={formatScore(average)}
-              tooltip={year ? `All time: ${formatScore(averageScore(played))}` : undefined}
-            />
-            <Figure label="Playing now" value={backlog.playing} />
-            <Figure
-              label="Backlog"
-              value={backlog.pending + backlog.wishlist}
-              tooltip={`${backlog.pending} pending, ${backlog.wishlist} on the wishlist`}
-            />
-          </dl>
+          {!(phone && mapShown) && (
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+              <Figure
+                label={year ? `Played in ${year}` : 'Played'}
+                value={
+                  <span className="flex items-center gap-1.5">
+                    {year ? scoped.length : playedTotal}
+                    {undated > 0 && <UndatedMark count={undated} />}
+                  </span>
+                }
+              />
+              <Figure
+                label="Average score"
+                value={formatScore(average)}
+                tooltip={year ? `All time: ${formatScore(averageScore(played))}` : undefined}
+              />
+              <Figure label="Playing now" value={backlog.playing} />
+              <Figure
+                label="Backlog"
+                value={backlog.pending + backlog.wishlist}
+                tooltip={`${backlog.pending} pending, ${backlog.wishlist} on the wishlist`}
+              />
+            </dl>
+          )}
 
           {played.length === 0 ? (
             // Played games with no logged date count above, but the charts
@@ -297,10 +376,19 @@ export function Stats() {
             <Empty centred>
               {undated > 0 ? 'Played games appear here once they have a logged date.' : 'Games marked as played appear here.'}
             </Empty>
+          ) : view === 'map' ? (
+            <div role={phone ? undefined : 'tabpanel'} id={`${viewId}-panel-1`} aria-labelledby={phone ? undefined : `${viewId}-1`}>
+              <GenreMap games={scoped} onOpenGame={openGame} into={island.value} onEnter={island.set} onLeave={island.clear} />
+            </div>
           ) : (
-            <>
+            <div
+              role={phone ? undefined : 'tabpanel'}
+              id={`${viewId}-panel-0`}
+              aria-labelledby={phone ? undefined : `${viewId}-0`}
+              className="flex flex-col gap-8"
+            >
               <Section
-                title={year ? `Played in ${year}` : view === 'map' ? 'Played by genre' : 'Played per year'}
+                title={year ? `Played in ${year}` : 'Played per year'}
                 aside={
                   <div className="flex min-w-0 items-center gap-1">
                     <Fade className="min-w-0">
@@ -331,33 +419,16 @@ export function Stats() {
                   </div>
                 }
               >
-                {!wholePage && viewTabs('self-start')}
-                <div role="tabpanel" id={`${viewId}-panel-${view === 'map' ? 1 : 0}`} aria-labelledby={`${viewId}-${view === 'map' ? 1 : 0}`}>
-                  {view === 'map' ? (
-                    <GenreMap
-                      games={scoped}
-                      rows={rowsByKind[GENRES]}
-                      active={active}
-                      onPreview={setPreview}
-                      onPin={togglePin}
-                      onOpenGame={openGame}
-                      into={island.value}
-                      onEnter={island.set}
-                      onLeave={island.clear}
-                    />
-                  ) : (
-                    <PlayedChart
-                      buckets={buckets}
-                      year={year}
-                      onOpenGame={openGame}
-                      highlight={active}
-                      onSelect={year ? undefined : pickYear}
-                    />
-                  )}
-                </div>
+                <PlayedChart
+                  buckets={buckets}
+                  year={year}
+                  onOpenGame={openGame}
+                  highlight={active}
+                  onSelect={year ? undefined : pickYear}
+                />
               </Section>
 
-              <div className={wholePage && view === 'map' ? 'hidden' : 'grid grid-cols-1 gap-8 lg:grid-cols-5 lg:gap-10'}>
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-5 lg:gap-10">
                 <div ref={leftColumnRef} className="lg:col-span-3">
                   <Section
                     title="Breakdown"
@@ -481,11 +552,20 @@ export function Stats() {
                   )}
                 </div>
               </div>
-            </>
+            </div>
           )}
         </>
       )}
     </div>
+  )
+}
+
+/** PROTOTYPE ONLY. */
+function SwapIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4 text-ink-faint">
+      <path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4" />
+    </svg>
   )
 }
 

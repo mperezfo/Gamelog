@@ -1,7 +1,7 @@
 /** Where everything goes on the genre map: the islands, as near as possible
  * to those they share games with, and the games on each one. */
 
-import type { GenreTie, MapGame } from './genreMap'
+import type { GenreTie } from './genreMap'
 
 export interface Point {
   x: number
@@ -20,7 +20,7 @@ export interface Island {
 }
 
 /** The height of a name, and the gap between it and the island below it. */
-export const LABEL_HEIGHT = 15
+export const LABEL_HEIGHT = 16
 export const LABEL_GAP = 3
 
 /** The angle between one seed of a sunflower and the next, which spreads
@@ -59,10 +59,21 @@ export function placeIslands(islands: Island[], ties: GenreTie[], width: number,
   return { circles: best!.circles, height: best!.height }
 }
 
+/** Roughly the area of a map. Circles and names leave gaps between them. */
+function areaOf(islands: Island[], gap: number): number {
+  return islands.reduce((sum, { r, label }) => sum + Math.PI * (r + gap / 2) ** 2 + label * LABEL_HEIGHT, 0) * 1.6
+}
+
+/** The width that gives a map the proportions of a screen. A map that is
+ * hardly wider than the screen is as wide as it, so as not to scroll sideways
+ * for a few pixels. */
+export function widthLike(islands: Island[], gap: number, screen: { width: number; height: number }): number {
+  const width = Math.sqrt((areaOf(islands, gap) * screen.width) / screen.height)
+  return width > screen.width * 1.2 ? width : screen.width
+}
+
 function attempt(islands: Island[], pulls: Pull[], width: number, gap: number, start: number) {
-  const area = islands.reduce((sum, { r, label }) => sum + Math.PI * (r + gap / 2) ** 2 + label * LABEL_HEIGHT, 0)
-  // Circles and names leave gaps between them.
-  const tall = (area * 1.6) / width
+  const tall = areaOf(islands, gap) / width
 
   // The ones with the most ties start in the middle.
   const ties = islands.map((_, index) => pulls.filter(({ a, b }) => a === index || b === index).length)
@@ -196,63 +207,42 @@ function separate(p: Circle[], islands: Island[], gap: number) {
   })
 }
 
+/** The distance between two rows of covers, whose own width is one unit. */
 const ROW = 0.95
 const packed = new Map<number, { places: Point[]; r: number }>()
 
-/** Places for `count` circles one unit wide, in rows like bricks. It tries
- * several points as the middle, takes the places nearest to each one, and
- * keeps the result that fits in the smallest circle. */
-function pack(count: number): { places: Point[]; r: number } {
+/** The places of `count` covers on an island, in units from its middle, and
+ * the radius of the circle they take. They are in rows, each of them centred,
+ * and in the order of reading. */
+export function packCovers(count: number): { places: Point[]; r: number } {
   const known = packed.get(count)
   if (known) return known
-  const reach = Math.ceil(Math.sqrt(count)) + 2
   let best: { places: Point[]; r: number } | null = null
-  for (const [mx, my] of [[0, 0], [0.5, 0], [0.5, ROW * 0.35], [0, ROW * 0.5], [0.25, ROW * 0.5]]) {
-    const places: Point[] = []
-    for (let row = -reach; row <= reach; row++) {
-      for (let column = -reach; column <= reach; column++) {
-        places.push({ x: column + (row % 2 === 0 ? 0 : 0.5) - mx, y: row * ROW - my })
-      }
+  for (let rows = 1; rows <= Math.sqrt(count) + 2; rows++) {
+    const heights = Array.from({ length: rows }, (_, row) => (row - (rows - 1) / 2) * ROW)
+    const lengths = heights.map(() => 0)
+    // One more on a row is as far from the middle as half of those there.
+    const reach = (row: number) => Math.hypot(lengths[row] / 2, heights[row])
+    let r = 0
+    for (let left = count; left > 0; left--) {
+      let next = 0
+      for (let row = 1; row < rows; row++) if (reach(row) < reach(next) + 0.001) next = row
+      r = Math.max(r, reach(next))
+      lengths[next]++
     }
-    places.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y) || a.y - b.y || a.x - b.x)
-    places.length = count
-    const r = Math.max(...places.map(({ x, y }) => Math.hypot(x, y))) + 0.5
-    if (!best || r < best.r - 0.001) best = { places, r }
+    // Two games look better side by side than one over the other.
+    if (best && r + 0.5 > best.r - 0.05) continue
+    const places = heights.flatMap((y, row) =>
+      Array.from({ length: lengths[row] }, (_, place) => ({ x: place - (lengths[row] - 1) / 2, y })),
+    )
+    best = { places, r: r + 0.5 }
   }
   packed.set(count, best!)
   return best!
 }
 
-/** The radius of an island with `count` games, where each game is one unit
+/** The radius of an island with `count` covers, where each one is one unit
  * wide. */
 export function radiusFor(count: number): number {
-  return count === 0 ? 0.6 : pack(count).r + 0.15
-}
-
-/** Where each game goes on its island, in units from the middle of the
- * island. A game with other genres goes on the side that faces the islands
- * of those genres. */
-export function placeGames(games: MapGame[], island: number, circles: (Circle | undefined)[]): Point[] {
-  const middle = circles[island]!
-  const free = [...pack(games.length).places]
-  const spots = new Array<Point>(games.length)
-  const facing = games
-    .map(({ genres }, index) => {
-      const others = genres.flatMap((genre) => (genre === island ? [] : (circles[genre] ?? [])))
-      const x = others.reduce((sum, other) => sum + other.x - middle.x, 0)
-      const y = others.reduce((sum, other) => sum + other.y - middle.y, 0)
-      return { index, angle: others.length > 0 ? Math.atan2(y, x) : null }
-    })
-    .sort((a, b) => Number(a.angle === null) - Number(b.angle === null))
-  for (const { index, angle } of facing) {
-    let best = 0
-    if (angle !== null) {
-      const along = ({ x, y }: Point) => x * Math.cos(angle) + y * Math.sin(angle)
-      free.forEach((spot, place) => {
-        if (along(spot) > along(free[best])) best = place
-      })
-    }
-    spots[index] = free.splice(best, 1)[0]
-  }
-  return spots
+  return count === 0 ? 0.6 : packCovers(count).r + 0.2
 }

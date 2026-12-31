@@ -2,29 +2,29 @@ import { useSyncExternalStore } from 'react'
 
 /** What the panel can switch between. TEMPORARY: it goes once they are chosen. */
 export const VARIANTS = {
-  place: {
-    label: 'The place',
-    where: 'Stats',
-    options: { chart: 'First chart', page: 'Whole page' },
-    start: 'chart',
+  switcher: {
+    label: 'Changing the view',
+    where: 'phone',
+    options: { sheet: 'Title opens a list', toggle: 'Title swaps', names: 'Two titles', icon: 'Icon' },
+    start: 'sheet',
   },
-  phone: {
-    label: 'On a phone',
-    where: 'narrow screen',
-    options: { plain: 'Plain islands', covers: 'All the covers' },
+  islands: {
+    label: 'Islands',
+    where: 'computer',
+    options: { plain: 'Plain', point: 'Covers on pointing', covers: 'All the covers' },
     start: 'plain',
   },
-  empty: {
-    label: 'Empty islands',
-    where: 'never the main genre',
-    options: { map: 'On the map', below: 'In a line below' },
-    start: 'map',
+  colour: {
+    label: 'Colour',
+    where: 'both',
+    options: { grey: 'Grey, coloured icon', tint: 'Each its own' },
+    start: 'grey',
   },
-  labels: {
-    label: 'Without pointing',
-    where: 'what it says',
-    options: { count: 'Name and number', name: 'Name', sentence: 'And a sentence' },
-    start: 'count',
+  names: {
+    label: 'Names',
+    where: 'both',
+    options: { all: 'All', large: 'Large islands only' },
+    start: 'all',
   },
 } as const
 
@@ -32,7 +32,7 @@ export type VariantGroup = keyof typeof VARIANTS
 export type Variant<G extends VariantGroup> = keyof (typeof VARIANTS)[G]['options']
 type Choices = { [G in VariantGroup]: Variant<G> }
 
-const KEY = 'gamelog.prototype.genre-map'
+const KEY = 'gamelog.prototype.genre-map-2'
 const GROUPS = Object.keys(VARIANTS) as VariantGroup[]
 
 function read(): Choices {

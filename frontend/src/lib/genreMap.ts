@@ -4,6 +4,7 @@
 import type { Game } from '../types/game'
 import type { Lookup } from '../types/lookup'
 import { compareNames } from './gameSort'
+import { byLoggedDate } from './stats'
 
 /** A genre and its games. */
 export interface MapGenre {
@@ -49,8 +50,8 @@ export function genreMapOf(games: Game[]): GenreMapData {
   const place = new Map(genres.map(({ genre }, index) => [genre.id, index]))
 
   const ties = new Map<string, GenreTie>()
-  // By id, so that the same games are always laid out the same.
-  for (const game of [...games].sort((a, b) => a.id - b.id)) {
+  // In the order they were played, as in the other lists of games in Stats.
+  for (const game of games.toSorted((a, b) => byLoggedDate(a, b) || a.id - b.id)) {
     const own = (game.genres ?? []).map(({ id }) => place.get(id)!)
     if (own.length === 0) continue
     genres[own[0]].games.push({ game, genres: own })
