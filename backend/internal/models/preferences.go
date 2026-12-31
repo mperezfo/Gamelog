@@ -21,6 +21,9 @@ type Preferences struct {
 	// GamesView is which layout the Games page opens in when its URL carries
 	// no `view` of its own.
 	GamesView string `gorm:"column:games_view" json:"games_view" doc:"Which layout the Games page opens in when its URL carries no view of its own."`
+	// GamesViewPhone is the same on a screen as narrow as a phone's, which
+	// has no room for the table.
+	GamesViewPhone string `gorm:"column:games_view_phone" json:"games_view_phone" doc:"Which layout the Games page opens in on a phone, which has no room for the table."`
 	// GamesSort and GamesSortDir are the order the Games page opens in when
 	// its URL carries no `sort` of its own: a field, and which way.
 	GamesSort    string `gorm:"column:games_sort" json:"games_sort" doc:"Which field the Games page is sorted by when its URL carries no sort of its own."`
@@ -80,6 +83,12 @@ var preferences = []Preference{
 		Values:  []string{"table", "grid", "sections"},
 		Default: "table",
 		field:   func(p *Preferences) *string { return &p.GamesView },
+	},
+	{
+		Key:     "games_view_phone",
+		Values:  []string{"grid", "sections"},
+		Default: "grid",
+		field:   func(p *Preferences) *string { return &p.GamesViewPhone },
 	},
 	{
 		Key: "games_sort",

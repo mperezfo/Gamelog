@@ -94,7 +94,7 @@ export function GamesPage() {
   const publishers = useLookups('publishers')
   const platforms = useLookups('platforms')
   const dateFormat = usePreference('date_format')
-  const defaultView = usePreference('games_view')
+  const defaultView = usePreference(phone ? 'games_view_phone' : 'games_view')
 
   // Every filter, the search text and the view mode live in the URL (see
   // useFilterParams) rather than in local state: reloading the page, or
@@ -141,10 +141,10 @@ export function GamesPage() {
   } = filters
   const exactMatch = filters.exact === '1'
   /** The view an address asks for, or the account's own. A phone has no room
-   * for the table, held upright: it shows the covers. */
+   * for the table, held upright: it shows the account's own there too. */
   function viewOf(value: string) {
-    const asked = VIEW_OPTIONS.find((option) => option.value === value)?.value ?? defaultView
-    return phone && asked === 'table' ? 'grid' : asked
+    const asked = VIEW_OPTIONS.find((option) => option.value === value)?.value
+    return asked && !(phone && asked === 'table') ? asked : defaultView
   }
   const view = viewOf(filters.view)
   const chosenView = viewOf(chosen.view)

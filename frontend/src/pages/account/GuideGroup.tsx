@@ -255,7 +255,7 @@ export function GuideGroup() {
           <P>
             The games shown can be downloaded as a CSV file.{' '}
             <AppLink to="/account/preferences">Account → Preferences</AppLink> sets the view and the order the page
-            opens with.
+            opens with. The view can be different on a phone.
           </P>
         </GuideSection>
 

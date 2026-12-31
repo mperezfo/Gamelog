@@ -1,12 +1,14 @@
 import { useId, type HTMLAttributes } from 'react'
 
-import { Dropdown, type DropdownOption } from './Dropdown'
+import { Dropdown, type DropdownOption, type SecondChoice } from './Dropdown'
 
-interface SelectProps<T extends string> {
+interface SelectProps<T extends string, S extends string> {
   label: string
   value: T
   onChange: (value: T) => void
   options: DropdownOption<T>[]
+  /** See Dropdown. */
+  second?: SecondChoice<S>
   /** Sizing and layout classes, landing on the wrapper so a caller's
    * `w-auto` sizes the whole control. */
   className?: string
@@ -19,16 +21,17 @@ interface SelectProps<T extends string> {
 
 /** A labelled dropdown, styled to match Field. See Dropdown for why this is
  * not a native `<select>`. */
-export function Select<T extends string>({
+export function Select<T extends string, S extends string = T>({
   label,
   value,
   onChange,
   options,
+  second,
   className = '',
   align,
   onCreate,
   triggerProps,
-}: SelectProps<T>) {
+}: SelectProps<T, S>) {
   const id = useId()
 
   return (
@@ -42,6 +45,7 @@ export function Select<T extends string>({
           value={value}
           onChange={onChange}
           options={options}
+          second={second}
           align={align}
           onCreate={onCreate}
           title={label}

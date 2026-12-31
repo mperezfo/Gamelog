@@ -7,6 +7,7 @@ import { Select } from '../../components/Select'
 import { Switch } from '../../components/Switch'
 import { ThemeSwitch } from '../../components/ThemeSwitch'
 import { SortDirectionIcon } from '../../components/icons'
+import { usePhone } from '../../hooks/usePhone'
 import { usePreference, useUpdatePreferences } from '../../queries/useSession'
 import { DATE_FORMAT_OPTIONS } from '../../lib/format'
 import {
@@ -15,21 +16,50 @@ import {
   type CalendarView,
   type GamesSort,
   type GamesView,
+  type PhoneGamesView,
   type SearchKind,
   type SortDir,
 } from '../../types/auth'
 import { useThemeChoice } from '../../theme/themeContext'
 
-const GAMES_VIEW_OPTIONS: { value: GamesView; label: string }[] = [
-  { value: 'table', label: 'Table' },
+const PHONE_GAMES_VIEW_OPTIONS: { value: PhoneGamesView; label: string }[] = [
   { value: 'grid', label: 'Grid' },
   { value: 'sections', label: 'Sections' },
+]
+
+const GAMES_VIEW_OPTIONS: { value: GamesView; label: string }[] = [
+  { value: 'table', label: 'Table' },
+  ...PHONE_GAMES_VIEW_OPTIONS,
 ]
 
 const CALENDAR_VIEW_OPTIONS: { value: CalendarView; label: string }[] = [
   { value: 'release', label: 'Release dates' },
   { value: 'logged', label: 'Logged dates' },
 ]
+
+/** The view the Games page opens in: a phone has its own. The field shows
+ * the one for this device, and its list has the other's too. */
+function DefaultViewField() {
+  const phone = usePhone()
+  const updatePreferences = useUpdatePreferences()
+  const onComputer = {
+    value: usePreference('games_view'),
+    onChange: (next: GamesView) => updatePreferences.mutate({ games_view: next }),
+    options: GAMES_VIEW_OPTIONS,
+  }
+  const onPhone = {
+    value: usePreference('games_view_phone'),
+    onChange: (next: PhoneGamesView) => updatePreferences.mutate({ games_view_phone: next }),
+    options: PHONE_GAMES_VIEW_OPTIONS,
+  }
+  const field = { label: 'Default Games view', className: 'w-auto' }
+
+  return phone ? (
+    <Select {...field} {...onPhone} second={{ title: 'On a computer', ...onComputer }} />
+  ) : (
+    <Select {...field} {...onComputer} second={{ title: 'On a phone', ...onPhone }} />
+  )
+}
 
 /** The order the Games page opens in: a field, and beside it the button
  * that turns it around, drawn as the direction itself so that it does not
@@ -114,7 +144,6 @@ export function PreferencesGroup() {
   const updatePreferences = useUpdatePreferences()
   // Through their defaults, for an account cached before a setting existed.
   const dateFormat = usePreference('date_format')
-  const gamesView = usePreference('games_view')
   const gamesSort = usePreference('games_sort')
   const gamesSortDir = usePreference('games_sort_dir')
   const calendarView = usePreference('calendar_view')
@@ -126,7 +155,7 @@ export function PreferencesGroup() {
     <>
       <Section
         title="Appearance"
-        description="These settings are saved to the account. They apply on every device."
+        description="These settings are saved to the account and apply on every device. The Games view can be different on a phone."
       >
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex flex-col gap-1.5">
@@ -140,13 +169,7 @@ export function PreferencesGroup() {
             options={DATE_FORMAT_OPTIONS}
             className="w-auto"
           />
-          <Select
-            label="Default Games view"
-            value={gamesView}
-            onChange={(next) => updatePreferences.mutate({ games_view: next })}
-            options={GAMES_VIEW_OPTIONS}
-            className="w-auto"
-          />
+          <DefaultViewField />
           <DefaultSortField
             field={gamesSort}
             dir={gamesSortDir}
