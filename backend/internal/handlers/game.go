@@ -65,8 +65,8 @@ type gameBody struct {
 	IGDBID *uint64 `json:"igdb_id,omitempty" doc:"IGDB game this game was identified as (see GET /api/metadata/games). Left out or null, the game is linked to none." example:"26192"`
 
 	GenreIDs     []uint64 `json:"genre_ids,omitempty" doc:"Genres of the game, in order: the first is its main one. Every id must exist. Repeated ids are ignored."`
-	DeveloperIDs []uint64 `json:"developer_ids,omitempty" doc:"Developers of the game. Every id must exist. Repeated ids are ignored."`
-	PublisherIDs []uint64 `json:"publisher_ids,omitempty" doc:"Publishers of the game. Every id must exist. Repeated ids are ignored."`
+	DeveloperIDs []uint64 `json:"developer_ids,omitempty" doc:"Developers of the game, in order. Every id must exist. Repeated ids are ignored."`
+	PublisherIDs []uint64 `json:"publisher_ids,omitempty" doc:"Publishers of the game, in order. Every id must exist. Repeated ids are ignored."`
 
 	// Created in the same transaction as the game rather than beforehand
 	// through POST /api/developers, so that a form abandoned, or a write that
@@ -86,6 +86,7 @@ type gameBody struct {
 // numbers. The name has the same limits as POST /api/developers.
 type newLookupBody struct {
 	Name          string  `json:"name" minLength:"1" maxLength:"100" pattern:"\\S" patternDescription:"more than blank space" doc:"Name of the developer or publisher." example:"Team Cherry"`
+	Position      *int    `json:"position,omitempty" minimum:"0" doc:"Where it goes among the game's developers or publishers, from 0. Left out, it goes after them."`
 	IGDBCompanyID *uint64 `json:"igdb_company_id,omitempty" doc:"IGDB company the record stands for, to link it to. See GET /api/metadata/games." example:"9346"`
 	Country       *string `json:"country,omitempty" pattern:"^[A-Z]{2}$" doc:"Where IGDB says the company is from, as an ISO 3166-1 two-letter code (see GET /api/metadata/games): given to the record when it has no country yet." example:"AU"`
 }
@@ -139,9 +140,10 @@ func newLookups(bodies []newLookupBody) []repository.NewLookup {
 	out := make([]repository.NewLookup, 0, len(bodies))
 	for _, body := range bodies {
 		out = append(out, repository.NewLookup{
-			Name:    strings.TrimSpace(body.Name),
-			IGDBID:  body.IGDBCompanyID,
-			Country: valueOf(body.Country),
+			Name:     strings.TrimSpace(body.Name),
+			Position: body.Position,
+			IGDBID:   body.IGDBCompanyID,
+			Country:  valueOf(body.Country),
 		})
 	}
 	return out

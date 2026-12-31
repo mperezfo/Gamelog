@@ -61,7 +61,7 @@ The app has no button for these two: use them [from the command line](#from-the-
 
 The document names genres, developers, publishers and platforms **by name, never by id**. An id only means something in one database, while a name is what you typed. That way, the file still works after you import it into another copy of Gamelog, or edit it by hand.
 
-The first genre of a game is its main one. An import keeps the order of the file.
+The genres, developers and publishers of a game are in order, and an import keeps the order of the file. The first genre is the main one.
 
 `igdb_company_ids` are the IGDB companies that a developer or a publisher is linked to. `igdb_platform_ids` are the IGDB platforms that a platform is linked to. The Identify button makes these links. An item without links does not have the field.
 

@@ -44,6 +44,8 @@ func TestDeletedGameIsRestoredAsItWas(t *testing.T) {
 
 	platformID := createLookup(t, handler, "/api/platforms", "Nintendo Switch")
 	developerID := createLookup(t, handler, "/api/developers", "Team Cherry")
+	// After the other one in the game, and before it by name.
+	secondDeveloperID := createLookup(t, handler, "/api/developers", "Aspyr")
 	created := request(t, handler, http.MethodPost, "/api/genres", map[string]any{"name": "Metroidvania", "icon": "🗺️"})
 	expectStatus(t, created, http.StatusCreated, "creating a genre")
 	var genre models.Genre
@@ -65,7 +67,7 @@ func TestDeletedGameIsRestoredAsItWas(t *testing.T) {
 		"logged_date":     "2026-01-15T00:00:00Z",
 		"platform_id":     platformID,
 		"genre_ids":       []uint64{genre.ID, secondID},
-		"developer_ids":   []uint64{developerID},
+		"developer_ids":   []uint64{developerID, secondDeveloperID},
 	})
 	expectStatus(t, created, http.StatusCreated, "creating a game")
 	var game models.Game
@@ -109,8 +111,9 @@ func TestDeletedGameIsRestoredAsItWas(t *testing.T) {
 		back.CoverFocalX == nil || *back.CoverFocalX != 0.25 || back.CoverZoom == nil || *back.CoverZoom != 1.5 {
 		t.Errorf("restored cover = %v %v %v, want it back with its crop", back.CoverImageURL, back.CoverFocalX, back.CoverZoom)
 	}
-	if back.Platform == nil || back.Platform.ID != platformID || len(back.Developers) != 1 || back.Developers[0].ID != developerID {
-		t.Errorf("restored relations = %+v %+v, want the records still in the library linked", back.Platform, back.Developers)
+	if back.Platform == nil || back.Platform.ID != platformID ||
+		len(back.Developers) != 2 || back.Developers[0].ID != developerID || back.Developers[1].ID != secondDeveloperID {
+		t.Errorf("restored relations = %+v %+v, want the records still in the library linked, in their order", back.Platform, back.Developers)
 	}
 	// The genre deleted after the game came back with it, icon and all, and
 	// is still its main one.
