@@ -149,7 +149,7 @@ These commands only change the database in Docker on the same computer, even if 
 
 ## Tests
 
-`./dev check` runs every check that CI runs, all at once: `gofmt`, `go vet`, the backend tests, the frontend linter and build, and the format of the documentation. It only shows the output of the checks that fail.
+`./dev check` runs every check that CI runs, except the one of the [image](#building-the-image), all at once: `gofmt`, `go vet`, the backend tests, the frontend linter and build, and the format of the documentation. It only shows the output of the checks that fail.
 
 While working on one part, its own commands are quicker:
 
@@ -234,6 +234,12 @@ docker buildx build -t gamelog .
 
 The Dockerfile needs BuildKit (`docker buildx`). It does not build with Docker's legacy builder.
 
+An image can be built and still not start. This command starts it with an empty database and waits for it to answer:
+
+```sh
+scripts/check-image.sh gamelog
+```
+
 ## Commits and pull requests
 
 Changes reach `main` through pull requests, which are squash-merged. Each pull request becomes a single commit, with the title of the pull request as its message.
@@ -263,7 +269,8 @@ A new migration is not a breaking change, since it runs on its own at startup.
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs the same checks as `./dev check` on every pull request and every push to `main`:
 
 - A pull request only runs the checks for the areas it changes (`backend/`, `frontend/` or the documentation). A skipped check counts as passing.
-- A push to `main` always runs all of them.
+- A pull request that changes the image (`Dockerfile`, `entrypoint.sh`, `Caddyfile` or `.dockerignore`) also builds it for amd64 and arm64, and starts both. Nothing is published.
+- A push to `main` always runs all of them, and builds the image to publish it.
 - A new push to a pull request cancels the earlier run.
 - A branch without a pull request gets no CI run. To get one while the work is still in progress, open a draft pull request.
 
