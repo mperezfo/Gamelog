@@ -250,6 +250,36 @@ func TestTheMCPServerReadsTheTokensLibrary(t *testing.T) {
 	}
 }
 
+func TestListingTheGamesThatLackSomething(t *testing.T) {
+	db, player, session := assistantOf(t, mcpserver.Options{}, models.TokenPermissions{})
+	cover, linked := "/api/images/celeste.webp", uint64(26226)
+	addGame(t, db, player, models.Game{Title: "Celeste", Status: models.StatusPlayed, CoverImageURL: &cover, IGDBID: &linked}, "")
+	addGame(t, db, player, models.Game{Title: "Hades", Status: models.StatusPlayed, CoverImageURL: &cover}, "")
+	addGame(t, db, player, models.Game{Title: "Norco", Status: models.StatusPending}, "")
+
+	for _, test := range []struct {
+		args map[string]any
+		want []string
+	}{
+		{map[string]any{"missing": "cover"}, []string{"Norco"}},
+		{map[string]any{"missing": "IGDB"}, []string{"Hades", "Norco"}},
+		{map[string]any{"missing": "igdb", "status": "played"}, []string{"Hades"}},
+		{map[string]any{"missing": "cover", "title": "hades"}, nil},
+	} {
+		games, msg := listGames(t, session, test.args)
+		var titles []string
+		for _, game := range games {
+			titles = append(titles, game["title"])
+		}
+		if msg != "" || !slices.Equal(titles, test.want) {
+			t.Errorf("listing with %v = %q (%s), want %q", test.args, titles, msg, test.want)
+		}
+	}
+	if _, msg := listGames(t, session, map[string]any{"missing": "score"}); !strings.Contains(msg, "cover or igdb") {
+		t.Errorf("games without a score answered %q, want an error naming what can be looked for", msg)
+	}
+}
+
 func TestTheMCPServerNeedsAToken(t *testing.T) {
 	db := testsupport.NewDatabase(t)
 	service := auth.NewService(db, auth.Options{Lifetime: time.Hour})

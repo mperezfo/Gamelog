@@ -207,7 +207,7 @@ The server also accepts the other API tokens of the account, but they can only r
 Every token has these tools:
 
 - `library_overview`: the number of games in each status, the average score, and the first and last logged dates. It also lists every platform, genre, developer and publisher, with how many games each one has.
-- `list_games`: a tab-separated table of games. It can filter them by status, platform, genre, developer, publisher or part of the title, and sort them. One answer is enough for a whole library.
+- `list_games`: a tab-separated table of games. It can filter them by status, platform, genre, developer, publisher or part of the title, and sort them. It can also list only the games without a cover, or the ones not linked to IGDB. One answer is enough for a whole library.
 - `get_game`: one game in full, notes included, by its title or by its slug (the last part of the address of its page).
 
 The others need a permission. An assistant without it does not see the tool:
@@ -232,8 +232,10 @@ They also accept the address of an image of `search_covers` as `cover_url`. The 
 
 - `search_covers` answers with 6 covers from all over the library, from the first games added to the last, and up to 16 images of the game. The images are small copies, with the ones closest in shape to those covers first.
 - If those covers are landscape, portrait or square, so are the images. A library without covers gets every shape.
-- `cover_focus` says where the main subject of the image is, for the portrait crop of the lists.
+- `cover_focus` says where the main subject of the image is, for the portrait crop of the lists. A cover without it is refused.
 - An assistant that cannot see images, or finds none that fits, is told to leave the game without a cover and say so. The server cannot check whether it does.
+
+An assistant asked to complete many games, such as "give a cover to the games without one", is told to do 10 at most and then ask whether to go on. Looking for covers takes time and many tokens. The server does not enforce this limit.
 
 Some rules keep a misunderstanding from doing harm:
 

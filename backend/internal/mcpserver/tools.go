@@ -231,6 +231,7 @@ type listGamesInput struct {
 	Developer  string `json:"developer,omitempty" jsonschema:"Only the games by this developer, by name."`
 	Publisher  string `json:"publisher,omitempty" jsonschema:"Only the games by this publisher, by name."`
 	Title      string `json:"title,omitempty" jsonschema:"Only the games whose title contains this."`
+	Missing    string `json:"missing,omitempty" jsonschema:"Only the games without this: cover, or igdb for the games not linked to IGDB."`
 	Sort       string `json:"sort,omitempty" jsonschema:"title (the default), status, score, release_date, logged_date, created_at or updated_at."`
 	Descending bool   `json:"descending,omitempty" jsonschema:"Sort the other way round."`
 }
@@ -266,7 +267,11 @@ func (l library) listGames(ctx context.Context, _ *mcp.CallToolRequest, in listG
 		return nil, nil, fmt.Errorf("cannot sort by %q", in.Sort)
 	}
 
-	var err error
+	lacks, err := lacking(in.Missing)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	if filter.PlatformID, err = findID[models.Platform](ctx, l, "platform", in.Platform); err != nil {
 		return nil, nil, err
 	}
@@ -292,7 +297,7 @@ func (l library) listGames(ctx context.Context, _ *mcp.CallToolRequest, in listG
 	var table strings.Builder
 	count := 0
 	for i := range games {
-		if title != "" && !strings.Contains(namematch.Fold(games[i].Title), title) {
+		if !strings.Contains(namematch.Fold(games[i].Title), title) || !lacks(&games[i]) {
 			continue
 		}
 		count++
@@ -305,6 +310,21 @@ func (l library) listGames(ctx context.Context, _ *mcp.CallToolRequest, in listG
 	}
 	text := fmt.Sprintf("%d %s.\n%s%s", count, noun, strings.Join(listColumns, "\t"), table.String())
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil, nil
+}
+
+// lacking tells which games go without what an assistant names, which is
+// something it can then fill in. If it names nothing, all of them pass.
+func lacking(what string) (func(*models.Game) bool, error) {
+	switch strings.ToLower(strings.TrimSpace(what)) {
+	case "":
+		return func(*models.Game) bool { return true }, nil
+	case "cover":
+		return func(game *models.Game) bool { return game.CoverImageURL == nil }, nil
+	case "igdb":
+		return func(game *models.Game) bool { return game.IGDBID == nil }, nil
+	default:
+		return nil, fmt.Errorf("cannot look for games without %q: missing is cover or igdb", what)
+	}
 }
 
 // clean keeps a cell from breaking the table: a title or a name with a tab

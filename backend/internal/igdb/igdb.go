@@ -46,6 +46,14 @@ const (
 	maxResponseSize = 4 << 20 // 4 MiB
 )
 
+// IGDB takes 4 requests a second and turns down the rest. The window is a bit
+// longer than that second, for the requests that take longer to get there than
+// the ones after them.
+const (
+	maxPerWindow = 4
+	window       = 1100 * time.Millisecond
+)
+
 // errUnauthorized is a 401 from the API: the token was revoked or expired
 // early, and is worth renewing once.
 var errUnauthorized = errors.New("igdb: unauthorized")
@@ -102,6 +110,12 @@ type Client struct {
 	mu      sync.Mutex
 	token   string
 	expires time.Time
+
+	// turns are when the latest requests were sent, or will be, the oldest
+	// one at next.
+	turnsMu sync.Mutex
+	turns   [maxPerWindow]time.Time
+	next    int
 }
 
 // New builds a client for the given Twitch application, whose searches return
@@ -417,6 +431,9 @@ func (c *Client) queryOnce(ctx context.Context, endpoint, body string, target an
 	if err != nil {
 		return err
 	}
+	if err := c.waitForTurn(ctx); err != nil {
+		return fmt.Errorf("igdb: waiting to query %s: %w", endpoint, err)
+	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.apiURL+"/"+endpoint, strings.NewReader(body))
 	if err != nil {
@@ -437,6 +454,28 @@ func (c *Client) queryOnce(ctx context.Context, endpoint, body string, target an
 		return errUnauthorized
 	}
 	return decodeResponse(resp, "igdb: querying "+endpoint, target)
+}
+
+// waitForTurn returns once another request fits in what IGDB takes, which only
+// many at once have to wait for: an assistant looks for the covers of several
+// games at the same time.
+func (c *Client) waitForTurn(ctx context.Context) error {
+	c.turnsMu.Lock()
+	now := c.now()
+	at := now
+	if free := c.turns[c.next].Add(window); free.After(now) {
+		at = free
+	}
+	c.turns[c.next] = at
+	c.next = (c.next + 1) % len(c.turns)
+	c.turnsMu.Unlock()
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(at.Sub(now)):
+		return nil
+	}
 }
 
 // accessToken returns a token that is good for a while yet, fetching a new
