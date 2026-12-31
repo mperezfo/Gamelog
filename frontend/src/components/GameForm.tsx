@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import { COMMANDS } from '../commands/catalogue'
@@ -15,9 +15,10 @@ import { useMetadataCapabilities } from '../queries/useMetadata'
 import { useOffline } from '../queries/useOffline'
 import { foldCase } from '../lib/fuzzy'
 import type { IdentifyCurrent, IdentifyResult } from '../lib/identify'
-import { idsOf, namesOf, newOf, sameChoices } from '../lib/lookupChoice'
+import { changedFields, sameValue } from '../lib/gameChanges'
+import { idsOf, namesOf, newOf } from '../lib/lookupChoice'
 import type { Lookup } from '../types/lookup'
-import type { CompanyChoice, CompanyLink, Game, GameInput, GameStatus, GenreChoice, NewPlatform, PlatformLink } from '../types/game'
+import type { CompanyChoice, CompanyLink, Game, GameStatus, GenreChoice, NewPlatform, PlatformLink } from '../types/game'
 import { GAME_STATUSES, MAX_NOTES, MAX_TITLE, STATUS_LABELS } from '../types/game'
 import { Button } from './Button'
 import { CoverImageField } from './CoverImageField'
@@ -68,18 +69,72 @@ function formValues(game: Game | undefined) {
     status: game?.status ?? ('wishlist' as GameStatus),
     score: game?.score != null ? String(game.score) : '',
     notes: game?.notes ?? '',
-    coverImageUrl: game?.cover_image_url ?? '',
-    coverFocalX: game?.cover_focal_x ?? null,
-    coverFocalY: game?.cover_focal_y ?? null,
-    coverZoom: game?.cover_zoom ?? null,
-    releaseDate: dateValue(game?.release_date),
-    releaseDateTBD: game?.release_date_tbd ?? false,
+    cover: {
+      url: game?.cover_image_url ?? '',
+      focalX: game?.cover_focal_x ?? null,
+      focalY: game?.cover_focal_y ?? null,
+      zoom: game?.cover_zoom ?? null,
+    },
+    // "TBD", to be determined. The date stays while it is on, so that turning
+    // it off brings back whatever date the field had.
+    release: { date: dateValue(game?.release_date), tbd: game?.release_date_tbd ?? false },
     loggedDate: dateValue(game?.logged_date),
     platformId: game?.platform_id ? String(game.platform_id) : '',
     igdbId: game?.igdb_id ?? null,
+    // Genres, developers and publishers, in the game's order. New ones can be
+    // mixed in with existing ones: they are created when the game is saved, so a
+    // form that is abandoned leaves nothing behind.
     genres: (game?.genres ?? []).map((g): GenreChoice => ({ id: g.id })),
     developers: (game?.developers ?? []).map((d): CompanyChoice => ({ id: d.id })),
     publishers: (game?.publishers ?? []).map((p): CompanyChoice => ({ id: p.id })),
+  }
+}
+
+type FormValues = ReturnType<typeof formValues>
+
+/** What a save writes besides the form's values, from Identify or from a
+ * platform typed in its field. */
+interface PendingLinks {
+  newPlatform: NewPlatform | null
+  platformLink: PlatformLink | null
+  developerLinks: CompanyLink[]
+  publisherLinks: CompanyLink[]
+}
+
+const NO_LINKS: PendingLinks = { newPlatform: null, platformLink: null, developerLinks: [], publisherLinks: [] }
+
+/** The form's values as the API takes them. Texts are trimmed, as the server
+ * does before it stores them, so that the cached copy matches the server's. */
+function toInput(values: FormValues, links: PendingLinks) {
+  const { platformId, genres, developers, publishers } = values
+  return {
+    title: values.title.trim(),
+    status: values.status,
+    score: values.score === '' ? null : Number(values.score),
+    notes: values.notes.trim() || null,
+    cover_image_url: values.cover.url || null,
+    cover_focal_x: values.cover.focalX,
+    cover_focal_y: values.cover.focalY,
+    cover_zoom: values.cover.zoom,
+    release_date: toApiDate(values.release.tbd ? '' : values.release.date),
+    release_date_tbd: values.release.tbd,
+    logged_date: toApiDate(values.loggedDate),
+    platform_id: platformId && platformId !== PENDING_PLATFORM ? Number(platformId) : null,
+    new_platform: platformId === PENDING_PLATFORM ? links.newPlatform : null,
+    // Like a developer link, a platform link only matters while the game still
+    // has that platform.
+    platform_link: links.platformLink && String(links.platformLink.id) === platformId ? links.platformLink : null,
+    igdb_id: values.igdbId,
+    genre_ids: idsOf(genres),
+    developer_ids: idsOf(developers),
+    publisher_ids: idsOf(publishers),
+    new_genres: newOf(genres),
+    new_developers: newOf(developers),
+    new_publishers: newOf(publishers),
+    // A link only matters while its developer or publisher is still on the
+    // game. If that record is deselected after Identify, its link is dropped too.
+    developer_links: links.developerLinks.filter((link) => idsOf(developers).includes(link.id)),
+    publisher_links: links.publisherLinks.filter((link) => idsOf(publishers).includes(link.id)),
   }
 }
 
@@ -132,41 +187,39 @@ export function GameForm({
   const capabilities = useMetadataCapabilities()
   const offline = useOffline()
 
-  // What the fields start as, and what they are compared with to tell
-  // whether anything changed.
-  const [initial] = useState(() => formValues(game))
-  const [title, setTitle] = useState(initial.title)
+  // Only what is edited is kept here. Every other field shows the game as it
+  // is now, so a change made elsewhere appears as soon as it is fetched.
+  const saved = useMemo(() => formValues(game), [game])
+  const [edits, setEdits] = useState<Partial<FormValues>>({})
+  const edit = useCallback(
+    (changes: Partial<FormValues>) =>
+      setEdits((current) => {
+        const next = { ...current, ...changes }
+        // A field put back as it was is not an edit any more.
+        for (const field of Object.keys(next) as (keyof FormValues)[]) {
+          if (sameValue(next[field], saved[field])) delete next[field]
+        }
+        return next
+      }),
+    [saved],
+  )
+  const values = useMemo((): FormValues => ({ ...saved, ...edits }), [saved, edits])
+  const { title, status, score, notes, release, loggedDate, platformId, igdbId } = values
+  const { genres: chosenGenres, developers: chosenDevelopers, publishers: chosenPublishers } = values
+  // A stable function, so that the picker does not re-render while the user
+  // types in another field.
+  const setGenres = useCallback((genres: GenreChoice[]) => edit({ genres }), [edit])
   // Beside the cover on a phone, where it takes as many lines as it needs.
   const TitleField = phone ? 'textarea' : 'input'
   const titleRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
   useFitHeight(titleRef, phone && title)
   const formRef = useRef<HTMLFormElement>(null)
-  const [status, setStatus] = useState<GameStatus>(initial.status)
-  const [score, setScore] = useState(initial.score)
-  const [notes, setNotes] = useState(initial.notes)
-  const [coverImageUrl, setCoverImageUrl] = useState(initial.coverImageUrl)
-  const [coverFocalX, setCoverFocalX] = useState(initial.coverFocalX)
-  const [coverFocalY, setCoverFocalY] = useState(initial.coverFocalY)
-  const [coverZoom, setCoverZoom] = useState(initial.coverZoom)
-  const [releaseDate, setReleaseDate] = useState(initial.releaseDate)
-  // "TBD", to be determined. The date stays in releaseDate meanwhile, so that turning
-  // it off brings back whatever date the field had.
-  const [releaseDateTBD, setReleaseDateTBD] = useState(initial.releaseDateTBD)
-  const effectiveReleaseDate = releaseDateTBD ? '' : releaseDate
-  const [loggedDate, setLoggedDate] = useState(initial.loggedDate)
-  const [platformId, setPlatformId] = useState(initial.platformId)
-  const [igdbId, setIgdbId] = useState(initial.igdbId)
   // The IGDB game Identify picked, by id and name, for the link under the
   // title to name it before it is saved (the saved one is named by the
   // server's copy, see shownIgdbName).
   const [pickedIgdb, setPickedIgdb] = useState<{ id: number; name: string } | null>(null)
   // The IGDB game Unlink just took off, for Undo to put back.
   const [unlinkedIgdbId, setUnlinkedIgdbId] = useState<number | null>(null)
-  // In order, the ones to create when the game is saved among the others:
-  // never before, so that abandoning the form leaves nothing behind.
-  const [chosenGenres, setChosenGenres] = useState(initial.genres)
-  const [chosenDevelopers, setChosenDevelopers] = useState(initial.developers)
-  const [chosenPublishers, setChosenPublishers] = useState(initial.publishers)
   // Links to IGDB to write, on save as well. A game never starts with any.
   const [developerLinks, setDeveloperLinks] = useState<CompanyLink[]>([])
   const [publisherLinks, setPublisherLinks] = useState<CompanyLink[]>([])
@@ -180,33 +233,15 @@ export function GameForm({
   const [identifyTitle, setIdentifyTitle] = useState<string | null>(null)
   const [identifyOpen, setIdentifyOpen] = useState(false)
 
-  const isDirty =
-    title !== initial.title ||
-    status !== initial.status ||
-    score !== initial.score ||
-    notes !== initial.notes ||
-    coverImageUrl !== initial.coverImageUrl ||
-    coverFocalX !== initial.coverFocalX ||
-    coverFocalY !== initial.coverFocalY ||
-    coverZoom !== initial.coverZoom ||
-    effectiveReleaseDate !== initial.releaseDate ||
-    releaseDateTBD !== initial.releaseDateTBD ||
-    loggedDate !== initial.loggedDate ||
-    platformId !== initial.platformId ||
-    igdbId !== initial.igdbId ||
-    !sameChoices(chosenGenres, initial.genres) ||
-    !sameChoices(chosenDevelopers, initial.developers) ||
-    !sameChoices(chosenPublishers, initial.publishers) ||
-    developerLinks.length > 0 ||
-    publisherLinks.length > 0 ||
-    pendingPlatform !== null ||
-    platformLink !== null
+  const input = toInput(values, { newPlatform: pendingPlatform, platformLink, developerLinks, publisherLinks })
+  const changes = changedFields(toInput(saved, NO_LINKS), input)
+  const isDirty = Object.keys(changes).length > 0
 
   // What Identify shows as about to be kept or replaced.
   const identifyCurrent: IdentifyCurrent = {
     title,
-    releaseDate: effectiveReleaseDate,
-    releaseDateTBD,
+    releaseDate: release.tbd ? '' : release.date,
+    releaseDateTBD: release.tbd,
     igdbId,
     platformId: platformId && platformId !== PENDING_PLATFORM ? Number(platformId) : null,
     platform: pendingPlatform?.name ?? (platforms.data ?? []).find((p) => String(p.id) === platformId)?.name ?? '',
@@ -230,11 +265,11 @@ export function GameForm({
 
   function unlink() {
     setUnlinkedIgdbId(igdbId)
-    setIgdbId(null)
+    edit({ igdbId: null })
   }
 
   function undoUnlink() {
-    setIgdbId(unlinkedIgdbId)
+    edit({ igdbId: unlinkedIgdbId })
     setUnlinkedIgdbId(null)
   }
 
@@ -254,33 +289,30 @@ export function GameForm({
     if (!result) return
 
     if (result.igdbId !== undefined) {
-      setIgdbId(result.igdbId)
+      edit({ igdbId: result.igdbId })
       setPickedIgdb(result.igdbName ? { id: result.igdbId, name: result.igdbName } : null)
       setUnlinkedIgdbId(null)
     }
-    if (result.title) setTitle(result.title)
-    if (result.releaseDate) {
-      setReleaseDate(result.releaseDate)
-      setReleaseDateTBD(false)
-    }
-    if (result.releaseDateTBD) setReleaseDateTBD(true)
+    if (result.title) edit({ title: result.title })
+    if (result.releaseDate) edit({ release: { date: result.releaseDate, tbd: false } })
+    if (result.releaseDateTBD) edit({ release: { date: release.date, tbd: true } })
     if (result.platform) {
       if ('pending' in result.platform) {
         setPendingPlatform(result.platform.pending)
-        setPlatformId(PENDING_PLATFORM)
+        edit({ platformId: PENDING_PLATFORM })
         setPlatformLink(null)
       } else {
         setPendingPlatform(null)
-        setPlatformId(String(result.platform.id))
+        edit({ platformId: String(result.platform.id) })
         setPlatformLink(result.platform.link)
       }
     }
     if (result.developers) {
-      setChosenDevelopers(result.developers.chosen)
+      edit({ developers: result.developers.chosen })
       setDeveloperLinks(result.developers.links)
     }
     if (result.publishers) {
-      setChosenPublishers(result.publishers.chosen)
+      edit({ publishers: result.publishers.chosen })
       setPublisherLinks(result.publishers.links)
     }
   }
@@ -346,45 +378,10 @@ export function GameForm({
     // the meantime would create it twice.
     if (!game && (create.isPending || create.isSuccess)) return
 
-    // Sent without the blank space around it, as it is stored, so that the
-    // cached copy matches the server's.
-    const input: GameInput = {
-      title: title.trim(),
-      status,
-      // Untouched by this form: carried through as-is so a regular edit
-      // never disturbs the dashboard board's manual order.
-      position: game?.position ?? Date.now(),
-      score: score === '' ? null : Number(score),
-      notes: notes.trim() || null,
-      cover_image_url: coverImageUrl.trim() || null,
-      cover_focal_x: coverFocalX,
-      cover_focal_y: coverFocalY,
-      cover_zoom: coverZoom,
-      release_date: toApiDate(effectiveReleaseDate),
-      release_date_tbd: releaseDateTBD,
-      logged_date: toApiDate(loggedDate),
-      platform_id: platformId && platformId !== PENDING_PLATFORM ? Number(platformId) : null,
-      new_platform: platformId === PENDING_PLATFORM ? pendingPlatform : null,
-      // Like a developer's, a link only matters while its platform is still
-      // the game's.
-      platform_link: platformLink && String(platformLink.id) === platformId ? platformLink : null,
-      igdb_id: igdbId,
-      genre_ids: idsOf(chosenGenres),
-      developer_ids: idsOf(chosenDevelopers),
-      publisher_ids: idsOf(chosenPublishers),
-      new_genres: newOf(chosenGenres),
-      new_developers: newOf(chosenDevelopers),
-      new_publishers: newOf(chosenPublishers),
-      // A link only matters while its record is still on the game: one
-      // deselected after Identify is dropped along with it.
-      developer_links: developerLinks.filter((link) => idsOf(chosenDevelopers).includes(link.id)),
-      publisher_links: publisherLinks.filter((link) => idsOf(chosenPublishers).includes(link.id)),
-    }
-
     if (game) {
-      update.mutate({ id: game.id, input }, { onSuccess: onSaved })
+      update.mutate({ id: game.id, changes }, { onSuccess: onSaved })
     } else {
-      create.mutate(input, { onSuccess: onSaved })
+      create.mutate({ ...input, position: Date.now() }, { onSuccess: onSaved })
     }
   }
 
@@ -443,16 +440,8 @@ export function GameForm({
           <CoverImageField
             small={phone}
             readOnly={offline}
-            value={coverImageUrl}
-            onChange={setCoverImageUrl}
-            focalX={coverFocalX}
-            focalY={coverFocalY}
-            onFocalChange={(x, y) => {
-              setCoverFocalX(x)
-              setCoverFocalY(y)
-            }}
-            zoom={coverZoom}
-            onZoomChange={setCoverZoom}
+            value={values.cover}
+            onChange={(cover) => edit({ cover })}
             imageSearch={
               capabilities.data
                 ? { title: title.trim(), igdbId, sources: capabilities.data.image_sources }
@@ -472,7 +461,7 @@ export function GameForm({
                 enterKeyHint={capabilities.data?.identify ? 'search' : 'done'}
                 value={title}
                 // On one line however it is written, a pasted title included.
-                onChange={(event) => setTitle(event.target.value.replace(/\s*\n\s*/g, ' '))}
+                onChange={(event) => edit({ title: event.target.value.replace(/\s*\n\s*/g, ' ') })}
                 placeholder="Untitled"
                 aria-label="Title"
                 // Game titles are proper names, which a spellchecker only
@@ -595,13 +584,13 @@ export function GameForm({
             <SegmentedControl
               aria-label="Status"
               value={status}
-              onChange={setStatus}
+              onChange={(status) => edit({ status })}
               options={STATUS_OPTIONS}
               fill
               className="col-span-full"
             />
           ) : (
-            <Select label="Status" value={status} onChange={setStatus} options={STATUS_OPTIONS} />
+            <Select label="Status" value={status} onChange={(status) => edit({ status })} options={STATUS_OPTIONS} />
           )}
 
           <Field
@@ -612,14 +601,14 @@ export function GameForm({
             step={0.1}
             placeholder="—"
             value={score}
-            onChange={(event) => setScore(event.target.value)}
+            onChange={(event) => edit({ score: event.target.value })}
           />
 
           <Select
             label="Platform"
             value={platformId}
             onChange={(value) => {
-              setPlatformId(value)
+              edit({ platformId: value })
               // Picking any other platform drops the one Identify was to
               // create.
               if (value !== PENDING_PLATFORM) setPendingPlatform(null)
@@ -628,7 +617,7 @@ export function GameForm({
             triggerProps={platformGames.triggerProps}
             onCreate={(name) => {
               setPendingPlatform({ name })
-              setPlatformId(PENDING_PLATFORM)
+              edit({ platformId: PENDING_PLATFORM })
               setPlatformLink(null)
             }}
             options={[
@@ -647,18 +636,15 @@ export function GameForm({
         <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
           <DateField
             label="Release date"
-            value={releaseDate}
-            onChange={(value) => {
-              setReleaseDate(value)
-              setReleaseDateTBD(false)
-            }}
-            undated={releaseDateTBD}
-            onUndatedChange={setReleaseDateTBD}
+            value={release.date}
+            onChange={(date) => edit({ release: { date, tbd: false } })}
+            undated={release.tbd}
+            onUndatedChange={(tbd) => edit({ release: { date: release.date, tbd } })}
           />
           <DateField
             label="Logged date"
             value={loggedDate}
-            onChange={setLoggedDate}
+            onChange={(loggedDate) => edit({ loggedDate })}
             suggestToday={status === 'played'}
             // The rule playedGames in lib/stats applies. Only a note: a game
             // can be played without its date being known.
@@ -669,14 +655,14 @@ export function GameForm({
         <div className="flex flex-col gap-3">
           {/* Last on a phone, where they take up the most room. */}
           <div className="max-sm:order-last max-sm:mt-2">
-            <GenrePicker options={genres.data ?? NO_GENRES} chosen={chosenGenres} onChange={setChosenGenres} />
+            <GenrePicker options={genres.data ?? NO_GENRES} chosen={chosenGenres} onChange={setGenres} />
           </div>
           <MultiSelectDropdown
             kind="developers"
             label="Developers"
             options={developers.data ?? []}
             chosen={chosenDevelopers}
-            onChange={setChosenDevelopers}
+            onChange={(developers) => edit({ developers })}
             placeholder="Select developers…"
             links={developerLinks}
           />
@@ -685,7 +671,7 @@ export function GameForm({
             label="Publishers"
             options={publishers.data ?? []}
             chosen={chosenPublishers}
-            onChange={setChosenPublishers}
+            onChange={(publishers) => edit({ publishers })}
             placeholder="Select publishers…"
             links={publisherLinks}
           />
@@ -697,7 +683,7 @@ export function GameForm({
           maxLength={MAX_NOTES}
           links
           value={notes}
-          onChange={(event) => setNotes(event.target.value)}
+          onChange={(event) => edit({ notes: event.target.value })}
         />
       </fieldset>
 

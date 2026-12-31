@@ -24,7 +24,6 @@ import { showFailure } from '../lib/notice'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useNearItems } from '../hooks/useNearItems'
 import { useOffline } from '../queries/useOffline'
-import { gameInput } from '../lib/gameInput'
 import { compareForBoard, sameDateGroup } from '../lib/gameSort'
 import { GAME_STATUSES, STATUS_DOT, STATUS_LABELS, STATUS_PURPOSES, type Game, type GameStatus } from '../types/game'
 import { Empty } from './Empty'
@@ -125,7 +124,7 @@ export function LibraryBoard({ byStatus: saved, onOpenGame }: LibraryBoardProps)
       return { on: saved, moves }
     })
     updateGame
-      .mutateAsync({ id: game.id, input: gameInput(game, changes), quiet })
+      .mutateAsync({ id: game.id, changes, quiet })
       .catch((error: unknown) => showFailure(`Not moved. ${errorMessage(error)}`))
   }
 

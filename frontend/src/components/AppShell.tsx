@@ -91,7 +91,17 @@ function LibraryShell({ user, children }: AppShellProps) {
   // useGameModal), so there is never more than one on screen at once.
   const modal = useGameModal()
   const unsaved = useUnsavedChangesContext()
-  const panelOpen = Boolean(modal.game || modal.creating)
+  const games = useGames()
+  // What the panel last showed while open, and on which page. The panel keeps
+  // showing it while it slides out, since Back removes `?modal=` from the
+  // address before the panel starts to move. When another page opens instead
+  // ("Open full page"), that page takes the panel's place at once.
+  const [shownPanel, setShownPanel] = useState<{ game?: Game; pathname: string } | null>(null)
+  // The open game, when its title has been changed elsewhere, and its address
+  // with it: the panel stays open, and the address is corrected below.
+  const renamed = modal.missing ? games.data?.find((game) => game.id === shownPanel?.game?.id) : undefined
+  const panelGame = modal.game ?? renamed
+  const panelOpen = Boolean(panelGame || modal.creating)
   const openSearch = useCallback(() => setSearchBy('tap'), [])
   const pullSearch = useCallback(() => setSearchBy('pull'), [])
   const closeSearch = useCallback(() => setSearchBy(null), [])
@@ -109,7 +119,6 @@ function LibraryShell({ user, children }: AppShellProps) {
   )
   const { pathname, key } = useLocation()
   const navigationType = useNavigationType()
-  const games = useGames()
   useConsoleGreeting(user, games.data?.length)
   useSectionCommands(user)
   // The sidebar's box has them otherwise.
@@ -118,13 +127,8 @@ function LibraryShell({ user, children }: AppShellProps) {
     { command: COMMANDS.searchFromDashboard, run: openSearch, enabled: phone && pathname === '/' },
   ])
 
-  // What the panel showed last while open, and on which page, to keep
-  // showing as it slides out once its `?modal=` has gone: Back takes it out
-  // of the address before the panel has had a chance to move. Not on the way
-  // to another page ("Open full page"), which takes its place at once.
-  const [shownPanel, setShownPanel] = useState<{ game?: Game; pathname: string } | null>(null)
-  if (panelOpen && (shownPanel?.game !== modal.game || shownPanel?.pathname !== pathname)) {
-    setShownPanel({ game: modal.game, pathname })
+  if (panelOpen && (shownPanel?.game !== panelGame || shownPanel?.pathname !== pathname)) {
+    setShownPanel({ game: panelGame, pathname })
   }
   if (!panelOpen && shownPanel && shownPanel.pathname !== pathname) setShownPanel(null)
   const panelExiting = !panelOpen && shownPanel !== null && shownPanel.pathname === pathname
@@ -206,6 +210,10 @@ function LibraryShell({ user, children }: AppShellProps) {
       { replace: true },
     )
   }, [focusSearch, setSearchParams])
+
+  useEffect(() => {
+    if (renamed) modal.openGame(renamed)
+  })
 
   // A `?modal=` for a game that is not there, such as an old link's. Not one
   // whose panel is on its way out: saving a new title changes the game's
@@ -307,7 +315,7 @@ function LibraryShell({ user, children }: AppShellProps) {
 
       {(panelOpen || panelExiting) && (
         <GamePanel
-          game={panelOpen ? modal.game : shownPanel?.game}
+          game={panelOpen ? panelGame : shownPanel?.game}
           onClose={modal.close}
           closing={!panelOpen}
           onExited={() => setShownPanel(null)}

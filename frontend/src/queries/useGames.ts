@@ -5,7 +5,7 @@ import { info } from '../lib/console'
 import { showNotice } from '../lib/notice'
 import { queryKeys } from './queryKeys'
 import { restoreAndRefresh } from './useDeleted'
-import type { Game, GameInput } from '../types/game'
+import type { Game, GameChanges, GameInput } from '../types/game'
 
 
 /** The whole library, which every page filters and sorts for itself. */
@@ -56,7 +56,7 @@ function invalidateSavedGame(queryClient: ReturnType<typeof useQueryClient>, inp
 }
 
 /** The lists a save created records in, or linked to IGDB. */
-function invalidateCreatedLookups(queryClient: ReturnType<typeof useQueryClient>, input: GameInput) {
+function invalidateCreatedLookups(queryClient: ReturnType<typeof useQueryClient>, input: GameChanges) {
   // The form shows a game's genres from this list, so a genre created with
   // it would be missing from the game until the list caught up.
   if (input.new_genres?.length) {
@@ -73,31 +73,35 @@ function invalidateCreatedLookups(queryClient: ReturnType<typeof useQueryClient>
   }
 }
 
-/** The fields `Game` and `GameInput` share by name and type. A PUT always
- * replaces every one of them (see GameInput's `position`), so patching all of
- * them here from `input` exactly mirrors what the server is about to save:
- * everything except the four relation arrays, which don't share `Game`'s
- * own shape (full lookup objects, not ids) and are left for the following
- * invalidate/refetch to settle. */
-function patchGame(game: Game, input: GameInput): Game {
+/** The fields that a game and its changes have in common. The other changes are
+ * ids and names of genres, companies and platforms, while a game has the full
+ * objects: those are updated by the refetch that follows a save. */
+const SHARED_FIELDS = [
+  'title',
+  'status',
+  'position',
+  'score',
+  'notes',
+  'cover_image_url',
+  'cover_focal_x',
+  'cover_focal_y',
+  'cover_zoom',
+  'release_date',
+  'release_date_tbd',
+  'logged_date',
+  'platform_id',
+  'igdb_id',
+] as const satisfies (keyof Game & keyof GameChanges)[]
+
+/** The game with the changes to SHARED_FIELDS already applied, to show until
+ * the refetch that follows a save. */
+function patchGame(game: Game, changes: GameChanges): Game {
+  const sent = SHARED_FIELDS.filter((field) => field in changes)
   return {
     ...game,
-    title: input.title,
-    status: input.status,
-    position: input.position,
-    score: input.score ?? null,
-    notes: input.notes ?? null,
-    cover_image_url: input.cover_image_url ?? null,
-    cover_focal_x: input.cover_focal_x ?? null,
-    cover_focal_y: input.cover_focal_y ?? null,
-    cover_zoom: input.cover_zoom ?? null,
-    release_date: input.release_date ?? null,
-    release_date_tbd: !input.release_date && (input.release_date_tbd ?? false),
-    logged_date: input.logged_date ?? null,
-    platform_id: input.platform_id ?? null,
-    igdb_id: input.igdb_id ?? null,
+    ...Object.fromEntries(sent.map((field) => [field, changes[field]])),
     // Only the server names an IGDB game: another one waits for its answer.
-    igdb_name: (input.igdb_id ?? null) === game.igdb_id ? game.igdb_name : null,
+    igdb_name: 'igdb_id' in changes && changes.igdb_id !== game.igdb_id ? null : game.igdb_name,
   }
 }
 
@@ -135,14 +139,14 @@ export function useUpdateGame() {
     mutationKey: updateGameKey,
     // `quiet` for a save the console need not mention: one the board makes
     // only to make room for a card dropped beside it (see LibraryBoard).
-    mutationFn: ({ id, input }: { id: number; input: GameInput; quiet?: boolean }) => updateGame(id, input),
-    onMutate: async ({ id, input }) => {
+    mutationFn: ({ id, changes }: { id: number; changes: GameChanges; quiet?: boolean }) => updateGame(id, changes),
+    onMutate: async ({ id, changes }) => {
       // Written before `cancelQueries` is awaited, so that it shows as
       // soon as it can. The board does not wait even for that: it shows a
       // drop in the same render (see showMoves in LibraryBoard).
       const previous = queryClient.getQueryData<Game[]>(queryKeys.library)?.find((game) => game.id === id)
       queryClient.setQueryData<Game[]>(queryKeys.library, (games) =>
-        games?.map((game) => (game.id === id ? patchGame(game, input) : game)),
+        games?.map((game) => (game.id === id ? patchGame(game, changes) : game)),
       )
       await queryClient.cancelQueries({ queryKey: queryKeys.games })
       return { previous }
@@ -154,11 +158,11 @@ export function useUpdateGame() {
         games?.map((game) => (game.id === id ? previous : game)),
       )
     },
-    onSuccess: (game, { input, quiet }, context) => {
-      if (!quiet) logSave(game, input, context?.previous)
+    onSuccess: (game, { changes, quiet }, context) => {
+      if (!quiet) logSave(game, changes, context?.previous)
     },
-    onSettled: (_game, _error, { input }) => {
-      invalidateCreatedLookups(queryClient, input)
+    onSettled: (_game, _error, { changes }) => {
+      invalidateCreatedLookups(queryClient, changes)
       // This save still counts among the pending ones.
       if (queryClient.isMutating({ mutationKey: updateGameKey }) <= 1) invalidateGames(queryClient)
     },
@@ -168,11 +172,11 @@ export function useUpdateGame() {
 /** Says a save in the console: a change of status is a move on the
  * Dashboard's board, or a status picked in the form; a change of position
  * alone, a card dragged up or down its column. */
-function logSave(game: Game, input: GameInput, previous: Game | undefined) {
-  if (previous && previous.status !== input.status) {
-    info('Moved a game', { title: game.title, from: previous.status, to: input.status })
-  } else if (previous && previous.position !== input.position) {
-    info('Reordered a game', { title: game.title, status: input.status })
+function logSave(game: Game, changes: GameChanges, previous: Game | undefined) {
+  if (previous && changes.status && changes.status !== previous.status) {
+    info('Moved a game', { title: game.title, from: previous.status, to: game.status })
+  } else if (previous && changes.position !== undefined && changes.position !== previous.position) {
+    info('Reordered a game', { title: game.title, status: game.status })
   } else {
     info('Saved a game', { title: game.title, status: game.status })
   }

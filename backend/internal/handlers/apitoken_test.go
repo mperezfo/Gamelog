@@ -218,6 +218,7 @@ func TestAScriptOnlyWritesWhatItsTokenAllows(t *testing.T) {
 	allowed := map[string][]string{
 		"POST /api/games":                {"can_add"},
 		"PUT /api/games/{id}":            {"can_edit"},
+		"PATCH /api/games/{id}":          {"can_edit"},
 		"DELETE /api/games/{id}":         {"can_delete"},
 		"POST /api/deleted/{id}/restore": {"can_delete"},
 		"POST /api/images":               {"can_add", "can_edit"},

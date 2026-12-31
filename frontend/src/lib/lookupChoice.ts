@@ -12,11 +12,6 @@ export function sameChoice(a: Choice, b: Choice): boolean {
   return 'name' in b && foldCase(a.name) === foldCase(b.name)
 }
 
-/** The same picks in the same order. */
-export function sameChoices(a: Choice[], b: Choice[]): boolean {
-  return a.length === b.length && a.every((choice, index) => sameChoice(choice, b[index]))
-}
-
 /** Picks one, after those picked already, or drops it. */
 export function toggleChoice<T extends Choice>(chosen: T[], choice: T): T[] {
   return chosen.some((other) => sameChoice(other, choice))
