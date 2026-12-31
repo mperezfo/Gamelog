@@ -161,6 +161,12 @@ export function printRows(rows: [label: string, value: string][], width?: number
   printParts(rows.map(([label, value]) => row(label, value, width)))
 }
 
+/** Lists elements of the page, each row with what it is about and the
+ * elements, which the console shows on the page when pointed at. */
+export function printElements(rows: [label: string, ...elements: Element[]][]) {
+  for (const [label, ...elements] of rows) console.log(`%c${label}`, `color: ${MUTED}`, ...elements)
+}
+
 /** Says hello in the console, once, as the app starts: the banner, where to
  * go from here, and a warning against pasting code. */
 export function welcome() {
