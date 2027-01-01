@@ -561,7 +561,7 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
       {size && (
         <div
           data-floating=""
-          className={`pointer-events-none top-[calc(1.125rem+env(safe-area-inset-top))] left-3 px-2 text-sm text-ink-muted tabular-nums opacity-0 group-data-[view=whole]:opacity-100 group-data-[view=whole]:delay-150 ${FLOATING}`}
+          className={`pointer-events-none top-[calc(1.125rem+env(safe-area-inset-top))] left-3 px-2 text-sm text-ink-muted opacity-0 group-data-[view=whole]:opacity-100 group-data-[view=whole]:delay-150 ${FLOATING}`}
         >
           {size}
         </div>

@@ -78,7 +78,7 @@ export function CoverSections({ sections, ...cards }: CoverCardsProps & { sectio
           {cards.sortField === 'score' && label !== NO_SCORE && <StarIcon className="size-4 text-ink-faint" />}
           <Emoji value={label} />
           <span aria-hidden="true" className="mx-2 h-px flex-1 bg-line" />
-          <span className="text-xs font-normal tracking-normal text-ink-faint tabular-nums">{games.length}</span>
+          <span className="text-xs font-normal tracking-normal text-ink-faint">{games.length}</span>
         </h2>
         <Covers games={games} count={left} inSection {...cards} />
       </section>

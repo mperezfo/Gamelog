@@ -92,7 +92,7 @@ export function PlayedChart({ buckets, highlight, onSelect, year, onOpenGame }: 
             <div key={bucket.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
               {count > 0 && (
                 <span
-                  className={`mb-1 text-[11px] leading-none tabular-nums ${highlight && marked.length > 0 ? 'font-medium text-ink' : 'text-ink-faint'}`}
+                  className={`mb-1 text-[11px] leading-none ${highlight && marked.length > 0 ? 'font-medium text-ink' : 'text-ink-faint'}`}
                 >
                   {marked.length}
                 </span>
@@ -210,7 +210,7 @@ export function PlayedChart({ buckets, highlight, onSelect, year, onOpenGame }: 
         <p className="flex items-center gap-1.5 text-[11px] text-ink-faint">
           Average score
           {overall != null && <span className="w-3 border-t border-dashed border-ink-faint" aria-hidden="true" />}
-          <span className="min-w-0 truncate tabular-nums">
+          <span className="min-w-0 truncate">
             {overall != null
               ? `${formatScore(overall)} ${highlight ? `for ${highlight.label}` : 'overall'}`
               : `· no scores${highlight ? ` for ${highlight.label}` : ''}`}
@@ -232,7 +232,7 @@ export function PlayedChart({ buckets, highlight, onSelect, year, onOpenGame }: 
                   style={{ bottom: dotBottom(average) }}
                   data-tooltip={`${bucket.label}: average ${formatScore(average)} over ${plural(marked.length, 'game')}`}
                 >
-                  <span className="text-[11px] leading-none tabular-nums text-ink-muted">{formatScore(average)}</span>
+                  <span className="text-[11px] leading-none text-ink-muted">{formatScore(average)}</span>
                   <span className={`size-1.5 rounded-full ${highlight ? fill : 'bg-ink-muted'}`} />
                 </div>
               )}

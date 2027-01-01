@@ -18,14 +18,14 @@ export function GamesFigures({ stats, total, summary }: { stats: GamesStatsData;
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
-        className="-mt-1 mb-1.5 -ml-2 flex h-9 items-center gap-1 rounded-control px-2 text-[13px] text-ink-faint tabular-nums"
+        className="-mt-1 mb-1.5 -ml-2 flex h-9 items-center gap-1 rounded-control px-2 text-[13px] text-ink-faint"
       >
         {summary}
         {stats.average != null && <span>· {stats.average.toFixed(1)} average</span>}
         <ChevronRightIcon className="size-3.5" />
       </button>
       <Popover anchorRef={buttonRef} open={open} onClose={() => setOpen(false)} aria-label="Figures">
-        <dl className="grid grid-cols-2 gap-6 px-5 pt-3 pb-7 tabular-nums">
+        <dl className="grid grid-cols-2 gap-6 px-5 pt-3 pb-7">
           <Figure label="Games" value={String(stats.count)} detail={stats.count === total ? null : `of ${total}`} />
           <Figure label="Average score" value={stats.average?.toFixed(1)} />
           <Figure label="Span of release dates" value={stats.releaseSpan} detail={stats.releaseRange} />
