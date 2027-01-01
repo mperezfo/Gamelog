@@ -427,7 +427,8 @@ export function GamesPage() {
     </SearchToggle>
   )
   const total = games.data?.length ?? 0
-  const summary = rows.length === total ? pluralize(total, 'game') : `${rows.length} of ${pluralize(total, 'game')}`
+  const count = rows.length === total ? pluralize(total, 'game') : `${rows.length} of ${pluralize(total, 'game')}`
+  const summary = games.data ? count : ''
 
   const phoneHeader = (
     <PhoneHeader title="Games" search={phoneSearch} searchExtra={exactMatchButton}>
@@ -536,7 +537,7 @@ export function GamesPage() {
         </div>
       </div>
 
-      {!phone && <GamesStats stats={stats} total={total} dateFormat={dateFormat} />}
+      {!phone && games.data && <GamesStats stats={stats} total={total} dateFormat={dateFormat} />}
     </div>
   )
 }
