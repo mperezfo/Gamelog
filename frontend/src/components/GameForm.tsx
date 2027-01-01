@@ -188,9 +188,17 @@ export function GameForm({
   const capabilities = useMetadataCapabilities()
   const offline = useOffline()
 
+  const create = useCreateGame()
+  const update = useUpdateGame()
+  // A save changes the library's copy of the game at once, before the server
+  // answers. Until then, the form compares its values with the game as it was
+  // before: the edits are not saved yet, and the save can still fail.
+  const [submitted, setSubmitted] = useState(game)
+  const original = update.isPending ? submitted : game
+
   // Only what is edited is kept here. Every other field shows the game as it
   // is now, so a change made elsewhere appears as soon as it is fetched.
-  const saved = useMemo(() => formValues(game), [game])
+  const saved = useMemo(() => formValues(original), [original])
   const [edits, setEdits] = useState<Partial<FormValues>>({})
   const edit = useCallback(
     (changes: Partial<FormValues>) =>
@@ -318,9 +326,6 @@ export function GameForm({
     }
   }
 
-  const create = useCreateGame()
-  const update = useUpdateGame()
-
   // The form keeps titles unique, which the API does not enforce: an import
   // matches games by title, and two that share one are ambiguous to it.
   // Compared the case- and accent-insensitive way the database's collation
@@ -380,6 +385,7 @@ export function GameForm({
     if (!game && (create.isPending || create.isSuccess)) return
 
     if (game) {
+      setSubmitted(game)
       update.mutate({ id: game.id, changes }, { onSuccess: onSaved })
     } else {
       create.mutate({ ...input, position: Date.now() }, { onSuccess: onSaved })

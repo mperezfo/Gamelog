@@ -1,5 +1,6 @@
-/** What a cover drawn by the app is drawn with (see GeneratedCover): the
- * picture of the game's main genre, and the colours of its first two. */
+/** The icon and the colours of a cover drawn by the app (see GeneratedCover):
+ * the icon and the colour of the game's first genre that has an icon, and the
+ * colour of the next genre that has one. */
 import type { Game } from '../types/game'
 import { emojiSrc } from './emoji'
 import { iconFile } from './genreIcons'
