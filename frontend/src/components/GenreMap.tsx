@@ -2,10 +2,10 @@ import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState
 
 import { TRAVEL_MS, useMapCamera, type Limits, type View } from '../hooks/useMapCamera'
 import { usePhone } from '../hooks/usePhone'
-import { gamesWith, genreMapOf, type GenreMapData, type MapGame } from '../lib/genreMap'
+import { genreMapOf, type GenreMapData, type MapGame } from '../lib/genreMap'
 import type { Circle, Point } from '../lib/genreMapLayout'
 import { linesOfGames, linesOfGenre } from '../lib/genreMapLines'
-import { fitOf, layOut, MARGIN, openIsland, relatedTo, type Base, type OpenScene, type Size } from '../lib/genreMapScene'
+import { fitOf, layOut, MARGIN, openIsland, relatedTo, shownOn, type Base, type Size } from '../lib/genreMapScene'
 import { isPageCovered, isTypingTarget } from '../lib/keyboard'
 import { gamesHref } from '../lib/stats'
 import { useVariant } from '../prototype/variants'
@@ -43,18 +43,16 @@ const TITLES_FROM = 80
 const TITLE = 11
 const TITLE_STEP = 1.05
 
-const NO_GAMES: MapGame[] = []
-
 /**
  * The played games as a map: an island for each genre, as large as the genre
  * has games. The islands of genres that have games in common are close to each
- * other. Pointing at one shows the games that have it, on their islands, and
- * a line from each to its other genres.
+ * other. Pointing at one shows its games, there and on the other islands they
+ * are on, and a line to each of these.
  *
  * The map can be dragged and made larger, and then shows the covers of the
- * games on all the islands, each on that of its main genre. Pointing at a
- * cover shows the genres of its game. On a touch screen a tap does that, and
- * another one opens the game.
+ * games on all the islands. On an open one, pointing at a cover shows the other
+ * genres of its game. On a touch screen a tap does that, and another one opens
+ * the game.
  *
  * Pressing an island opens it: it shows its games, with the genres they share
  * around it and the rest of the map behind. Escape, Back, a press on the sea
@@ -121,9 +119,9 @@ const isSame = (a: Target | null, b: Target | null) =>
   a === b || (a !== null && b !== null && ('game' in a ? 'game' in b && a.game === b.game : 'island' in b && a.island === b.island))
 
 function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLeave }: StageProps) {
-  const allInside = useVariant('inside') === 'all'
-  const pressesGames = useVariant('press') === 'game'
-  const pointing = useVariant('pointing')
+  const once = useVariant('games') === 'once'
+  const mark = useVariant('mark')
+  const rest = useVariant('rest')
   const sceneRef = useRef<HTMLDivElement>(null)
   const namesRef = useRef<HTMLDivElement>(null)
   const { genres } = map
@@ -133,18 +131,20 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
   // for a notice.
   const [shape, setShape] = useState(room)
   if (shape.width !== room.width || Math.abs(shape.height - room.height) > 80) setShape(room)
-  const base = useMemo(() => layOut(map, shape, phone), [map, shape, phone])
+  const base = useMemo(() => layOut(map, shape, phone, once), [map, shape, phone, once])
   const fit = fitOf(base, room)
   const start = phone ? Math.max(1, fit) : fit
 
   // The map, or the island that is open among the others.
-  const scene = useMemo(() => (into === null ? null : openIsland(map, base, into, shape, phone, allInside)), [map, base, into, shape, phone, allInside])
+  const scene = useMemo(() => (into === null ? null : openIsland(map, base, into, shape, phone)), [map, base, into, shape, phone])
   const circles = scene?.circles ?? base.circles
   const cover = scene?.cover ?? base.cover
-  // The last one that was open, whose guests fade out once it closes.
-  const [lastOpen, setLastOpen] = useState<{ map: GenreMapData; into: number; scene: OpenScene } | null>(null)
-  if (scene && lastOpen?.scene !== scene) setLastOpen({ map, into: into!, scene })
-  const opened = lastOpen?.map === map ? lastOpen : null
+  // The islands grow as the map opens, but not those of another year or size.
+  const [first] = useState(into === null ? base : null)
+  const entersAt = (index: number) => {
+    const { x, y } = base.circles[index]
+    return Math.hypot(x / base.width - 0.5, y / base.height - 0.5) / Math.SQRT1_2
+  }
 
   // The view that was last drawn through a render, and the island that was
   // open then: at rest, or as the islands start or stop showing something.
@@ -184,12 +184,11 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
 
   const coverAt = useMemo(
     () =>
-      ({ game, genres }: MapGame): Point => {
-        const home = into !== null && allInside ? into : genres[0]
-        const place = (scene?.places.get(home) ?? base.places[home]).get(game.id)!
-        return { x: circles[home].x + place.x * cover, y: circles[home].y + place.y * cover }
+      ({ game }: MapGame): Point => {
+        const { x, y } = scene!.places.get(game.id)!
+        return { x: circles[into!].x + x * cover, y: circles[into!].y + y * cover }
       },
-    [circles, scene, base, cover, into, allInside],
+    [circles, scene, cover, into],
   )
 
   const limits = useMemo((): Limits => {
@@ -272,47 +271,39 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
     setPointed((current) => (isSame(current?.target ?? null, target) && (!current || current.map === map) ? current : target && { target, map }))
   const touched = useRef(false)
 
-  // What the map draws attention to: an island other than the open one, or a
-  // game.
+  // What the map draws attention to: a game of the open island, or an island
+  // that shares games with it. With none open, any island.
   const target = pointed?.map === map ? pointed.target : selected === null ? null : { game: selected }
-  const aimed = target && 'game' in target ? target.game : null
-  const isThere = aimed !== null && (into === null || byId.get(aimed)?.genres.includes(into))
-  const gameId = isThere ? aimed : null
+  const game = target && 'game' in target ? target.game : null
+  const isThere = game !== null && into !== null && byId.get(game)!.genres.includes(into)
+  const gameId = isThere ? game : null
   const one = gameId === null ? undefined : byId.get(gameId)
-  const picked = target && 'island' in target && target.island !== into ? target.island : null
+  const aimed = target && 'island' in target && target.island !== into ? target.island : null
+  const isBehind = useMemo(() => {
+    const related = into === null ? null : relatedTo(map, into)
+    return (index: number) => related !== null && index !== into && !related.has(index)
+  }, [map, into])
+  const picked = aimed === null || isBehind(aimed) ? null : aimed
   const around = useMemo(() => {
     const middle = into ?? picked
     return middle === null ? null : relatedTo(map, middle)
   }, [map, into, picked])
 
-  // The genre whose games are shown. It stays once nothing is pointed at or
-  // open, so that the same covers fade out, and no other ones with them.
-  const [lit, setLit] = useState(into)
-  const litNow = into ?? picked ?? (one ? (lit !== null && one.genres.includes(lit) ? lit : one.genres[0]) : null)
-  if (litNow !== null && litNow !== lit) setLit(litNow)
+  // The island last pointed at on the map. It stays once none is, so that the
+  // same covers fade out, and no other ones with them.
+  const [lit, setLit] = useState<number | null>(null)
+  if (into === null && picked !== null && picked !== lit) setLit(picked)
 
   const toneOf = (index: number) => {
     if (one) return one.genres.includes(index) ? 2 : 0
     return index === picked || index === into ? 2 : around?.has(index) ? 1 : 0
   }
-  const keeps = ({ game, genres }: MapGame) => {
-    if (gameId !== null) return game.id === gameId
-    return picked === null || (into === null && pointing === 'genres') || genres.includes(picked)
-  }
 
-  const quiet = useMemo(() => {
-    if (into === null) return []
-    if (allInside) return linesOfGames(gamesWith(map, into), into)
-    return linesOfGames(gamesWith(map, into)).filter(({ from, to }) => from === into || to === into)
-  }, [map, into, allInside])
+  const quiet = useMemo(() => (into === null ? [] : linesOfGames(map.genres[into].games, into)), [map, into])
   const strong = useMemo(() => {
-    const from = into !== null && allInside ? into : undefined
-    if (gameId !== null) return linesOfGames(gamesWith(map).filter(({ game }) => game.id === gameId), from)
-    if (picked === null) return []
-    if (into === null && pointing !== 'games') return linesOfGenre(map, picked)
-    if (into === null) return linesOfGames(gamesWith(map, picked)).filter(({ from, to }) => from === picked || to === picked)
-    return linesOfGames(gamesWith(map, into, picked), from).filter(({ to }) => to === picked || to === into)
-  }, [map, gameId, picked, into, allInside, pointing])
+    if (into === null) return picked === null ? [] : linesOfGenre(map, picked)
+    return quiet.filter(({ placed, to }) => (gameId === null ? to === picked : placed!.game.id === gameId))
+  }, [map, quiet, gameId, picked, into])
 
   // Kept while the menu closes.
   const [menu, setMenu] = useState<IslandMenuRequest | null>(null)
@@ -322,8 +313,7 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
   // yet, and which are then there as soon as something does.
   const withCovers = useDeferredValue(true, into !== null)
   const allCovers = into === null && detail === 3
-  const large = cover * at.scale >= (phone ? (into === null ? 40 : 20) : 24)
-  const isBehind = useMemo(() => (index: number) => scene !== null && index !== into && !relatedTo(map, into!).has(index), [map, scene, into])
+  const large = cover * at.scale >= (phone ? 20 : 24)
 
   return (
     <>
@@ -362,20 +352,16 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
         }}
       >
         <div className={`absolute inset-0 ${phone ? '' : 'genre-map-edges'}`}>
-          <div ref={sceneRef} className="absolute top-0 left-0 isolate size-0 origin-top-left">
+          <div ref={sceneRef} data-entering={base === first || undefined} className="absolute top-0 left-0 isolate size-0 origin-top-left">
             <ul ref={islandsRef} aria-label="Genres">
               {genres.map((entry, index) => {
                 const circle = circles[index]
-                const guests = opened?.into === index ? opened.scene.guests : NO_GAMES
-                const games = index === into ? [...entry.games, ...guests] : entry.games
-                const lights =
-                  (into !== null && allInside) || (into === null && pointing === 'genres' && !one)
-                    ? index === lit && games.length > 0
-                    : lit !== null && games.some(({ genres }) => genres.includes(lit))
-                const shows = withCovers && (allCovers ? games.length > 0 : litNow !== null && lights)
-                const presses = into === null ? pressesGames : index === into || (pressesGames && !allInside)
-                const kept = games.filter(keeps).length
-                const some = kept > 0 && kept < games.length
+                const games = index === into ? entry.games : shownOn(entry, index, once)
+                const isLit = lit !== null && games.some(({ genres }) => genres.includes(lit))
+                const shows = withCovers && (into === null ? allCovers || (picked !== null && isLit) : index === into)
+                // Its games with the genre pointed at stand out, if it is not
+                // the island of that genre.
+                const marks = picked !== null && picked !== index && games.some(({ genres }) => genres.includes(picked))
                 return (
                   <Island
                     key={entry.genre.id}
@@ -385,21 +371,22 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
                     onMenu={setMenu}
                     circle={circle}
                     size={base.circles[index].r}
-                    places={scene?.places.get(index) ?? base.places[index]}
-                    guests={guests}
-                    guestPlaces={guests.length > 0 ? opened!.scene.places.get(index)! : null}
+                    places={index === into ? scene!.places : base.places[index]}
                     cover={cover}
                     scale={at.scale}
+                    enterAt={entersAt(index)}
                     open={index === into}
                     tone={toneOf(index)}
-                    behind={scene && isBehind(index) ? softness(circle, scene.middle, room) : null}
+                    behind={isBehind(index) ? rest : null}
                     overLines={into === null && toneOf(index) === 0}
-                    covers={!shows ? 'none' : large && presses ? 'pressable' : 'seen'}
+                    covers={!shows ? 'none' : index === into && large ? 'pressable' : 'seen'}
                     withCovers={withCovers}
-                    only={allCovers || !lights ? null : lit}
-                    dimmed={kept === 0}
-                    genreKept={some ? picked : null}
-                    gameKept={some ? gameId : null}
+                    only={allCovers || index === into || !isLit ? null : lit}
+                    once={once}
+                    dimmed={into === null && picked !== null && picked !== index && !marks}
+                    genreMarked={marks ? picked : null}
+                    gameMarked={index === into ? gameId : null}
+                    mark={mark}
                     sharp={cover * at.scale * window.devicePixelRatio > 200 && isInSight(circle, at, room)}
                   />
                 )
@@ -421,8 +408,8 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
                 const { x, y, r } = circles[index]
                 const tone = toneOf(index)
                 const shown = scene
-                  ? around!.has(index) || (index === into && !phone)
-                  : !phone || tone > 0 || detail > 1 || entry.count * (detail === 1 ? 4 : 2.5) >= genres[0].count
+                  ? around!.has(index) || (index === into && !phone) || index === aimed
+                  : !phone || tone > 0 || detail > 1 || entry.games.length * (detail === 1 ? 4 : 2.5) >= genres[0].games.length
                 return (
                   <IslandName
                     key={entry.genre.id}
@@ -432,8 +419,8 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
                     x={x}
                     y={y - r}
                     shown={shown}
-                    strong={tone === 2}
-                    wide={allCovers && pressesGames}
+                    strong={tone === 2 || index === aimed}
+                    enterAt={entersAt(index)}
                   />
                 )
               })}
@@ -484,11 +471,4 @@ function showing(view: View, { x, y, r }: Circle, room: Size, space = 24): View 
 function isInSight({ x, y, r }: Circle, view: View, room: Size): boolean {
   const [left, top, size] = [view.x + x * view.scale, view.y + y * view.scale, r * view.scale]
   return left > -size && left < room.width + size && top > -size && top < room.height + size
-}
-
-/** How blurred an island in the background is: the further from the middle,
- * the more. */
-function softness({ x, y }: Point, middle: Point, room: Size): number {
-  const far = Math.hypot((x - middle.x) / room.width, (y - middle.y) / room.height) / Math.SQRT1_2
-  return Math.min(0.8, Math.max(0.03, (far - 0.45) * 1.5))
 }

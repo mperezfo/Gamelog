@@ -256,6 +256,29 @@
   mask-composite: intersect;
 }
 
+/* The islands of the genre map growing as it opens, from the middle on, and
+ * their names. `--enter` goes from 0 to 1. */
+@utility genre-map-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: gl-grow 260ms var(--ease-move) calc(var(--enter) * 200ms) backwards;
+  }
+}
+@utility genre-map-enter-name {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: gl-appear 200ms ease-out calc(var(--enter) * 200ms + 80ms) backwards;
+  }
+}
+
+/* A ring around a cover of the genre map, with the colour of a genre, and a
+ * space between both for the covers of a similar colour. `--pixel` is one on
+ * the screen. */
+@utility genre-map-ring {
+  @apply tint-exact;
+  box-shadow:
+    0 0 0 calc(var(--pixel) * 1.5) var(--gl-canvas),
+    0 0 0 calc(var(--pixel) * 4) currentColor;
+}
+
 /* A line of the genre map, drawn from the game on. */
 @utility genre-map-line {
   stroke-dasharray: 1;
@@ -487,6 +510,13 @@
   syntax: '<color>';
   inherits: true;
   initial-value: transparent;
+}
+
+@keyframes gl-grow {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
 }
 
 @keyframes gl-draw {

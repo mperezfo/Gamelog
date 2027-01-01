@@ -2,23 +2,23 @@ import { useSyncExternalStore } from 'react'
 
 /** What the panel can switch between. TEMPORARY: it goes once they are chosen. */
 export const VARIANTS = {
-  inside: {
-    label: 'An open island has',
+  games: {
+    label: 'Games on the map',
     where: 'both',
-    options: { all: 'All its games', split: 'Only those of its own' },
+    options: { all: 'On all their islands', once: 'Only on that of the main genre' },
     start: 'all',
   },
-  press: {
-    label: 'Pressing a cover on the map',
-    where: 'both',
-    options: { island: 'Opens the island', game: 'Opens the game' },
-    start: 'island',
-  },
-  pointing: {
-    label: 'Pointing at an island',
+  mark: {
+    label: 'Related covers',
     where: 'computer',
-    options: { genres: 'A line per genre', covers: 'The same, with covers', games: 'A line per game, with covers' },
-    start: 'genres',
+    options: { ring: 'A ring', larger: 'Larger', only: 'Only those' },
+    start: 'ring',
+  },
+  rest: {
+    label: 'The other islands, with one open',
+    where: 'both',
+    options: { pale: 'Pale', outline: 'Outlines', icons: 'Only icons', hidden: 'Hidden' },
+    start: 'pale',
   },
 } as const
 
@@ -26,7 +26,7 @@ export type VariantGroup = keyof typeof VARIANTS
 export type Variant<G extends VariantGroup> = keyof (typeof VARIANTS)[G]['options']
 type Choices = { [G in VariantGroup]: Variant<G> }
 
-const KEY = 'gamelog.prototype.genre-map-5'
+const KEY = 'gamelog.prototype.genre-map-6'
 const GROUPS = Object.keys(VARIANTS) as VariantGroup[]
 
 function read(): Choices {

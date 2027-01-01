@@ -9,9 +9,7 @@ import { byLoggedDate } from './stats'
 /** A genre and its games. */
 export interface MapGenre {
   genre: Lookup
-  /** How many games have it. */
-  count: number
-  /** The games on its island: those it is the main genre of. */
+  /** Those that have it, in the order they were played. */
   games: MapGame[]
 }
 
@@ -38,24 +36,21 @@ export interface GenreMapData {
 }
 
 export function genreMapOf(games: Game[]): GenreMapData {
-  const byId = new Map<number, MapGenre>()
+  const counts = new Map<number, { genre: Lookup; count: number }>()
   for (const { genres = [] } of games) {
-    for (const genre of genres) {
-      const entry = byId.get(genre.id) ?? { genre, count: 0, games: [] }
-      entry.count++
-      byId.set(genre.id, entry)
-    }
+    for (const genre of genres) counts.set(genre.id, { genre, count: (counts.get(genre.id)?.count ?? 0) + 1 })
   }
-  const genres = [...byId.values()].sort((a, b) => b.count - a.count || compareNames(a.genre.name, b.genre.name))
+  const genres = [...counts.values()]
+    .sort((a, b) => b.count - a.count || compareNames(a.genre.name, b.genre.name))
+    .map(({ genre }): MapGenre => ({ genre, games: [] }))
   const place = new Map(genres.map(({ genre }, index) => [genre.id, index]))
 
   const ties = new Map<string, GenreTie>()
   // In the order they were played, as in the other lists of games in Stats.
   for (const game of games.toSorted((a, b) => byLoggedDate(a, b) || a.id - b.id)) {
-    const own = (game.genres ?? []).map(({ id }) => place.get(id)!)
-    if (own.length === 0) continue
-    genres[own[0]].games.push({ game, genres: own })
-    const sorted = own.toSorted((a, b) => a - b)
+    const placed = { game, genres: (game.genres ?? []).map(({ id }) => place.get(id)!) }
+    for (const index of placed.genres) genres[index].games.push(placed)
+    const sorted = placed.genres.toSorted((a, b) => a - b)
     sorted.forEach((a, index) => {
       for (const b of sorted.slice(index + 1)) {
         const key = `${a}:${b}`
@@ -67,7 +62,3 @@ export function genreMapOf(games: Game[]): GenreMapData {
   }
   return { genres, ties: [...ties.values()].sort((x, y) => y.count - x.count) }
 }
-
-/** The games on the map that have all of some genres. */
-export const gamesWith = ({ genres }: GenreMapData, ...wanted: number[]): MapGame[] =>
-  genres.flatMap(({ games }) => games.filter((placed) => wanted.every((genre) => placed.genres.includes(genre))))

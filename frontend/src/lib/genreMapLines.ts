@@ -13,12 +13,9 @@ export interface Line {
   count: number
 }
 
-/** A line from each game to each of its other genres. Games are on the island
- * of their main genre, unless `from` says where they are. */
-export const linesOfGames = (games: MapGame[], from?: number): Line[] =>
-  games.flatMap((placed) =>
-    placed.genres.filter((to) => to !== (from ?? placed.genres[0])).map((to) => ({ from: from ?? placed.genres[0], to, placed, count: 1 })),
-  )
+/** A line from each of some games on an island to each of its other genres. */
+export const linesOfGames = (games: MapGame[], from: number): Line[] =>
+  games.flatMap((placed) => placed.genres.filter((to) => to !== from).map((to) => ({ from, to, placed, count: 1 })))
 
 /** A line from a genre to each of those it shares games with. */
 export const linesOfGenre = ({ ties }: GenreMapData, from: number): Line[] =>

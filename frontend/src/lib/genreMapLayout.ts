@@ -223,12 +223,7 @@ function tradePlaces(p: Circle[], pulls: Pull[]) {
  * away from the middle. Where there is little room, pushing the islands
  * apart leaves a few overlaps. */
 function separate(p: Circle[], islands: Island[], gap: number) {
-  const nameOver = (i: number, j: number) => {
-    const bottom = p[i].y - p[i].r - LABEL_GAP
-    const dx = Math.max(Math.abs(p[j].x - p[i].x) - islands[i].label / 2, 0)
-    const dy = Math.max(bottom - LABEL_HEIGHT - p[j].y, p[j].y - bottom, 0)
-    return Math.hypot(dx, dy) < p[j].r + 1
-  }
+  const nameOver = (i: number, j: number) => isOnName({ ...p[j], r: p[j].r + 1 }, p[i], islands[i].label)
   const over = (i: number, j: number) =>
     Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y) < p[i].r + p[j].r + gap ||
     nameOver(i, j) ||
@@ -335,24 +330,28 @@ export function gatherIslands(
   return { circles: next, ...around(front, own) }
 }
 
-/** How large the islands in the background are, next to their size on the
- * map. */
-const BEHIND = 0.8
+/** How large the islands behind are at most and at least, next to their size on
+ * the map. */
+const BEHIND = { most: 0.8, least: 0.35 }
 
-/** Places the other islands behind those in front, from the side of the map
- * that each is on, in a part of the map as large as `room`. */
+/** Places the other islands around those in front, each on the side of the map
+ * it comes from, in a part of the map as large as `room`. None is over
+ * another: those that do not fit are cut off by its edges, or out of it. */
 function placeBehind(front: Island[], placed: Circle[], others: Circle[], from: Circle, room: { width: number; height: number }, gap: number): Circle[] {
   const { left, top, right, bottom } = around(placed, front)
   const [x, y] = [(left + right) / 2, (top + bottom) / 2]
   const far = Math.max(1, ...others.map((circle) => Math.hypot(circle.x - from.x, circle.y - from.y)))
+  const free = room.width * room.height - areaOf(front, gap / 2) / 1.3
+  const size = Math.sqrt(Math.max(0, free) / areaOf(others.map(({ r }) => ({ r, label: 0 })), gap))
+  const shrunk = Math.max(BEHIND.least, Math.min(BEHIND.most, size))
   const behind = others.map((circle): Circle => {
     const [dx, dy] = [circle.x - from.x, circle.y - from.y]
     const distance = Math.hypot(dx, dy) || 1
     const out = (0.55 + (0.45 * distance) / far) / distance
-    return { x: x + dx * out * room.width * 0.5, y: y + dy * out * room.height * 0.5, r: circle.r * BEHIND }
+    return { x: x + dx * out * room.width * 0.5, y: y + dy * out * room.height * 0.5, r: circle.r * shrunk }
   })
-  const p = [...placed.map((circle) => ({ ...circle })), ...behind]
-  const { pushAllApart } = pusher([...front, ...behind.map(({ r }) => ({ r, label: 0 }))], p, gap, front.length)
+  const p = [...placed, ...behind]
+  const { pushAllApart } = pusher([...front, ...behind.map(({ r }) => ({ r, label: 0 }))], p, gap / 2, front.length)
   for (let step = 0; step < 90; step++) {
     pushAllApart()
     for (const circle of behind) {
@@ -360,7 +359,30 @@ function placeBehind(front: Island[], placed: Circle[], others: Circle[], from: 
       circle.y = Math.max(y - room.height / 2, Math.min(y + room.height / 2, circle.y))
     }
   }
+  // Some are still caught between others: they go straight out to where there
+  // is room.
+  const settled = [...placed]
+  const isOver = (circle: Circle) =>
+    settled.some((other, index) => {
+      return Math.hypot(circle.x - other.x, circle.y - other.y) < circle.r + other.r + 3 || (index < front.length && isOnName(circle, other, front[index].label))
+    })
+  for (const circle of behind.toSorted((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))) {
+    const way = Math.atan2(circle.y - y, circle.x - x)
+    while (isOver(circle)) {
+      circle.x += Math.cos(way) * 4
+      circle.y += Math.sin(way) * 4
+    }
+    settled.push(circle)
+  }
   return behind
+}
+
+/** Whether a circle is on the name of an island. */
+function isOnName(circle: Circle, island: Circle, label: number): boolean {
+  const bottom = island.y - island.r - LABEL_GAP
+  const dx = Math.max(Math.abs(circle.x - island.x) - label / 2, 0)
+  const dy = Math.max(bottom - LABEL_HEIGHT - circle.y, circle.y - bottom, 0)
+  return Math.hypot(dx, dy) < circle.r
 }
 
 /** A cover to place on an island: a number of its own, and the direction of
