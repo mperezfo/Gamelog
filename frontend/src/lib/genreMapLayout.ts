@@ -374,6 +374,10 @@ export interface Cover {
 const LOOSE = 0.14
 /** How much of a circle the covers fill at best. */
 const DENSEST = 0.82
+/** For how many steps they are pulled to their sides, and how far in each. The
+ * circle grows if they do not fit after that many. */
+const PULL_STEPS = 60
+const PULL = 0.05
 
 /**
  * The places of some covers on an island, in units from its middle, where
@@ -381,20 +385,24 @@ const DENSEST = 0.82
  *
  * They settle like marbles in a bowl, which is as small as it can be. The ones
  * with a second genre start, and so end, on the side of that genre's island.
- * The same covers always settle in the same way.
+ * With `toEdge` they also go as near to it as they can, and leave the middle
+ * to the others. The same covers always settle in the same way.
  */
-export function settleCovers(covers: Cover[]): { places: Point[]; r: number } {
+export function settleCovers(covers: Cover[], toEdge = false): { places: Point[]; r: number } {
   if (covers.length < 2) return { places: covers.map(() => ({ x: 0, y: 0 })), r: 0.5 }
   const wide = covers.map(({ seed }) => 1 + part(seed, 3) * LOOSE)
   let r = Math.max(1.02, Math.sqrt(wide.reduce((sum, width) => sum + width ** 2, 0) / DENSEST) / 2)
-  for (;;) {
-    const places = covers.map(({ seed, toward }) => {
-      const angle = toward === null ? part(seed, 1) * Math.PI * 2 : toward + (part(seed, 1) - 0.5) * 1.2
-      const distance = (r - 0.5) * (toward === null ? Math.sqrt(part(seed, 2)) * 0.7 : 0.75 + part(seed, 2) * 0.25)
-      return { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance }
-    })
-    if (settle(places, wide, r)) return centred(places)
-    r *= 1.03
+  const places = covers.map(({ seed, toward }) => {
+    const angle = toward === null ? part(seed, 1) * Math.PI * 2 : toward + (part(seed, 1) - 0.5) * 1.2
+    const distance = (r - 0.5) * (toward === null ? Math.sqrt(part(seed, 2)) * 0.7 : 0.75 + part(seed, 2) * 0.25)
+    return { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance }
+  })
+  for (let step = 0; ; step++) {
+    const pulling = toEdge && step < PULL_STEPS
+    if (pulling) pullToSides(places, covers)
+    const over = pushApart(places, wide, r)
+    if (over < 0.03 && !pulling) return centred(places)
+    if (step > PULL_STEPS) r *= 1.001
   }
 }
 
@@ -412,33 +420,41 @@ function centred(places: Point[]): { places: Point[]; r: number } {
   return { places: places.map(({ x, y }) => ({ x: x - middle.x, y: y - middle.y })), r: Math.max(...places.map(from)) + 0.5 }
 }
 
-/** Pushes the covers apart inside a circle. Whether they fit in it. */
-function settle(p: Point[], wide: number[], r: number): boolean {
-  for (let step = 0; step < 160; step++) {
-    let most = 0
-    for (let i = 0; i < p.length; i++) {
-      for (let j = i + 1; j < p.length; j++) {
-        const [dx, dy] = [p[j].x - p[i].x || 0.01, p[j].y - p[i].y || 0.01]
-        const distance = Math.hypot(dx, dy)
-        const over = (wide[i] + wide[j]) / 2 - distance
-        if (over <= 0) continue
-        most = Math.max(most, over)
-        const by = over / distance / 2
-        p[i].x -= dx * by
-        p[i].y -= dy * by
-        p[j].x += dx * by
-        p[j].y += dy * by
-      }
+/** One step of the covers towards the side they belong on, and of the others
+ * to the middle. */
+function pullToSides(places: Point[], covers: Cover[]) {
+  covers.forEach(({ toward }, index) => {
+    const point = places[index]
+    point.x += toward === null ? -point.x * PULL : Math.cos(toward) * PULL
+    point.y += toward === null ? -point.y * PULL : Math.sin(toward) * PULL
+  })
+}
+
+/** One step of the covers away from those they are on, inside a circle. How
+ * far they still were on each other, at most. */
+function pushApart(p: Point[], wide: number[], r: number): number {
+  let most = 0
+  for (let i = 0; i < p.length; i++) {
+    for (let j = i + 1; j < p.length; j++) {
+      const [dx, dy] = [p[j].x - p[i].x || 0.01, p[j].y - p[i].y || 0.01]
+      const distance = Math.hypot(dx, dy)
+      const over = (wide[i] + wide[j]) / 2 - distance
+      if (over <= 0) continue
+      most = Math.max(most, over)
+      const by = over / distance / 2
+      p[i].x -= dx * by
+      p[i].y -= dy * by
+      p[j].x += dx * by
+      p[j].y += dy * by
     }
-    for (const point of p) {
-      const over = Math.hypot(point.x, point.y) / (r - 0.5)
-      if (over <= 1) continue
-      point.x /= over
-      point.y /= over
-    }
-    if (most < 0.03) return true
   }
-  return false
+  for (const point of p) {
+    const over = Math.hypot(point.x, point.y) / (r - 0.5)
+    if (over <= 1) continue
+    point.x /= over
+    point.y /= over
+  }
+  return most
 }
 
 /** A number from 0 to 1 that looks random and is always the same for `seed`

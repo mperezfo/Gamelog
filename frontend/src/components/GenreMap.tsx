@@ -2,10 +2,10 @@ import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState
 
 import { TRAVEL_MS, useMapCamera, type Limits, type View } from '../hooks/useMapCamera'
 import { usePhone } from '../hooks/usePhone'
-import { genreMapOf, type GenreMapData, type MapGame } from '../lib/genreMap'
+import { gamesWith, genreMapOf, type GenreMapData, type MapGame } from '../lib/genreMap'
 import type { Circle, Point } from '../lib/genreMapLayout'
-import { linesFromGame, linesOfBoth, linesOfGenre } from '../lib/genreMapLines'
-import { fitOf, layOut, MARGIN, openIsland, relatedTo, type Base, type Size } from '../lib/genreMapScene'
+import { linesOfGames, linesOfGenre } from '../lib/genreMapLines'
+import { fitOf, layOut, MARGIN, openIsland, relatedTo, type Base, type OpenScene, type Size } from '../lib/genreMapScene'
 import { isPageCovered, isTypingTarget } from '../lib/keyboard'
 import { gamesHref } from '../lib/stats'
 import { useVariant } from '../prototype/variants'
@@ -28,15 +28,22 @@ interface GenreMapProps {
   onLeave: () => void
 }
 
-/** The scale from which the islands show their covers, and the greatest. */
-const COVERS_FROM = 1.6
-const MOST = 5.5
+/** The width of a cover, in pixels, from which the islands show theirs, and
+ * the greatest on the map and on an open island. */
+const COVERS_FROM = 26
+const MOST = 130
+const MOST_OPEN = 160
 /** How much larger than at first the map is when the small islands show their
  * names. */
 const NAMES_FROM = 1.25
-/** The size from which covers have their titles, and that of the titles. */
-const TITLES_FROM = 84
+/** The width from which covers have their titles, and the size of these. They
+ * keep it while the map gets larger, in steps too small to be seen: setting it
+ * in each frame would slow the map down. */
+const TITLES_FROM = 80
 const TITLE = 11
+const TITLE_STEP = 1.05
+
+const NO_GAMES: MapGame[] = []
 
 /**
  * The played games as a map: an island for each genre, as large as the genre
@@ -114,8 +121,9 @@ const isSame = (a: Target | null, b: Target | null) =>
   a === b || (a !== null && b !== null && ('game' in a ? 'game' in b && a.game === b.game : 'island' in b && a.island === b.island))
 
 function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLeave }: StageProps) {
-  const alwaysLines = useVariant('lines') === 'always'
-  const withTitles = useVariant('titles') === 'yes'
+  const allInside = useVariant('inside') === 'all'
+  const pressesGames = useVariant('press') === 'game'
+  const pointing = useVariant('pointing')
   const sceneRef = useRef<HTMLDivElement>(null)
   const namesRef = useRef<HTMLDivElement>(null)
   const { genres } = map
@@ -130,17 +138,36 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
   const start = phone ? Math.max(1, fit) : fit
 
   // The map, or the island that is open among the others.
-  const scene = useMemo(() => (into === null ? null : openIsland(map, base, into, shape, phone)), [map, base, into, shape, phone])
+  const scene = useMemo(() => (into === null ? null : openIsland(map, base, into, shape, phone, allInside)), [map, base, into, shape, phone, allInside])
   const circles = scene?.circles ?? base.circles
+  const cover = scene?.cover ?? base.cover
+  // The last one that was open, whose guests fade out once it closes.
+  const [lastOpen, setLastOpen] = useState<{ map: GenreMapData; into: number; scene: OpenScene } | null>(null)
+  if (scene && lastOpen?.scene !== scene) setLastOpen({ map, into: into!, scene })
+  const opened = lastOpen?.map === map ? lastOpen : null
 
   // The view that was last drawn through a render, and the island that was
   // open then: at rest, or as the islands start or stop showing something.
   const [seen, setSeen] = useState({ x: 0, y: 0, scale: start, into })
   const detailOf = (scale: number) =>
-    scale >= COVERS_FROM ? 3 : scale >= start * NAMES_FROM ? 2 : scale > start * 0.85 ? 1 : 0
+    scale * base.cover >= COVERS_FROM ? 3 : scale >= start * NAMES_FROM ? 2 : scale > start * 0.85 ? 1 : 0
   const detail = detailOf(seen.scale)
+  const islandsRef = useRef<HTMLUListElement>(null)
   const camera = useMapCamera(boxRef, {
     onDraw: (view) => {
+      const width = cover * view.scale
+      const titles = Math.round(Math.log(width) / Math.log(TITLE_STEP))
+      // Only where they can be seen: on all of them it takes too long.
+      circles.forEach((circle, index) => {
+        const island = islandsRef.current!.children[index] as HTMLElement
+        const titled = width >= TITLES_FROM && isInSight(circle, view, room) ? String(titles) : undefined
+        if (island.dataset.titled === titled) return
+        if (titled === undefined) delete island.dataset.titled
+        else {
+          island.dataset.titled = titled
+          island.style.setProperty('--title', `${(TITLE * 100) / TITLE_STEP ** titles}px`)
+        }
+      })
       sceneRef.current!.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
       namesRef.current!.style.setProperty('--name-scale', `${Math.min(phone ? 1.25 : 1, 1 / view.scale)}`)
       if (detailOf(view.scale) !== detailOf(seen.scale)) setSeen({ ...view, into: seen.into })
@@ -157,19 +184,18 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
 
   const coverAt = useMemo(
     () =>
-      ({ game, genres: [home] }: MapGame): Point => {
-        const { x, y, r } = circles[home]
-        const arrangement = scene?.arrangements.get(home) ?? base.arrangements[home]
-        const place = arrangement.places.get(game.id)!
-        return { x: x + (place.x * r) / arrangement.r, y: y + (place.y * r) / arrangement.r }
+      ({ game, genres }: MapGame): Point => {
+        const home = into !== null && allInside ? into : genres[0]
+        const place = (scene?.places.get(home) ?? base.places[home]).get(game.id)!
+        return { x: circles[home].x + place.x * cover, y: circles[home].y + place.y * cover }
       },
-    [circles, scene, base],
+    [circles, scene, base, cover, into, allInside],
   )
 
   const limits = useMemo((): Limits => {
     // What the chosen game covers at the bottom can be brought into view.
     const more = selected === null ? 0 : GAME_ROOM
-    if (!scene) return { left: 0, top: 0, right: base.width, bottom: base.height + more / start, least: fit, most: MOST }
+    if (!scene) return { left: 0, top: 0, right: base.width, bottom: base.height + more / start, least: fit, most: MOST / cover }
     const { scale, middle } = scene
     const view = centredOn(middle, scale, room)
     // And what the view has around them.
@@ -179,9 +205,9 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
       right: Math.max(scene.right + MARGIN, (room.width - view.x) / scale),
       bottom: Math.max(scene.bottom + MARGIN, (room.height - view.y) / scale) + more / scale,
       least: scale,
-      most: MOST,
+      most: MOST_OPEN / cover,
     }
-  }, [scene, base, room, fit, start, selected])
+  }, [scene, base, cover, room, fit, start, selected])
 
   // Where the camera goes as an island opens or closes.
   const last = useRef<{ base: Base; into: number | null; selected: number | null } | null>(null)
@@ -249,7 +275,9 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
   // What the map draws attention to: an island other than the open one, or a
   // game.
   const target = pointed?.map === map ? pointed.target : selected === null ? null : { game: selected }
-  const gameId = target && 'game' in target && byId.has(target.game) ? target.game : null
+  const aimed = target && 'game' in target ? target.game : null
+  const isThere = aimed !== null && (into === null || byId.get(aimed)?.genres.includes(into))
+  const gameId = isThere ? aimed : null
   const one = gameId === null ? undefined : byId.get(gameId)
   const picked = target && 'island' in target && target.island !== into ? target.island : null
   const around = useMemo(() => {
@@ -267,14 +295,24 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
     if (one) return one.genres.includes(index) ? 2 : 0
     return index === picked || index === into ? 2 : around?.has(index) ? 1 : 0
   }
-  const keeps = ({ game, genres }: MapGame) => (gameId !== null ? game.id === gameId : picked === null || genres.includes(picked))
+  const keeps = ({ game, genres }: MapGame) => {
+    if (gameId !== null) return game.id === gameId
+    return picked === null || (into === null && pointing === 'genres') || genres.includes(picked)
+  }
 
-  const quiet = useMemo(() => (into !== null && alwaysLines ? linesOfGenre(map, into) : []), [map, into, alwaysLines])
+  const quiet = useMemo(() => {
+    if (into === null) return []
+    if (allInside) return linesOfGames(gamesWith(map, into), into)
+    return linesOfGames(gamesWith(map, into)).filter(({ from, to }) => from === into || to === into)
+  }, [map, into, allInside])
   const strong = useMemo(() => {
-    if (gameId !== null) return linesFromGame(map, gameId)
+    const from = into !== null && allInside ? into : undefined
+    if (gameId !== null) return linesOfGames(gamesWith(map).filter(({ game }) => game.id === gameId), from)
     if (picked === null) return []
-    return into === null ? linesOfGenre(map, picked) : linesOfBoth(map, into, picked)
-  }, [map, gameId, picked, into])
+    if (into === null && pointing !== 'games') return linesOfGenre(map, picked)
+    if (into === null) return linesOfGames(gamesWith(map, picked)).filter(({ from, to }) => from === picked || to === picked)
+    return linesOfGames(gamesWith(map, into, picked), from).filter(({ to }) => to === picked || to === into)
+  }, [map, gameId, picked, into, allInside, pointing])
 
   // Kept while the menu closes.
   const [menu, setMenu] = useState<IslandMenuRequest | null>(null)
@@ -284,7 +322,7 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
   // yet, and which are then there as soon as something does.
   const withCovers = useDeferredValue(true, into !== null)
   const allCovers = into === null && detail === 3
-  const pressable = phone ? (into === null ? 40 : 26) : 24
+  const large = cover * at.scale >= (phone ? (into === null ? 40 : 20) : 24)
   const isBehind = useMemo(() => (index: number) => scene !== null && index !== into && !relatedTo(map, into!).has(index), [map, scene, into])
 
   return (
@@ -325,17 +363,19 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
       >
         <div className={`absolute inset-0 ${phone ? '' : 'genre-map-edges'}`}>
           <div ref={sceneRef} className="absolute top-0 left-0 isolate size-0 origin-top-left">
-            <ul aria-label="Genres">
+            <ul ref={islandsRef} aria-label="Genres">
               {genres.map((entry, index) => {
                 const circle = circles[index]
-                const arrangement = scene?.arrangements.get(index) ?? base.arrangements[index]
-                // Across, with the space around it.
-                const cover = (circle.r / arrangement.r) * at.scale
-                const lights = lit !== null && entry.games.some(({ genres }) => genres.includes(lit))
-                const shows = withCovers && (allCovers ? entry.games.length > 0 : litNow !== null && lights)
-                const kept = entry.games.filter(keeps).length
-                const some = kept > 0 && kept < entry.games.length
-                const inSight = isInSight(circle, at, room)
+                const guests = opened?.into === index ? opened.scene.guests : NO_GAMES
+                const games = index === into ? [...entry.games, ...guests] : entry.games
+                const lights =
+                  (into !== null && allInside) || (into === null && pointing === 'genres' && !one)
+                    ? index === lit && games.length > 0
+                    : lit !== null && games.some(({ genres }) => genres.includes(lit))
+                const shows = withCovers && (allCovers ? games.length > 0 : litNow !== null && lights)
+                const presses = into === null ? pressesGames : index === into || (pressesGames && !allInside)
+                const kept = games.filter(keeps).length
+                const some = kept > 0 && kept < games.length
                 return (
                   <Island
                     key={entry.genre.id}
@@ -345,20 +385,22 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
                     onMenu={setMenu}
                     circle={circle}
                     size={base.circles[index].r}
-                    arrangement={arrangement}
+                    places={scene?.places.get(index) ?? base.places[index]}
+                    guests={guests}
+                    guestPlaces={guests.length > 0 ? opened!.scene.places.get(index)! : null}
+                    cover={cover}
                     scale={at.scale}
                     open={index === into}
                     tone={toneOf(index)}
                     behind={scene && isBehind(index) ? softness(circle, scene.middle, room) : null}
                     overLines={into === null && toneOf(index) === 0}
-                    covers={!shows ? 'none' : cover < pressable ? 'seen' : 'pressable'}
+                    covers={!shows ? 'none' : large && presses ? 'pressable' : 'seen'}
                     withCovers={withCovers}
                     only={allCovers || !lights ? null : lit}
                     dimmed={kept === 0}
                     genreKept={some ? picked : null}
                     gameKept={some ? gameId : null}
-                    large={inSight && cover * window.devicePixelRatio > 200}
-                    titles={withTitles && inSight && cover >= TITLES_FROM ? (TITLE / cover) * 100 : null}
+                    sharp={cover * at.scale * window.devicePixelRatio > 200 && isInSight(circle, at, room)}
                   />
                 )
               })}
@@ -391,6 +433,7 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
                     y={y - r}
                     shown={shown}
                     strong={tone === 2}
+                    wide={allCovers && pressesGames}
                   />
                 )
               })}

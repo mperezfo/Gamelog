@@ -3,32 +3,37 @@
 import type { GenreMapData, MapGame } from './genreMap'
 import type { Circle, Point } from './genreMapLayout'
 
-/** A game's line: from its cover, on the island of its main genre, to the
- * island of another one. */
+/** A line from one island to another. */
 export interface Line {
-  placed: MapGame
+  from: number
   to: number
+  /** The game it is of, which it starts at. */
+  placed: MapGame | null
+  /** How many games it stands for. */
+  count: number
 }
 
-const linesOfGame = (placed: MapGame): Line[] => placed.genres.slice(1).map((to) => ({ placed, to }))
+/** A line from each game to each of its other genres. Games are on the island
+ * of their main genre, unless `from` says where they are. */
+export const linesOfGames = (games: MapGame[], from?: number): Line[] =>
+  games.flatMap((placed) =>
+    placed.genres.filter((to) => to !== (from ?? placed.genres[0])).map((to) => ({ from: from ?? placed.genres[0], to, placed, count: 1 })),
+  )
 
-/** The lines of one game, by its id. */
-export const linesFromGame = ({ genres }: GenreMapData, id: number): Line[] =>
-  genres.flatMap(({ games }) => games.filter(({ game }) => game.id === id).flatMap(linesOfGame))
-
-/** The lines that start or end at a genre. */
-export const linesOfGenre = ({ genres }: GenreMapData, genre: number): Line[] =>
-  genres.flatMap(({ games }) => games.flatMap(linesOfGame)).filter(({ placed, to }) => placed.genres[0] === genre || to === genre)
-
-/** The lines to either of two genres, of the games that have both. */
-export const linesOfBoth = ({ genres }: GenreMapData, a: number, b: number): Line[] =>
-  genres
-    .flatMap(({ games }) => games.filter((placed) => placed.genres.includes(a) && placed.genres.includes(b)).flatMap(linesOfGame))
-    .filter(({ to }) => to === a || to === b)
+/** A line from a genre to each of those it shares games with. */
+export const linesOfGenre = ({ ties }: GenreMapData, from: number): Line[] =>
+  ties.flatMap(({ a, b, count }) => (a === from ? [{ from, to: b, placed: null, count }] : b === from ? [{ from, to: a, placed: null, count }] : []))
 
 /** How far lines go to the side to keep away from an island in their way, as
  * a share of their length. */
 const BENDS = [0, 0.22, -0.22, 0.45, -0.45]
+
+export interface Path {
+  key: string
+  to: number
+  d: string
+  count: number
+}
 
 /** Lines between the same two islands go together, and fan out where they
  * arrive. */
@@ -37,16 +42,18 @@ export function pathsOf(
   circles: Circle[],
   isBehind: (index: number) => boolean,
   coverAt: (placed: MapGame) => Point,
-): { key: string; to: number; d: string }[] {
-  const bundles = new Map<string, { from: number; to: number; starts: { id: number; at: Point }[] }>()
-  for (const { placed, to } of lines) {
-    const from = placed.genres[0]
-    const bundle = bundles.get(`${from}:${to}`) ?? { from, to, starts: [] }
-    bundle.starts.push({ id: placed.game.id, at: coverAt(placed) })
-    bundles.set(`${from}:${to}`, bundle)
+): Path[] {
+  const bundles = new Map<string, Line[]>()
+  for (const line of lines) {
+    const key = `${line.from}:${line.to}`
+    bundles.set(key, [...(bundles.get(key) ?? []), line])
   }
-  return [...bundles.values()].flatMap(({ from, to, starts }) => {
-    const target = circles[to]
+  return [...bundles.values()].flatMap((bundle) => {
+    const { from, to } = bundle[0]
+    const [source, target] = [circles[from], circles[to]]
+    const way = Math.atan2(target.y - source.y, target.x - source.x)
+    const edge = { x: source.x + Math.cos(way) * source.r, y: source.y + Math.sin(way) * source.r }
+    const starts = bundle.map(({ placed, count }) => ({ id: placed?.game.id, count, at: placed ? coverAt(placed) : edge }))
     const middle = {
       x: starts.reduce((sum, { at }) => sum + at.x, 0) / starts.length,
       y: starts.reduce((sum, { at }) => sum + at.y, 0) / starts.length,
@@ -63,10 +70,10 @@ export function pathsOf(
     const others = circles.filter((_, index) => index !== from && index !== to && !isBehind(index))
     const bend = BENDS.map((value) => ({ value, cost: inTheWay(curve(middle, endAt((ends.length - 1) / 2), value), others) + Math.abs(value) * 20 }))
       .reduce((best, next) => (next.cost < best.cost ? next : best)).value
-    return ends.map(({ id, at }, rank) => {
+    return ends.map(({ id, count, at }, rank) => {
       const [a, b, c, d] = curve(at, endAt(rank), bend)
       const point = ({ x, y }: Point) => `${x.toFixed(1)} ${y.toFixed(1)}`
-      return { key: `${id}:${to}`, to, d: `M${point(a)}C${point(b)} ${point(c)} ${point(d)}` }
+      return { key: `${id ?? from}:${to}`, to, count, d: `M${point(a)}C${point(b)} ${point(c)} ${point(d)}` }
     })
   })
 }

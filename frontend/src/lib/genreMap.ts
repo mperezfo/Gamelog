@@ -67,3 +67,7 @@ export function genreMapOf(games: Game[]): GenreMapData {
   }
   return { genres, ties: [...ties.values()].sort((x, y) => y.count - x.count) }
 }
+
+/** The games on the map that have all of some genres. */
+export const gamesWith = ({ genres }: GenreMapData, ...wanted: number[]): MapGame[] =>
+  genres.flatMap(({ games }) => games.filter((placed) => wanted.every((genre) => placed.genres.includes(genre))))

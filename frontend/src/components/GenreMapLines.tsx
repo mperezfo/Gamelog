@@ -30,7 +30,7 @@ export function GenreMapLines({ genres, circles, isBehind, coverAt, quiet, stron
   const group = { genres, circles, isBehind, coverAt }
   return (
     <svg aria-hidden="true" className="pointer-events-none absolute top-0 left-0 z-1 size-px overflow-visible" fill="none" strokeLinecap="round">
-      <Group {...group} lines={quiet} width={1.25 / scale} late={late} className={strong.length > 0 ? 'opacity-10' : 'opacity-45'} />
+      <Group {...group} lines={quiet} width={1.25 / scale} late={late} className={one || strong.length > 0 ? 'opacity-10' : 'opacity-45'} />
       <Group {...group} lines={strong} width={(one ? 2 : 1.5) / scale} late={false} className={one ? 'opacity-90' : 'opacity-65'} />
     </svg>
   )
@@ -43,20 +43,26 @@ interface GroupProps extends Pick<GenreMapLinesProps, 'genres' | 'circles' | 'is
 }
 
 function Group({ genres, circles, isBehind, coverAt, lines, width, late, className }: GroupProps) {
-  const now = useMemo(() => pathsOf(lines, circles, isBehind, coverAt), [lines, circles, isBehind, coverAt])
-  // The last ones stay, to fade out.
+  const now = useMemo(
+    () =>
+      pathsOf(lines, circles, isBehind, coverAt).map((path) => ({ ...path, tint: genreColor(genres[path.to].genre) ?? 'var(--gl-ink-faint)' })),
+    [genres, lines, circles, isBehind, coverAt],
+  )
+  // The last ones stay, to fade out: with their colours, as the genres may be
+  // those of another year by then.
   const [last, setLast] = useState(now)
   if (now.length > 0 && now !== last) setLast(now)
   return (
-    <g strokeWidth={width} className={`transition-opacity duration-200 motion-reduce:transition-none ${now.length > 0 ? className : 'opacity-0'}`}>
-      {last.map(({ key, to, d }) => (
+    <g className={`transition-opacity duration-200 motion-reduce:transition-none ${now.length > 0 ? className : 'opacity-0'}`}>
+      {last.map(({ key, d, count, tint }) => (
         <path
           key={key}
           d={d}
           pathLength={1}
           stroke="currentColor"
+          strokeWidth={width * Math.min(1 + (count - 1) * 0.5, 5)}
           className={`genre-map-line tint-exact ${late ? '[animation-delay:300ms]' : ''}`}
-          style={{ '--tint': genreColor(genres[to].genre) ?? 'var(--gl-ink-faint)' } as CSSProperties}
+          style={{ '--tint': tint } as CSSProperties}
         />
       ))}
     </g>

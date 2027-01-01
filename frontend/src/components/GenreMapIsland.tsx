@@ -5,7 +5,7 @@ import { coverFocalStyle } from '../lib/cover'
 import { genreColor } from '../lib/genreIcons'
 import type { MapGame, MapGenre } from '../lib/genreMap'
 import type { Circle, Point } from '../lib/genreMapLayout'
-import type { Arrangement } from '../lib/genreMapScene'
+import type { Places } from '../lib/genreMapScene'
 import type { Game } from '../types/game'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
@@ -89,7 +89,12 @@ interface IslandProps {
   /** The radius it has on the map, which it is drawn at before it is
    * scaled. */
   size: number
-  arrangement: Arrangement
+  places: Places
+  /** The games of other islands that are on it while it is open. */
+  guests: MapGame[]
+  guestPlaces: Places | null
+  /** The width of a cover, with the space around it. */
+  cover: number
   /** The scale of the map. */
   scale: number
   open: boolean
@@ -111,9 +116,8 @@ interface IslandProps {
   dimmed: boolean
   genreKept: number | null
   gameKept: number | null
-  large: boolean
-  /** The size of the titles under its covers, if they have them. */
-  titles: number | null
+  /** Whether its covers need more detail. */
+  sharp: boolean
 }
 
 /** An island of the genre map, with its games on it. */
@@ -124,7 +128,10 @@ export const Island = memo(function Island({
   onMenu,
   circle,
   size,
-  arrangement,
+  places,
+  guests,
+  guestPlaces,
+  cover,
   scale,
   open,
   tone,
@@ -136,8 +143,7 @@ export const Island = memo(function Island({
   dimmed,
   genreKept,
   gameKept,
-  large,
-  titles,
+  sharp,
 }: IslandProps) {
   const { genre, count, games } = entry
   const triggerProps = useIslandMenu(index, onMenu)
@@ -149,9 +155,16 @@ export const Island = memo(function Island({
     <li>
       <div inert={behind !== null} className={`absolute size-0 transition-[translate,scale] ${MOVE} ${behind !== null ? '-z-1' : overLines ? 'z-2' : ''}`} style={{ ...at, scale: grown }}>
         <span
-          className={`absolute -translate-1/2 rounded-full transition-opacity ${MOVE} ${behind === null ? 'opacity-0' : ''}`}
+          aria-hidden="true"
+          className={`absolute flex -translate-1/2 items-center justify-center text-ink-faint transition-opacity ${MOVE} ${behind === null ? 'opacity-0' : ''}`}
           style={blurred(size, behind ?? 0)}
-        />
+        >
+          {genre.icon && (
+            <span className="flex grayscale" style={{ fontSize: iconSize(size), opacity: 0.6 * (1 - (behind ?? 0)) }}>
+              <LookupIcon value={genre.icon} />
+            </span>
+          )}
+        </span>
         <button
           {...triggerProps}
           type="button"
@@ -186,23 +199,22 @@ export const Island = memo(function Island({
           )}
         </button>
       </div>
-      {withCovers && !empty && (
+      {withCovers && (!empty || guests.length > 0) && (
         <ul
           aria-label={genre.name}
           inert={covers !== 'pressable'}
           className={`absolute z-3 size-0 transition-[translate,scale,opacity,visibility] ${MOVE} ${covers === 'none' ? 'invisible opacity-0' : dimmed ? DIMMED : ''}`}
-          style={{ ...at, scale: circle.r / arrangement.r / DRAWN }}
+          style={{ ...at, scale: cover / DRAWN }}
         >
-          {games.map((placed) => (
+          {[...games, ...guests].map((placed, rank) => (
             <Mark
               key={placed.game.id}
               placed={placed}
               genres={genres}
-              {...arrangement.places.get(placed.game.id)!}
-              shown={only === null || placed.genres.includes(only)}
+              {...(rank < games.length ? places : guestPlaces!).get(placed.game.id)!}
+              shown={rank < games.length ? only === null || placed.genres.includes(only) : open}
               dimmed={(genreKept !== null && !placed.genres.includes(genreKept)) || (gameKept !== null && placed.game.id !== gameKept)}
-              large={large}
-              title={titles}
+              sharp={sharp}
             />
           ))}
         </ul>
@@ -232,18 +244,20 @@ interface IslandNameProps {
   y: number
   shown: boolean
   strong: boolean
+  /** Easier to press, where covers fill the island. */
+  wide: boolean
 }
 
 /** The name of an island. It is a part of it for the pointer: where covers
  * fill the island, there is little else to press. */
-export const IslandName = memo(function IslandName({ entry, index, onMenu, x, y, shown, strong }: IslandNameProps) {
+export const IslandName = memo(function IslandName({ entry, index, onMenu, x, y, shown, strong, wide }: IslandNameProps) {
   const triggerProps = useIslandMenu(index, onMenu)
   return (
     <div className={`absolute size-0 transition-[translate,opacity] ${MOVE} ${shown ? '' : 'opacity-0'}`} style={{ translate: `${x}px ${y}px` }}>
       <span
         {...triggerProps}
         data-island-name={index}
-        className={`absolute bottom-0 left-0 w-max origin-bottom -translate-x-1/2 scale-(--name-scale) pb-[5px] text-xs leading-none font-medium transition-colors duration-150 before:absolute before:-inset-x-1.5 before:-top-2 before:bottom-0 ${shown ? 'pointer-events-auto' : ''} ${strong ? 'text-ink' : 'text-ink-muted'}`}
+        className={`absolute bottom-0 left-0 w-max origin-bottom -translate-x-1/2 scale-(--name-scale) pb-[5px] text-xs leading-none font-medium transition-colors duration-150 before:absolute before:bottom-0 ${wide ? 'before:-inset-x-5 before:-top-5' : 'before:-inset-x-1.5 before:-top-2'} ${shown ? 'pointer-events-auto' : ''} ${strong ? 'text-ink' : 'text-ink-muted'}`}
       >
         <Emoji value={entry.genre.name} />
       </span>
@@ -265,13 +279,11 @@ interface MarkProps extends Point {
   genres: MapGenre[]
   shown: boolean
   dimmed: boolean
-  large: boolean
-  /** The size of its title, if it is there. */
-  title: number | null
+  sharp: boolean
 }
 
 /** A game: its cover. */
-const Mark = memo(function Mark({ placed, genres, x, y, shown, dimmed, large, title }: MarkProps) {
+const Mark = memo(function Mark({ placed, genres, x, y, shown, dimmed, sharp }: MarkProps) {
   const { game } = placed
   const label = `${game.title}: ${placed.genres.map((index) => genres[index].genre.name).join(', ')}`
   return (
@@ -288,21 +300,20 @@ const Mark = memo(function Mark({ placed, genres, x, y, shown, dimmed, large, ti
             aria-label={label}
             data-tooltip={label}
             inert={!shown}
-            className={`size-full overflow-hidden rounded-full transition-[scale,translate] ${MOVE} focus-visible:ring-4 focus-visible:ring-accent focus-visible:outline-none ${title === null ? 'pointer-fine:hover:scale-[1.06]' : '-translate-y-[10%] scale-[0.78]'}`}
+            className={`size-full overflow-hidden rounded-full transition-[scale,translate] ${MOVE} focus-visible:ring-4 focus-visible:ring-accent focus-visible:outline-none pointer-fine:hover:scale-[1.06] in-data-titled:-translate-y-[10%] in-data-titled:scale-[0.78] in-data-titled:hover:scale-[0.82]`}
           >
-            <Face game={game} large={large} />
+            <Face game={game} large={sharp} />
           </button>
         )}
       </GameMenuTrigger>
-      {title !== null && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-x-1 bottom-0 animate-appear truncate text-center leading-tight font-medium text-ink"
-          style={{ fontSize: title }}
-        >
-          {game.title}
-        </span>
-      )}
+      {/* Ready for GenreMap to show them while the map gets larger, without a
+          render. */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-x-1 bottom-0 hidden animate-appear truncate text-center text-(length:--title) leading-tight font-medium text-ink in-data-titled:block"
+      >
+        {game.title}
+      </span>
     </li>
   )
 })
