@@ -268,18 +268,16 @@ export function GuideGroup() {
 
         <GuideSection id="stats">
           <P>
-            The charts in Stats only count played games. Each game counts in the month of its logged date. Played games
-            without a logged date do not appear in the charts. If there are any, a warning sign appears next to the
-            number of played games. Click the sign to see those games.
+            Stats has two views: <B>Over time</B>, with charts, and <B>Genre map</B>. On a phone, tap the title at the
+            top of the page to change the view.
+          </P>
+          <P>
+            The charts and the map only count played games. In the charts, each game counts in the month of its logged
+            date. Played games without a logged date do not appear in either view. If there are any, a warning sign
+            appears next to the number of played games in <B>Over time</B>. Click the sign to see those games.
           </P>
           <P>
             Pick a year to see the whole page for that year. In the chart of all years, click a year to see its months.
-          </P>
-          <P>
-            Stats has two views. <B>Over time</B> has the charts, and starts with the games played each year or month.{' '}
-            <B>Genre map</B> has an island for each genre: the more games it has, the larger the island. Genres that have
-            games in common are close to each other on the map. Click an island to see the games that have it as their
-            main genre. Click outside it to go back to the map.
           </P>
           <P>
             The <B>Breakdown</B> has a row for each platform, with its number of games. Other tabs do the same for
@@ -294,6 +292,20 @@ export function GuideGroup() {
             of the breakdown to highlight its games in the chart at the top. Clicking a bar in <B>Scores</B> or a row
             in <B>Played after release</B> does the same. Click again to remove the highlight. The arrow at the end of a
             row opens its games on the Games page.
+          </P>
+          <P>
+            The <B>Genre map</B> has an island for each genre. The more games have it as their main genre, the larger
+            the island. Genres that have games in common are close to each other. Drag the map to move it. To zoom, use
+            the mouse wheel, or pinch the map on a phone. Zoom in to see the covers of the games.
+          </P>
+          <P>
+            Click an island to open it. It shows all the games of the genre, with lines to their other genres. To close
+            the island, press <Key>Esc</Key> or click outside it. On a phone, tap a game once to see its title and its
+            genres, and again to open it.
+          </P>
+          <P>
+            Right-click an island (touch and hold it on a phone) to see how many games the genre has and to open them
+            on the Games page.
           </P>
         </GuideSection>
 
