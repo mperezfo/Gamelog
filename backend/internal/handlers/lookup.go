@@ -24,12 +24,11 @@ import (
 type lookupBody struct {
 	Name string  `json:"name" minLength:"1" maxLength:"100" pattern:"\\S" patternDescription:"more than blank space" doc:"Name. Unique, and compared ignoring case and accents." example:"Metroidvania"`
 	Icon *string `json:"icon,omitempty" maxLength:"100" doc:"Shown next to the name: an emoji, or \"tabler:<name>\", \"lucide:<name>\" or \"uix:<name>\" for one of the Tabler, Lucide or UIX icons the app draws (\"tabler:swords\"). Genres only. Blank space at the start and end is removed. Sending only blank space clears the icon." example:"🗺️"`
-	// Icon has a column on genres only (migrations 00019 and 00022), and is
-	// ignored for the other three like country is.
+	// Icon has a column on genres only (migrations 00019 and 00022). The other
+	// three accept it and ignore it.
 	//
-	// Country has a column on developers and publishers only (migration
-	// 00019), in place of the icon, and is ignored for the other two like
-	// color is.
+	// Country has a column on developers and publishers only (migration 00019),
+	// in place of the icon. Genres and platforms accept it and ignore it.
 	Country *string `json:"country,omitempty" pattern:"^[A-Z]{2}$" doc:"Where the developer or publisher is from, as an ISO 3166-1 two-letter code. Developers and publishers only." example:"JP"`
 	// Color only has a column on platforms and genres (migrations 00003 and
 	// 00023): developers and publishers accept it in the same shared body but
@@ -68,7 +67,8 @@ type lookupListOutput[T repository.Lookup] struct {
 type lookupMeta struct {
 	// singular names the entity in operation ids and error messages ("genre").
 	singular string
-	// plural is the path segment and the OpenAPI tag ("genres").
+	// plural is the path segment, and names the entity in the id and the summary
+	// of the list operation ("genres").
 	plural string
 	// tag is the group the operations appear under in the documentation.
 	tag string
@@ -131,7 +131,8 @@ func (b lookupBody) name() string { return strings.TrimSpace(b.Name) }
 // icon is the stored form of the submitted icon.
 func (b lookupBody) icon() *string { return service.CleanOptional(b.Icon) }
 
-// Resolve implements huma.ResolverWithPath: a country has to be one.
+// Resolve implements huma.ResolverWithPath. It checks that the country, if the
+// body has one, is a real one.
 func (b *lookupBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
 	return validCountry(b.Country, prefix.With("country"))
 }
@@ -149,7 +150,8 @@ func validCountry(code *string, location string) []error {
 	}}
 }
 
-// registerLookup registers the five operations of one simple entity.
+// registerLookup registers the five operations of one simple entity, and a
+// sixth one to unlink it from IGDB if it can be linked there.
 //
 // build turns a request body into the entity, which is the only part that
 // cannot be generic: Go has no way to set a field on a type parameter. The
