@@ -218,6 +218,7 @@ Every token has these tools:
 - `list_games`: a tab-separated table of games. It can filter them by status, platform, genre, developer, publisher or part of the title, and sort them. It can also list only the games without a cover, or the ones not linked to IGDB. It can search the notes of every game too: it then lists only the games that match, each with the matching part of its notes. There are no pages: one call can return the whole library.
 - `get_game`: one game in full, notes included, by its title or by its slug (the last part of the address of its page).
 - `average_scores`: the average score of each genre, platform, developer, publisher or year, with the number of scored games behind it. It can be limited to the games logged in one year. Like the Stats page, it only counts played games with a logged date.
+- `view_covers`: the covers of up to 4 games, as small images, for an assistant that can see them. The app's lists show only a portrait crop of each cover, so each image comes with the coordinates of the centre of that crop, and with its zoom. The part outside the crop can also be darkened in the image.
 
 The others need a permission. An assistant without it does not see the tool:
 
