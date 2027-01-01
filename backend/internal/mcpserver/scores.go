@@ -65,7 +65,7 @@ func (l library) averageScores(ctx context.Context, _ *mcp.CallToolRequest, in a
 	by := strings.ToLower(strings.TrimSpace(in.By))
 	groups, ok := groupsOf[by]
 	if !ok {
-		return nil, nil, fmt.Errorf("cannot group by %q: by must be genre, platform, developer, publisher or year", in.By)
+		return nil, nil, fmt.Errorf("cannot group by %q: \"by\" must be genre, platform, developer, publisher or year", in.By)
 	}
 	played := models.StatusPlayed
 	games, err := l.games().List(ctx, repository.GameFilter{Status: &played})
