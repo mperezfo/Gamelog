@@ -231,6 +231,7 @@ type listGamesInput struct {
 	Developer  string `json:"developer,omitempty" jsonschema:"Only the games by this developer, by name."`
 	Publisher  string `json:"publisher,omitempty" jsonschema:"Only the games by this publisher, by name."`
 	Title      string `json:"title,omitempty" jsonschema:"Only the games whose title contains this."`
+	Notes      string `json:"notes,omitempty" jsonschema:"Only the games whose notes contain this text. Case and accents are ignored, but a synonym does not match. The notes_excerpt column then shows the part of the notes around it."`
 	Missing    string `json:"missing,omitempty" jsonschema:"Only the games without this: cover, or igdb for the games not linked to IGDB."`
 	Sort       string `json:"sort,omitempty" jsonschema:"title (the default), status, score, release_date, logged_date, created_at or updated_at."`
 	Descending bool   `json:"descending,omitempty" jsonschema:"Sort the other way round."`
@@ -240,6 +241,10 @@ type listGamesInput struct {
 var listColumns = []string{
 	"title", "slug", "status", "score", "platform", "genres", "developers", "publishers", "release_date", "logged_date",
 }
+
+// excerptColumn is added after listColumns when the games are filtered by their
+// notes.
+const excerptColumn = "notes_excerpt"
 
 // cells is a row of that table. A list is joined with semicolons, and an
 // empty cell is a value the game does not have.
@@ -294,21 +299,34 @@ func (l library) listGames(ctx context.Context, _ *mcp.CallToolRequest, in listG
 	// every game: a whole library has to fit in what an assistant takes
 	// from one call.
 	title := namematch.Fold(strings.TrimSpace(in.Title))
+	notes := namematch.Fold(oneLine(in.Notes))
+	columns := listColumns
+	if notes != "" {
+		columns = append(slices.Clone(listColumns), excerptColumn)
+	}
 	var table strings.Builder
 	count := 0
 	for i := range games {
 		if !strings.Contains(namematch.Fold(games[i].Title), title) || !lacks(&games[i]) {
 			continue
 		}
+		cells := rowOf(&games[i]).cells()
+		if notes != "" {
+			found := excerpt(games[i].Notes, notes)
+			if found == "" {
+				continue
+			}
+			cells = append(cells, found)
+		}
 		count++
 		table.WriteString("\n")
-		table.WriteString(strings.Join(clean(rowOf(&games[i]).cells()), "\t"))
+		table.WriteString(strings.Join(clean(cells), "\t"))
 	}
 	noun := "games"
 	if count == 1 {
 		noun = "game"
 	}
-	text := fmt.Sprintf("%d %s.\n%s%s", count, noun, strings.Join(listColumns, "\t"), table.String())
+	text := fmt.Sprintf("%d %s.\n%s%s", count, noun, strings.Join(columns, "\t"), table.String())
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil, nil
 }
 
@@ -327,14 +345,73 @@ func lacking(what string) (func(*models.Game) bool, error) {
 	}
 }
 
+// excerptRoom is the maximum number of characters an excerpt shows on each side
+// of the text that was searched for.
+const excerptRoom = 70
+
+// excerpt returns the part of a game's notes around the first match of
+// `wanted`, or an empty string when there is no match. `wanted` must already be
+// folded and on one line.
+func excerpt(notes *string, wanted string) string {
+	if notes == nil {
+		return ""
+	}
+	text := oneLine(*notes)
+	// Most notes have no match, and folding a text in one go is much faster
+	// than letter by letter.
+	if !strings.Contains(namematch.Fold(text), wanted) {
+		return ""
+	}
+
+	// Folded letter by letter, to know which letter of the original text each
+	// byte of the folded text comes from. The positions differ, because "é"
+	// takes fewer bytes once folded, and "æ" becomes two letters.
+	letters := []rune(text)
+	var folded strings.Builder
+	var origin []int
+	for i, letter := range letters {
+		n, _ := folded.WriteString(namematch.Fold(string(letter)))
+		origin = append(origin, slices.Repeat([]int{i}, n)...)
+	}
+	at := strings.Index(folded.String(), wanted)
+	if at < 0 {
+		return ""
+	}
+	first, last := origin[at], origin[at+len(wanted)-1]
+
+	// Cut between words where there is a space to cut at.
+	from, to := max(first-excerptRoom, 0), min(last+1+excerptRoom, len(letters))
+	before, after := "", ""
+	if from > 0 {
+		before = "…"
+		if space := slices.Index(letters[from:first], ' '); space >= 0 {
+			from += space + 1
+		}
+	}
+	if to < len(letters) {
+		after = "…"
+		for i := to; i > last; i-- {
+			if letters[i] == ' ' {
+				to = i
+				break
+			}
+		}
+	}
+	return before + string(letters[from:to]) + after
+}
+
 // clean keeps a cell from breaking the table: a title or a name with a tab
 // or a line break in it would.
 func clean(cells []string) []string {
 	for i, cell := range cells {
-		cells[i] = strings.Join(strings.Fields(cell), " ")
+		cells[i] = oneLine(cell)
 	}
 	return cells
 }
+
+// oneLine returns a text on one line: every run of spaces, tabs and line breaks
+// becomes a single space, and there are none at the start or the end.
+func oneLine(text string) string { return strings.Join(strings.Fields(text), " ") }
 
 // findID is the id of the record called name, or nil for no name. A name
 // that matches nothing is the assistant's mistake, said so in words it can

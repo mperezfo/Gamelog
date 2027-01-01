@@ -206,7 +206,7 @@ func newServer(lib library, allowed models.TokenPermissions, schemas *mcp.Schema
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_games",
 		Title:       "List games",
-		Description: "The games, filtered and sorted, as a tab-separated table with a header line. Every filter is optional and they all apply together. Names are matched ignoring case and accents. Each game comes without its notes: get_game has them.\n\n" + statuses + " " + wishlistDates + "\n\n" + dateAndPlatform,
+		Description: "The games, filtered and sorted, as a tab-separated table with a header line. Every filter is optional and they all apply together. Names are matched ignoring case and accents. Each game comes without its notes: get_game has them. To find what the owner wrote about something, use the \"notes\" filter, which looks in the notes of every game at once.\n\n" + statuses + " " + wishlistDates + "\n\n" + dateAndPlatform,
 		Annotations: readOnly,
 	}, lib.listGames)
 	mcp.AddTool(server, &mcp.Tool{
