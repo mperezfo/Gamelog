@@ -9,11 +9,11 @@ import (
 )
 
 // How failed logins are held back. A few attempts are free, enough for
-// mistyping a password; after them every further failure locks the next
-// attempt out for a while, twice as long each time, up to a cap. A lock is
-// short enough that a person who mistyped is not locked out for long, and
-// grows fast enough that guessing passwords one after another stops being
-// practical.
+// mistyping a password. Once they have all failed, the next attempt is locked
+// out for a while, and every further failure locks the next one out for twice
+// as long, up to a cap. A lock is short enough that a person who mistyped is
+// not locked out for long, and grows fast enough that guessing passwords one
+// after another stops being practical.
 const (
 	freeFailures = 5
 	firstLock    = 30 * time.Second
@@ -49,20 +49,20 @@ type failures struct {
 	lockedUntil time.Time
 }
 
-// NewLoginLimiter builds a limiter that reads the time from now, which a
-// test can turn forward.
+// NewLoginLimiter builds a limiter that calls now to get the time, so that a
+// test can move the clock forward.
 func NewLoginLimiter(now func() time.Time) *LoginLimiter {
 	return &LoginLimiter{now: now, failures: map[string]*failures{}}
 }
 
-// loginKey is what failures are counted against: the username as accounts
-// are told apart (ignoring case and accents, so that "Martín" and "martin"
-// share one count), and the client's address.
+// loginKey is what failures are counted against: the username, compared in the
+// same way as when telling accounts apart (ignoring case and accents, so that
+// "Martín" and "martin" share one count), and the client's address.
 func loginKey(username, address string) string {
 	return userPrefix(username) + address
 }
 
-// userPrefix is the part of every key of one username.
+// userPrefix is what every key of one username starts with.
 func userPrefix(username string) string {
 	return namematch.Fold(strings.TrimSpace(username)) + "\x00"
 }
@@ -154,8 +154,9 @@ func (l *LoginLimiter) Succeeded(username, address string) {
 	delete(l.failures, loginKey(username, address))
 }
 
-// LockedUntil is when the latest lock on username, from any address, ends,
-// or the zero time when none is in force: what the admin sees of it.
+// LockedUntil is when the last of the locks on username, from any address,
+// will have ended, or the zero time when none is in force. It is what the
+// admin sees.
 func (l *LoginLimiter) LockedUntil(username string) time.Time {
 	if l == nil {
 		return time.Time{}
@@ -219,8 +220,8 @@ func (l *LoginLimiter) Rename(from, to string) {
 	}
 }
 
-// lockFor is how long the lock after the nth failure past the free ones
-// lasts, counting from zero.
+// lockFor is how long a lock lasts when there have been n failures since the
+// last free one: n is zero for the lock that the last free failure sets.
 func lockFor(n int) time.Duration {
 	lock := firstLock
 	for range n {

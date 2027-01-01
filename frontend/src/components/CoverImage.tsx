@@ -74,10 +74,10 @@ function observeView(slot: Element): () => void {
  * A slot for a game's cover art, filled by the image once it has loaded.
  *
  * With no image to show (a game with no cover, or an image that failed:
- * offline and never kept on this device, say) the app draws a cover of its
- * own for the game (see GeneratedCover). While an image is on its way, the
- * slot shows a picture glyph instead of an empty box, so it reads as an image
- * that is missing rather than as a gap in the layout.
+ * offline and never kept on this device, say) the app draws a cover of its own
+ * for the game (see GeneratedCover). While an image is on its way, the slot
+ * shows a picture glyph instead of an empty box, so it reads as an image that
+ * is missing rather than as a gap in the layout.
  *
  * The image is drawn a pixel larger than the slot on every side, which the
  * slot clips. Some cover files carry a thin light frame of their own, and at
@@ -85,16 +85,16 @@ function observeView(slot: Element): () => void {
  * edge is never missed.
  *
  * A cover whose small copy is in memory (see coverMemory) shows it from the
- * first frame, and the sharp one covers it as soon as it is ready. The rest
- * of this is for the others, such as every cover on a first visit.
+ * first frame, and the sharp one covers it as soon as it is ready. The rest of
+ * this is for the others, such as every cover on a first visit.
  *
- * An image that keeps its slot waiting on screen fades in as it arrives;
- * one that arrives at once (from a cache, most of them after the first
- * visit) or before its slot is scrolled into view simply shows, so a page
- * that opens instantly does not flicker. What counts is the wait on screen
- * rather than how long the download took, which the browser may not know:
- * a lazy image starts at no telling when, and a throttle such as the
- * developer tools' may not show in its timings.
+ * An image that keeps its slot waiting on screen fades in as it arrives; one
+ * that arrives at once (from a cache, most of them after the first visit) or
+ * before its slot is scrolled into view simply shows, so a page that opens
+ * instantly does not flicker. What counts is the wait on screen rather than
+ * how long the download took, which the browser may not know: there is no
+ * telling when a lazy image starts to download, and throttling, such as that
+ * of the developer tools, may not show in its timings.
  */
 export function CoverImage({ gameId, className = '', near = true, children, ...picture }: CoverImageProps) {
   const slotRef = useRef<HTMLSpanElement>(null)
@@ -147,8 +147,9 @@ function Picture({
     return observeView(slot)
   }, [slotRef, waiting, src])
 
-  // It is in already: before the first frame rather than by its event, for
-  // a crop that depends on its shape to be right from the start.
+  // The small copy is already in memory, so `onLoad` is called before the
+  // first frame instead of on its load event. A crop that depends on the
+  // image's shape is then right from the start.
   const smallRef = useRef<HTMLImageElement>(null)
   useLayoutEffect(() => {
     if (small && smallRef.current) onLoad?.(smallRef.current)
@@ -168,8 +169,9 @@ function Picture({
           cover coming from the cache does not flash it on every load. */}
       {!loaded && !small && !drawn && <ImageIcon className={`${iconClassName} ${waiting ? 'appear-late' : ''}`} />}
       {drawn && <GeneratedCover game={drawn} small={size === 'sm'} titled={titled} className={imageClassName} />}
-      {/* One box for both, for an image that lets the page show through
-          (UNRELEASED_IMAGE) not to show the other one too. */}
+      {/* Both images share one box, so that an image that lets the page show
+          through (UNRELEASED_IMAGE) does not let the other image show through
+          too. */}
       {src && (small || !failed) && (
         <span className={`absolute inset-0 ${imageClassName}`}>
           {small && (
@@ -192,7 +194,8 @@ function Picture({
               // The transition only goes on once the image is known to need
               // it: one from a cache goes from hidden to shown in one step.
               className={`${imageClass} ${outcome?.fade ? 'transition-opacity duration-150 ease-out motion-reduce:transition-none' : ''}`}
-              // Hidden until then: a part of it would show as it arrives.
+              // Hidden until it has loaded: otherwise, part of it would show
+              // while it is still arriving.
               style={loaded ? style : { ...style, opacity: 0 }}
             />
           )}
