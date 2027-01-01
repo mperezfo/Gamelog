@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type SyntheticEvent } from 'react'
 
-import { TRAVEL_MS, useMapCamera, type Limits, type View } from '../hooks/useMapCamera'
+import { isWhole, TRAVEL_MS, useMapCamera, type Limits, type View } from '../hooks/useMapCamera'
 import { usePhone } from '../hooks/usePhone'
 import { genreMapOf, placesKey, type GenreMapData, type MapGame } from '../lib/genreMap'
 import { drawIcon, drawIsland, drawName, type Drawn } from '../lib/genreMapDraw'
@@ -292,7 +292,7 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
       go(opened ?? centredOn({ x: base.width / 2, y: base.height / 2 }, start, room), limits)
     } else if (was.intoId !== intoId) {
       if (opened) {
-        if (was.intoId === null) before.current = { ...view(), whole: view().scale <= fit * 1.02 }
+        if (was.intoId === null) before.current = { ...view(), whole: isWhole(view().scale, fit) }
         go(opened, limits, TRAVEL_MS)
       } else {
         const left = base.circles[genres.findIndex(({ genre }) => genre.id === was.intoId)] ?? { x: base.width / 2, y: base.height / 2, r: 0 }

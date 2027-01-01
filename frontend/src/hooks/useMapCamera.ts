@@ -22,7 +22,7 @@ export interface Limits {
   most: number
 }
 
-export interface Camera {
+interface Camera {
   view: () => View
   /** Takes it as near to a view as the limits allow, at once or in `ms`
    * milliseconds. */
@@ -66,6 +66,9 @@ const BACK_MS = 200
 interface Sample extends Point {
   at: number
 }
+
+/** Whether all of the map is in view, or so nearly that it looks the same. */
+export const isWhole = (scale: number, least: number) => scale <= least * 1.02
 
 const clamp = (value: number, least: number, most: number) => Math.min(most, Math.max(least, value))
 
@@ -131,8 +134,6 @@ export function useMapCamera(
         scale,
       }
     }
-
-    const isWhole = (scale: number) => scale <= limits.least * 1.02
 
     /** The scale on the way out, which yields less and less. */
     const yielding = (scale: number) => (scale < limits.least ? limits.least * (scale / limits.least) ** 0.4 : scaleWithin(scale))
@@ -218,7 +219,7 @@ export function useMapCamera(
     function stay(nextLimits: Limits) {
       const to = goal ?? view
       // What was all in view still is.
-      go(isWhole(to.scale) ? { ...to, scale: nextLimits.least } : to, nextLimits, goal ? TRAVEL_MS : 0)
+      go(isWhole(to.scale, limits.least) ? { ...to, scale: nextLimits.least } : to, nextLimits, goal ? TRAVEL_MS : 0)
     }
 
     /** After a try at the way out: takes it, or goes back. `by` is how much
@@ -307,7 +308,7 @@ export function useMapCamera(
     function startPinch({ touches }: TouchEvent) {
       const [a, b] = [at(touches[0]), at(touches[1])]
       stop()
-      const canLeave = handlersRef.current.onOut !== undefined && isWhole(view.scale)
+      const canLeave = handlersRef.current.onOut !== undefined && isWhole(view.scale, limits.least)
       pinch = { spread: apart(a, b), middle: between(a, b), view, by: canLeave ? 1 : null }
       dragging = true
       samples = []
@@ -406,7 +407,7 @@ export function useMapCamera(
       event.preventDefault()
       if (dragging) return
       if (event.timeStamp - turned > WHEEL_PAUSE_MS) {
-        wheelBy = handlersRef.current.onOut && isWhole(view.scale) ? 1 : null
+        wheelBy = handlersRef.current.onOut && isWhole(view.scale, limits.least) ? 1 : null
         over = false
         measure()
       }

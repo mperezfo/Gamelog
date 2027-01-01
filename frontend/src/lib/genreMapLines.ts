@@ -25,7 +25,7 @@ export const linesOfGenre = ({ ties }: GenreMapData, from: number): Line[] =>
  * a share of their length. */
 const BENDS = [0, 0.22, -0.22, 0.45, -0.45]
 
-export interface Path {
+interface Path {
   key: string
   to: number
   d: string

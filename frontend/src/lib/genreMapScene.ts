@@ -47,7 +47,7 @@ export interface Base extends Size {
   cover: number
 }
 
-export interface OpenScene extends Scene {
+interface OpenScene extends Scene {
   /** The scale at which it fits the screen, and its middle. */
   scale: number
   middle: Point
@@ -102,9 +102,9 @@ function groundAt(map: GenreMapData, size: number, room: Size, phone: boolean): 
   const inner = innerOf(room)
   const islands = islandsAt(map, size)
   const across = phone ? widthLike(islands, GAP, inner) : Math.sqrt((areaOf(islands, GAP) * inner.width) / inner.height)
-  const laid = placeIslands(islands, map.ties, across, GAP)
-  const { left, top, right, bottom } = around(laid.circles, islands)
-  const circles = laid.circles.map(({ x, y, r }) => ({ x: x - left + MARGIN, y: y - top + MARGIN, r }))
+  const placed = placeIslands(islands, map.ties, across, GAP)
+  const { left, top, right, bottom } = around(placed, islands)
+  const circles = placed.map(({ x, y, r }) => ({ x: x - left + MARGIN, y: y - top + MARGIN, r }))
   return { islands, circles, width: right - left + MARGIN * 2, height: bottom - top + MARGIN * 2 }
 }
 

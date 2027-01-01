@@ -20,8 +20,8 @@ export interface Island {
 }
 
 /** The height of a name, and the gap between it and the island below it. */
-export const LABEL_HEIGHT = 16
-export const LABEL_GAP = 3
+const LABEL_HEIGHT = 16
+const LABEL_GAP = 3
 
 /** The angle between one seed of a sunflower and the next, which spreads
  * points evenly over a circle. */
@@ -41,6 +41,8 @@ interface Pull {
   strength: number
 }
 
+const strengthOf = (sharedGames: number) => Math.min(1, 0.4 + sharedGames * 0.12)
+
 /**
  * Places the islands on a map `width` pixels wide, with no island or name over
  * another. The same islands always end up in the same places.
@@ -49,15 +51,15 @@ interface Pull {
  * games are close, and then pull each other closer and push each other apart
  * in small steps, like springs.
  */
-export function placeIslands(islands: Island[], ties: GenreTie[], width: number, gap: number): { circles: Circle[]; height: number } {
-  const pulls = ties.map(({ a, b, count }) => ({ a, b, strength: Math.min(1, 0.4 + count * 0.12) }))
+export function placeIslands(islands: Island[], ties: GenreTie[], width: number, gap: number): Circle[] {
+  const pulls = ties.map(({ a, b, count }) => ({ a, b, strength: strengthOf(count) }))
   const tall = areaOf(islands, gap) / width
   let best: ReturnType<typeof attempt> | null = null
   for (let start = 0; start < STARTS; start++) {
     const next = attempt(islands, pulls, width, tall, gap, spread(islands, pulls, width, tall, start))
     if (!best || next.cost < best.cost) best = next
   }
-  return { circles: best!.circles, height: best!.height }
+  return best!.circles
 }
 
 /** Roughly the area of a map. Circles and names leave gaps between them. */
@@ -187,13 +189,12 @@ function attempt(islands: Island[], pulls: Pull[], width: number, tall: number, 
 
   const top = Math.min(...p.map(({ y, r }) => y - r - LABEL_GAP - LABEL_HEIGHT))
   const bottom = Math.max(...p.map(({ y, r }) => y + r))
-  const height = Math.ceil(bottom - top + 6)
   // The lower the cost, the better. A short map with short ties has a low cost.
-  let cost = height * 1.5
+  let cost = (bottom - top) * 1.5
   for (const { a, b, strength } of pulls) {
     cost += Math.max(0, Math.hypot(p[a].x - p[b].x, p[a].y - p[b].y) - p[a].r - p[b].r) * strength * 0.6
   }
-  return { circles: p.map(({ x, y, r }) => ({ x, y: y - top + 3, r })), height, cost }
+  return { circles: p, cost }
 }
 
 /** Swaps pairs of islands for as long as that makes their ties shorter. */
@@ -314,7 +315,7 @@ export function gatherIslands(
       r: islands[index].r,
     }
   })
-  const pulls = order.map((index, rank) => ({ a: 0, b: rank + 1, strength: Math.min(1, 0.4 + related.get(index)! * 0.12) }))
+  const pulls = order.map((index, rank) => ({ a: 0, b: rank + 1, strength: strengthOf(related.get(index)!) }))
   const laid = attempt(own, pulls, width, tall, gap, p, true).circles
 
   const next = circles.map((circle) => ({ ...circle }))

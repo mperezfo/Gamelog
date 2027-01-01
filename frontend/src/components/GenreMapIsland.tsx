@@ -177,15 +177,12 @@ export const Island = memo(function Island({
           aria-label={`${genre.name}: ${gamesOf(games.length)}`}
           aria-expanded={open}
           className={[
-            `tint-exact absolute flex -translate-1/2 items-center justify-center rounded-full`,
+            'tint-exact absolute flex -translate-1/2 items-center justify-center rounded-full',
             // On a phone it has its colour at once, as the answer to a tap.
             'before:absolute before:inset-0 before:rounded-full before:bg-current pointer-fine:before:transition-opacity before:duration-200 motion-reduce:before:transition-none',
             'focus-visible:ring-[length:calc(var(--island-pixel)*2)] focus-visible:ring-accent/60 focus-visible:outline-none',
-            behind
-              ? `bg-sunken ${pale ? 'opacity-60' : ''}`
-              : empty
-                ? 'bg-canvas'
-                : 'bg-sunken',
+            empty ? 'bg-canvas' : 'bg-sunken',
+            pale ? 'opacity-60' : '',
             tone === 2 ? 'before:opacity-25' : tone === 1 ? 'before:opacity-15' : 'before:opacity-0',
             'in-data-entering:genre-map-enter',
           ].join(' ')}

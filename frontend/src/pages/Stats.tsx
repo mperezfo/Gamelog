@@ -258,8 +258,9 @@ export function Stats() {
   useEffect(() => {
     if (isLost) island.clear()
   }, [isLost, island])
-  const titleRef = useRef<HTMLDivElement>(null)
   const [viewsOpen, setViewsOpen] = useState(false)
+  // The list of views is a sheet, which has no anchor.
+  const noAnchor = useRef(null)
   if (viewsOpen && !phone) setViewsOpen(false)
 
   return (
@@ -283,7 +284,7 @@ export function Stats() {
             />
           )}
         </PageHeader>
-        <Popover anchorRef={titleRef} open={viewsOpen} onClose={() => setViewsOpen(false)} aria-label="View" className="p-1 pb-2">
+        <Popover anchorRef={noAnchor} open={viewsOpen} onClose={() => setViewsOpen(false)} aria-label="View" className="p-1 pb-2">
           {PHONE_VIEWS.map(({ value, label, icon }) => (
             <SheetRow
               key={value}
