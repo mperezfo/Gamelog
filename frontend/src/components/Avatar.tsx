@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { useImageRetry } from '../hooks/useImageRetry'
 import { imageUrl } from '../lib/cover'
 import { UserIcon } from './icons'
 
@@ -12,6 +13,7 @@ interface AvatarProps {
  * it cannot be loaded (offline and not kept on this device). */
 export function Avatar({ avatarUrl, className = 'size-6' }: AvatarProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  useImageRetry(avatarUrl && avatarUrl === failedUrl ? imageUrl(avatarUrl, 'sm') : null, () => setFailedUrl(null))
 
   if (avatarUrl && avatarUrl !== failedUrl) {
     return (

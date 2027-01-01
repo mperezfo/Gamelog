@@ -17,6 +17,7 @@ import { genreArt } from '../lib/coverArt'
 import { SOURCE_NAMES } from '../lib/imageSources'
 import { useContextMenu } from '../hooks/useContextMenu'
 import { useHistoryLayer } from '../hooks/useHistoryLayer'
+import { useImageRetry } from '../hooks/useImageRetry'
 import { usePinch } from '../hooks/usePinch'
 import { useImportImage, useOriginalSize, useUploadImage } from '../queries/useImages'
 import { downloadFile } from '../lib/download'
@@ -204,6 +205,7 @@ export function CoverImageField({
   // this device) is dropped rather than left as a broken image over the
   // smaller one.
   const [failedCover, setFailedCover] = useState<string | null>(null)
+  useImageRetry(value && failedCover === value ? imageUrl(value, 'lg') : null, () => setFailedCover(null))
   // The saved crop is applied to the banner below, which needs the shapes
   // of both the cover and the banner. The cover's comes from either
   // thumbnail, whichever loads first, so the crop is in place from the

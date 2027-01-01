@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 
+import { useImageRetry } from '../hooks/useImageRetry'
 import { emojiSrc, PICTOGRAPHIC } from '../lib/emoji'
 import { graphemes } from '../lib/graphemes'
 
@@ -36,6 +37,7 @@ export function Emoji({ value }: { value: string }) {
 
 function Grapheme({ text, src }: { text: string; src: string }) {
   const [failed, setFailed] = useState(false)
+  useImageRetry(failed ? src : null, () => setFailed(false))
   if (failed) return text
 
   return (

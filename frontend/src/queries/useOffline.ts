@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 import { getHealth } from '../api/health'
+import { retryFailedImages } from '../hooks/useImageRetry'
 import { isOffline, isOfflineSimulated, subscribeConnectivity } from '../lib/connectivity'
 import { queryKeys } from './queryKeys'
 
@@ -34,7 +35,8 @@ export function useHealth() {
 }
 
 /** Mounted once, at the top of the app: keeps asking the server while it
- * cannot be reached, and refreshes everything once it answers again. */
+ * cannot be reached, and refreshes everything once it answers again, the
+ * images that failed included. */
 export function useReconnect() {
   const offline = useOffline()
   const queryClient = useQueryClient()
@@ -42,7 +44,10 @@ export function useReconnect() {
   useHealth()
 
   useEffect(() => {
-    if (wasOffline.current && !offline) void queryClient.invalidateQueries()
+    if (wasOffline.current && !offline) {
+      void queryClient.invalidateQueries()
+      retryFailedImages()
+    }
     wasOffline.current = offline
   }, [offline, queryClient])
 }

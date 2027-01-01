@@ -9,6 +9,7 @@ import {
   type RefObject,
 } from 'react'
 
+import { useImageRetry } from '../hooks/useImageRetry'
 import { imageUrl, type ImageSize } from '../lib/cover'
 import { smallCover } from '../lib/coverMemory'
 import { CoverOverlay } from './CoverOverlay'
@@ -75,7 +76,8 @@ function observeView(slot: Element): () => void {
  *
  * With no image to show (a game with no cover, or an image that failed:
  * offline and never kept on this device, say) the app draws a cover of its own
- * for the game (see GeneratedCover). While an image is on its way, the slot
+ * for the game (see GeneratedCover). An image that failed is loaded again when
+ * the server can be reached again. While an image is on its way, the slot
  * shows a picture glyph instead of an empty box, so it reads as an image that
  * is missing rather than as a gap in the layout.
  *
@@ -130,6 +132,8 @@ function Picture({
   const [outcome, setOutcome] = useState<{ src: string; loaded: boolean; fade: boolean } | null>(null)
   const loaded = outcome?.src === src && outcome.loaded
   const failed = outcome?.src === src && !outcome.loaded
+  // Without a fade, which would show the empty slot under the image.
+  useImageRetry(failed ? src : null, () => src && setOutcome({ src, loaded: true, fade: false }))
   // Whether the image element was complete already when it appeared.
   const completeAtMount = useRef(false)
   // Stable, so that it runs when an image element appears (a new source is
