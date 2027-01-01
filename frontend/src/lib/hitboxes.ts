@@ -1,4 +1,4 @@
-import { infoWithElements } from './console'
+import { infoWithRows } from './console'
 import { clipOf, height, intersection, isEmpty, layerOf, screenRect, toRect, width, type Rect } from './geometry'
 import type { Mark, PageMarks } from './marksCanvas'
 import { TARGETS } from './tapFeedback'
@@ -49,7 +49,7 @@ export const hitboxes: PageMarks = {
   report() {
     const found = [...findHitboxes()].filter((hitbox) => hitbox !== null)
     const wrong = found.filter((hitbox) => hitbox.problem)
-    infoWithElements(
+    infoWithRows(
       'Showing the click areas',
       {
         areas: found.length,

@@ -1,7 +1,7 @@
 /** `gamelog.focus()`: finds the elements that the Tab key goes through, in
  * order, and the one that has the focus. */
 
-import { info, infoWithElements } from './console'
+import { info, infoWithRows } from './console'
 import { visiblePart } from './geometry'
 import type { PageMarks } from './marksCanvas'
 
@@ -33,7 +33,7 @@ export const focusOrder: PageMarks = {
     // Some elements have the focus without being in the order, such as a panel
     // that has just opened.
     const number = order.indexOf(focused) + 1
-    infoWithElements('Showing the tab order', { elements, focused: number ? `number ${number}` : 'an element without a number' }, [
+    infoWithRows('Showing the tab order', { elements, focused: number ? `number ${number}` : 'an element without a number' }, [
       ['Has the focus:', focused],
     ])
   },

@@ -90,7 +90,9 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
 
   if (url.pathname.startsWith('/api/images/')) {
-    event.respondWith(cachedImage(event, request))
+    // With `no-store`, the page asks for what the server has, not for the copy
+    // here (see check.ts).
+    if (request.cache !== 'no-store') event.respondWith(cachedImage(event, request))
   } else if (url.pathname.startsWith('/api/')) {
     return
   } else if (url.pathname.startsWith('/emoji/')) {

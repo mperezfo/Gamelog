@@ -1,4 +1,4 @@
-import { info, infoWithElements } from './console'
+import { info, infoWithRows } from './console'
 import type { Mark, PageMarks } from './marksCanvas'
 
 /** Elements that scroll sideways on purpose. They are matched by class,
@@ -22,7 +22,7 @@ export const overflow: PageMarks = {
       info('Nothing overflows the page')
       return
     }
-    infoWithElements(
+    infoWithRows(
       'Highlighting the elements that overflow the page',
       { elements: found.length },
       found.map(({ element, problem }) => [problem!, element]),
