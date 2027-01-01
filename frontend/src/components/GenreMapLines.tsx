@@ -48,12 +48,16 @@ function Group({ genres, circles, isBehind, coverAt, lines, width, late, classNa
       pathsOf(lines, circles, isBehind, coverAt).map((path) => ({ ...path, tint: genreColor(genres[path.to].genre) ?? 'var(--gl-ink-faint)' })),
     [genres, lines, circles, isBehind, coverAt],
   )
+  const shown = now.length > 0
   // The last ones stay, to fade out: with their colours, as the genres may be
   // those of another year by then.
   const [last, setLast] = useState(now)
-  if (now.length > 0 && now !== last) setLast(now)
+  if (shown && now !== last) setLast(now)
+  // When they come back they are new ones, to be drawn from the start again.
+  const [was, setWas] = useState({ shown, times: 0 })
+  if (shown !== was.shown) setWas({ shown, times: was.times + (shown ? 1 : 0) })
   return (
-    <g className={`transition-opacity duration-200 motion-reduce:transition-none ${now.length > 0 ? className : 'opacity-0'}`}>
+    <g key={was.times} className={`transition-opacity duration-200 motion-reduce:transition-none ${shown ? className : 'opacity-0'}`}>
       {last.map(({ key, d, count, tint }) => (
         <path
           key={key}
