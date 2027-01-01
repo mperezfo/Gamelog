@@ -165,20 +165,25 @@ export const GenrePicker = memo(function GenrePicker({ options, notLoaded, chose
           {typing ? (
             <>
               <PlusIcon className="size-3.5 shrink-0" />
-              <input
-                // Opened by a press on the +, to type in straight away.
-                autoFocus
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="Find or create"
-                value={draft}
-                onChange={(event) => type(event.target.value)}
-                onKeyDown={handleKeyDown}
-                onBlur={close}
-                maxLength={MAX_LOOKUP_NAME}
-                aria-label={FIND}
-                className="w-full min-w-0 bg-transparent text-xs font-medium text-ink outline-none placeholder:font-normal placeholder:text-ink-faint pointer-coarse:text-base"
-              />
+              <span className="min-w-0 flex-1">
+                <input
+                  // Opened by a press on the +, to type in straight away.
+                  autoFocus
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Find or create"
+                  value={draft}
+                  onChange={(event) => type(event.target.value)}
+                  onKeyDown={handleKeyDown}
+                  onBlur={close}
+                  maxLength={MAX_LOOKUP_NAME}
+                  aria-label={FIND}
+                  // On a touch screen the text is 16px, below which Safari zooms
+                  // in on focus, and shrunk to look like the 12px of the
+                  // genres. The input is wider to make up for it.
+                  className="block w-full bg-transparent text-xs font-medium text-ink outline-none placeholder:font-normal placeholder:text-ink-faint pointer-coarse:w-4/3 pointer-coarse:origin-left pointer-coarse:scale-75 pointer-coarse:text-base"
+                />
+              </span>
             </>
           ) : (
             <button
