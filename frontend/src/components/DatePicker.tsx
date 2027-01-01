@@ -2,7 +2,7 @@ import type { ChangeEvent } from 'react'
 
 import { DayPicker, type ChevronProps, type DropdownProps } from 'react-day-picker'
 
-import { dayKey } from '../lib/dates'
+import { dayKey, now } from '../lib/dates'
 import { Dropdown } from './Dropdown'
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon } from './icons'
 
@@ -34,7 +34,7 @@ const YEARS_AHEAD = 10
  */
 export function DatePicker({ value, onPick, undated = false, onUndatedChange }: DatePickerProps) {
   const selected = value ? parseDay(value) : undefined
-  const today = new Date()
+  const today = now()
 
   return (
     <div className="flex flex-col gap-2 p-3 in-data-sheet:px-4 in-data-sheet:pt-0">
@@ -43,6 +43,7 @@ export function DatePicker({ value, onPick, undated = false, onUndatedChange }: 
         required
         selected={selected}
         onSelect={(date) => onPick(dayKey(date))}
+        today={today}
         defaultMonth={selected ?? today}
         weekStartsOn={1}
         captionLayout="dropdown"

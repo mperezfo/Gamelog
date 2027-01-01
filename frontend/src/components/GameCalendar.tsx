@@ -11,6 +11,7 @@ import { useToday } from '../hooks/useToday'
 import { usePreference } from '../queries/useSession'
 import { monthGrid, WEEKDAY_LABELS } from '../lib/calendar'
 import { coverFocalStyle, preloadImage } from '../lib/cover'
+import { now } from '../lib/dates'
 import { formatDate } from '../lib/format'
 import { UNRELEASED_IMAGE, UNRELEASED_RING, isUnreleased } from '../lib/upcoming'
 import type { CalendarView } from '../types/auth'
@@ -54,8 +55,8 @@ function genreIcons(game: Game) {
 }
 
 function startOfThisMonth(): Date {
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth(), 1)
+  const today = now()
+  return new Date(today.getFullYear(), today.getMonth(), 1)
 }
 
 function addMonths(month: Date, months: number): Date {

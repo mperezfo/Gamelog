@@ -5,7 +5,7 @@ import { adminBackupUrl, COPY_BEFORE_RESTORE_URL, scheduledBackupUrl } from '../
 import { useExportBackup, useImportBackup, useScheduledBackups, type ExportProgress } from '../../queries/useBackup'
 import { useOffline } from '../../queries/useOffline'
 import { usePreference } from '../../queries/useSession'
-import { dayKey } from '../../lib/dates'
+import { dayKey, now } from '../../lib/dates'
 import { formatDate, formatSize, formatTime } from '../../lib/format'
 import type { ScheduledBackups, StoredFile } from '../../types/backup'
 import { Button } from '../../components/Button'
@@ -44,7 +44,7 @@ function kindHeading(kind: (typeof KINDS)[number], retention: ScheduledBackups['
 
 /** "Today" or "Yesterday", for the two newest days, beside their date. */
 function recentDay(date: string): string | null {
-  const today = new Date()
+  const today = now()
   if (date === dayKey(today)) return 'Today'
   if (date === dayKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1))) return 'Yesterday'
   return null

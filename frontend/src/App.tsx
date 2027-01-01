@@ -9,6 +9,8 @@ import { AppShell } from './components/AppShell'
 import { ErrorBoundary, RouteError } from './components/ErrorBoundary'
 import { ContextMenuGuard } from './components/ContextMenuGuard'
 import { NotFound } from './components/NotFound'
+import { CrashProbe } from './components/SimulateCrash'
+import { SimulationRoot } from './components/SimulationRoot'
 import { Tooltips } from './components/Tooltips'
 import { useReconnect } from './queries/useOffline'
 import { useOfflineSync } from './queries/useOfflineSync'
@@ -71,7 +73,18 @@ installConsoleHelpers(queryClient)
  * browser's own Back while a form has unsaved changes (see
  * UnsavedChangesProvider). Every address goes to Gate, whose own `<Routes>`
  * still decide what is on screen. */
-const router = createBrowserRouter([{ path: '*', element: <Gate />, errorElement: <RouteError /> }])
+const router = createBrowserRouter([
+  {
+    path: '*',
+    element: (
+      <>
+        <Gate />
+        {import.meta.env.DEV && <CrashProbe part="app" />}
+      </>
+    ),
+    errorElement: <RouteError />,
+  },
+])
 
 /** Says in the console what the copy on the device brought back, and how
  * old it is: nothing when there was none. A debug line, since it happens on
@@ -195,9 +208,10 @@ function Gate() {
     )
   }
 
-  return (
+  const screens = (
     <AppShell user={session.data}>
       <ErrorBoundary>
+        {import.meta.env.DEV && <CrashProbe part="page" />}
         {session.data.is_admin ? (
           <OnlyAt path="/">
             <Admin admin={session.data} />
@@ -208,6 +222,7 @@ function Gate() {
       </ErrorBoundary>
     </AppShell>
   )
+  return import.meta.env.DEV ? <SimulationRoot>{screens}</SimulationRoot> : screens
 }
 
 /** A screen with an address of its own, which any other address goes to

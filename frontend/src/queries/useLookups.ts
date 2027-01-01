@@ -7,13 +7,20 @@ import { info } from '../lib/console'
 import { compareNames } from '../lib/gameSort'
 import type { DeletedKind } from '../types/deleted'
 import { showFailure, showNotice } from '../lib/notice'
+import { isLibraryEmptied } from '../lib/simulation'
 import { queryKeys } from './queryKeys'
 import { restoreAndRefresh } from './useDeleted'
 
 /** Every genre, developer, publisher or platform in the signed-in account's own library, by name. */
 export function useLookups(kind: LookupKind) {
-  return useQuery({ queryKey: queryKeys.lookups(kind), queryFn: () => listLookups(kind), select: byName })
+  return useQuery({
+    queryKey: queryKeys.lookups(kind),
+    queryFn: () => listLookups(kind),
+    select: import.meta.env.DEV && isLibraryEmptied() ? none : byName,
+  })
 }
+
+const none = (): Lookup[] => []
 
 function byName(lookups: Lookup[]): Lookup[] {
   return [...lookups].sort((a, b) => compareNames(a.name, b.name))
