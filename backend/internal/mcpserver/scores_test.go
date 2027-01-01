@@ -68,3 +68,15 @@ func TestAveragingTheScores(t *testing.T) {
 		t.Errorf("grouping by status answered %q, want an error naming what there is", text)
 	}
 }
+
+// An average of 8.45 is stored as slightly less, so the app shows 8.4.
+func TestAveragesAreRoundedAsInTheApp(t *testing.T) {
+	db, player, session := assistantOf(t, mcpserver.Options{}, models.TokenPermissions{})
+	addGame(t, db, player, models.Game{Title: "Celeste", Status: models.StatusPlayed, Score: score(8.4), LoggedDate: date("2025-03-01")}, "")
+	addGame(t, db, player, models.Game{Title: "Hades", Status: models.StatusPlayed, Score: score(8.5), LoggedDate: date("2025-06-01")}, "")
+
+	want := "Average score of all the games logged: 8.4 (2 scored games).\nyear\taverage_score\tscored_games\n2025\t8.4\t2"
+	if text, failed := averageScores(t, session, map[string]any{"by": "year"}); failed || text != want {
+		t.Errorf("averages = %q, want %q", text, want)
+	}
+}

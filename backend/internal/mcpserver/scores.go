@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"math"
+	"math/big"
 	"slices"
 	"strconv"
 	"strings"
@@ -51,8 +51,13 @@ func (t *tally) add(score float64) {
 
 func (t *tally) average() float64 { return t.total / float64(t.games) }
 
-// oneDecimal rounds an average to one decimal, as the app shows it.
-func oneDecimal(average float64) float64 { return math.Floor(average*10+0.5) / 10 }
+// oneDecimal rounds an average to one decimal, exactly as toFixed(1) does in the
+// app. It rounds the number that is really stored: 8.25 becomes 8.3, but 8.45,
+// which is stored as 8.4499999999999993, becomes 8.4.
+func oneDecimal(average float64) float64 {
+	rounded, _ := strconv.ParseFloat(new(big.Rat).SetFloat64(average).FloatString(1), 64)
+	return rounded
+}
 
 // averageScores counts the same games as the Stats page of the app: the played
 // ones with a logged date. It answers with a table, as list_games does.
