@@ -10,11 +10,11 @@
  * makes that work, and is why it is a rule of the project rather than a
  * convenience.
  *
- * Every request also reports whether it reached the server, which is what
- * switches the app to its read-only offline mode (see lib/connectivity.ts).
+ * Every request also reports whether the server answered, which is what switches
+ * the app to its read-only offline mode (see lib/connectivity.ts).
  */
 
-import { isOfflineSimulated, setServerReachable } from '../lib/connectivity'
+import { isOfflineSimulated, requestFailed, serverAnswered } from '../lib/connectivity'
 import { error, warn } from '../lib/console'
 import { waitRequestDelay } from '../lib/requestDelay'
 import { recordRequest, type RequestRecord } from '../lib/requestLog'
@@ -63,9 +63,10 @@ export class UnreachableError extends Error {
 const UNAVAILABLE_STATUSES = new Set([502, 503, 504])
 
 /** How long a request waits for the server to start answering. An
- * unreachable host often does not fail outright, it just never answers, and
- * the app should switch to offline before the person gives up on it. */
-export const RESPONSE_TIMEOUT_MS = 10_000
+ * unreachable host often does not fail outright, it just never answers. A very
+ * slow connection looks the same until the answer arrives, so the wait is long
+ * enough for a slow answer. */
+export const RESPONSE_TIMEOUT_MS = 30_000
 
 /** The same wait for a request that moves a file: an upload, a backup either
  * way, or an image the server fetches. Its answer cannot start before the
@@ -76,9 +77,6 @@ export const TRANSFER_TIMEOUT_MS = 10 * 60_000
 
 /** How long a request may take before the console mentions it. */
 const SLOW_MS = 2_000
-
-/** When the server last answered. */
-let answeredAt = 0
 
 /** Performs a request, telling an unreachable server apart from any answer
  * it gave, and throws an ApiError for an answer outside the 2xx range. */
@@ -111,10 +109,9 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
       signal: controller.signal,
     })
   } catch {
-    record(controller.signal.aborted ? 'timed out' : 'no response', performance.now() - started)
-    // Unless it has answered since: this one was left waiting on a network
-    // the phone is no longer on.
-    if (started > answeredAt) setServerReachable(false)
+    const timedOut = controller.signal.aborted
+    record(timedOut ? 'timed out' : 'no response', performance.now() - started)
+    requestFailed(started, timedOut)
     throw new UnreachableError()
   } finally {
     clearTimeout(timer)
@@ -123,11 +120,10 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
   const elapsed = Math.round(performance.now() - started)
   if (UNAVAILABLE_STATUSES.has(response.status)) {
     record(response.status, elapsed)
-    setServerReachable(false)
+    requestFailed(started, false)
     throw new UnreachableError()
   }
-  answeredAt = performance.now()
-  setServerReachable(true)
+  serverAnswered()
 
   if (!response.ok) {
     const error = await readError(response)

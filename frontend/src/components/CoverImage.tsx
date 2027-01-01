@@ -76,10 +76,10 @@ function observeView(slot: Element): () => void {
  *
  * With no image to show (a game with no cover, or an image that failed:
  * offline and never kept on this device, say) the app draws a cover of its own
- * for the game (see GeneratedCover). An image that failed is loaded again when
- * the server can be reached again. While an image is on its way, the slot
- * shows a picture glyph instead of an empty box, so it reads as an image that
- * is missing rather than as a gap in the layout.
+ * for the game (see GeneratedCover). An image that failed is retried when the
+ * server can be reached (see useImageRetry). While an image is on its way, the
+ * slot shows a picture glyph instead of an empty box, so it reads as an image
+ * that is missing rather than as a gap in the layout.
  *
  * The image is drawn a pixel larger than the slot on every side, which the
  * slot clips. Some cover files carry a thin light frame of their own, and at

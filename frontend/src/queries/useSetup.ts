@@ -11,7 +11,6 @@ export function useSetupStatus() {
     queryFn: getSetupStatus,
     // It can only go from pending to done, once, in this browser's lifetime.
     staleTime: Infinity,
-    retry: 1,
   })
 }
 
