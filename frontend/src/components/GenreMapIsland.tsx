@@ -2,7 +2,7 @@ import { memo, useMemo, type CSSProperties } from 'react'
 
 import { useContextMenu, type ContextMenuState } from '../hooks/useContextMenu'
 import { coverFocalStyle } from '../lib/cover'
-import { genreColor } from '../lib/genreIcons'
+import { genreColor, iconFile } from '../lib/genreIcons'
 import type { MapGame, MapGenre } from '../lib/genreMap'
 import { DRAWN, iconSize, type Drawn } from '../lib/genreMapDraw'
 import type { Circle, Point } from '../lib/genreMapLayout'
@@ -100,8 +100,10 @@ interface IslandProps {
   /** How much of its colour it has: 0 at rest, 1 for one that shares games
    * with the one pointed at or open, and 2 for that one. */
   tone: 0 | 1 | 2
-  /** Whether another island is open, and shares no game with it. */
+  /** Whether another island is open, and shares no game with it: it is pale
+   * then, unless it is pointed at. */
   behind: boolean
+  aimed: boolean
   /** Whether the lines of the games go under it. */
   overLines: boolean
   /** Whether it is open, or was: its covers then move with it, those of the
@@ -138,6 +140,7 @@ export const Island = memo(function Island({
   empty,
   tone,
   behind,
+  aimed,
   overLines,
   moves,
   covers,
@@ -150,6 +153,7 @@ export const Island = memo(function Island({
 }: IslandProps) {
   const { genre, games, main } = entry
   const triggerProps = useIslandMenu(index, onMenu)
+  const pale = behind && !aimed
   // One pixel on the screen.
   const pixel = home.r / r / scale
   // Only where there are rings: for hundreds of covers it takes too long.
@@ -173,12 +177,12 @@ export const Island = memo(function Island({
           aria-label={`${genre.name}: ${gamesOf(games.length)}`}
           aria-expanded={open}
           className={[
-            `group/island tint-exact absolute flex -translate-1/2 items-center justify-center rounded-full`,
+            `tint-exact absolute flex -translate-1/2 items-center justify-center rounded-full`,
             // On a phone it has its colour at once, as the answer to a tap.
             'before:absolute before:inset-0 before:rounded-full before:bg-current pointer-fine:before:transition-opacity before:duration-200 motion-reduce:before:transition-none',
             'focus-visible:ring-[length:calc(var(--island-pixel)*2)] focus-visible:ring-accent/60 focus-visible:outline-none',
             behind
-              ? 'bg-sunken opacity-60 hover:opacity-100'
+              ? `bg-sunken ${pale ? 'opacity-60' : ''}`
               : empty
                 ? 'bg-canvas'
                 : 'bg-sunken',
@@ -211,8 +215,8 @@ export const Island = memo(function Island({
             >
               {/* At once: of all that changes as an island opens, this is what
                   a phone takes longest to fade. */}
-              <span className={`flex ${behind ? 'opacity-70 grayscale pointer-fine:group-hover/island:opacity-100 pointer-fine:group-hover/island:grayscale-0' : ''}`}>
-                <LookupIcon value={genre.icon} color={genreColor(genre)} />
+              <span className={`flex ${pale ? 'text-ink-faint opacity-70' : ''} ${pale && !iconFile(genre.icon) ? 'grayscale' : ''}`}>
+                <LookupIcon value={genre.icon} color={pale ? null : genreColor(genre)} />
               </span>
             </span>
           )}

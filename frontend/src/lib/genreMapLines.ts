@@ -70,7 +70,7 @@ export function pathsOf(
     return ends.map(({ id, count, at }, rank) => {
       const [a, b, c, d] = curve(at, endAt(rank), bend)
       const point = ({ x, y }: Point) => `${x.toFixed(1)} ${y.toFixed(1)}`
-      return { key: `${id ?? from}:${to}`, to, count, d: `M${point(a)}C${point(b)} ${point(c)} ${point(d)}` }
+      return { key: `${from}:${id ?? ''}:${to}`, to, count, d: `M${point(a)}C${point(b)} ${point(c)} ${point(d)}` }
     })
   })
 }

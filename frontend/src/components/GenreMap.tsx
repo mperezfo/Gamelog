@@ -449,6 +449,7 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
                     empty={into === null && entry.main.length === 0}
                     tone={toneOf(index)}
                     behind={isBehind(index)}
+                    aimed={aimed === index}
                     overLines={into === null && toneOf(index) === 0}
                     moves={opened.includes(index)}
                     covers={!shows ? 'none' : index === into && large ? 'pressable' : 'seen'}
