@@ -3,6 +3,7 @@ import { useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type Key
 import { useFocusReturn } from '../hooks/useFocusReturn'
 import { usePressToChoose } from '../hooks/usePressToChoose'
 import { foldCase } from '../lib/fuzzy'
+import type { NotLoaded } from '../lib/notLoaded'
 import { handleOptionKeys } from '../lib/optionKeys'
 import { MAX_LOOKUP_NAME } from '../types/lookup'
 import { EasedHeight } from './EasedHeight'
@@ -53,6 +54,9 @@ interface DropdownProps<T extends string, S extends string> {
    * ignoring case and accents (a platform the library does not have yet).
    * What the new option is, and when it is created, is the caller's. */
   onCreate?: (name: string) => void
+  /** Why some of the options are not there yet, if so: until they are,
+   * nothing is offered as new. */
+  notLoaded?: NotLoaded
   /** More for the trigger button, such as a menu (see useGamesLink). */
   triggerProps?: HTMLAttributes<HTMLButtonElement>
   ref?: Ref<HTMLButtonElement>
@@ -91,6 +95,7 @@ export function Dropdown<T extends string, S extends string = T>({
   align = 'left',
   chevron = true,
   onCreate,
+  notLoaded,
   triggerProps,
   ref,
 }: DropdownProps<T, S>) {
@@ -113,7 +118,7 @@ export function Dropdown<T extends string, S extends string = T>({
   const foldedQuery = foldCase(trimmedQuery)
   const shown = foldedQuery ? options.filter((option) => foldCase(option.label).includes(foldedQuery)) : options
   const canCreate =
-    Boolean(onCreate) && trimmedQuery !== '' && !options.some((option) => foldCase(option.label) === foldedQuery)
+    Boolean(onCreate) && !notLoaded && trimmedQuery !== '' && !options.some((option) => foldCase(option.label) === foldedQuery)
 
   // The current choice in the middle of the list, for a long one such as
   // the years of the date picker. Before paint, so it never shows a frame
@@ -248,7 +253,7 @@ export function Dropdown<T extends string, S extends string = T>({
               className="min-h-0 overflow-y-auto p-1"
             >
               {rows({ value, onChange, options: shown }, onCreate ? undefined : initial)}
-              {onCreate && shown.length === 0 && !canCreate && <NoMatches />}
+              {onCreate && !canCreate && (notLoaded || shown.length === 0) && <NoMatches notLoaded={notLoaded} />}
               {canCreate && (
                 <CreateRow
                   name={trimmedQuery}

@@ -35,7 +35,7 @@ interface GlobalSearchProps {
  */
 export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: GlobalSearchProps) {
   const [query, setQuery] = useState('')
-  const results = useLibrarySearch(query)
+  const { results, notLoaded } = useLibrarySearch(query)
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -219,7 +219,9 @@ export function GlobalSearch({ onSelect, onSelectLookup, focusRequest = 0 }: Glo
       <ResultsBox open={open && query.trim() !== ''}>
         {results.length === 0 ? (
           <div className="px-3">
-            <Empty search>Nothing matches &ldquo;{query}&rdquo;.</Empty>
+            <Empty search notLoaded={notLoaded}>
+              Nothing matches &ldquo;{query}&rdquo;.
+            </Empty>
           </div>
         ) : (
           <div id={listId} role="listbox" aria-label="Results">

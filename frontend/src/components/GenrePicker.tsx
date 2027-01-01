@@ -4,6 +4,7 @@ import { useGamesLink } from '../hooks/useGamesLink'
 import { foldCase } from '../lib/fuzzy'
 import { compareNames } from '../lib/gameSort'
 import { sameChoice, toggleChoice } from '../lib/lookupChoice'
+import type { NotLoaded } from '../lib/notLoaded'
 import { useGames } from '../queries/useGames'
 import { useOffline } from '../queries/useOffline'
 import type { Game, GenreChoice } from '../types/game'
@@ -14,9 +15,13 @@ import { Emoji } from './Emoji'
 import { PlusIcon, StarIcon } from './icons'
 import { LookupIcon } from './LookupIcon'
 import { NewMark } from './NewMark'
+import { NotLoadedText } from './NotLoadedText'
 
 interface GenrePickerProps {
   options: Lookup[]
+  /** Why the options are not there yet, if so: until they are, nothing is
+   * offered as new. */
+  notLoaded?: NotLoaded
   /** The genres picked, the main one first. One the library does not have
    * comes from a name typed in the field, and shows marked "new". It is not
    * created until the form is saved, so a form abandoned midway leaves no
@@ -52,7 +57,7 @@ const FIELD_WIDTH = 136
  * and accents, is never offered again as new. An icon and a colour are set
  * from the genre's own page.
  */
-export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange }: GenrePickerProps) {
+export const GenrePicker = memo(function GenrePicker({ options, notLoaded, chosen, onChange }: GenrePickerProps) {
   const games = useGames().data
   const offline = useOffline()
   // Null while the + is a button, what is typed while it is a field.
@@ -82,9 +87,10 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
   }, [options, chosen, first, uses])
 
   const typing = draft !== null
+  const lead = typing ? FIELD_WIDTH : PLUS_WIDTH
   const name = (draft ?? '').trim()
   const found = useMemo(() => find(items, name), [items, name])
-  const creates = name !== '' && !found.some((item) => foldCase(item.name) === foldCase(name))
+  const creates = name !== '' && !notLoaded && !found.some((item) => foldCase(item.name) === foldCase(name))
   const target = name ? found[cursor] : undefined
   const isChosen = (choice: GenreChoice) => chosen.some((other) => sameChoice(other, choice))
 
@@ -112,8 +118,9 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
       if (target) toggle(target.choice)
       else if (creates) toggle({ name })
       // Nothing to pick: done with the field. Letting go of the focus closes
-      // it, and Tab goes on from there.
-      else event.currentTarget.blur()
+      // it, and Tab goes on from there. Not before the genres are there, as
+      // what is typed may be one of them.
+      else if (!notLoaded) event.currentTarget.blur()
     } else if (name && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       event.preventDefault()
       setCursor((cursor + (event.key === 'ArrowDown' ? 1 : -1) + results) % results)
@@ -153,7 +160,7 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
               ? 'text-ink-faint'
               : 'text-ink-muted has-disabled:opacity-50 has-enabled:hover:bg-hover has-enabled:hover:text-ink',
           ].join(' ')}
-          style={{ width: typing ? FIELD_WIDTH : PLUS_WIDTH }}
+          style={{ width: lead }}
         >
           {typing ? (
             <>
@@ -196,8 +203,9 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
             if (open) setFirst(chosen)
             setOpen(!open)
           }}
-          lead={typing ? FIELD_WIDTH : PLUS_WIDTH}
-          widestLead={FIELD_WIDTH}
+          lead={lead}
+          // Without chips, no room has to be kept for the field to grow.
+          widestLead={notLoaded ? lead : FIELD_WIDTH}
           chip={(item, spare) => (
             <Chip
               key={item.key}
@@ -213,6 +221,11 @@ export const GenrePicker = memo(function GenrePicker({ options, chosen, onChange
             />
           )}
         >
+          {notLoaded && (
+            <span role="status" className="py-1 text-xs text-ink-faint">
+              <NotLoadedText reason={notLoaded} />
+            </span>
+          )}
           {creates && (
             <button
               type="button"

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 
 import { fuzzySearch, type FuzzyMatch } from '../lib/fuzzy'
+import { notLoaded, type NotLoaded } from '../lib/notLoaded'
 import { useGames } from '../queries/useGames'
 import { useLookups } from '../queries/useLookups'
 import { usePreference } from '../queries/useSession'
@@ -18,11 +19,18 @@ export type SearchResult =
   | { type: 'game'; game: Game; match: FuzzyMatch }
   | { type: 'lookup'; kind: LookupKind; item: Lookup; match: FuzzyMatch }
 
+interface LibrarySearch {
+  results: SearchResult[]
+  /** Why part of what is searched is not there yet, if so: no results does
+   * not mean then that nothing matches. */
+  notLoaded?: NotLoaded
+}
+
 /** Fuzzy search over the whole library, for the sidebar's box and a phone's
  * screen. Shares the library query (useGames) with every other view that
  * lists the full library, so it costs nothing extra once anything else has
  * loaded it. */
-export function useLibrarySearch(query: string): SearchResult[] {
+export function useLibrarySearch(query: string): LibrarySearch {
   const games = useGames()
   const developers = useLookups('developers')
   const publishers = useLookups('publishers')
@@ -33,7 +41,7 @@ export function useLibrarySearch(query: string): SearchResult[] {
   // One list for the keyboard to move through: the games, then the rest,
   // leaving out the kinds the account chose not to search (see Account).
   // Without games, the rest has the room they would have taken.
-  return useMemo(() => {
+  const results = useMemo(() => {
     const shown = (kind: SearchKind) => !hidden.includes(kind)
     const lookups = (
       [
@@ -52,4 +60,9 @@ export function useLibrarySearch(query: string): SearchResult[] {
       ),
     ]
   }, [query, hidden, games.data, developers.data, publishers.data, platforms.data, genres.data])
+
+  const searched = Object.entries({ games, developers, publishers, platforms, genres })
+    .filter(([kind]) => !hidden.includes(kind as SearchKind))
+    .map(([, list]) => list)
+  return { results, notLoaded: searched.map(notLoaded).find(Boolean) }
 }

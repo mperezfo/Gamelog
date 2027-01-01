@@ -50,6 +50,7 @@ import { MISSING_FIELDS, countryOptions, filterGames, uniqueYears } from '../lib
 import { gameSections } from '../lib/gameSections'
 import { downloadGamesCsv } from '../lib/gamesCsv'
 import { focusAtEnd } from '../lib/keyboard'
+import { notLoaded } from '../lib/notLoaded'
 import { AGE_UNITS, boundDays, describeAgeRange } from '../lib/releaseAge'
 import type { GamesView } from '../types/auth'
 import { STATUS_LABELS, type Game } from '../types/game'
@@ -217,6 +218,12 @@ export function GamesPage() {
     [games.data],
   )
 
+  const gamesNotLoaded = notLoaded(games)
+  const genresNotLoaded = notLoaded(genres)
+  const developersNotLoaded = notLoaded(developers)
+  const publishersNotLoaded = notLoaded(publishers)
+  const platformsNotLoaded = notLoaded(platforms)
+
   // Every field the "+ Filter" button can add, in the order it lists them
   // (and the order active pills render in). Genre, developer, publisher and
   // platform are `multi`: a game needs any of the picked values, or all of
@@ -224,14 +231,14 @@ export function GamesPage() {
   const filterFields = useMemo<FilterField[]>(
     () => [
       { key: 'status', label: 'Status', kind: 'single', options: Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })) },
-      { key: 'genre', label: 'Genre', kind: 'multi', options: (genres.data ?? []).map((g) => ({ value: g.slug, label: g.name })), matchKey: 'genreMatch' },
-      { key: 'developer', label: 'Developer', kind: 'multi', options: (developers.data ?? []).map((d) => ({ value: d.slug, label: d.name })) },
-      { key: 'publisher', label: 'Publisher', kind: 'multi', options: (publishers.data ?? []).map((p) => ({ value: p.slug, label: p.name })) },
-      { key: 'developerCountry', label: 'Developer country', kind: 'multi', options: countryOptions(developers.data ?? []) },
-      { key: 'publisherCountry', label: 'Publisher country', kind: 'multi', options: countryOptions(publishers.data ?? []) },
-      { key: 'platform', label: 'Platform', kind: 'multi', options: (platforms.data ?? []).map((p) => ({ value: p.slug, label: p.name })) },
-      { key: 'releaseYear', label: 'Release year', kind: 'single', options: releaseYears.map((year) => ({ value: year, label: year })) },
-      { key: 'playedYear', label: 'Year played', kind: 'single', options: playedYears.map((year) => ({ value: year, label: year })) },
+      { key: 'genre', label: 'Genre', kind: 'multi', options: (genres.data ?? []).map((g) => ({ value: g.slug, label: g.name })), notLoaded: genresNotLoaded, matchKey: 'genreMatch' },
+      { key: 'developer', label: 'Developer', kind: 'multi', options: (developers.data ?? []).map((d) => ({ value: d.slug, label: d.name })), notLoaded: developersNotLoaded },
+      { key: 'publisher', label: 'Publisher', kind: 'multi', options: (publishers.data ?? []).map((p) => ({ value: p.slug, label: p.name })), notLoaded: publishersNotLoaded },
+      { key: 'developerCountry', label: 'Developer country', kind: 'multi', options: countryOptions(developers.data ?? []), notLoaded: developersNotLoaded },
+      { key: 'publisherCountry', label: 'Publisher country', kind: 'multi', options: countryOptions(publishers.data ?? []), notLoaded: publishersNotLoaded },
+      { key: 'platform', label: 'Platform', kind: 'multi', options: (platforms.data ?? []).map((p) => ({ value: p.slug, label: p.name })), notLoaded: platformsNotLoaded },
+      { key: 'releaseYear', label: 'Release year', kind: 'single', options: releaseYears.map((year) => ({ value: year, label: year })), notLoaded: gamesNotLoaded },
+      { key: 'playedYear', label: 'Year played', kind: 'single', options: playedYears.map((year) => ({ value: year, label: year })), notLoaded: gamesNotLoaded },
       {
         key: 'playedAfter',
         label: 'Played after release',
@@ -251,7 +258,19 @@ export function GamesPage() {
         })),
       },
     ],
-    [genres.data, developers.data, publishers.data, platforms.data, releaseYears, playedYears],
+    [
+      genres.data,
+      genresNotLoaded,
+      developers.data,
+      developersNotLoaded,
+      publishers.data,
+      publishersNotLoaded,
+      platforms.data,
+      platformsNotLoaded,
+      releaseYears,
+      playedYears,
+      gamesNotLoaded,
+    ],
   )
 
   const rows = useMemo(

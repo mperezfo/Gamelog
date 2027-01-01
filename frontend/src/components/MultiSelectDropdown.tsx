@@ -11,6 +11,7 @@ import { useGamesLink } from '../hooks/useGamesLink'
 import { usePressToChoose } from '../hooks/usePressToChoose'
 import { idsOf, sameChoice, toggleChoice } from '../lib/lookupChoice'
 import { EASE_MOVE, MOVE_MS } from '../lib/motion'
+import type { NotLoaded } from '../lib/notLoaded'
 import { handleOptionKeys } from '../lib/optionKeys'
 import { useOffline } from '../queries/useOffline'
 import type { CompanyChoice, CompanyLink } from '../types/game'
@@ -28,6 +29,9 @@ interface MultiSelectDropdownProps {
   kind: CompanyKind
   label: string
   options: Lookup[]
+  /** Why the options are not there yet, if so: until they are, nothing is
+   * offered as new. */
+  notLoaded?: NotLoaded
   /** The ones picked, in the game's order. One the library does not have
    * comes from Identify or from a name typed in the list, and shows marked
    * "new". It is not created until the form is saved, so a form abandoned
@@ -52,6 +56,7 @@ export function MultiSelectDropdown({
   kind,
   label,
   options,
+  notLoaded,
   chosen,
   onChange,
   placeholder,
@@ -102,7 +107,7 @@ export function MultiSelectDropdown({
   // Compared the way the database compares names, ignoring case and accents:
   // a name it would take for an existing record is never offered as new.
   const exactMatch = [...options, ...chosen].some((o) => 'name' in o && foldCase(o.name) === foldedQuery)
-  const canCreate = trimmedQuery !== '' && !exactMatch
+  const canCreate = trimmedQuery !== '' && !exactMatch && !notLoaded
 
   // `byKeyboard` as in Dropdown: only then does focus go back.
   function select(choice: CompanyChoice, byKeyboard: boolean) {
@@ -191,7 +196,7 @@ export function MultiSelectDropdown({
         />
         <EasedHeight>
           <div className="max-h-52 overflow-y-auto p-1 in-data-sheet:max-h-sheet-list">
-            {filtered.length === 0 && !canCreate && <NoMatches />}
+            {filtered.length === 0 && !canCreate && <NoMatches notLoaded={notLoaded} />}
             {filtered.map((option) => (
               <OptionRow
                 key={option.id}

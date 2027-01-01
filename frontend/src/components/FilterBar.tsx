@@ -144,7 +144,7 @@ function FilterOptionList({
         tabIndex={-1}
         className="max-h-[40vh] overflow-y-auto p-1 outline-none in-data-sheet:max-h-sheet-list"
       >
-        {filtered.length === 0 && <NoMatches />}
+        {filtered.length === 0 && <NoMatches notLoaded={field.notLoaded} />}
         {filtered.map((option) => {
           const active = selected.includes(option.value)
           return (
