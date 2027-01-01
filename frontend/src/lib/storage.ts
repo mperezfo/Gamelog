@@ -35,7 +35,7 @@ export function readAllStored(): [key: string, value: string][] {
 }
 
 /** Deletes everything the app keeps in `localStorage` and `sessionStorage`
- * (see useReloadScroll for the second one). */
+ * (useReloadScroll and requestDelay.ts use `sessionStorage`). */
 export function forgetStored(): void {
   try {
     for (const storage of [localStorage, sessionStorage]) {

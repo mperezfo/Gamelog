@@ -3,16 +3,18 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { isTypingTarget } from '../lib/keyboard'
 import { EASE_MOVE, MOVE_MS } from '../lib/motion'
 
-/** How far a touch travels before it counts as a swipe or a scroll,
- * whichever way it went more. */
+/** How far a touch travels, in px, before it counts as a swipe (if it moved
+ * more sideways) or as a scroll (if it moved more up or down). */
 const SLOP = 8
 
-/** Let go past this share of the width, or on a flick this fast (px per
- * ms), however short, the panel goes. */
+/** On letting go, the panel closes if the finger has moved to the right more
+ * than this share of the panel's width, or faster than this speed (in px per
+ * ms), however short the move. */
 const CLOSE_SHARE = 0.25
 const CLOSE_SPEED = 0.4
-/** The speed is that of the last stretch, this long: a finger slows down as
- * it is lifted. */
+/** The speed is measured over the last part of the move, this many ms long: a
+ * finger slows down as it is lifted, so its speed at the very end would be too
+ * low. */
 const SPEED_MS = 100
 
 /** What has a drag of its own: a slider moves, the cover's crop pans. */
@@ -24,9 +26,11 @@ interface Swipe {
   startY: number
   /** Undecided until the touch has gone past SLOP one way or the other. */
   swiping: boolean | null
-  /** Where the panel was as it was caught: on its way in, it may be. */
+  /** How far the panel was from its place, in px, when the swipe started: it
+   * may still have been sliding in. */
   from: number
-  /** Where the finger has been lately. */
+  /** Where the touch started and every position of the swipe since, each with
+   * its time. */
   trail: { x: number; t: number }[]
 }
 
@@ -47,12 +51,11 @@ function hasOwnDrag(target: Element, panel: Element): boolean {
 }
 
 /**
- * A panel that a finger swipes to the right to close, as the game panel on
- * a phone: it follows the finger from its first move, the backdrop fading
- * as it goes, and once let go it leaves at the finger's speed or slides
- * back. Written to the elements' style directly, so that following the
- * finger costs no render. A mouse does nothing, so that it keeps selecting
- * text.
+ * A panel that a finger swipes to the right to close, as the game panel on a
+ * phone: it follows the finger from its first move, the backdrop fading as it
+ * goes, and once let go it leaves at the finger's speed or slides back.
+ * Written to the elements' style directly, so that following the finger costs
+ * no render. A mouse does nothing, so that it keeps selecting text.
  *
  * Any swipe counts from the moment the panel is asked for: over the backdrop
  * while the panel slides in, and even one that began on the page, before the
@@ -60,8 +63,9 @@ function hasOwnDrag(target: Element, panel: Element): boolean {
  *
  * `mayClose` is asked as the finger lets go of a swipe that would close the
  * panel: false keeps it (unsaved changes, say), and it slides back. Otherwise
- * `onClose` closes it there and then, as it starts to slide out: it is all but
- * out of sight long before it stops, and the page is to answer by then.
+ * `onClose` is called at once, as the panel starts to slide out: the panel is
+ * almost out of sight long before it stops, and by then the page has to
+ * respond to touches.
  */
 export function useSwipeToClose(
   panelRef: RefObject<HTMLElement | null>,
@@ -79,24 +83,27 @@ export function useSwipeToClose(
     if (closing || !panel || !backdrop) return
     let width = 0
     let swipe: Swipe | null = null
-    /** The last touch seen from its start. */
+    /** The id of the last touch already handled, so that its later moves do
+     * not begin a swipe again. */
     let seen: number | null = null
     /** A swipe ends in a click on whatever it started on, which must not count. */
     let swiped = false
     /** On its way out: nothing brings it back now. */
     let leaving = false
 
-    /** Puts the panel `x` px to the right of its place, and fades the
-     * backdrop to match. An empty transition follows the finger. */
+    /** Puts the panel `x` px to the right of its place, and fades the backdrop
+     * to match. With the transition 'none', the panel follows the finger. */
     function place(x: number, transition: string) {
       panel!.style.transition = transition
-      // Not where its classes have it, on its way in or out.
+      // Overrides the `translate` of its classes, which moves the panel as it
+      // slides in or out.
       panel!.style.translate = '0'
       panel!.style.transform = `translateX(${x}px)`
       backdrop!.style.transition = transition.replace('transform', 'opacity')
       backdrop!.style.opacity = String(1 - x / width)
     }
-    /** Back to its classes, which open and close it otherwise. */
+    /** Removes the inline styles, so that the classes control the panel and
+     * the backdrop again, as they do outside a swipe. */
     function release() {
       for (const { style } of [panel!, backdrop!]) {
         for (const name of ['transition', 'translate', 'transform', 'opacity']) style.removeProperty(name)
@@ -116,7 +123,8 @@ export function useSwipeToClose(
 
     function handleDown(event: PointerEvent) {
       swiped = false
-      // With a second finger it is no swipe, but a pinch of something in it.
+      // A second finger means a pinch on something in the panel, not a swipe,
+      // unless the swipe has already started.
       if (!event.isPrimary) {
         if (swipe?.swiping === null) swipe = null
         return
@@ -131,7 +139,7 @@ export function useSwipeToClose(
 
     function handleMove(event: PointerEvent) {
       if (leaving) return
-      // One that was already down as the panel came.
+      // A touch that was already down when the panel opened.
       if (!swipe && event.pointerType !== 'mouse' && event.isPrimary && event.pointerId !== seen) {
         seen = event.pointerId
         begin(event)
@@ -141,7 +149,8 @@ export function useSwipeToClose(
       const dy = event.clientY - swipe.startY
       if (swipe.swiping === null) {
         if (Math.abs(dx) <= SLOP && Math.abs(dy) <= SLOP) return
-        // Down first: the panel scrolls, and the browser takes the touch over.
+        // More up or down than sideways: the panel scrolls, and the browser
+        // takes over the touch.
         if (Math.abs(dy) >= Math.abs(dx)) {
           swipe = null
           return
@@ -182,8 +191,8 @@ export function useSwipeToClose(
         leaving = true
         latest.current.onClose()
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-        // Out at the speed it was let go at, never slower than a brisk 140 ms
-        // for what is left of the way.
+        // Out at the speed it was let go at, but what is left of the way takes
+        // at least 140 ms and at most MOVE_MS.
         const rest = width - Math.max(0, current.from + dx)
         place(width, `transform ${Math.min(MOVE_MS, Math.max(140, rest / Math.max(speed, 0.01)))}ms ${EASE_MOVE}`)
         return
@@ -206,9 +215,11 @@ export function useSwipeToClose(
       event.stopPropagation()
     }
 
-    // Opened again before it was gone: from where it had got to.
+    // If the panel is opened again before it has finished sliding out, it
+    // slides back in from where it is.
     release()
-    // All of them, those kept from going any further too.
+    // In the capture phase, to receive every pointerdown, including those
+    // whose propagation is stopped.
     window.addEventListener('pointerdown', handleDown, { capture: true })
     window.addEventListener('pointermove', handleMove)
     window.addEventListener('pointerup', handleEnd)
@@ -217,7 +228,8 @@ export function useSwipeToClose(
     window.addEventListener('click', handleClick, { capture: true })
     panel.addEventListener('transitionend', handleSlid)
     return () => {
-      // Closed otherwise as it was sliding back.
+      // The panel may have been closed in another way while it was sliding
+      // back: its classes take over again.
       if (!leaving) release()
       window.removeEventListener('pointerdown', handleDown, { capture: true })
       window.removeEventListener('pointermove', handleMove)

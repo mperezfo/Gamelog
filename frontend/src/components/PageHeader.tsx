@@ -11,11 +11,20 @@ import { BarButton } from './BarButton'
 import { BarSearchField } from './BarSearchField'
 import { ChevronDownIcon, ChevronLeftIcon, SearchIcon } from './icons'
 
+interface TitleMenu {
+  open: boolean
+  onOpen: () => void
+}
+
 interface PageHeaderProps {
   title: ReactNode
   /** Where the arrow of a page under another goes on a phone, when there is
    * nothing to go back to. */
   back?: string
+  /** What that arrow does, for something opened within the page. */
+  onBack?: () => void
+  /** On a phone, for a title that opens a list. */
+  menu?: TitleMenu
   className?: string
   /** What goes at the other end from the title. */
   children?: ReactNode
@@ -42,7 +51,7 @@ interface PhoneHeaderProps extends Omit<PageHeaderProps, 'className'> {
 }
 
 /** The same for a page whose header is another one on a phone. */
-export function PhoneHeader({ title, back, search, searchExtra, children }: PhoneHeaderProps) {
+export function PhoneHeader({ title, back, onBack, menu, search, searchExtra, children }: PhoneHeaderProps) {
   const bar = useTopBar()
   if (!bar?.slot) return null
   return createPortal(
@@ -50,7 +59,9 @@ export function PhoneHeader({ title, back, search, searchExtra, children }: Phon
       {search?.active ? (
         <SearchField search={search} extra={searchExtra} />
       ) : (
-        <Title back={back}>{title}</Title>
+        <Title back={back} onBack={onBack} menu={menu}>
+          {title}
+        </Title>
       )}
       <div className="-mr-2.5 flex shrink-0 items-center">
         {children}
@@ -65,25 +76,34 @@ export function PhoneHeader({ title, back, search, searchExtra, children }: Phon
   )
 }
 
-function Title({ back, children }: { back?: string; children: ReactNode }) {
+function Title({ back, onBack, menu, children }: Pick<PageHeaderProps, 'back' | 'onBack' | 'menu'> & { children: ReactNode }) {
   const bar = useTopBar()
   const { pathname } = useLocation()
+  const sections =
+    bar && LIBRARY_SECTIONS.some(({ to }) => to === pathname) ? { open: bar.sectionsOpen, onOpen: bar.openSections } : undefined
+  const list = menu ?? sections
   const heading = <h1 className="truncate text-lg font-semibold tracking-tight text-ink">{children}</h1>
   return (
     <>
-      {back && <BackArrow to={back} />}
+      {onBack ? (
+        <button type="button" onClick={onBack} aria-label="Back" className={BACK}>
+          <ChevronLeftIcon className="size-5" />
+        </button>
+      ) : (
+        back && <BackArrow to={back} />
+      )}
       <div className="flex min-w-0 flex-1">
-        {LIBRARY_SECTIONS.some(({ to }) => to === pathname) ? (
+        {list ? (
           <button
             type="button"
-            onClick={bar?.openSections}
+            onClick={list.onOpen}
             aria-haspopup="dialog"
-            aria-expanded={bar?.sectionsOpen}
+            aria-expanded={list.open}
             className="-ml-2 flex h-10 min-w-0 items-center gap-1 rounded-control px-2"
           >
             {heading}
             <ChevronDownIcon
-              className={`mt-0.5 size-4 shrink-0 text-ink-faint transition-transform duration-150 motion-reduce:transition-none ${bar?.sectionsOpen ? 'rotate-180' : ''}`}
+              className={`mt-0.5 size-4 shrink-0 text-ink-faint transition-transform duration-150 motion-reduce:transition-none ${list.open ? 'rotate-180' : ''}`}
             />
           </button>
         ) : (
@@ -93,6 +113,8 @@ function Title({ back, children }: { back?: string; children: ReactNode }) {
     </>
   )
 }
+
+const BACK = '-ml-2.5 flex size-10 shrink-0 items-center justify-center rounded-full text-ink'
 
 /** A page's search, in the place of its title. */
 function SearchField({ search, extra }: { search: PageSearch; extra?: ReactNode }) {
@@ -140,7 +162,7 @@ function BackArrow({ to }: { to: string }) {
         // Which asks by itself before leaving changes behind.
         navigate(-1)
       }}
-      className="-ml-2.5 flex size-10 shrink-0 items-center justify-center rounded-full text-ink"
+      className={BACK}
     >
       <ChevronLeftIcon className="size-5" />
     </Link>

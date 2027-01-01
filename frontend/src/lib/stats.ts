@@ -107,7 +107,7 @@ export function averageScore(games: Game[]): number | null {
 
 /** The Games page's own filters for the same games: status, the year when
  * the page has one, plus whatever names the row. */
-function gamesHref(year: string, params: Record<string, string>): string {
+export function gamesHref(year: string, params: Record<string, string>): string {
   const query = new URLSearchParams({ status: 'played', ...(year ? { playedYear: year } : {}), ...params })
   return `/games?${query}`
 }

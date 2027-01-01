@@ -35,13 +35,13 @@ type uploadImageOutput struct {
 
 type importImageInput struct {
 	Body struct {
-		URL string `json:"url" format:"uri" maxLength:"2048" doc:"The image to copy, one of the url of a search-game-images result." example:"https://images.igdb.com/igdb/image/upload/t_original/co6bo0.jpg"`
+		URL string `json:"url" format:"uri" maxLength:"2048" doc:"The image to copy: the url of one of the images that search-game-images returns." example:"https://images.igdb.com/igdb/image/upload/t_original/co6bo0.jpg"`
 	}
 }
 
 type getImageInput struct {
 	Name string `path:"name" doc:"Filename returned by the upload." example:"3f2504e....jpg"`
-	Size string `query:"size" enum:"sm,md,lg" doc:"A smaller copy whose shorter side is 160 (sm), 640 (md) or 1200 (lg) pixels long, made on the first request for it. Left out, the original is served. An original that is already smaller is served as it is."`
+	Size string `query:"size" enum:"sm,md,lg" doc:"A smaller copy whose shorter side is 160 (sm), 640 (md) or 1200 (lg) pixels long, made on the first request for it. If omitted, the original is served. An original that is already smaller is served as it is."`
 }
 
 type getImageOutput struct {
@@ -70,12 +70,15 @@ func registerImages(api huma.API, images imagefile.Storage) {
 		Method:      http.MethodPost,
 		Path:        "/api/images",
 		Summary:     "Upload an image",
-		Description: "Stores an image (a cover or a profile picture) and returns the URL to use for it, such as a game's cover_image_url. " +
-			"Uploading the same bytes twice returns the same URL. An upload is at most 8 MiB, or the limit the deployment sets. " +
-			"A JPEG, PNG, WebP or GIF is stored as it is, " +
-			"unless it is larger than 3840 pixels on its longer side (or the limit the deployment sets), which is scaled down to that, " +
-			"or a PNG with no visible transparency over 1 MiB, which becomes a JPEG, as long as that makes it lighter. An AVIF is converted to a JPEG " +
-			"(a PNG if it has transparency). An image over 100 million pixels is refused.",
+		Description: "Stores an image (a cover or a profile picture) and returns the URL to use for it, " +
+			"for example as a game's cover_image_url. Uploading the same bytes twice returns the " +
+			"same URL. An upload can be at most 8 MiB, or the limit the deployment sets.\n\n" +
+			"A JPEG, PNG, WebP or GIF is stored as it is, with two exceptions. An image larger " +
+			"than 3840 pixels on its longer side (or the limit the deployment sets) is scaled " +
+			"down to that size. A PNG over 1 MiB with no visible transparency is converted to a " +
+			"JPEG. Neither is done if the result would be a larger file. An AVIF is always " +
+			"converted to a JPEG, or to a PNG if it has transparency. An image over 100 million " +
+			"pixels is refused.",
 		Tags:          []string{"Images"},
 		Metadata:      auth.AllowTokens(auth.AddGames, auth.EditGames),
 		DefaultStatus: http.StatusCreated,
@@ -90,10 +93,11 @@ func registerImages(api huma.API, images imagefile.Storage) {
 		Method:      http.MethodPost,
 		Path:        "/api/images/import",
 		Summary:     "Import a cover image from a search",
-		Description: "Downloads an image found with search-game-images and stores it as upload-image does, " +
-			"returning the URL to use as a game's cover_image_url. Only images hosted by IGDB or " +
-			"SteamGridDB are accepted. One over the upload limit (8 MiB, or the limit the deployment sets), up to 32 MiB, is stored reduced: at most 3840 " +
-			"pixels on its longer side, as a JPEG (a PNG if it has transparency).",
+		Description: "Downloads an image found with search-game-images, stores it as upload-image does, " +
+			"and returns the URL to use as a game's cover_image_url. Only images hosted by IGDB " +
+			"or SteamGridDB are accepted. An image over the upload limit (8 MiB, or the limit the " +
+			"deployment sets), but no larger than 32 MiB, is reduced before it is stored: to at " +
+			"most 3840 pixels on its longer side, as a JPEG (a PNG if it has transparency).",
 		Tags:          []string{"Images"},
 		Metadata:      auth.AllowTokens(auth.AddGames, auth.EditGames),
 		DefaultStatus: http.StatusCreated,
@@ -112,8 +116,9 @@ func registerImages(api huma.API, images imagefile.Storage) {
 		Method:      http.MethodGet,
 		Path:        "/api/images/{name}",
 		Summary:     "Get a stored cover image",
-		Description: "Serves an uploaded image, or with `size` a thumbnail of it for the views that show it small.",
-		Tags:        []string{"Images"},
+		Description: "Returns an uploaded image or, with `size`, a thumbnail of it for views that show it " +
+			"at a small size.",
+		Tags: []string{"Images"},
 		// No Metadata: the default is AccessUser, same as everything else
 		// about a library. The admin owns no games and has no reason to see
 		// their covers either.
@@ -161,7 +166,7 @@ func imageError(err error) error {
 	case errors.Is(err, imagefile.ErrTooLarge):
 		return huma.Error413RequestEntityTooLarge(err.Error())
 	case errors.Is(err, imagefile.ErrTooManyPixels):
-		return huma.Error413RequestEntityTooLarge("this image has too many pixels to be stored: at most 100 million")
+		return huma.Error413RequestEntityTooLarge("this image has too many pixels to be stored: the limit is 100 million")
 	case errors.Is(err, imagefile.ErrUnsupported):
 		return huma.Error422UnprocessableEntity(
 			"unsupported image type: only PNG, JPEG, WEBP, GIF and AVIF are accepted")

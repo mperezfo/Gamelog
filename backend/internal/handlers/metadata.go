@@ -36,7 +36,7 @@ type metadataCapabilitiesOutput struct {
 	Body struct {
 		Identify bool `json:"identify" doc:"Whether games can be looked up on IGDB, which needs the deployment to be configured with IGDB credentials."`
 		// Never null: a client checks its length, not its presence.
-		ImageSources []string `json:"image_sources" enum:"steamgriddb,igdb" doc:"Where cover images can be searched for (see search-game-images), in the order to offer them, the first one by default. Empty when the deployment is configured for neither."`
+		ImageSources []string `json:"image_sources" enum:"steamgriddb,igdb" doc:"Where cover images can be searched for (see search-game-images), in the order to offer them. The first one is the default. Empty when the deployment is configured for neither IGDB nor SteamGridDB."`
 	}
 }
 
@@ -53,11 +53,11 @@ type gameCandidate struct {
 	ReleaseDate *time.Time `json:"release_date" doc:"First release date across every platform, RFC 3339. Null when IGDB does not know it." example:"2023-03-24T00:00:00Z"`
 	// IGDB writes a release known only by its month, quarter or year as a
 	// day at the end of it: this tells such a date apart.
-	ReleaseDateExact bool                    `json:"release_date_exact" doc:"Whether IGDB knows the release date to the day, rather than only its month, quarter or year, which it gives as a day at the end of it."`
-	Platforms        []service.PlatformMatch `json:"platforms" doc:"Platforms it was released on, each with the platform of the library it most likely is."`
+	ReleaseDateExact bool                    `json:"release_date_exact" doc:"Whether IGDB knows the exact day of the release. When it only knows the month, quarter or year, release_date is the last day of that period."`
+	Platforms        []service.PlatformMatch `json:"platforms" doc:"Platforms the game was released on, each with the platform in the library that it most likely matches."`
 	CoverURL         *string                 `json:"cover_url" doc:"Small cover hosted by IGDB, to tell candidates apart. Not meant to be stored: see the Images tag." example:"https://images.igdb.com/igdb/image/upload/t_cover_small/co6bo0.jpg"`
-	Developers       []service.CompanyMatch  `json:"developers" doc:"Developers, each with the developer of the library it most likely is."`
-	Publishers       []service.CompanyMatch  `json:"publishers" doc:"Publishers, each with the publisher of the library it most likely is."`
+	Developers       []service.CompanyMatch  `json:"developers" doc:"Developers of the game, each with the developer in the library that it most likely matches."`
+	Publishers       []service.CompanyMatch  `json:"publishers" doc:"Publishers of the game, each with the publisher in the library that it most likely matches."`
 }
 
 type listIGDBCompaniesInput struct {
@@ -204,10 +204,10 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 		Path:        "/api/metadata/games",
 		Summary:     "Look a game up on IGDB",
 		Description: "Searches IGDB for the games a title may refer to, with their release date, " +
-			"platforms, developers and publishers. Each platform, developer and publisher comes with " +
-			"the record of the caller's library it most likely is, to write back with a game's " +
-			"developer_ids, new_developers and developer_links (and their publisher equivalents), " +
-			"or platform_id, new_platform and platform_link.",
+			"platforms, developers and publishers. Each platform, developer and publisher comes " +
+			"with the record in your library that most likely matches it. To save them with a " +
+			"game, use the game's developer_ids, new_developers and developer_links (and their " +
+			"publisher equivalents), and its platform_id, new_platform and platform_link.",
 		Tags:   []string{"Metadata"},
 		Errors: []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusFailedDependency, http.StatusNotImplemented},
 	}, func(ctx context.Context, input *searchGameMetadataInput) (*searchGameMetadataOutput, error) {
@@ -258,15 +258,16 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 		OperationID: "list-igdb-companies",
 		Method:      http.MethodGet,
 		Path:        "/api/metadata/companies",
-		Summary:     "Name IGDB companies",
-		Description: "Returns the names of IGDB companies by id, as IGDB has them now, such as those a " +
-			"developer or publisher is linked to (see its igdb_company_ids). The names its igdb_names " +
-			"carries are the server's copy, and this brings them up to date.",
+		Summary:     "Get the names of IGDB companies",
+		Description: "Returns the current names of IGDB companies, given their ids. They can be, for " +
+			"example, the companies a developer or publisher is linked to (see its " +
+			"igdb_company_ids). The names in the igdb_names of a developer or publisher are a " +
+			"copy kept by the server, and this request updates that copy.",
 		Tags: []string{"Metadata"},
 		Errors: []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusFailedDependency,
 			http.StatusNotImplemented},
 	}, func(ctx context.Context, input *listIGDBCompaniesInput) (*listIGDBCompaniesOutput, error) {
-		companies, err := callIGDB(ctx, source, "naming IGDB companies", func(ctx context.Context) ([]igdb.Company, error) {
+		companies, err := callIGDB(ctx, source, "getting the names of IGDB companies", func(ctx context.Context) ([]igdb.Company, error) {
 			return source.Companies(ctx, input.IDs)
 		})
 		if err != nil {
@@ -289,10 +290,12 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 		Method:      http.MethodGet,
 		Path:        "/api/metadata/release-dates",
 		Summary:     "Read release dates from IGDB",
-		Description: "Returns the release dates IGDB has now for games, by IGDB id, such as those of " +
-			"unreleased games of the library (see a game's igdb_id), whose dates move until they are out. " +
-			"Nothing of the library is written: comparing them with its own dates, and applying one, is up to " +
-			"the client. The server's copy of the games' names (see a game's igdb_name) is brought up to date.",
+		Description: "Returns the release dates that IGDB has now for some games, given their IGDB ids. " +
+			"This is useful for the unreleased games in the library (see a game's igdb_id), whose " +
+			"dates may change until they come out. The release dates in the library do not " +
+			"change: it is up to the client to compare them with the ones from IGDB and to save " +
+			"any new date. The server's copy of the games' names on IGDB (see a game's igdb_name) " +
+			"is updated.",
 		Tags: []string{"Metadata"},
 		Errors: []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusFailedDependency,
 			http.StatusNotImplemented},
@@ -322,15 +325,16 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 		OperationID: "list-igdb-platforms",
 		Method:      http.MethodGet,
 		Path:        "/api/metadata/platforms",
-		Summary:     "Name IGDB platforms",
-		Description: "Returns the names of IGDB platforms by id, as IGDB has them now, such as those a " +
-			"platform is linked to (see its igdb_platform_ids). The names its igdb_names carries are the " +
-			"server's copy, and this brings them up to date.",
+		Summary:     "Get the names of IGDB platforms",
+		Description: "Returns the current names of IGDB platforms, given their ids. They can be, for " +
+			"example, the IGDB platforms that a platform of the library is linked to (see its " +
+			"igdb_platform_ids). The names in the igdb_names of a platform are a copy kept by the " +
+			"server, and this request updates that copy.",
 		Tags: []string{"Metadata"},
 		Errors: []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusFailedDependency,
 			http.StatusNotImplemented},
 	}, func(ctx context.Context, input *listIGDBPlatformsInput) (*listIGDBPlatformsOutput, error) {
-		platforms, err := callIGDB(ctx, source, "naming IGDB platforms", func(ctx context.Context) ([]igdb.Platform, error) {
+		platforms, err := callIGDB(ctx, source, "getting the names of IGDB platforms", func(ctx context.Context) ([]igdb.Platform, error) {
 			return source.Platforms(ctx, input.IDs)
 		})
 		if err != nil {
@@ -362,7 +366,7 @@ func registerMetadata(api huma.API, db *gorm.DB, sources Sources) {
 			Errors: []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusFailedDependency,
 				http.StatusNotImplemented},
 		}, func(ctx context.Context, input *igdbPageInput) (*igdbPageOutput, error) {
-			url, err := callIGDB(ctx, source, "looking an IGDB "+page.noun+" up", func(ctx context.Context) (string, error) {
+			url, err := callIGDB(ctx, source, "looking up an IGDB "+page.noun, func(ctx context.Context) (string, error) {
 				return page.url(source, ctx, input.ID)
 			})
 			if errors.Is(err, igdb.ErrNotFound) {

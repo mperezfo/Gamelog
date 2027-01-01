@@ -3,8 +3,8 @@
 import type { DateFormat } from '../types/auth'
 import { dayKey, pad2 } from './dates'
 
-/** The day an instant (a timestamp such as when an account was added) falls
- * on where the screen is, written as the account writes dates. */
+/** The day of an instant (a timestamp, such as when an account was added) in
+ * the browser's time zone, written in the account's date format. */
 export function formatDayOf(instant: string, format: DateFormat): string {
   return formatDate(dayKey(new Date(instant)), format)
 }
@@ -13,14 +13,14 @@ export function formatDayOf(instant: string, format: DateFormat): string {
 const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
 const clock = new Intl.DateTimeFormat('en', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
-/** The time of day an instant falls on where the screen is: "14:05". */
+/** The time of day of an instant in the browser's time zone: "14:05". */
 export function formatTime(instant: string | Date): string {
   return clock.format(new Date(instant))
 }
 
-/** How long ago an instant was, in the largest whole unit: "5 minutes ago",
- * "yesterday". Within `justNowMinutes` of now it is "just now", for a time
- * the server only knows to within a few minutes. */
+/** How long ago an instant was, rounded to a single unit: "5 minutes ago",
+ * "yesterday". Less than `justNowMinutes` ago, it is "just now": pass a larger
+ * number for a time that the server only knows to within a few minutes. */
 export function ago(instant: string | number, justNowMinutes = 1): string {
   const minutes = Math.round((Date.now() - new Date(instant).getTime()) / 60_000)
   if (minutes < justNowMinutes) return 'just now'
@@ -33,11 +33,11 @@ export function ago(instant: string | number, justNowMinutes = 1): string {
   return relative.format(-Math.round(days / 365), 'year')
 }
 
-/** The twelve month abbreviations 'long' is written with: index 0 is
- * January, matching `Date#getMonth()`. Fixed in English whatever the
- * browser's locale, as the app is. Shared with DateField, whose month
- * dropdown offers exactly these spellings so that 'long' stays editable in
- * the format it is shown in. */
+/** The twelve month abbreviations of the 'long' date format. Index 0 is
+ * January, matching `Date#getMonth()`. Fixed in English whatever the browser's
+ * locale, as the app is. Shared with DateField, whose month dropdown offers
+ * exactly these spellings so that 'long' stays editable in the format it is
+ * shown in. */
 export const MONTH_ABBREVIATIONS = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ] as const
@@ -90,9 +90,9 @@ function earliestAndLatest(dates: (string | null | undefined)[]): [string, strin
 }
 
 /** The span from the earliest to the latest of a set of dates, as the two
- * dates themselves ("Jan 2020 – Mar 2022"), or null when none of them have
- * one set. Meant for a tooltip: see `dateRangeSpan` for the number-of-time
- * form shown by default. */
+ * dates themselves ("5 Jan 2020 – 12 Mar 2022"), as a single date when they
+ * are the same, or null when none of them is set. Meant for a tooltip: see
+ * `dateRangeSpan` for the elapsed time, which is shown by default. */
 export function dateRange(dates: (string | null | undefined)[], format: DateFormat = 'long'): string | null {
   const range = earliestAndLatest(dates)
   if (!range) return null
@@ -107,9 +107,10 @@ export function pluralize(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 
-/** How much time elapsed between two dates ("2y", "15y 3mo", "3mo", "6d"),
- * rounded down to whichever pair of units reads best, the way a human would
- * describe it rather than an exact duration. On the same day, its date. */
+/** How much time elapsed between two dates, rounded down: years and months
+ * ("15y 3mo", or "2y" with no months left over), only months for less than a
+ * year ("3mo"), and only days for less than a month ("6d"). When both dates
+ * are the same, it is that date instead. */
 function formatDurationSpan(fromIso: string, toIso: string, format: DateFormat = 'long'): string {
   const from = calendarDate(fromIso)
   const to = calendarDate(toIso)
@@ -126,15 +127,16 @@ function formatDurationSpan(fromIso: string, toIso: string, format: DateFormat =
   return `${Math.round((to.getTime() - from.getTime()) / 86_400_000)}d`
 }
 
-/** The span from the earliest to the latest of a set of dates, as an elapsed
- * duration ("2y"), or null when none of them have one set. */
+/** The span from the earliest to the latest of a set of dates, as the elapsed
+ * time ("2y"), as the date itself when they are the same, or null when none of
+ * them is set. */
 export function dateRangeSpan(dates: (string | null | undefined)[], format: DateFormat = 'long'): string | null {
   const range = earliestAndLatest(dates)
   return range ? formatDurationSpan(range[0], range[1], format) : null
 }
 
-/** A file size, as "126.4 MB": in KB, MB or GB of 1024, one decimal from
- * MB up. */
+/** A file size, such as "126.4 MB": in KB, MB or GB, where each unit is 1024
+ * times the previous one, with one decimal from MB up. */
 export function formatSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
   if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`

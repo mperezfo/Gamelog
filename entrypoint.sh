@@ -42,7 +42,7 @@ if [ "$(id -u)" = 0 ]; then
 		find "$dir/" -user root -exec chown -h gamelog: {} + 2>/dev/null
 		writable "$dir" || chown gamelog: "$dir" 2>/dev/null
 		writable "$dir" ||
-			fail "cannot write to $dir. It has to belong to the user 1000: change its owner on the host with chown -R 1000:1000, or on the server of a network folder."
+			fail "cannot write to $dir. It has to belong to the user 1000: change its owner with chown -R 1000:1000 on the host or, if it is a network folder, on the server that shares it."
 	done
 
 	exec su-exec gamelog "$0" "$@"

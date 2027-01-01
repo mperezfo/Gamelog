@@ -82,7 +82,8 @@ type ImportLibrary struct {
 func (l *ImportLibrary) UnmarshalJSON(data []byte) error {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
-		return fmt.Errorf("an import document has to be an object with a section per entity, or an array of games: %w", err)
+		return fmt.Errorf("an import document has to be a JSON object with sections such as games and genres, "+
+			"or a JSON array of games: %w", err)
 	}
 
 	rekeyed, err := json.Marshal(rekey(raw, librarySections))
@@ -108,9 +109,9 @@ type ImportName struct {
 	_ struct{} `additionalProperties:"true"`
 
 	Name            *string `json:"name,omitempty" nullable:"true" doc:"Name of the record. An existing record is found by this name, ignoring case and accents." example:"Metroidvania"`
-	Icon            *string `json:"icon,omitempty" nullable:"true" doc:"An emoji, or \"tabler:<name>\", \"lucide:<name>\" or \"uix:<name>\" for one of the Tabler, Lucide or UIX icons the app draws (\"tabler:swords\"). Only applied to a genre; ignored for the other three. Left out, an existing icon is kept; sent empty, it is cleared." example:"🗺️"`
-	Color           *string `json:"color,omitempty" nullable:"true" doc:"Hex colour (\"#3b82f6\"): a platform's, or that of a genre's icon when it is one of the app's own icons rather than an emoji. Only applied to a platform or a genre; ignored for the other two, the same way an icon they cannot have would be. Left out, an existing colour is kept; sent empty, it is cleared." example:"#3b82f6"`
-	Country         *string `json:"country,omitempty" nullable:"true" doc:"Where the record is from, as an ISO 3166-1 two-letter code, in either case. Only applied to a developer or a publisher; ignored for the other two. Anything else is left out, with a warning. Left out, an existing country is kept; sent empty, it is cleared." example:"ES"`
+	Icon            *string `json:"icon,omitempty" nullable:"true" doc:"An emoji, or \"tabler:<name>\", \"lucide:<name>\" or \"uix:<name>\" for one of the Tabler, Lucide or UIX icons the app draws (\"tabler:swords\"). Only applied to a genre; ignored for the other three. If omitted, an existing icon is kept; if empty, it is cleared." example:"🗺️"`
+	Color           *string `json:"color,omitempty" nullable:"true" doc:"Hex colour (\"#3b82f6\"): a platform's, or that of a genre's icon when it is one of the app's own icons rather than an emoji. Only applied to a platform or a genre; ignored for the other two. If omitted, an existing colour is kept; if empty, it is cleared." example:"#3b82f6"`
+	Country         *string `json:"country,omitempty" nullable:"true" doc:"Where the record is from, as an ISO 3166-1 two-letter code, in upper or lower case. Any other value is ignored, with a warning. Only applied to a developer or a publisher; ignored for the other two. If omitted, an existing country is kept; if empty, it is cleared." example:"ES"`
 	IGDBCompanyIDs  *IDList `json:"igdb_company_ids,omitempty" doc:"IGDB companies the record stands for, linked on top of any it already has. Only applied to a developer or a publisher; ignored, with a warning, for the other two."`
 	IGDBPlatformIDs *IDList `json:"igdb_platform_ids,omitempty" doc:"IGDB platforms the record stands for, linked on top of any it already has. Only applied to a platform; ignored, with a warning, for the other three."`
 }
@@ -130,7 +131,7 @@ func (l *ImportLookup) UnmarshalJSON(data []byte) error {
 
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(trimmed, &raw); err != nil {
-		return fmt.Errorf("a genre, developer, publisher or platform has to be a name or an object: %w", err)
+		return fmt.Errorf("a genre, developer, publisher or platform has to be a name or a JSON object: %w", err)
 	}
 
 	rekeyed, err := json.Marshal(rekey(raw, lookupFields))
@@ -165,21 +166,21 @@ type ImportGame struct {
 	Title  *string `json:"title,omitempty" nullable:"true" doc:"Title of the game. An entry without one is skipped, since there is nothing to match it on." example:"Hollow Knight"`
 	Status *string `json:"status,omitempty" nullable:"true" doc:"Lifecycle stage. Read loosely: backlog, to play, in progress, finished, completed and their Spanish equivalents all land on one of wishlist, pending, playing or played. A new game with no status is imported as pending." example:"played"`
 
-	Position      *Number `json:"position,omitempty" doc:"Manual order within its status column on the dashboard board, among the games logged on the same date (or with none): lower comes first. Left out or empty, an existing game keeps its own and a new one gets 0."`
+	Position      *Number `json:"position,omitempty" doc:"Manual order within its status column on the dashboard board, among the games logged on the same date (or with none): lower comes first. If omitted or empty, an existing game keeps its position and a new one gets 0."`
 	Score         *Number `json:"score,omitempty" doc:"Personal score from 0 to 10, rounded to one decimal."`
 	Tagline       *string `json:"tagline,omitempty" nullable:"true" doc:"Very short personal description, the old \"Four words\" field. Added to the start of the notes, unless they start with it already." example:"Lonely bug, big map"`
 	Notes         *string `json:"notes,omitempty" nullable:"true" doc:"Free-form notes."`
 	CoverImageURL *string `json:"cover_image_url,omitempty" nullable:"true" doc:"URL of the cover image."`
-	CoverFocalX   *Number `json:"cover_focal_x,omitempty" doc:"Horizontal focal point of the cover, from 0 to 1, used to crop it in portrait. Left out or null centres it."`
-	CoverFocalY   *Number `json:"cover_focal_y,omitempty" doc:"Vertical focal point of the cover, from 0 to 1, used to crop it in portrait. Left out or null centres it."`
-	CoverZoom     *Number `json:"cover_zoom,omitempty" doc:"Zoom applied to the cover in portrait, from 1 to 3. Left out or null is no zoom."`
+	CoverFocalX   *Number `json:"cover_focal_x,omitempty" doc:"Horizontal focal point of the cover, from 0 to 1, used to crop it in portrait. If omitted or null, an existing game keeps its own and the cover of a new game is centred. An empty string centres the cover."`
+	CoverFocalY   *Number `json:"cover_focal_y,omitempty" doc:"Vertical focal point of the cover, from 0 to 1, used to crop it in portrait. If omitted or null, an existing game keeps its own and the cover of a new game is centred. An empty string centres the cover."`
+	CoverZoom     *Number `json:"cover_zoom,omitempty" doc:"Zoom applied to the cover in portrait, from 1 to 3. If omitted or null, an existing game keeps its own and a new one has no zoom. An empty string removes the zoom."`
 
 	ReleaseDate *Date `json:"release_date,omitempty" doc:"Release date of the game."`
 	// Strict, unlike most fields here: only this app writes it.
 	ReleaseDateTBD *bool `json:"release_date_tbd,omitempty" doc:"Whether the game's release has not been dated yet. True clears a release date the game has, unless the entry gives one, which wins."`
 	LoggedDate     *Date `json:"logged_date,omitempty" doc:"Usually the day the game was finished."`
 
-	IGDBID *IDList `json:"igdb_id,omitempty" doc:"IGDB game the game was identified as, as a number or a string. Empty unlinks it; anything that is not one id is left out, with a warning."`
+	IGDBID *IDList `json:"igdb_id,omitempty" doc:"IGDB game the game was identified as, as a number or a string. Empty unlinks it; anything other than a single id is ignored, with a warning."`
 
 	Platform   *string `json:"platform,omitempty" nullable:"true" doc:"Name of the platform. Created if the library does not have it yet." example:"Nintendo Switch"`
 	Genres     Names   `json:"genres,omitempty" doc:"Names of the genres, the main one first. Any that the library does not have yet are created."`

@@ -34,7 +34,7 @@ func (d Deleted) purge(ctx context.Context, db *gorm.DB) {
 		return
 	}
 	if _, err := service.PurgeDeleted(ctx, db, d.Days, d.Now()); err != nil {
-		slog.Error("deleting expired deleted items", "error", err)
+		slog.Error("could not delete expired items from Deleted", "error", err)
 	}
 }
 
@@ -42,7 +42,7 @@ func (d Deleted) purge(ctx context.Context, db *gorm.DB) {
 // Deleted, to undo it with.
 type deleteOutput struct {
 	Body struct {
-		DeletedID uint64 `json:"deleted_id" doc:"Id of the copy in Deleted, to restore it from." example:"12"`
+		DeletedID uint64 `json:"deleted_id" doc:"Id of the item in the list of deleted items (GET /api/deleted). Use it to restore the item." example:"12"`
 	}
 }
 
@@ -74,11 +74,12 @@ func registerDeleted(api huma.API, db *gorm.DB, deleted Deleted) {
 		Method:      http.MethodGet,
 		Path:        "/api/deleted",
 		Summary:     "List deleted games and records",
-		Description: "Returns every game, platform, genre, developer and publisher deleted from the " +
-			"library and not yet deleted for good, most recently deleted first, each as an export " +
-			"writes it. Each is deleted for good once it has been kept as many days as the server's " +
-			"GAMELOG_DELETED_DAYS says (30 unless set; 0 keeps it until deleted by hand). Not part of " +
-			"an export or a backup, and a backup restore leaves it alone.",
+		Description: "Returns every game, platform, genre, developer and publisher that was deleted from " +
+			"the library and is not yet deleted for good, most recently deleted first. Each one " +
+			"has the same format as in an export. An item is deleted for good after the number of " +
+			"days set in the server's GAMELOG_DELETED_DAYS (30 by default; with 0, items are kept " +
+			"until they are deleted by hand). Deleted items are not part of an export or a " +
+			"backup, and restoring a backup does not change them.",
 		Tags:   []string{deletedTag},
 		Errors: []int{http.StatusUnauthorized},
 	}, func(ctx context.Context, _ *struct{}) (*deletedListOutput, error) {
@@ -103,13 +104,14 @@ func registerDeleted(api huma.API, db *gorm.DB, deleted Deleted) {
 		Path:        "/api/deleted/{id}/restore",
 		Summary:     "Restore a deleted game or record",
 		Description: "Puts the item back in the library as it was, and takes it out of Deleted. A game " +
-			"comes back with its cover, platform, genres, developers and publishers; one of those " +
-			"deleted after it comes back too, and one in the library again is linked to.\n\n" +
-			"Nothing is written over: while a game with the same title, or a record with the same " +
-			"name, is in the library, the restore is refused with 409, saying which, and the item " +
-			"stays in Deleted.\n\n" +
-			"An API token with permission to delete games, and without full access, can only " +
-			"restore a game.",
+			"comes back with its cover, platform, genres, developers and publishers. If any of " +
+			"those records was deleted after the game, it is restored too. If any of them is " +
+			"already in the library again, the game is linked to that one.\n\n" +
+			"Nothing is overwritten: if the library has a game with the same title, or a record " +
+			"with the same name, the restore is refused with 409, the response says which one it " +
+			"is, and the item stays in Deleted.\n\n" +
+			"An API token that has permission to delete games, but not full access, can restore " +
+			"games but not other records.",
 		Tags:          []string{deletedTag},
 		Metadata:      auth.AllowTokens(auth.DeleteGames),
 		DefaultStatus: http.StatusNoContent,
@@ -127,7 +129,7 @@ func registerDeleted(api huma.API, db *gorm.DB, deleted Deleted) {
 				return nil, apiError(err, notFound)
 			}
 			if item.Kind != models.DeletedGame {
-				return nil, huma.Error403Forbidden("this API token can only restore games: the rest needs full access")
+				return nil, huma.Error403Forbidden("this API token can only restore games: restoring anything else needs full access")
 			}
 		}
 		if err := service.RestoreDeleted(ctx, db, user.ID, input.ID); err != nil {

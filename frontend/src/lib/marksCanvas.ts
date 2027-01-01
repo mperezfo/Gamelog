@@ -1,10 +1,4 @@
-/** A box in CSS pixels, measured from the top left corner of the viewport. */
-export interface Rect {
-  left: number
-  top: number
-  right: number
-  bottom: number
-}
+import type { Rect } from './geometry'
 
 /** Something to draw over the page. */
 export interface Mark {
@@ -14,16 +8,25 @@ export interface Mark {
   problem?: string
   /** The parts of the box that are wrong, filled with a stronger red. */
   parts?: Rect[]
+  /** Lines of text to write inside the box. */
+  text?: string[]
+  /** A number to write on the corner of the box. Most of it is outside, so that
+   * it hides little of a small button. */
+  number?: number
+  /** Whether to draw a thicker outline, to tell this mark from the rest. */
+  strong?: boolean
 }
 
 /** A kind of mark that can be drawn over the page, such as the click areas
  * (see pageMarks.ts). */
 export interface PageMarks {
   /** Yields the marks one at a time. It can yield null for an element that
-   * needs no mark, so that the search can also pause there (see drawMarks). */
-  find: () => Iterable<Mark | null>
+   * needs no mark, so that the search can also pause there (see drawMarks).
+   * If some data arrives after the search, `find` has to call `redraw`, which
+   * finds and draws the marks again. */
+  find: (redraw: () => void) => Iterable<Mark | null>
   /** Logs what is marked on the page. */
-  report: () => void
+  report: () => void | Promise<void>
 }
 
 /** How long to wait before drawing the marks again. A scroll or a resize
@@ -70,7 +73,7 @@ export function drawMarks(find: PageMarks['find']): () => void {
     const current = (search = Symbol())
     const marks: Mark[] = []
     let pause = performance.now() + SLICE_MS
-    for (const mark of find()) {
+    for (const mark of find(drawSoon)) {
       if (mark) marks.push(mark)
       if (performance.now() < pause) continue
       await new Promise(requestAnimationFrame)
@@ -98,7 +101,7 @@ export function drawMarks(find: PageMarks['find']): () => void {
   const { signal } = listening
   document.addEventListener('scroll', drawOnceStill, { capture: true, passive: true, signal })
   window.addEventListener('resize', drawOnceStill, { signal })
-  for (const event of ['transitionend', 'animationend', 'load']) {
+  for (const event of ['transitionend', 'animationend', 'load', 'focusin', 'focusout']) {
     document.addEventListener(event, drawSoon, { capture: true, signal })
   }
   void draw()
@@ -127,10 +130,17 @@ function paint(canvas: HTMLCanvasElement, marks: Mark[]) {
 
   // The marks with a problem are drawn last, on top of the rest.
   const problems = marks.filter((mark) => mark.problem)
-  for (const { rect } of marks.filter((mark) => !mark.problem)) box(context, rect, fine, 0.1)
+  for (const { rect, strong } of marks.filter((mark) => !mark.problem)) {
+    box(context, rect, fine, strong ? 0.25 : 0.1)
+    if (strong) outline(context, rect, fine)
+  }
   for (const { rect, parts = [] } of problems) {
     box(context, rect, wrong, 0.15)
     for (const part of parts) box(context, part, wrong, 0.5)
+  }
+  for (const { rect, text, number } of marks) {
+    if (text) write(context, rect.left + 2, rect.top + 2, text)
+    if (number) write(context, Math.max(0, rect.left - 8), Math.max(0, rect.top - 9), [String(number)])
   }
   const taken = problems.map((mark) => mark.rect)
   for (const { rect, problem } of problems) taken.push(label(context, rect, problem!, wrong, taken))
@@ -150,13 +160,33 @@ function box(context: CanvasRenderingContext2D, { left, top, right, bottom }: Re
   context.strokeRect(left + 0.5, top + 0.5, right - left - 1, bottom - top - 1)
 }
 
+/** Draws a thick line around the box, on the outside. */
+function outline(context: CanvasRenderingContext2D, { left, top, right, bottom }: Rect, colour: string) {
+  context.lineWidth = 3
+  context.strokeStyle = colour
+  context.strokeRect(left - 1.5, top - 1.5, right - left + 3, bottom - top + 3)
+}
+
 const LABEL_HEIGHT = 13
+const LABEL_FONT = '600 10px system-ui, sans-serif'
+
+/** Writes lines of text on a dark background, with its top left corner at the
+ * given point. */
+function write(context: CanvasRenderingContext2D, left: number, top: number, lines: string[]) {
+  context.font = LABEL_FONT
+  context.textBaseline = 'middle'
+  const width = Math.max(...lines.map((line) => context.measureText(line).width)) + 8
+  context.fillStyle = 'rgb(0 0 0 / 0.75)'
+  context.fillRect(left, top, width, lines.length * LABEL_HEIGHT + 2)
+  context.fillStyle = '#fff'
+  lines.forEach((line, i) => context.fillText(line, left + 4, top + 1.5 + (i + 0.5) * LABEL_HEIGHT))
+}
 
 /** Draws `text` next to the box, on the first side where it fits on the screen
  * without covering anything in `taken`, or above the box if there is no such
  * side. Returns the area that the text takes up. */
 function label(context: CanvasRenderingContext2D, rect: Rect, text: string, colour: string, taken: Rect[]): Rect {
-  context.font = '600 10px system-ui, sans-serif'
+  context.font = LABEL_FONT
   context.textBaseline = 'middle'
   const width = context.measureText(text).width + 6
   const at = (left: number, top: number): Rect => ({ left, top, right: left + width, bottom: top + LABEL_HEIGHT })

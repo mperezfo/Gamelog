@@ -28,7 +28,7 @@ export function PhoneFilters({
   summary,
 }: FilterBarProps & {
   onClear: () => void
-  /** How many games are left. */
+  /** How many games are left, or empty until they have loaded. */
   summary: string
 }) {
   const bar = useTopBar()
@@ -74,7 +74,7 @@ export function PhoneFilters({
       return (
         <>
           <div className="flex h-9 items-center justify-between px-4 text-[13px] text-ink-faint">
-            {summary}
+            <span>{summary}</span>
             {active > 0 && (
               <button type="button" onClick={onClear} className="-mr-2 h-9 rounded-control px-2 font-medium text-accent">
                 Clear all
