@@ -139,9 +139,9 @@ export function CoverImageField({
   const upload = useUploadImage()
   const uploading = upload.isPending
   const importer = useImportImage()
-  // The buttons overlay is hover-only, which leaves no way to reach it
-  // on a touch screen. `showOverlay` covers that case: a tap on the cover
-  // toggles it, on top of (not instead of) the existing `group-hover`.
+  // The buttons show on hover, and while one of them has the keyboard focus.
+  // Neither works on a touch screen. `showOverlay` covers that case: a tap on
+  // the cover toggles it, on top of (not instead of) the other two.
   const [showOverlay, setShowOverlay] = useState(false)
   // Hovering only counts once the pointer has moved over the cover: the
   // cover often appears under a pointer that is not moving (the panel
@@ -527,13 +527,15 @@ export function CoverImageField({
                   <CoverOverlay />
                 </span>
               )}
-              {/* With the buttons: on hover, or once a tap has brought them
-                  out on a touch screen. */}
+              {/* With the buttons: on hover, while one of them has the
+                  keyboard focus, or once a tap has brought them out on a touch
+                  screen. */}
               {!small && coverSize && !uploading && (
                 <span
                   className={[
                     'pointer-events-none absolute right-2 bottom-2 rounded-[4px] bg-black/60 px-1.5 py-0.5 text-[11px] font-medium text-white transition-opacity duration-75',
-                    showOverlay ? 'opacity-100' : pointed ? 'opacity-0 group-hover:opacity-100' : 'opacity-0',
+                    showOverlay ? 'opacity-100' : 'opacity-0 group-has-[:focus-visible]:opacity-100',
+                    !showOverlay && pointed ? 'group-hover:opacity-100' : '',
                   ].join(' ')}
                 >
                   {coverSize}
@@ -562,7 +564,9 @@ export function CoverImageField({
               className={[
                 'absolute inset-0 flex items-center justify-center transition-[opacity,background-color] duration-75',
                 covered ? 'bg-black/45' : '',
-                covered && !showOverlay ? 'pointer-events-none opacity-0' : '',
+                covered && !showOverlay
+                  ? 'pointer-events-none opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100'
+                  : '',
                 covered && !showOverlay && pointed ? 'group-hover:pointer-events-auto group-hover:opacity-100' : '',
               ].join(' ')}
             >
