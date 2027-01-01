@@ -34,6 +34,7 @@ interface Helpers {
   report: () => string
   games: () => Game[]
   ping: () => Promise<void>
+  perf: () => Promise<void>
   refresh: () => Promise<void>
   storage: () => Promise<void>
   clearCache: () => Promise<void>
@@ -75,6 +76,7 @@ export function installConsoleHelpers(queryClient: QueryClient) {
           ['gamelog.report()', 'Returns a report on this browser and the latest errors, to paste into an issue: copy(gamelog.report())'],
           ['gamelog.games()', 'Returns a copy of the library, to explore it with JavaScript'],
           ['gamelog.ping()', 'Measures the response time of the server, and checks its database and its clock'],
+          ['gamelog.perf()', 'Shows how long the app took to load, and how many clicks and key presses have been slow since then'],
           ['gamelog.refresh()', 'Fetches the data from the server again, and says what changed'],
           ['gamelog.storage()', 'Lists what the app stores on this device, with its size and age'],
           ['gamelog.clearCache()', 'Deletes the copy of the library on this device, covers included, then reloads the page'],
@@ -125,6 +127,11 @@ export function installConsoleHelpers(queryClient: QueryClient) {
     },
 
     ping,
+
+    async perf() {
+      const { printPerf } = await import('./perf')
+      printPerf()
+    },
 
     // Does the same as the app when it reconnects (see useReconnect).
     async refresh() {
@@ -184,6 +191,10 @@ export function installConsoleHelpers(queryClient: QueryClient) {
     helpers.date = simulateDay
     helpers.empty = emptyLibrary
     helpers.crash = simulateCrash
+    // The browser keeps the times of 250 files, and in development the app has
+    // more modules than that. perf() needs the request for the library, which
+    // comes after them.
+    performance.setResourceTimingBufferSize(2000)
   }
 
   window.gamelog = helpers
