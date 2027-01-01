@@ -130,8 +130,8 @@ func (l library) searchCovers(ctx context.Context, _ *mcp.CallToolRequest, in se
 	if len(silent) > 0 {
 		say("%s did not answer, so its images are not here.", strings.Join(silent, " and "))
 	}
-	say("Give the address of the best one to add_game or edit_game as cover_url, with cover_focus. " +
-		"The lists show a portrait crop of it, which cuts a title that runs across: prefer one without. " +
+	say("Give the address of the best one to add_game or edit_game as cover_url, with cover_crop. " +
+		"The lists show a portrait crop of it, which cuts off a title that runs across the image: prefer an image without such a title. " +
 		"If you cannot see these images, none of them fits or you are not sure, leave the game without a cover and tell the owner why.")
 	return &mcp.CallToolResult{Content: content}, nil, nil
 }
@@ -174,7 +174,7 @@ func (l library) wantedCalled(ctx context.Context, in searchCoversInput) (wanted
 	return want, nil
 }
 
-var errHasCover = errors.New("the game already has a cover: only the owner can change it, in the app")
+var errHasCover = errors.New("the game already has a cover: only the owner can replace it, in the app. To change the part of it that the lists show, send cover_crop without cover_url")
 
 // sourceCovers is what one source has for a game.
 type sourceCovers struct {
@@ -403,31 +403,29 @@ func (l library) smallOnes(ctx context.Context, n int, read func(context.Context
 
 // newCover is a cover already stored, for a game that has none.
 type newCover struct {
-	url            string
-	focalX, focalY float64
+	url           string
+	crop          crop
+	width, height int
 }
 
-// storeCover downloads and stores the image at raw, or nothing when there is
-// none. focus is where its subject is, as cover_focus says.
+// storeCover downloads the image at the URL `raw` and stores it. It does nothing
+// when `raw` is empty. `in` is the crop that the cover will have.
 //
-// It comes before the transaction that saves the game, as asking IGDB does. An
-// image left without its game, because that fails, is one -prune-images
-// deletes.
-func (l library) storeCover(ctx context.Context, raw string, focus *float64) (*newCover, error) {
+// It runs before the transaction that saves the game, as the request to IGDB
+// does. If that transaction fails, the image is left without a game, and
+// -prune-images deletes it.
+func (l library) storeCover(ctx context.Context, raw string, in *cropInput) (*newCover, error) {
 	if raw == "" {
-		if focus != nil {
-			return nil, errors.New("cover_focus goes with cover_url: only the owner can frame the cover a game has, in the app")
-		}
 		return nil, nil
 	}
-	// Without it the crop would show the middle of the image, which in a wide
-	// one often leaves its subject out.
-	if focus == nil {
-		return nil, errors.New("cover_url needs cover_focus too, and nothing was changed: look where the main subject of the image is")
+	// x and y are required because no default is good enough: the middle of a wide
+	// image, for example, often leaves its subject out.
+	if in == nil || in.X == nil || in.Y == nil {
+		return nil, errors.New("cover_url also needs cover_crop, and nothing was changed: set its x and y to the point where the main subject of the image is")
 	}
-	at := *focus
-	if at < 0 || at > 1 {
-		return nil, fmt.Errorf("cover_focus goes from 0 to 1, not %v", at)
+	at, err := in.over(crop{zoom: 1})
+	if err != nil {
+		return nil, err
 	}
 
 	data, err := l.Images.Download(ctx, raw)
@@ -446,39 +444,23 @@ func (l library) storeCover(ctx context.Context, raw string, focus *float64) (*n
 		slog.Error("the MCP server could not store a cover", "error", err)
 		return nil, errors.New("the cover could not be stored, and nothing was changed: go on without one")
 	}
-	out := &newCover{url: url}
-	out.focalX, out.focalY = focalPoint(config.Width, config.Height, at)
-	return out, nil
+	return &newCover{url: url, crop: at, width: config.Width, height: config.Height}, nil
 }
 
-// focalPoint is where the portrait crop of an image goes to have in its middle
-// what is at that point of the side it cuts, as the app stores it: how far the
-// crop has moved along each side, from 0 to 1, rather than where its middle is.
-func focalPoint(width, height int, at float64) (x, y float64) {
-	// How much of the image the crop shows along that side.
-	shown := portraitShape * float64(height) / float64(width)
-	wide := shown < 1
-	if !wide {
-		shown = 1 / shown
-	}
-	moved := 0.5
-	if shown < 1 {
-		moved = min(max((at-shown/2)/(1-shown), 0), 1)
-	}
-	if wide {
-		return moved, 0.5
-	}
-	return 0.5, moved
-}
-
-// dress gives a game its cover, if there is one to give and it has none.
-func (c *newCover) dress(game *models.Game) error {
-	if c == nil {
+// dress gives a game its new cover, or returns errHasCover if it already has
+// one. When there is no new cover, it changes the crop of the one the game has,
+// if `in` is given.
+func (l library) dress(game *models.Game, cover *newCover, in *cropInput) error {
+	switch {
+	case cover != nil && game.CoverImageURL != nil:
+		return errHasCover
+	case cover != nil:
+		game.CoverImageURL = &cover.url
+		cover.crop.apply(game, cover.width, cover.height)
+		return nil
+	case in != nil:
+		return l.recrop(game, *in)
+	default:
 		return nil
 	}
-	if game.CoverImageURL != nil {
-		return errHasCover
-	}
-	game.CoverImageURL, game.CoverFocalX, game.CoverFocalY = &c.url, &c.focalX, &c.focalY
-	return nil
 }
