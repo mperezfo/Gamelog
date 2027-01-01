@@ -30,7 +30,6 @@ export function useSession() {
       return user
     },
     staleTime: Infinity,
-    retry: 1,
   })
 }
 

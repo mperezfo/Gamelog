@@ -5,7 +5,7 @@ import { keepSmallCovers } from '../lib/coverMemory'
 import { cacheImages } from '../lib/serviceWorker'
 import { useGames } from './useGames'
 import { useLookups } from './useLookups'
-import { useOffline } from './useOffline'
+import { useServerFailing } from './useOffline'
 import { useSession } from './useSession'
 
 /**
@@ -27,14 +27,14 @@ export function useOfflineSync() {
   useLookups('platforms')
 
   const avatarUrl = session.data?.avatar_url
-  // The effect runs again when the server can be reached again, to load the
-  // images that failed. Those already on the device are skipped.
-  const offline = useOffline()
+  // The effect runs again when the server answers again, to load the images that
+  // failed. Those already on the device are skipped.
+  const failing = useServerFailing()
   useEffect(() => {
     const covers = (games.data ?? []).flatMap((game) => game.cover_image_url ?? [])
     void keepSmallCovers(covers)
     const urls = covers.flatMap((cover) => [imageUrl(cover, 'sm'), imageUrl(cover, 'md')])
     if (avatarUrl) urls.push(imageUrl(avatarUrl, 'sm'))
     void cacheImages(urls)
-  }, [games.data, avatarUrl, offline])
+  }, [games.data, avatarUrl, failing])
 }

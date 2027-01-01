@@ -17,6 +17,7 @@ import { useOfflineSync } from './queries/useOfflineSync'
 import { queryKeys, survivesSignOut, trustedFromDevice } from './queries/queryKeys'
 import { useSession } from './queries/useSession'
 import { useSetupStatus } from './queries/useSetup'
+import { isOffline } from './lib/connectivity'
 import { debug } from './lib/console'
 import { installConsoleHelpers } from './lib/consoleHelpers'
 import { keepSmallCovers } from './lib/coverMemory'
@@ -58,11 +59,17 @@ const queryClient = new QueryClient({
       // on another device.
       refetchOnWindowFocus: isInstalled(),
       staleTime: 30_000,
-      // A server that cannot be reached will not be reached a second later
-      // either; the app shows what it has and checks back (see useReconnect).
-      // Nor will what does not exist, or a session that ended.
+      // Three times, after 1, 3 and 5 seconds: if the server cannot be reached
+      // by then, the app goes offline (see lib/connectivity.ts). While offline,
+      // requests are not retried: the app shows what it has and checks the
+      // server regularly (see useHealth). There is also no use in asking again
+      // for what does not exist, or after the session has ended.
       retry: (failureCount, error) =>
-        !(error instanceof UnreachableError) && !isNotFound(error) && !isUnauthorised(error) && failureCount < 3,
+        !(error instanceof UnreachableError && isOffline()) &&
+        !isNotFound(error) &&
+        !isUnauthorised(error) &&
+        failureCount < 3,
+      retryDelay: (failureCount) => (failureCount === 0 ? 1_000 : 2_000),
     },
   },
 })

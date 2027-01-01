@@ -87,7 +87,7 @@ Vite prints the address to open on the phone. The API calls go through Vite too,
 
 There are two ways to go offline in development:
 
-- Stop the backend. The Vite proxy then answers 502, as Caddy (the web server in the published image) does in production, and the app goes offline. When the backend is back, the app notices within a few seconds.
+- Stop the backend. The Vite proxy then answers 502, as Caddy (the web server in the published image) does in production, and the app goes offline after 5 seconds. When the backend is back, the app notices within a few seconds.
 - Turn on **Simulate offline mode** in Account → About. This switch only exists in development builds. While it is on, every request fails, as if the server were gone. The switch stays on after a reload, so you can also see the app start from its copy of the data.
 
 To try the service worker too, use a production build. These commands build the frontend and serve it with `vite preview`, which also proxies `/api` to the backend:
