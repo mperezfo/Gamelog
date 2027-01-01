@@ -28,6 +28,8 @@ export const MARGIN = 16
 /** The least scale of the map on a computer: its names, which are all there,
  * are 11 pixels high then. */
 const LEAST_FIT = 11 / 12
+/** The least at which they can still be read. */
+const LEAST_READ = 9 / 12
 /** The islands get no smaller than this for it. */
 const LEAST_SIZE = 0.5
 
@@ -56,6 +58,14 @@ export interface OpenScene extends Scene {
 
 /** The scale at which all of the map is in view. */
 export const fitOf = ({ width, height }: Size, room: Size) => Math.min(room.width / width, room.height / height, 1.5)
+
+/** The scale of the map at first: all of it on a computer, unless nobody could
+ * read its names then. */
+export function startOf(base: Base, room: Size, phone: boolean): number {
+  const fit = fitOf(base, room)
+  if (phone) return Math.max(1, fit)
+  return fit < LEAST_READ ? LEAST_FIT : fit
+}
 
 export function layOut(map: GenreMapData, room: Size, phone: boolean): Base {
   if (phone) return withGames(map, groundAt(map, 1.25, room, phone), 1.25)
@@ -138,38 +148,42 @@ export function relatedTo({ ties }: GenreMapData, index: number): Map<number, nu
 }
 
 /** An open island: larger, with those it shares games with around it, and the
- * rest of the map behind. */
+ * rest of the map behind. On a phone its name is the title of the page. */
 export function openIsland(map: GenreMapData, base: Base, into: number, room: Size, phone: boolean): OpenScene {
+  const small = phone || room.width < 480 || room.height < 400
   const related = relatedTo(map, into)
   const inner = innerOf(room)
   const { games } = map.genres[into]
   // Room between them for the lines of the games they share.
-  const gap = phone ? 18 : 34
+  const gap = small ? 18 : 34
   // The covers are as large as they can be for the islands to fit.
   const r = radiusOf(games.length)
   const islandsWith = (cover: number) =>
     base.islands.map(({ label }, index) =>
       index === into
-        ? { label: phone ? 0 : label, r: Math.max(r * cover, phone ? 40 : 52) }
-        : { label, r: (phone ? 16 : 20) + Math.sqrt(related.get(index) ?? 0) * 5 },
+        ? { label: phone ? 0 : label, r: Math.max(r * cover, small ? 40 : 52) }
+        : { label, r: (small ? 16 : 20) + Math.sqrt(related.get(index) ?? 0) * 5 },
     )
   const shown = (islands: Island[]) => islands.filter((_, index) => index === into || related.has(index))
-  const most = largest(14, phone ? 60 : 76, (size) => areaOf(shown(islandsWith(size)), gap) < inner.width * inner.height)
+  const most = largest(14, small ? 60 : 76, (size) => areaOf(shown(islandsWith(size)), gap) < inner.width * inner.height)
   const scene = gatherIslands(islandsWith(most), base.circles, into, related, inner, room, gap)
   const inside = arrange(games, into, scene.circles, true)
   return {
     ...scene,
     cover: Math.min(most, scene.circles[into].r / inside.r),
     places: inside.places,
-    scale: Math.min(1, inner.width / (scene.right - scene.left), inner.height / (scene.bottom - scene.top)),
+    scale: Math.max(LEAST_READ, Math.min(1, inner.width / (scene.right - scene.left), inner.height / (scene.bottom - scene.top))),
     middle: { x: (scene.left + scene.right) / 2, y: (scene.top + scene.bottom) / 2 },
   }
 }
 
 const context = document.createElement('canvas').getContext('2d')!
 
+/** The greatest width of a name, in pixels: a longer one is cut short. */
+export const NAME_MOST = 150
+
 /** The width of a genre's name. */
 function labelWidth(genre: Lookup): number {
   context.font = "500 12px 'Figtree Variable', sans-serif"
-  return context.measureText(genre.name).width + 2
+  return Math.min(context.measureText(genre.name).width + 2, NAME_MOST)
 }

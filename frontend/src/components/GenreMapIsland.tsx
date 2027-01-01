@@ -6,7 +6,7 @@ import { genreColor } from '../lib/genreIcons'
 import type { MapGame, MapGenre } from '../lib/genreMap'
 import { DRAWN, iconSize, type Drawn } from '../lib/genreMapDraw'
 import type { Circle, Point } from '../lib/genreMapLayout'
-import type { Places } from '../lib/genreMapScene'
+import { NAME_MOST, type Places } from '../lib/genreMapScene'
 import type { Game } from '../types/game'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
@@ -272,7 +272,9 @@ export const IslandName = memo(function IslandName({ entry, index, onMenu, shown
         className={`absolute bottom-0 left-0 w-max origin-bottom -translate-x-1/2 pb-[5px] text-xs leading-none font-medium transition-colors duration-150 before:absolute before:-inset-x-1.5 before:-top-2 before:bottom-0 in-data-entering:genre-map-enter-name ${shown ? 'pointer-events-auto' : ''} ${strong ? 'text-ink' : 'text-ink-muted'}`}
         style={{ '--enter': enterAt, scale } as CSSProperties}
       >
-        <Emoji value={entry.genre.name} />
+        <span className="block overflow-x-clip text-ellipsis whitespace-nowrap" style={{ maxWidth: NAME_MOST }}>
+          <Emoji value={entry.genre.name} />
+        </span>
       </span>
     </div>
   )

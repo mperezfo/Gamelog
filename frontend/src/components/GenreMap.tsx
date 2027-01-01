@@ -6,7 +6,7 @@ import { genreMapOf, placesKey, type GenreMapData, type MapGame } from '../lib/g
 import { drawIcon, drawIsland, drawName, type Drawn } from '../lib/genreMapDraw'
 import type { Circle, Point } from '../lib/genreMapLayout'
 import { linesOfGames, linesOfGenre } from '../lib/genreMapLines'
-import { fitOf, layOut, MARGIN, openIsland, relatedTo, type Base, type Size } from '../lib/genreMapScene'
+import { fitOf, layOut, MARGIN, openIsland, relatedTo, startOf, type Base, type Size } from '../lib/genreMapScene'
 import { isPageCovered, isTypingTarget } from '../lib/keyboard'
 import { startMove } from '../lib/motion'
 import { gamesHref } from '../lib/stats'
@@ -102,7 +102,7 @@ export function GenreMap({ games, into: slug, ...props }: GenreMapProps) {
       className={`genre-map absolute inset-x-0 bottom-0 touch-none overflow-clip select-none data-dragged:cursor-grabbing ${phone ? 'top-(--top-bar)' : 'top-0'}`}
     >
       {map.genres.length === 0 ? (
-        <Empty centred={phone}>Played games appear here once they have a genre.</Empty>
+        <Empty centred>Played games appear here once they have a genre.</Empty>
       ) : (
         room && <Stage {...props} map={map} room={room} phone={phone} boxRef={ref} into={found >= 0 ? found : null} />
       )}
@@ -153,7 +153,7 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
   if (shape.width !== room.width || Math.abs(shape.height - room.height) > 80) setShape(room)
   const base = useMemo(() => layOut(plan, shape, phone), [plan, shape, phone])
   const fit = fitOf(base, room)
-  const start = phone ? Math.max(1, fit) : fit
+  const start = startOf(base, room, phone)
 
   // The map, or the island that is open among the others.
   const scene = useMemo(() => (into === null ? null : openIsland(plan, base, into, shape, phone)), [plan, base, into, shape, phone])
@@ -478,7 +478,12 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
                 const tone = toneOf(index)
                 const shown = scene
                   ? around!.has(index) || (index === into && !phone)
-                  : !phone || tone > 0 || detail > 1 || entry.main.length * (detail === 1 ? 4 : 2.5) >= mostGames
+                  : !phone ||
+                    tone > 0 ||
+                    detail > 1 ||
+                    // Nothing else would tell it from the others.
+                    (detail === 1 && !entry.genre.icon) ||
+                    Math.max(1, entry.main.length) * (detail === 1 ? 4 : 2.5) >= mostGames
                 return (
                   <IslandName
                     key={entry.genre.id}
