@@ -441,6 +441,7 @@ type gameDetail struct {
 	gameRow
 	Notes     string `json:"notes,omitempty" jsonschema:"What its owner wrote about it."`
 	IGDBName  string `json:"igdb_name,omitempty" jsonschema:"The name IGDB gives the game, when it is linked to it."`
+	HasCover  bool   `json:"has_cover" jsonschema:"Whether the game has a cover. To see it, use view_covers."`
 	AddedDate string `json:"added_date" jsonschema:"YYYY-MM-DD: when it was added to the library."`
 }
 
@@ -497,7 +498,7 @@ func (l library) getGame(ctx context.Context, _ *mcp.CallToolRequest, in getGame
 		return nil, gameDetail{}, err
 	}
 
-	detail := gameDetail{gameRow: rowOf(game), AddedDate: game.CreatedAt.Format(time.DateOnly)}
+	detail := gameDetail{gameRow: rowOf(game), HasCover: game.CoverImageURL != nil, AddedDate: game.CreatedAt.Format(time.DateOnly)}
 	if game.Notes != nil {
 		detail.Notes = *game.Notes
 	}

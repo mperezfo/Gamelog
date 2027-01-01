@@ -221,6 +221,12 @@ func newServer(lib library, allowed models.TokenPermissions, schemas *mcp.Schema
 		Description: "The average score of the games of each genre, platform, developer, publisher or year, as a tab-separated table with the highest average first. Use it for questions such as \"which genre do I score highest?\", instead of working out averages from list_games. It only counts played games that have a score and a logged date. Say how many scored games are behind an average: one or two games say little about a genre.",
 		Annotations: readOnly,
 	}, lib.averageScores)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "view_covers",
+		Title:       "View covers",
+		Description: "Shows the covers of 1 to 4 games as images, for an assistant that can see them. For more games, call it again.\n\nThe app's lists do not show the whole cover, only a 3:4 portrait crop of it. Each cover comes with its crop: x and y are the centre of the crop in the image, from 0 (left, top) to 1 (right, bottom), and zoom goes from 1 (the largest crop) to 3. To check what the lists cut off, set show_crop.",
+		Annotations: readOnly,
+	}, lib.viewCovers)
 
 	// Hints for the assistant's app, which may ask its owner before it runs
 	// one. Nothing makes it, so none of this stands in for the permissions.
