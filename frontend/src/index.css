@@ -256,6 +256,17 @@
   mask-composite: intersect;
 }
 
+/* The genre map, which has nothing to scroll: the colour of scrollbars stays
+ * still in all of it. As it fades where the pointer goes (see `--gl-thumb`),
+ * each of the thousands of elements here would be styled again in every
+ * frame. */
+@utility genre-map {
+  &,
+  & * {
+    --gl-thumb: transparent;
+  }
+}
+
 /* The islands of the genre map growing as it opens, from the middle on, and
  * their names. `--enter` goes from 0 to 1. */
 @utility genre-map-enter {
@@ -510,6 +521,17 @@
   syntax: '<color>';
   inherits: true;
   initial-value: transparent;
+}
+
+/*
+ * One pixel on the screen for an island of the genre map, which is drawn
+ * larger or smaller than it is. Registered so as not to be inherited: it
+ * changes with the map, and the icons would be styled again each time.
+ */
+@property --island-pixel {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 1px;
 }
 
 @keyframes gl-grow {

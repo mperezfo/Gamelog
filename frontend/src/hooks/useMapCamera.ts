@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 
 import { swallowNextClick } from '../lib/longPress'
-import { EASE_MOVE } from '../lib/motion'
+import { startMove, wantsLessMotion } from '../lib/motion'
 import { apart, between, type Point } from './usePinch'
 
 /** Where the map is seen from: a point of the map is on screen at its place
@@ -93,12 +93,21 @@ export function useMapCamera(
     let view = viewRef.current
     let limits = limitsRef.current
     let frame = 0
+    // The frame that will draw what a finger or the mouse did.
+    let due = 0
     // Whether it goes on by itself after a flick.
     let flicked = false
     // What the wheel asked for, which the map follows.
     let asked: View | null = null
 
     const scaleWithin = (scale: number) => clamp(scale, limits.least, limits.most)
+
+    // Where the box is. Measured as a movement starts, rather than each time
+    // it is asked for: that makes the browser work out the page again.
+    let place = box.getBoundingClientRect()
+    const measure = () => {
+      place = box.getBoundingClientRect()
+    }
 
     /** The nearest view that the limits allow. What is smaller than the box
      * goes in its middle. */
@@ -108,8 +117,8 @@ export function useMapCamera(
         return first > last ? (first + last) / 2 : clamp(at, first, last)
       }
       return {
-        x: hold(x, limits.left, limits.right, box.clientWidth),
-        y: hold(y, limits.top, limits.bottom, box.clientHeight),
+        x: hold(x, limits.left, limits.right, place.width),
+        y: hold(y, limits.top, limits.bottom, place.height),
         scale,
       }
     }
@@ -132,7 +141,22 @@ export function useMapCamera(
       handlersRef.current.onDraw(view)
     }
 
+    /** Draws it in the next frame, as a finger may move more than once in
+     * each. */
+    function follow(next: View) {
+      view = viewRef.current = next
+      if (due === 0) due = requestAnimationFrame(catchUp)
+    }
+
+    function catchUp() {
+      if (due === 0) return
+      cancelAnimationFrame(due)
+      due = 0
+      draw(view)
+    }
+
     function stop() {
+      catchUp()
       cancelAnimationFrame(frame)
       frame = 0
       flicked = false
@@ -157,21 +181,19 @@ export function useMapCamera(
 
     function go(goal: View, nextLimits: Limits, ms = 0) {
       limits = limitsRef.current = nextLimits
+      measure()
       const to = within({ ...goal, scale: scaleWithin(goal.scale) })
       const same = to.x === view.x && to.y === view.y && to.scale === view.scale
-      if (ms === 0 || same || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (ms === 0 || same || wantsLessMotion()) {
         stop()
         draw(to)
         handlersRef.current.onRest(view)
         return
       }
       const from = view
-      // An animation of nothing, which says how far along the curve it is:
-      // the islands move along the same one.
-      const clock = new Animation(new KeyframeEffect(box, null, { duration: ms, easing: EASE_MOVE, fill: 'forwards' }))
-      clock.play()
+      const shareOf = startMove(ms)
       run(() => {
-        const share = clock.effect!.getComputedTiming().progress ?? 0
+        const share = shareOf()
         if (view === to) return null
         if (share >= 1) return to
         const along = (key: keyof View) => from[key] + (to[key] - from[key]) * share
@@ -182,6 +204,7 @@ export function useMapCamera(
     /** After a try at the way out: takes it, or goes back. `by` is how much
      * of its least scale the map was asked to have. */
     function leaveOrReturn(by: number) {
+      catchUp()
       if (by < WAY_OUT && handlersRef.current.onOut) handlersRef.current.onOut()
       else if (by < 1) go(view, limits, BACK_MS)
       else handlersRef.current.onRest(view)
@@ -211,7 +234,7 @@ export function useMapCamera(
           stop()
         }
         samples = []
-      } else if (last) draw(within({ ...view, x: view.x + next.x - last.x, y: view.y + next.y - last.y }))
+      } else if (last) follow(within({ ...view, x: view.x + next.x - last.x, y: view.y + next.y - last.y }))
       samples = [...samples.filter(({ at }) => next.at - at < SPEED_MS), next]
       return dragging
     }
@@ -219,6 +242,7 @@ export function useMapCamera(
     function letGo(now: number) {
       const [first, last] = [samples[0], samples.at(-1)]
       samples = []
+      catchUp()
       if (!dragging) return
       dragging = false
       // Held still before it was let go, it stays there.
@@ -243,10 +267,10 @@ export function useMapCamera(
       flicked = true
     }
 
-    const at = ({ clientX, clientY }: { clientX: number; clientY: number }): Point => {
-      const { left, top } = box.getBoundingClientRect()
-      return { x: clientX - left, y: clientY - top }
-    }
+    const at = ({ clientX, clientY }: { clientX: number; clientY: number }): Point => ({
+      x: clientX - place.left,
+      y: clientY - place.top,
+    })
 
     // Two fingers: where they were, and the view then. `by` is how much of the
     // least scale they ask for, if that can be a way out.
@@ -258,6 +282,7 @@ export function useMapCamera(
     function startTouch(event: TouchEvent) {
       if (event.touches.length === 1) spent = false
       if (spent) return
+      measure()
       if (event.touches.length === 2) {
         const [a, b] = [at(event.touches[0]), at(event.touches[1])]
         stop()
@@ -281,7 +306,7 @@ export function useMapCamera(
         const asked = pinch.view.scale * (apart(a, b) / pinch.spread)
         if (pinch.by !== null) pinch.by = asked / limits.least
         const { x, y, scale } = scaledAt(pinch.view, pinch.middle, asked, pinch.by === null ? scaleWithin : yielding)
-        draw(within({ x: x + middle.x - pinch.middle.x, y: y + middle.y - pinch.middle.y, scale }))
+        follow(within({ x: x + middle.x - pinch.middle.x, y: y + middle.y - pinch.middle.y, scale }))
       } else if (event.touches.length === 1 && (samples.length > 0 || dragging)) {
         if (drag({ ...at(event.touches[0]), at: event.timeStamp })) event.preventDefault()
       }
@@ -315,6 +340,7 @@ export function useMapCamera(
 
     function startMouse(event: PointerEvent) {
       if (event.pointerType !== 'mouse' || event.button !== 0) return
+      measure()
       press()
       samples = [{ ...at(event), at: event.timeStamp }]
       window.addEventListener('pointermove', moveMouse)
@@ -348,6 +374,7 @@ export function useMapCamera(
       if (event.timeStamp - turned > WHEEL_PAUSE_MS) {
         wheelBy = handlersRef.current.onOut && isWhole(view.scale) ? 1 : null
         over = false
+        measure()
       }
       turned = event.timeStamp
       if (over) return
@@ -392,7 +419,8 @@ export function useMapCamera(
     box.addEventListener('pointerdown', startMouse)
     box.addEventListener('wheel', turnWheel, { passive: false })
     return () => {
-      stop()
+      cancelAnimationFrame(frame)
+      cancelAnimationFrame(due)
       clearTimeout(pause)
       cameraRef.current = null
       box.removeEventListener('touchstart', startTouch)

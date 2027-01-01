@@ -4,6 +4,7 @@ import { useContextMenu, type ContextMenuState } from '../hooks/useContextMenu'
 import { coverFocalStyle } from '../lib/cover'
 import { genreColor } from '../lib/genreIcons'
 import type { MapGame, MapGenre } from '../lib/genreMap'
+import { DRAWN, iconSize, type Drawn } from '../lib/genreMapDraw'
 import type { Circle, Point } from '../lib/genreMapLayout'
 import type { Places } from '../lib/genreMapScene'
 import type { Game } from '../types/game'
@@ -17,11 +18,6 @@ const MOVE = 'duration-[450ms] ease-(--ease-move) motion-reduce:transition-none 
 
 /** Not at once, or a pointer on its way over the map would make it flash. */
 const DIMMED = 'opacity-20 delay-100'
-
-/** The greatest size of an icon on screen, in pixels: beyond that, making the
- * map larger does not make it larger. */
-const MOST_ICON = 36
-const iconSize = (r: number) => Math.min(8 + r * 0.32, 26)
 
 /** An island that asks for its menu. */
 export interface IslandMenuRequest extends Pick<ContextMenuState, 'source' | 'point' | 'open'> {
@@ -85,10 +81,10 @@ interface IslandProps {
   genres: MapGenre[]
   index: number
   onMenu: (request: IslandMenuRequest) => void
-  circle: Circle
-  /** The radius it has on the map, which it is drawn at before it is
-   * scaled. */
-  size: number
+  /** Its radius, and where it is on the map. It is drawn at the size it has
+   * there, until drawIsland moves it. */
+  r: number
+  home: Drawn
   places: Places
   /** The width of a cover, with the space around it. */
   cover: number
@@ -104,6 +100,9 @@ interface IslandProps {
   behind: boolean
   /** Whether the lines of the games go under it. */
   overLines: boolean
+  /** Whether it is open, or was: its covers then move with it, those of the
+   * games with another main genre too. */
+  moves: boolean
   /** Whether there are covers on it, and whether they can be pressed. */
   covers: 'none' | 'seen' | 'pressable'
   /** Whether there can be any yet. */
@@ -125,8 +124,8 @@ export const Island = memo(function Island({
   genres,
   index,
   onMenu,
-  circle,
-  size,
+  r,
+  home,
   places,
   cover,
   scale,
@@ -135,6 +134,7 @@ export const Island = memo(function Island({
   tone,
   behind,
   overLines,
+  moves,
   covers,
   withCovers,
   only,
@@ -145,9 +145,6 @@ export const Island = memo(function Island({
 }: IslandProps) {
   const { genre, games, main } = entry
   const triggerProps = useIslandMenu(index, onMenu)
-  const grown = circle.r / size
-  const at = { translate: `${circle.x}px ${circle.y}px` }
-  const isHere = ({ genres }: MapGame) => open || genres[0] === index
   const empty = !open && main.length === 0
   // Only where there are rings: for hundreds of covers it takes too long.
   const ring = (genreMarked !== null || gameMarked !== null) && {
@@ -155,14 +152,14 @@ export const Island = memo(function Island({
     '--pixel': `${DRAWN / cover / scale}px`,
   }
   const lookOf = (placed: MapGame): Look => {
-    if (!isHere(placed) || (only !== null && !placed.genres.includes(only))) return 'none'
+    if ((!open && placed.genres[0] !== index) || (only !== null && !placed.genres.includes(only))) return 'none'
     if (genreMarked === null && gameMarked === null) return 'plain'
     return (gameMarked === null ? placed.genres.includes(genreMarked!) : placed.game.id === gameMarked) ? 'marked' : 'dimmed'
   }
   return (
     // The island and its covers are apart, for the lines to go between them.
     <li>
-      <div className={`absolute size-0 transition-[translate,scale] ${MOVE} ${behind ? '-z-1' : overLines ? 'z-2' : ''}`} style={{ ...at, scale: grown }}>
+      <div className={`absolute size-0 ${behind ? '-z-1' : overLines ? 'z-2' : ''}`}>
         <button
           {...triggerProps}
           type="button"
@@ -170,13 +167,14 @@ export const Island = memo(function Island({
           aria-label={`${genre.name}: ${gamesOf(games.length)}`}
           aria-expanded={open}
           className={[
-            `group/island tint-exact absolute flex -translate-1/2 items-center justify-center rounded-full transition-opacity ${MOVE}`,
-            'before:absolute before:inset-0 before:rounded-full before:bg-current before:transition-opacity before:duration-200 motion-reduce:before:transition-none',
-            'focus-visible:ring-[length:calc(var(--line)*2)] focus-visible:ring-accent/60 focus-visible:outline-none',
+            `group/island tint-exact absolute flex -translate-1/2 items-center justify-center rounded-full`,
+            // On a phone it has its colour at once, as the answer to a tap.
+            'before:absolute before:inset-0 before:rounded-full before:bg-current pointer-fine:before:transition-opacity before:duration-200 motion-reduce:before:transition-none',
+            'focus-visible:ring-[length:calc(var(--island-pixel)*2)] focus-visible:ring-accent/60 focus-visible:outline-none',
             behind
               ? 'bg-sunken opacity-60 hover:opacity-100'
               : empty
-                ? `border-(length:--line) border-dashed bg-canvas ${tone === 0 ? 'border-line-strong' : 'border-current'}`
+                ? `border-(length:--island-pixel) border-dashed bg-canvas ${tone === 0 ? 'border-line-strong' : 'border-current'}`
                 : 'bg-sunken',
             tone === 2 ? 'before:opacity-25' : tone === 1 ? 'before:opacity-15' : 'before:opacity-0',
             'in-data-entering:genre-map-enter',
@@ -184,9 +182,9 @@ export const Island = memo(function Island({
           style={
             {
               '--tint': genreColor(genre) ?? 'var(--gl-ink-faint)',
-              width: size * 2,
-              height: size * 2,
-              '--line': `${1 / grown / scale}px`,
+              width: home.r * 2,
+              height: home.r * 2,
+              '--island-pixel': `${home.r / r / scale}px`,
               '--enter': enterAt,
             } as CSSProperties
           }
@@ -194,10 +192,15 @@ export const Island = memo(function Island({
           {genre.icon && (
             <span
               aria-hidden="true"
-              className={`relative flex transition-[opacity,scale,filter] ${MOVE} ${covers !== 'none' ? 'opacity-0' : behind ? 'opacity-70 grayscale pointer-fine:group-hover/island:opacity-100 pointer-fine:group-hover/island:grayscale-0' : ''}`}
-              style={{ fontSize: iconSize(size), scale: Math.min(iconSize(circle.r), MOST_ICON / scale) / iconSize(size) / grown }}
+              data-icon
+              className={`relative flex duration-200 pointer-fine:transition-opacity motion-reduce:transition-none ${covers === 'none' ? '' : 'opacity-0'}`}
+              style={{ fontSize: iconSize(home.r) }}
             >
-              <LookupIcon value={genre.icon} color={genreColor(genre)} />
+              {/* At once: of all that changes as an island opens, this is what
+                  a phone takes longest to fade. */}
+              <span className={`flex ${behind ? 'opacity-70 grayscale pointer-fine:group-hover/island:opacity-100 pointer-fine:group-hover/island:grayscale-0' : ''}`}>
+                <LookupIcon value={genre.icon} color={genreColor(genre)} />
+              </span>
             </span>
           )}
         </button>
@@ -205,18 +208,21 @@ export const Island = memo(function Island({
       {withCovers && (
         <ul
           aria-label={genre.name}
-          inert={covers !== 'pressable'}
-          className={`absolute z-3 size-0 transition-[translate,scale,opacity,visibility] ${MOVE} ${covers === 'none' ? 'invisible opacity-0' : dimmed ? DIMMED : ''}`}
-          style={{ ...at, scale: cover / DRAWN, ...ring }}
+          aria-hidden={covers !== 'pressable'}
+          // The browser skips hidden covers altogether, and nothing that they
+          // inherit changes as they come and go: all of them would be styled
+          // again.
+          className={`pointer-events-none absolute z-3 size-0 transition-discrete transition-[opacity,content-visibility] duration-200 motion-reduce:transition-none in-data-still:transition-none ${covers === 'none' ? 'opacity-0 [content-visibility:hidden]' : dimmed ? DIMMED : ''}`}
+          style={{ translate: `${home.x}px ${home.y}px`, scale: home.cover / DRAWN, ...ring }}
         >
-          {games.map((placed) => (
+          {(moves ? games : main).map((placed) => (
             <Mark
               key={placed.game.id}
               placed={placed}
               genres={genres}
               {...(places.get(placed.game.id) ?? MIDDLE)}
               look={lookOf(placed)}
-              pressable={open}
+              pressable={covers === 'pressable'}
               sharp={sharp}
             />
           ))}
@@ -230,25 +236,27 @@ interface IslandNameProps {
   entry: MapGenre
   index: number
   onMenu: (request: IslandMenuRequest) => void
-  /** The middle of the island, and its top. */
-  x: number
-  y: number
   shown: boolean
+  /** Whether it is hidden at once rather than little by little. */
+  goes?: boolean
   strong: boolean
+  scale: number
+  /** Its island, if it stays there: drawName moves the others. */
+  at?: Circle
   /** As for the island. */
-  enterAt: number
+  enterAt?: number
 }
 
 /** The name of an island, which is a part of it for the pointer. */
-export const IslandName = memo(function IslandName({ entry, index, onMenu, x, y, shown, strong, enterAt }: IslandNameProps) {
+export const IslandName = memo(function IslandName({ entry, index, onMenu, shown, goes = false, strong, scale, at, enterAt = 0 }: IslandNameProps) {
   const triggerProps = useIslandMenu(index, onMenu)
   return (
-    <div className={`absolute size-0 transition-[translate,opacity] ${MOVE} ${shown ? '' : 'opacity-0'}`} style={{ translate: `${x}px ${y}px` }}>
+    <div className={`absolute size-0 ${at ? 'animate-appear' : goes ? '' : `transition-opacity ${MOVE}`} ${shown ? '' : 'opacity-0'}`} style={at && { translate: `${at.x}px ${at.y - at.r}px` }}>
       <span
         {...triggerProps}
         data-island-name={index}
-        className={`absolute bottom-0 left-0 w-max origin-bottom -translate-x-1/2 scale-(--name-scale) pb-[5px] text-xs leading-none font-medium transition-colors duration-150 before:absolute before:-inset-x-1.5 before:-top-2 before:bottom-0 in-data-entering:genre-map-enter-name ${shown ? 'pointer-events-auto' : ''} ${strong ? 'text-ink' : 'text-ink-muted'}`}
-        style={{ '--enter': enterAt } as CSSProperties}
+        className={`absolute bottom-0 left-0 w-max origin-bottom -translate-x-1/2 pb-[5px] text-xs leading-none font-medium transition-colors duration-150 before:absolute before:-inset-x-1.5 before:-top-2 before:bottom-0 in-data-entering:genre-map-enter-name ${shown ? 'pointer-events-auto' : ''} ${strong ? 'text-ink' : 'text-ink-muted'}`}
+        style={{ '--enter': enterAt, scale } as CSSProperties}
       >
         <Emoji value={entry.genre.name} />
       </span>
@@ -256,11 +264,6 @@ export const IslandName = memo(function IslandName({ entry, index, onMenu, x, y,
   )
 })
 
-/** The size that covers are drawn at, in pixels and with the space around
- * them, before they are scaled down to fit their island. If they were drawn
- * at the size they have on the map, the browser would round each side to a
- * whole pixel, and they would not look round once the map is larger. */
-const DRAWN = 100
 const MIDDLE: Point = { x: 0, y: 0 }
 const SIDE = DRAWN * 0.92
 
@@ -295,14 +298,13 @@ const Mark = memo(function Mark({ placed, genres, x, y, look, pressable, sharp }
               data-game={game.id}
               aria-label={`${game.title}: ${placed.genres.map((index) => genres[index].genre.name).join(', ')}`}
               data-tooltip={game.title}
-              inert={look === 'none'}
-              className="peer absolute inset-0 z-1 rounded-full focus-visible:ring-4 focus-visible:ring-accent focus-visible:outline-none"
+              className="peer pointer-events-auto absolute inset-0 z-1 rounded-full focus-visible:ring-4 focus-visible:ring-accent focus-visible:outline-none"
             />
           )}
         </GameMenuTrigger>
       )}
       <div
-        className={`size-full overflow-hidden rounded-full transition-[scale,translate] ${MOVE} pointer-fine:peer-hover:scale-[1.06] in-data-titled:-translate-y-[10%] in-data-titled:scale-[0.78] in-data-titled:peer-hover:scale-[0.82] ${look === 'marked' ? 'genre-map-ring' : ''}`}
+        className={`size-full rounded-full transition-[scale,translate] ${MOVE} pointer-fine:peer-hover:scale-[1.06] in-data-titled:-translate-y-[10%] in-data-titled:scale-[0.78] in-data-titled:peer-hover:scale-[0.82] ${look === 'marked' ? 'genre-map-ring' : ''}`}
       >
         <Face game={game} large={sharp} />
       </div>
@@ -326,7 +328,9 @@ const Face = memo(function Face({ game, large }: { game: Game; large: boolean })
       url={game.cover_image_url}
       game={game}
       size={large ? 'md' : 'sm'}
-      className="size-full bg-well"
+      // Too small for it, and there are hundreds.
+      overlay={false}
+      className="size-full rounded-full bg-well"
       style={coverFocalStyle(game)}
       iconClassName="size-1/2"
     />

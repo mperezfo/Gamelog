@@ -3,10 +3,12 @@ import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState
 import { TRAVEL_MS, useMapCamera, type Limits, type View } from '../hooks/useMapCamera'
 import { usePhone } from '../hooks/usePhone'
 import { genreMapOf, type GenreMapData, type MapGame } from '../lib/genreMap'
+import { drawIcon, drawIsland, drawName, type Drawn } from '../lib/genreMapDraw'
 import type { Circle, Point } from '../lib/genreMapLayout'
 import { linesOfGames, linesOfGenre } from '../lib/genreMapLines'
 import { fitOf, layOut, MARGIN, openIsland, relatedTo, type Base, type Size } from '../lib/genreMapScene'
 import { isPageCovered, isTypingTarget } from '../lib/keyboard'
+import { startMove } from '../lib/motion'
 import { gamesHref } from '../lib/stats'
 import type { Game } from '../types/game'
 import { LOOKUP_FILTER_PARAM } from '../types/lookup'
@@ -83,7 +85,7 @@ export function GenreMap({ games, into: slug, ...props }: GenreMapProps) {
       // Over the page rather than in it on a phone: `main` keeps room at its
       // sides for a scrollbar, which would cut the map off before the edge of
       // the screen.
-      className={`absolute inset-x-0 bottom-0 touch-none overflow-clip select-none data-dragged:cursor-grabbing ${phone ? 'top-(--top-bar)' : 'top-0'}`}
+      className={`genre-map absolute inset-x-0 bottom-0 touch-none overflow-clip select-none data-dragged:cursor-grabbing ${phone ? 'top-(--top-bar)' : 'top-0'}`}
     >
       {map.genres.length === 0 ? (
         <Empty centred={phone}>Played games appear here once they have a genre.</Empty>
@@ -135,6 +137,7 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
   const scene = useMemo(() => (into === null ? null : openIsland(map, base, into, shape, phone)), [map, base, into, shape, phone])
   const circles = scene?.circles ?? base.circles
   const cover = scene?.cover ?? base.cover
+  const homes = useMemo(() => base.circles.map((circle): Drawn => ({ ...circle, cover: base.cover })), [base])
   // The islands grow as the map opens, but not those of another year or size.
   const [first] = useState(into === null ? base : null)
   const entersAt = (index: number) => {
@@ -143,14 +146,25 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
   }
 
   // The view that was last drawn through a render, and the island that was
-  // open then: at rest, or as the islands start or stop showing something.
+  // open then: at rest, as the islands start or stop showing something, or
+  // as it gets half a screen away with their covers in sight.
   const [seen, setSeen] = useState({ x: 0, y: 0, scale: start, into })
   const detailOf = (scale: number) =>
     scale * base.cover >= COVERS_FROM ? 3 : scale >= start * NAMES_FROM ? 2 : scale > start * 0.85 ? 1 : 0
   const detail = detailOf(seen.scale)
+  // Where the islands are at the moment.
+  const drawnRef = useRef<Drawn[]>([])
+  // Names stay as large while the map gets larger.
+  const nameScaleAt = (scale: number) => Math.min(phone ? 1.25 : 1, 1 / scale)
   const islandsRef = useRef<HTMLUListElement>(null)
   const camera = useMapCamera(boxRef, {
     onDraw: (view) => {
+      // On each name that can be seen, rather than a variable on all of them:
+      // what is in them would be styled again too.
+      for (const name of namesRef.current!.querySelectorAll<HTMLElement>('[data-island-name]')) {
+        if (isInSight(circles[Number(name.dataset.islandName)], view, room, 100)) name.style.scale = `${nameScaleAt(view.scale)}`
+      }
+      drawnRef.current.forEach(({ r }, index) => drawIcon(islandsRef.current!.children[index] as HTMLElement, homes[index].r, r, view.scale))
       const width = cover * view.scale
       const titles = Math.round(Math.log(width) / Math.log(TITLE_STEP))
       // Only where they can be seen: on all of them it takes too long.
@@ -165,8 +179,9 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
         }
       })
       sceneRef.current!.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
-      namesRef.current!.style.setProperty('--name-scale', `${Math.min(phone ? 1.25 : 1, 1 / view.scale)}`)
-      if (detailOf(view.scale) !== detailOf(seen.scale)) setSeen({ ...view, into: seen.into })
+      const isFar = Math.abs(view.x - seen.x) > room.width / 2 || Math.abs(view.y - seen.y) > room.height / 2
+      const detail = detailOf(view.scale)
+      if (detail !== detailOf(seen.scale) || (isFar && detail === 3)) setSeen({ ...view, into: seen.into })
     },
     onRest: (view) => setSeen({ ...view, into }),
     onOut: into === null ? undefined : leave,
@@ -203,6 +218,36 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
       most: MOST_OPEN / cover,
     }
   }, [scene, base, cover, room, fit, start, selected])
+
+  // The last two islands that were open: the covers of one still fade out as
+  // another opens.
+  const [opened, setOpened] = useState<number[]>([])
+  if (into !== null && into !== opened[0]) setOpened([into, ...opened.slice(0, 1)])
+
+  // The islands move from where they are, unless they are those of another map.
+  const lastBase = useRef<Base | null>(null)
+  useLayoutEffect(() => {
+    const to = circles.map(({ x, y, r }, index): Drawn => ({ x, y, r, cover: index === into ? cover : (base.cover * r) / homes[index].r }))
+    const from = lastBase.current === base ? drawnRef.current : to
+    lastBase.current = base
+    const related = into === null ? null : relatedTo(map, into)
+    const shareOf = startMove(TRAVEL_MS)
+    let frame = 0
+    const draw = () => {
+      const share = from === to ? 1 : shareOf()
+      const along = (index: number, key: keyof Drawn) => from[index][key] + (to[index][key] - from[index][key]) * share
+      drawnRef.current = to.map((_, index) => ({ x: along(index, 'x'), y: along(index, 'y'), r: along(index, 'r'), cover: along(index, 'cover') }))
+      const { scale } = camera.current!.view()
+      drawnRef.current.forEach((drawn, index) => {
+        drawIsland(islandsRef.current!.children[index] as HTMLElement, homes[index], drawn, opened.includes(index), scale)
+        // One that fades out stays where it is.
+        if (!related || index === into || related.has(index)) drawName(namesRef.current!.children[index] as HTMLElement, drawn)
+      })
+      if (share < 1) frame = requestAnimationFrame(draw)
+    }
+    draw()
+    return () => cancelAnimationFrame(frame)
+  }, [map, base, homes, circles, cover, into, opened, camera])
 
   // Where the camera goes as an island opens or closes.
   const last = useRef<{ base: Base; into: number | null; selected: number | null } | null>(null)
@@ -351,10 +396,10 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
           <div ref={sceneRef} data-entering={base === first || undefined} className="absolute top-0 left-0 isolate size-0 origin-top-left">
             <ul ref={islandsRef} aria-label="Genres">
               {genres.map((entry, index) => {
-                const circle = circles[index]
                 const games = index === into ? entry.games : entry.main
                 const isLit = lit !== null && games.some(({ genres }) => genres.includes(lit))
-                const shows = withCovers && (into === null ? allCovers || (picked !== null && isLit) : index === into)
+                const isNear = isInSight(circles[index], at, room, Math.max(room.width, room.height) / 2)
+                const shows = withCovers && (into === null ? (allCovers && isNear) || (picked !== null && isLit) : index === into)
                 // Its games with the genre pointed at stand out, if it is not
                 // the island of that genre.
                 const marks = picked !== null && picked !== index && games.some(({ genres }) => genres.includes(picked))
@@ -365,8 +410,8 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
                     genres={genres}
                     index={index}
                     onMenu={setMenu}
-                    circle={circle}
-                    size={base.circles[index].r}
+                    r={circles[index].r}
+                    home={homes[index]}
                     places={index === into ? scene!.places : base.places[index]}
                     cover={cover}
                     scale={at.scale}
@@ -375,13 +420,14 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
                     tone={toneOf(index)}
                     behind={isBehind(index)}
                     overLines={into === null && toneOf(index) === 0}
+                    moves={opened.includes(index)}
                     covers={!shows ? 'none' : index === into && large ? 'pressable' : 'seen'}
                     withCovers={withCovers}
                     only={allCovers || index === into || !isLit ? null : lit}
                     dimmed={into === null && picked !== null && picked !== index && !marks}
                     genreMarked={marks ? picked : null}
                     gameMarked={index === into ? gameId : null}
-                    sharp={cover * at.scale * window.devicePixelRatio > 200 && isInSight(circle, at, room)}
+                    sharp={cover * at.scale * window.devicePixelRatio > 200 && isInSight(circles[index], at, room)}
                   />
                 )
               })}
@@ -399,10 +445,9 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
             />
             <div ref={namesRef} aria-hidden="true" className="pointer-events-none absolute z-4">
               {genres.map((entry, index) => {
-                const { x, y, r } = circles[index]
                 const tone = toneOf(index)
                 const shown = scene
-                  ? around!.has(index) || (index === into && !phone) || index === aimed
+                  ? around!.has(index) || (index === into && !phone)
                   : !phone || tone > 0 || detail > 1 || entry.games.length * (detail === 1 ? 4 : 2.5) >= genres[0].games.length
                 return (
                   <IslandName
@@ -410,14 +455,17 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
                     entry={entry}
                     index={index}
                     onMenu={setMenu}
-                    x={x}
-                    y={y - r}
                     shown={shown}
-                    strong={tone === 2 || index === aimed}
+                    goes={scene !== null && !shown}
+                    strong={tone === 2}
+                    scale={nameScaleAt(at.scale)}
                     enterAt={entersAt(index)}
                   />
                 )
               })}
+              {aimed !== null && isBehind(aimed) && (
+                <IslandName key={`behind-${aimed}`} entry={genres[aimed]} index={aimed} onMenu={setMenu} at={circles[aimed]} scale={nameScaleAt(at.scale)} shown strong />
+              )}
             </div>
           </div>
         </div>
@@ -462,7 +510,8 @@ function showing(view: View, { x, y, r }: Circle, room: Size, space = 24): View 
   return { ...view, x: view.x + hold(left, room.width) - left, y: view.y + hold(top, room.height) - top }
 }
 
-function isInSight({ x, y, r }: Circle, view: View, room: Size): boolean {
-  const [left, top, size] = [view.x + x * view.scale, view.y + y * view.scale, r * view.scale]
+/** Whether a circle is on screen, or less than `margin` pixels away. */
+function isInSight({ x, y, r }: Circle, view: View, room: Size, margin = 0): boolean {
+  const [left, top, size] = [view.x + x * view.scale, view.y + y * view.scale, r * view.scale + margin]
   return left > -size && left < room.width + size && top > -size && top < room.height + size
 }
