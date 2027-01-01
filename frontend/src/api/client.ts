@@ -16,6 +16,7 @@
 
 import { isOfflineSimulated, setServerReachable } from '../lib/connectivity'
 import { error, warn } from '../lib/console'
+import { waitRequestDelay } from '../lib/requestDelay'
 import { recordRequest, type RequestRecord } from '../lib/requestLog'
 
 /** Error for a response with an HTTP status outside the 2xx range. */
@@ -85,6 +86,9 @@ async function send(path: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOU
   if (import.meta.env.DEV && isOfflineSimulated()) {
     throw new UnreachableError()
   }
+  // Before the clock starts. Otherwise, the default delay would make the app log
+  // every request as slow, and a long delay would switch it to offline mode.
+  if (import.meta.env.DEV) await waitRequestDelay()
 
   const method = init.method ?? 'GET'
   const request = `${method} /api${path}`
