@@ -472,6 +472,7 @@ export function CoverImageField({
           ref={setCoverMenuAnchor}
           // Of no game, as it has no image (see CoverPinch).
           data-cover-of={small && !value ? '' : undefined}
+          data-cover={showPreview ? undefined : fileName}
           inert={cropping && !small}
           className={`group relative overflow-hidden rounded-control bg-sunken ${small ? 'aspect-3/4' : 'h-96'} w-full`}
           onClick={handleClick}

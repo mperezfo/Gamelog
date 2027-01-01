@@ -173,7 +173,7 @@ function Picture({
           through (UNRELEASED_IMAGE) does not let the other image show through
           too. */}
       {src && (small || !failed) && (
-        <span className={`absolute inset-0 ${imageClassName}`}>
+        <span data-cover={game?.title} className={`absolute inset-0 ${imageClassName}`}>
           {small && (
             <img ref={smallRef} src={small} alt="" decoding="sync" draggable={false} className={imageClass} style={style} />
           )}
