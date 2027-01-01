@@ -27,7 +27,7 @@ export function IgdbLinks({ links }: { links: IgdbLinkSet }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const names = useIgdbLinkNames(links, wanted || open)
   const count = ids.length > 1 && (
-    <span aria-hidden="true" className="-mt-0.5 ml-px text-[9px] leading-none font-medium tabular-nums">
+    <span aria-hidden="true" className="-mt-0.5 ml-px text-[9px] leading-none font-medium">
       {ids.length}
     </span>
   )

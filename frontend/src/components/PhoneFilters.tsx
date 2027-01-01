@@ -73,7 +73,7 @@ export function PhoneFilters({
     if (!field) {
       return (
         <>
-          <div className="flex h-9 items-center justify-between px-4 text-[13px] text-ink-faint tabular-nums">
+          <div className="flex h-9 items-center justify-between px-4 text-[13px] text-ink-faint">
             <span>{summary}</span>
             {active > 0 && (
               <button type="button" onClick={onClear} className="-mr-2 h-9 rounded-control px-2 font-medium text-accent">
