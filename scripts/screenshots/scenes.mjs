@@ -16,6 +16,7 @@ export const scenes = [
       await page.click('Action-adventure')
     },
   },
+  { name: 'desktop/genre-map', path: '/stats?view=map&island=action-adventure' },
   { name: 'desktop/games-grid', path: '/games' },
   { name: 'desktop/games-sections', path: '/games?view=sections&sort=genres&sortDir=asc' },
   { name: 'desktop/games-table', path: '/games?view=table&developerCountry=JP&sort=logged_date&sortDir=desc' },
