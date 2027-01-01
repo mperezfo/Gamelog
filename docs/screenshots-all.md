@@ -22,6 +22,15 @@ Every screenshot in both themes, with light on the left and dark on the right. T
   </tr>
 </table>
 
+### Genre map
+
+<table>
+  <tr>
+    <td width="50%"><img src="screenshots/desktop/genre-map-light.webp" alt="Genre map, light theme"></td>
+    <td width="50%"><img src="screenshots/desktop/genre-map-dark.webp" alt="Genre map, dark theme"></td>
+  </tr>
+</table>
+
 ### Games as a cover grid
 
 <table>

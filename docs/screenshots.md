@@ -22,6 +22,15 @@ How many games were played each year, with the average score underneath. The gam
   <img src="screenshots/desktop/stats-light.webp" alt="The stats page, with one genre picked out in the chart of games played per year">
 </picture>
 
+### Genre map
+
+The same games as a map, with an island for each genre. The more games an island has, the larger it is. Here, the Action-adventure island is open. Lines join its games with their other genres, and the rest of the map is in the background, in grey.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/genre-map-dark.webp">
+  <img src="screenshots/desktop/genre-map-light.webp" alt="The genre map, with the island of one genre open and lines from its games to other genres">
+</picture>
+
 ### Games as a cover grid
 
 The games list as covers, here sorted by score. Each cover has its score and platform underneath. The footer sums up the games: how many there are, their average score, and the span of their release dates and of their logged dates. The logged date is usually the day the game was finished.
