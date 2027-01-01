@@ -51,16 +51,17 @@ interface Pull {
  */
 export function placeIslands(islands: Island[], ties: GenreTie[], width: number, gap: number): { circles: Circle[]; height: number } {
   const pulls = ties.map(({ a, b, count }) => ({ a, b, strength: Math.min(1, 0.4 + count * 0.12) }))
+  const tall = areaOf(islands, gap) / width
   let best: ReturnType<typeof attempt> | null = null
   for (let start = 0; start < STARTS; start++) {
-    const next = attempt(islands, pulls, width, gap, start)
+    const next = attempt(islands, pulls, width, tall, gap, spread(islands, pulls, width, tall, start))
     if (!best || next.cost < best.cost) best = next
   }
   return { circles: best!.circles, height: best!.height }
 }
 
 /** Roughly the area of a map. Circles and names leave gaps between them. */
-function areaOf(islands: Island[], gap: number): number {
+export function areaOf(islands: Island[], gap: number): number {
   return islands.reduce((sum, { r, label }) => sum + Math.PI * (r + gap / 2) ** 2 + label * LABEL_HEIGHT, 0) * 1.6
 }
 
@@ -72,25 +73,14 @@ export function widthLike(islands: Island[], gap: number, screen: { width: numbe
   return width > screen.width * 1.2 ? width : screen.width
 }
 
-function attempt(islands: Island[], pulls: Pull[], width: number, gap: number, start: number) {
-  const tall = areaOf(islands, gap) / width
-
-  // The ones with the most ties start in the middle.
-  const ties = islands.map((_, index) => pulls.filter(({ a, b }) => a === index || b === index).length)
-  const order = islands.map((_, index) => index).sort((a, b) => ties[b] - ties[a] || a - b)
-  const p: Circle[] = new Array(islands.length)
-  order.forEach((index, rank) => {
-    const distance = Math.sqrt((rank + 0.5) / islands.length) / 2
-    const angle = rank * GOLDEN_ANGLE + start * 1.1
-    p[index] = { x: width / 2 + Math.cos(angle) * distance * width, y: Math.sin(angle) * distance * tall, r: islands[index].r }
-  })
-  tradePlaces(p, pulls)
-
+/** What pushes the islands in `p` apart where they, or their names, are too
+ * close. The one with the index `held` stays where it is. */
+function pusher(islands: Island[], p: Circle[], gap: number, held?: number) {
   const half = islands.map(({ r, label }) => Math.max(r, label / 2) + 1)
   // Moves two islands apart by (dx, dy) in total. The smaller one moves
-  // further.
+  // further, and the one that is held does not move.
   const push = (i: number, j: number, dx: number, dy: number) => {
-    const share = (p[j].r + 8) / (p[i].r + p[j].r + 16)
+    const share = i === held ? 0 : j === held ? 1 : (p[j].r + 8) / (p[i].r + p[j].r + 16)
     p[i].x -= dx * share
     p[i].y -= dy * share
     p[j].x += dx * (1 - share)
@@ -108,23 +98,7 @@ function attempt(islands: Island[], pulls: Pull[], width: number, gap: number, s
     const over = p[j].r + 3 - distance
     if (over > 0) push(i, j, (dx / distance) * over * 0.6, (dy / distance) * over * 0.6)
   }
-
-  for (let step = 0; step < STEPS; step++) {
-    const heat = Math.max(1 - step / (STEPS - SETTLING_STEPS), 0)
-    if (heat > 0) {
-      for (const { a, b, strength } of pulls) {
-        const [dx, dy] = [p[b].x - p[a].x, p[b].y - p[a].y]
-        const distance = Math.hypot(dx, dy) || 1
-        const apart = distance - (p[a].r + p[b].r + 8)
-        if (apart <= 0) continue
-        const by = (heat * 0.07 * strength * apart) / distance
-        push(a, b, -dx * by, -dy * by)
-      }
-      for (const point of p) {
-        point.x -= (point.x - width / 2) * 0.001 * heat
-        point.y -= point.y * 0.003 * heat
-      }
-    }
+  const pushAllApart = () => {
     for (let i = 0; i < p.length; i++) {
       for (let j = i + 1; j < p.length; j++) {
         const [dx, dy] = [p[j].x - p[i].x || 0.01, p[j].y - p[i].y || 0.01]
@@ -142,8 +116,70 @@ function attempt(islands: Island[], pulls: Pull[], width: number, gap: number, s
         }
       }
     }
+  }
+  return { push, pushAllApart }
+}
+
+/** Starting places for the islands, all over the map. The ones with the most
+ * ties start in the middle. */
+function spread(islands: Island[], pulls: Pull[], width: number, tall: number, start: number): Circle[] {
+  const ties = islands.map((_, index) => pulls.filter(({ a, b }) => a === index || b === index).length)
+  const order = islands.map((_, index) => index).sort((a, b) => ties[b] - ties[a] || a - b)
+  const p: Circle[] = new Array(islands.length)
+  order.forEach((index, rank) => {
+    const distance = Math.sqrt((rank + 0.5) / islands.length) / 2
+    const angle = rank * GOLDEN_ANGLE + start * 1.1
+    p[index] = { x: width / 2 + Math.cos(angle) * distance * width, y: Math.sin(angle) * distance * tall, r: islands[index].r }
+  })
+  tradePlaces(p, pulls)
+  return p
+}
+
+/** Gives the map these proportions, width to height, without changing how
+ * much room it takes. */
+function stretch(p: Circle[], half: number[], proportions: number) {
+  const left = Math.min(...p.map(({ x }, index) => x - half[index]))
+  const right = Math.max(...p.map(({ x }, index) => x + half[index]))
+  const top = Math.min(...p.map(({ y, r }) => y - r - LABEL_HEIGHT))
+  const bottom = Math.max(...p.map(({ y, r }) => y + r))
+  const by = Math.max(0.6, Math.min(1.6, Math.sqrt((proportions * (bottom - top)) / (right - left))))
+  for (const point of p) {
+    point.x = (left + right) / 2 + (point.x - (left + right) / 2) * by
+    point.y = (top + bottom) / 2 + (point.y - (top + bottom) / 2) / by
+  }
+}
+
+/** Moves the islands from where they start to where they fit, on a map
+ * `width` pixels wide and about `tall` pixels high, or no higher if it is
+ * `boxed`. */
+function attempt(islands: Island[], pulls: Pull[], width: number, tall: number, gap: number, p: Circle[], boxed = false) {
+  const half = islands.map(({ r, label }) => Math.max(r, label / 2) + 1)
+  const { push, pushAllApart } = pusher(islands, p, gap)
+  for (let step = 0; step < STEPS; step++) {
+    const heat = Math.max(1 - step / (STEPS - SETTLING_STEPS), 0)
+    if (heat > 0) {
+      for (const { a, b, strength } of pulls) {
+        const [dx, dy] = [p[b].x - p[a].x, p[b].y - p[a].y]
+        const distance = Math.hypot(dx, dy) || 1
+        const apart = distance - (p[a].r + p[b].r + 8)
+        if (apart <= 0) continue
+        const by = (heat * 0.07 * strength * apart) / distance
+        push(a, b, -dx * by, -dy * by)
+      }
+      for (const point of p) {
+        point.x -= (point.x - width / 2) * 0.001 * heat
+        point.y -= point.y * 0.003 * heat
+      }
+    }
+    // Springs leave a round map. It is stretched to the proportions wanted,
+    // before what is left is only to push apart.
+    if (step === STEPS - SETTLING_STEPS) stretch(p, half, width / tall)
+    pushAllApart()
     p.forEach((point, index) => {
       point.x = Math.max(half[index], Math.min(width - half[index], point.x))
+      if (!boxed) return
+      const top = point.r + LABEL_GAP + LABEL_HEIGHT - tall / 2
+      point.y = Math.max(top, Math.min(tall / 2 - point.r, point.y))
     })
   }
   separate(p, islands, gap / 2)
@@ -207,42 +243,180 @@ function separate(p: Circle[], islands: Island[], gap: number) {
   })
 }
 
-/** The distance between two rows of covers, whose own width is one unit. */
-const ROW = 0.95
-const packed = new Map<number, { places: Point[]; r: number }>()
-
-/** The places of `count` covers on an island, in units from its middle, and
- * the radius of the circle they take. They are in rows, each of them centred,
- * and in the order of reading. */
-export function packCovers(count: number): { places: Point[]; r: number } {
-  const known = packed.get(count)
-  if (known) return known
-  let best: { places: Point[]; r: number } | null = null
-  for (let rows = 1; rows <= Math.sqrt(count) + 2; rows++) {
-    const heights = Array.from({ length: rows }, (_, row) => (row - (rows - 1) / 2) * ROW)
-    const lengths = heights.map(() => 0)
-    // One more on a row is as far from the middle as half of those there.
-    const reach = (row: number) => Math.hypot(lengths[row] / 2, heights[row])
-    let r = 0
-    for (let left = count; left > 0; left--) {
-      let next = 0
-      for (let row = 1; row < rows; row++) if (reach(row) < reach(next) + 0.001) next = row
-      r = Math.max(r, reach(next))
-      lengths[next]++
-    }
-    // Two games look better side by side than one over the other.
-    if (best && r + 0.5 > best.r - 0.05) continue
-    const places = heights.flatMap((y, row) =>
-      Array.from({ length: lengths[row] }, (_, place) => ({ x: place - (lengths[row] - 1) / 2, y })),
-    )
-    best = { places, r: r + 0.5 }
-  }
-  packed.set(count, best!)
-  return best!
+/** A part of the map. */
+export interface Scene {
+  circles: Circle[]
+  /** What the islands take up, with their names. */
+  left: number
+  top: number
+  right: number
+  bottom: number
 }
 
-/** The radius of an island with `count` covers, where each one is one unit
- * wide. */
-export function radiusFor(count: number): number {
-  return count === 0 ? 0.6 : packCovers(count).r + 0.2
+/** The part of the map that some islands take up. */
+export function around(circles: Circle[], islands: Island[]): Omit<Scene, 'circles'> {
+  const edges = circles.map(({ x, y, r }, index) => {
+    const half = Math.max(r, islands[index].label / 2)
+    return { left: x - half, top: y - r - LABEL_GAP - LABEL_HEIGHT, right: x + half, bottom: y + r }
+  })
+  return {
+    left: Math.min(...edges.map(({ left }) => left)),
+    top: Math.min(...edges.map(({ top }) => top)),
+    right: Math.max(...edges.map(({ right }) => right)),
+    bottom: Math.max(...edges.map(({ bottom }) => bottom)),
+  }
+}
+
+/**
+ * Brings the islands that share games with one around it: the more games
+ * they share, the closer. Each comes from the side of the map it is on, as
+ * far as the others leave room there.
+ *
+ * `islands` has the size of each while they are together, and `circles`
+ * where it is on the map. `room` gives the proportions of the result, whose
+ * middle is the middle of that one island. The others stay where they are.
+ */
+export function gatherIslands(
+  islands: Island[],
+  circles: Circle[],
+  middle: number,
+  related: Map<number, number>,
+  room: { width: number; height: number },
+  gap: number,
+): Scene {
+  const from = circles[middle]
+  const angleOf = (index: number) => Math.atan2(circles[index].y - from.y, circles[index].x - from.x)
+  const order = [...related.keys()].sort((a, b) => angleOf(a) - angleOf(b))
+  const shown = [middle, ...order]
+  const own = shown.map((index) => islands[index])
+  const width = Math.sqrt((areaOf(own, gap) * room.width) / room.height)
+  const tall = (width * room.height) / room.width
+
+  // All around it, in the same order as on the map, and turned as a whole to
+  // be as near as possible to the side that each is on.
+  const taken = order.map((index) => islands[index].r + gap)
+  const all = taken.reduce((sum, part) => sum + part, 0)
+  let before = 0
+  const spots = taken.map((part) => {
+    const spot = ((before + part / 2) / all) * Math.PI * 2
+    before += part
+    return spot
+  })
+  const turn = Math.atan2(
+    order.reduce((sum, index, rank) => sum + Math.sin(angleOf(index) - spots[rank]), 0),
+    order.reduce((sum, index, rank) => sum + Math.cos(angleOf(index) - spots[rank]), 0),
+  )
+  const most = Math.max(1, ...related.values())
+  const p = shown.map((index, rank): Circle => {
+    if (rank === 0) return { x: width / 2, y: 0, r: islands[index].r }
+    const far = 1 - 0.4 * (related.get(index)! / most)
+    return {
+      x: width / 2 + (Math.cos(spots[rank - 1] + turn) * far * width) / 2,
+      y: (Math.sin(spots[rank - 1] + turn) * far * tall) / 2,
+      r: islands[index].r,
+    }
+  })
+  const pulls = order.map((index, rank) => ({ a: 0, b: rank + 1, strength: Math.min(1, 0.4 + related.get(index)! * 0.12) }))
+  const laid = attempt(own, pulls, width, tall, gap, p, true).circles
+
+  const next = circles.map((circle) => ({ ...circle }))
+  shown.forEach((index, rank) => {
+    next[index] = { x: from.x + laid[rank].x - laid[0].x, y: from.y + laid[rank].y - laid[0].y, r: islands[index].r }
+  })
+  return { circles: next, ...around(shown.map((index) => next[index]), own) }
+}
+
+/** Makes one island larger where it is, which pushes away the ones around
+ * it. */
+export function growIsland(islands: Island[], circles: Circle[], index: number, r: number, gap: number): Scene {
+  const p = circles.map((circle, i) => ({ ...circle, r: i === index ? r : circle.r }))
+  const sized = islands.map((island, i) => ({ ...island, r: p[i].r }))
+  const { pushAllApart } = pusher(sized, p, gap, index)
+  for (let step = 0; step < 200; step++) pushAllApart()
+  return { circles: p, ...around(p, sized) }
+}
+
+/** A cover to place on an island: a number of its own, and the direction of
+ * the island of the game's second genre, as an angle, if it has one. */
+export interface Cover {
+  seed: number
+  toward: number | null
+}
+
+/** How far apart two covers that touch can be, in widths of a cover. */
+const LOOSE = 0.14
+/** How much of a circle the covers fill at best. */
+const DENSEST = 0.82
+
+/**
+ * The places of some covers on an island, in units from its middle, where
+ * each cover is one unit wide, and the radius of the circle they take.
+ *
+ * They settle like marbles in a bowl, which is as small as it can be. The ones
+ * with a second genre start, and so end, on the side of that genre's island.
+ * The same covers always settle in the same way.
+ */
+export function settleCovers(covers: Cover[]): { places: Point[]; r: number } {
+  if (covers.length < 2) return { places: covers.map(() => ({ x: 0, y: 0 })), r: 0.5 }
+  const wide = covers.map(({ seed }) => 1 + part(seed, 3) * LOOSE)
+  let r = Math.max(1.02, Math.sqrt(wide.reduce((sum, width) => sum + width ** 2, 0) / DENSEST) / 2)
+  for (;;) {
+    const places = covers.map(({ seed, toward }) => {
+      const angle = toward === null ? part(seed, 1) * Math.PI * 2 : toward + (part(seed, 1) - 0.5) * 1.2
+      const distance = (r - 0.5) * (toward === null ? Math.sqrt(part(seed, 2)) * 0.7 : 0.75 + part(seed, 2) * 0.25)
+      return { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance }
+    })
+    if (settle(places, wide, r)) return centred(places)
+    r *= 1.03
+  }
+}
+
+/** The same places around the middle of the smallest circle that holds them,
+ * and its radius. It is found by stepping towards the furthest one, less each
+ * time. */
+function centred(places: Point[]): { places: Point[]; r: number } {
+  const middle = { x: 0, y: 0 }
+  const from = ({ x, y }: Point) => Math.hypot(x - middle.x, y - middle.y)
+  for (let step = 2; step < 120; step++) {
+    const { x, y } = places.reduce((a, b) => (from(b) > from(a) ? b : a))
+    middle.x += (x - middle.x) / step
+    middle.y += (y - middle.y) / step
+  }
+  return { places: places.map(({ x, y }) => ({ x: x - middle.x, y: y - middle.y })), r: Math.max(...places.map(from)) + 0.5 }
+}
+
+/** Pushes the covers apart inside a circle. Whether they fit in it. */
+function settle(p: Point[], wide: number[], r: number): boolean {
+  for (let step = 0; step < 160; step++) {
+    let most = 0
+    for (let i = 0; i < p.length; i++) {
+      for (let j = i + 1; j < p.length; j++) {
+        const [dx, dy] = [p[j].x - p[i].x || 0.01, p[j].y - p[i].y || 0.01]
+        const distance = Math.hypot(dx, dy)
+        const over = (wide[i] + wide[j]) / 2 - distance
+        if (over <= 0) continue
+        most = Math.max(most, over)
+        const by = over / distance / 2
+        p[i].x -= dx * by
+        p[i].y -= dy * by
+        p[j].x += dx * by
+        p[j].y += dy * by
+      }
+    }
+    for (const point of p) {
+      const over = Math.hypot(point.x, point.y) / (r - 0.5)
+      if (over <= 1) continue
+      point.x /= over
+      point.y /= over
+    }
+    if (most < 0.03) return true
+  }
+  return false
+}
+
+/** A number from 0 to 1 that looks random and is always the same for `seed`
+ * and `turn`. */
+function part(seed: number, turn: number): number {
+  const value = Math.sin(seed * 12.9898 + turn * 78.233) * 43758.5453
+  return value - Math.floor(value)
 }

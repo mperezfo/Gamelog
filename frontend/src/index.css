@@ -248,6 +248,14 @@
   }
 }
 
+/* The genre map on a computer, which fades out at its edges: nothing else
+ * there says where it ends. */
+@utility genre-map-edges {
+  mask-image: linear-gradient(transparent, black 20px, black calc(100% - 20px), transparent),
+    linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent);
+  mask-composite: intersect;
+}
+
 @utility tint-glaze {
   background-color: oklch(from var(--tint) min(l, 0.78) c h / 22%);
 

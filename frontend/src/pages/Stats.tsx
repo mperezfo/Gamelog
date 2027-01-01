@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { COMMANDS } from '../commands/catalogue'
 import { useCommand } from '../commands/registry'
-import { BarButton } from '../components/BarButton'
 import { BarList } from '../components/BarList'
 import { Dropdown } from '../components/Dropdown'
 import { Empty } from '../components/Empty'
@@ -12,7 +11,6 @@ import { GenreMap } from '../components/GenreMap'
 import { ChevronDownIcon, ChevronLeftIcon, WarningIcon, XIcon } from '../components/icons'
 import { Loading } from '../components/Loading'
 import { ErrorNotice } from '../components/Notice'
-import { NavIcon } from '../components/NavIcon'
 import { PageHeader } from '../components/PageHeader'
 import { PlayedChart } from '../components/PlayedChart'
 import { Popover } from '../components/Popover'
@@ -50,7 +48,6 @@ import {
   type Highlight,
 } from '../lib/stats'
 import { PrototypePanel } from '../prototype/PrototypePanel'
-import { useVariant } from '../prototype/variants'
 import type { Game } from '../types/game'
 import { isCompanyKind } from '../types/lookup'
 
@@ -253,319 +250,285 @@ export function Stats() {
   const mapShown = view === 'map' && played.length > 0
   // The genre whose island is open, which a phone has as its title.
   const openGenre =
-    phone && island.value ? scoped.find((game) => game.genres?.[0]?.slug === island.value)?.genres?.[0] : undefined
-  const switcher = useVariant('switcher')
+    phone && island.value ? scoped.flatMap(({ genres = [] }) => genres).find(({ slug }) => slug === island.value) : undefined
   const titleRef = useRef<HTMLDivElement>(null)
   const [viewsOpen, setViewsOpen] = useState(false)
-  const other: View = view === 'map' ? 'time' : 'map'
-  const switches = phone && played.length > 0 && !openGenre
-  const viewName = PHONE_VIEWS.find(({ value }) => value === view)!.label
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-(--page-pad) py-5 sm:py-6">
-      <PageHeader
-        title={
-          openGenre ? (
-            openGenre.name
-          ) : switches && switcher === 'names' ? (
-            <span className="flex gap-3.5">
-              {PHONE_VIEWS.map(({ value, label }) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={value === view}
-                  onClick={() => pickView(value)}
-                  className={`h-10 transition-colors duration-150 ${value === view ? 'text-ink' : 'text-ink-faint'}`}
-                >
-                  {value === 'map' ? 'Map' : label}
-                </button>
-              ))}
-            </span>
-          ) : switches && switcher === 'toggle' ? (
-            <button type="button" onClick={() => pickView(other)} className="flex h-10 items-center gap-1.5">
-              {viewName}
-              <SwapIcon />
-            </button>
-          ) : (
-            (switches && switcher === 'sheet' && viewName) || 'Stats'
-          )
-        }
-        onBack={openGenre && island.clear}
-        menu={switches && switcher === 'sheet' ? { open: viewsOpen, onOpen: () => setViewsOpen(true) } : undefined}
-      >
-        {years.length > 0 && (
-          <Dropdown
-            ref={periodRef}
-            aria-label="Period"
-            value={year}
-            onChange={pickYear}
-            options={periodOptions}
-            align="right"
-            className="h-8 rounded-control px-2 text-sm font-medium text-ink transition-colors duration-75 enabled:hover:bg-hover"
-          />
-        )}
-        {switches && switcher === 'icon' && (
-          <BarButton onClick={() => pickView(other)} aria-label={PHONE_VIEWS.find(({ value }) => value === other)!.label}>
-            <NavIcon to={other === 'map' ? 'genre-map' : '/stats'} filled={false} className="size-[22px]" />
-          </BarButton>
-        )}
-      </PageHeader>
-      <Popover anchorRef={titleRef} open={viewsOpen && phone} onClose={() => setViewsOpen(false)} aria-label="View" className="p-1 pb-2">
-        {PHONE_VIEWS.map(({ value, label, icon }) => (
-          <SheetRow
-            key={value}
-            icon={icon}
-            label={label}
-            current={value === view}
-            onClick={() => {
-              setViewsOpen(false)
-              pickView(value)
-            }}
-          />
-        ))}
-      </Popover>
-
-      <PrototypePanel />
-      {!phone && (
-        <SegmentedControl
-          aria-label="View"
-          options={VIEW_OPTIONS}
-          value={view}
-          onChange={pickView}
-          tabsId={viewId}
-          className="self-start"
-        />
-      )}
-
-      {!offline && <ErrorNotice error={games.error} />}
-
-      {/* While a request is out: offline, with nothing kept on the device,
-          the offline banner says why the page is empty. */}
-      {games.isLoading && <Loading />}
-
-      {games.data && (
-        <>
-          {!(phone && mapShown) && (
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
-              <Figure
-                label={year ? `Played in ${year}` : 'Played'}
-                value={
-                  <span className="flex items-center gap-1.5">
-                    {year ? scoped.length : playedTotal}
-                    {undated > 0 && <UndatedMark count={undated} />}
-                  </span>
-                }
-              />
-              <Figure
-                label="Average score"
-                value={formatScore(average)}
-                tooltip={year ? `All time: ${formatScore(averageScore(played))}` : undefined}
-              />
-              <Figure label="Playing now" value={backlog.playing} />
-              <Figure
-                label="Backlog"
-                value={backlog.pending + backlog.wishlist}
-                tooltip={`${backlog.pending} pending, ${backlog.wishlist} on the wishlist`}
-              />
-            </dl>
+    // The map takes the height that the rest of the page leaves.
+    <div className={mapShown ? 'flex h-full flex-col' : undefined}>
+      <div className={`mx-auto flex w-full max-w-5xl flex-col gap-8 px-(--page-pad) py-5 sm:py-6 ${mapShown ? 'sm:pb-2' : ''}`}>
+        <PageHeader
+          title={openGenre?.name ?? (phone && mapShown ? 'Genre map' : 'Stats')}
+          onBack={openGenre && island.clear}
+          menu={phone && played.length > 0 && !openGenre ? { open: viewsOpen, onOpen: () => setViewsOpen(true) } : undefined}
+        >
+          {years.length > 0 && (
+            <Dropdown
+              ref={periodRef}
+              aria-label="Period"
+              value={year}
+              onChange={pickYear}
+              options={periodOptions}
+              align="right"
+              className="h-8 rounded-control px-2 text-sm font-medium text-ink transition-colors duration-75 enabled:hover:bg-hover"
+            />
           )}
+        </PageHeader>
+        <Popover anchorRef={titleRef} open={viewsOpen && phone} onClose={() => setViewsOpen(false)} aria-label="View" className="p-1 pb-2">
+          {PHONE_VIEWS.map(({ value, label, icon }) => (
+            <SheetRow
+              key={value}
+              icon={icon}
+              label={label}
+              current={value === view}
+              onClick={() => {
+                setViewsOpen(false)
+                pickView(value)
+              }}
+            />
+          ))}
+        </Popover>
 
-          {played.length === 0 ? (
-            // Played games with no logged date count above, but the charts
-            // cannot place them.
-            <Empty centred>
-              {undated > 0 ? 'Played games appear here once they have a logged date.' : 'Games marked as played appear here.'}
-            </Empty>
-          ) : view === 'map' ? (
-            <div role={phone ? undefined : 'tabpanel'} id={`${viewId}-panel-1`} aria-labelledby={phone ? undefined : `${viewId}-1`}>
-              <GenreMap games={scoped} onOpenGame={openGame} into={island.value} onEnter={island.set} onLeave={island.clear} />
-            </div>
-          ) : (
-            <div
-              role={phone ? undefined : 'tabpanel'}
-              id={`${viewId}-panel-0`}
-              aria-labelledby={phone ? undefined : `${viewId}-0`}
-              className="flex flex-col gap-8"
-            >
-              <Section
-                title={year ? `Played in ${year}` : 'Played per year'}
-                aside={
-                  <div className="flex min-w-0 items-center gap-1">
-                    <Fade className="min-w-0">
-                      {pinned && (
-                        <button
-                          type="button"
-                          onClick={() => setPinned(null)}
-                          aria-label={`Stop showing ${pinned.label}`}
-                          className="flex h-7 max-w-full items-center gap-1 rounded-control bg-sunken px-2 text-xs text-ink-muted transition-colors duration-75 hover:text-ink"
-                        >
-                          <span className="truncate">{pinned.label}</span>
-                          <XIcon className="size-3.5 shrink-0" />
-                        </button>
-                      )}
-                    </Fade>
-                    <Fade className="shrink-0">
-                      {year && (
-                        <button
-                          type="button"
-                          onClick={yearParam.clear}
-                          className="flex h-7 items-center gap-1 rounded-control px-1.5 text-xs text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink"
-                        >
-                          <ChevronLeftIcon className="size-3.5" />
-                          All years
-                        </button>
-                      )}
-                    </Fade>
-                  </div>
-                }
-              >
-                <PlayedChart
-                  buckets={buckets}
-                  year={year}
-                  onOpenGame={openGame}
-                  highlight={active}
-                  onSelect={year ? undefined : pickYear}
+        <PrototypePanel />
+        {!phone && (
+          <SegmentedControl
+            aria-label="View"
+            options={VIEW_OPTIONS}
+            value={view}
+            onChange={pickView}
+            tabsId={viewId}
+            className="self-start"
+          />
+        )}
+
+        {!offline && <ErrorNotice error={games.error} />}
+
+        {/* While a request is out: offline, with nothing kept on the device,
+            the offline banner says why the page is empty. */}
+        {games.isLoading && <Loading />}
+
+        {games.data && (
+          <>
+            {!(phone && mapShown) && (
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+                <Figure
+                  label={year ? `Played in ${year}` : 'Played'}
+                  value={
+                    <span className="flex items-center gap-1.5">
+                      {year ? scoped.length : playedTotal}
+                      {undated > 0 && <UndatedMark count={undated} />}
+                    </span>
+                  }
                 />
-              </Section>
+                <Figure
+                  label="Average score"
+                  value={formatScore(average)}
+                  tooltip={year ? `All time: ${formatScore(averageScore(played))}` : undefined}
+                />
+                <Figure label="Playing now" value={backlog.playing} />
+                <Figure
+                  label="Backlog"
+                  value={backlog.pending + backlog.wishlist}
+                  tooltip={`${backlog.pending} pending, ${backlog.wishlist} on the wishlist`}
+                />
+              </dl>
+            )}
 
-              <div className="grid grid-cols-1 gap-8 lg:grid-cols-5 lg:gap-10">
-                <div ref={leftColumnRef} className="lg:col-span-3">
-                  <Section
-                    title="Breakdown"
-                    aside={
-                      // Always there, and only faded in and out with the
-                      // tabs it applies to, rather than popping in.
-                      <div
-                        inert={!isCompanyKind(kind)}
-                        className={[
-                          'transition-opacity duration-200 ease-out motion-reduce:transition-none',
-                          isCompanyKind(kind) ? 'opacity-100' : 'opacity-0',
-                        ].join(' ')}
-                      >
-                        <SegmentedControl
-                          aria-label="List by"
-                          // As tall as the tabs beside it on a touch screen.
-                          className="pointer-coarse:h-9"
-                          options={BY_COUNTRY_OPTIONS}
-                          value={byCountry}
-                          onChange={(next) => {
-                            setByCountry(next)
-                            setPreview(null)
-                          }}
-                        />
-                      </div>
-                    }
-                  >
-                    <SegmentedControl
-                      aria-label="Breakdown"
-                      options={BREAKDOWN_OPTIONS}
-                      value={kind}
-                      onChange={pickKind}
-                      thumbRef={thumbRef}
-                      optionRef={tabRef}
-                      tabsId={breakdownId}
-                      fill={!wide}
-                      className={wide ? 'self-start overflow-x-auto' : ''}
-                    />
-                    <div>
-                      <div ref={breakdownStartRef} style={{ height: alignment?.breakdownOffset }} aria-hidden="true" />
-                      {/* The track a swipe moves, as in LibraryTabs. Its
-                          padding, taken back by the margin, keeps the rows'
-                          focus rings from being clipped. */}
-                      <div ref={viewportRef} className="-m-1 overflow-clip p-1">
-                        <div ref={trackRef} {...trackHandlers} className="flex touch-pan-y touch-pinch-zoom items-start">
-                          {BREAKDOWN_OPTIONS.map((option, index) => {
-                            const rows = rowsByKind[index]
-                            const countries = byCountry && isCompanyKind(option.value)
-                            const listKey = `${option.value}:${countries}`
-                            return (
-                              <div
-                                key={option.value}
-                                ref={panelRef(index)}
-                                id={`${breakdownId}-panel-${index}`}
-                                role="tabpanel"
-                                aria-labelledby={`${breakdownId}-${index}`}
-                                // Only the current list can be reached.
-                                inert={index !== kindIndex}
-                                className="w-full shrink-0"
-                              >
-                                {/* Below lg, only the first rows until "Show all". */}
-                                <Fold
-                                  total={rows.length}
-                                  folds={!wide && rows.length > PHONE_ROWS}
-                                  open={expanded.has(listKey)}
-                                  onToggle={(open) =>
-                                    setExpanded((opened) => {
-                                      const next = new Set(opened)
-                                      if (open) next.add(listKey)
-                                      else next.delete(listKey)
-                                      return next
-                                    })
-                                  }
+            {played.length === 0 ? (
+              // Played games with no logged date count above, but the charts
+              // cannot place them.
+              <Empty centred>
+                {undated > 0 ? 'Played games appear here once they have a logged date.' : 'Games marked as played appear here.'}
+              </Empty>
+            ) : view === 'map' ? null : (
+              <div
+                role={phone ? undefined : 'tabpanel'}
+                id={`${viewId}-panel-0`}
+                aria-labelledby={phone ? undefined : `${viewId}-0`}
+                className="flex flex-col gap-8"
+              >
+                <Section
+                  title={year ? `Played in ${year}` : 'Played per year'}
+                  aside={
+                    <div className="flex min-w-0 items-center gap-1">
+                      <Fade className="min-w-0">
+                        {pinned && (
+                          <button
+                            type="button"
+                            onClick={() => setPinned(null)}
+                            aria-label={`Stop showing ${pinned.label}`}
+                            className="flex h-7 max-w-full items-center gap-1 rounded-control bg-sunken px-2 text-xs text-ink-muted transition-colors duration-75 hover:text-ink"
+                          >
+                            <span className="truncate">{pinned.label}</span>
+                            <XIcon className="size-3.5 shrink-0" />
+                          </button>
+                        )}
+                      </Fade>
+                      <Fade className="shrink-0">
+                        {year && (
+                          <button
+                            type="button"
+                            onClick={yearParam.clear}
+                            className="flex h-7 items-center gap-1 rounded-control px-1.5 text-xs text-ink-faint transition-colors duration-75 hover:bg-hover hover:text-ink"
+                          >
+                            <ChevronLeftIcon className="size-3.5" />
+                            All years
+                          </button>
+                        )}
+                      </Fade>
+                    </div>
+                  }
+                >
+                  <PlayedChart
+                    buckets={buckets}
+                    year={year}
+                    onOpenGame={openGame}
+                    highlight={active}
+                    onSelect={year ? undefined : pickYear}
+                  />
+                </Section>
+
+                <div className="grid grid-cols-1 gap-8 lg:grid-cols-5 lg:gap-10">
+                  <div ref={leftColumnRef} className="lg:col-span-3">
+                    <Section
+                      title="Breakdown"
+                      aside={
+                        // Always there, and only faded in and out with the
+                        // tabs it applies to, rather than popping in.
+                        <div
+                          inert={!isCompanyKind(kind)}
+                          className={[
+                            'transition-opacity duration-200 ease-out motion-reduce:transition-none',
+                            isCompanyKind(kind) ? 'opacity-100' : 'opacity-0',
+                          ].join(' ')}
+                        >
+                          <SegmentedControl
+                            aria-label="List by"
+                            // As tall as the tabs beside it on a touch screen.
+                            className="pointer-coarse:h-9"
+                            options={BY_COUNTRY_OPTIONS}
+                            value={byCountry}
+                            onChange={(next) => {
+                              setByCountry(next)
+                              setPreview(null)
+                            }}
+                          />
+                        </div>
+                      }
+                    >
+                      <SegmentedControl
+                        aria-label="Breakdown"
+                        options={BREAKDOWN_OPTIONS}
+                        value={kind}
+                        onChange={pickKind}
+                        thumbRef={thumbRef}
+                        optionRef={tabRef}
+                        tabsId={breakdownId}
+                        fill={!wide}
+                        className={wide ? 'self-start overflow-x-auto' : ''}
+                      />
+                      <div>
+                        <div ref={breakdownStartRef} style={{ height: alignment?.breakdownOffset }} aria-hidden="true" />
+                        {/* The track a swipe moves, as in LibraryTabs. Its
+                            padding, taken back by the margin, keeps the rows'
+                            focus rings from being clipped. */}
+                        <div ref={viewportRef} className="-m-1 overflow-clip p-1">
+                          <div ref={trackRef} {...trackHandlers} className="flex touch-pan-y touch-pinch-zoom items-start">
+                            {BREAKDOWN_OPTIONS.map((option, index) => {
+                              const rows = rowsByKind[index]
+                              const countries = byCountry && isCompanyKind(option.value)
+                              const listKey = `${option.value}:${countries}`
+                              return (
+                                <div
+                                  key={option.value}
+                                  ref={panelRef(index)}
+                                  id={`${breakdownId}-panel-${index}`}
+                                  role="tabpanel"
+                                  aria-labelledby={`${breakdownId}-${index}`}
+                                  // Only the current list can be reached.
+                                  inert={index !== kindIndex}
+                                  className="w-full shrink-0"
                                 >
-                                  {(shown) => (
-                                    // Keyed by what it lists, so that the
-                                    // countries in place of the companies
-                                    // start scrolled to the top.
-                                    <BarList
-                                      key={String(countries)}
-                                      rows={rows.slice(0, shown)}
-                                      visibleRows={wide ? (alignment?.rows ?? STACKED_ROWS) : undefined}
-                                      games={scoped}
-                                      onOpenGame={openGame}
-                                      previewDetail={rowDetail}
-                                      {...selection}
-                                    />
-                                  )}
-                                </Fold>
-                              </div>
-                            )
-                          })}
+                                  {/* Below lg, only the first rows until "Show all". */}
+                                  <Fold
+                                    total={rows.length}
+                                    folds={!wide && rows.length > PHONE_ROWS}
+                                    open={expanded.has(listKey)}
+                                    onToggle={(open) =>
+                                      setExpanded((opened) => {
+                                        const next = new Set(opened)
+                                        if (open) next.add(listKey)
+                                        else next.delete(listKey)
+                                        return next
+                                      })
+                                    }
+                                  >
+                                    {(shown) => (
+                                      // Keyed by what it lists, so that the
+                                      // countries in place of the companies
+                                      // start scrolled to the top.
+                                      <BarList
+                                        key={String(countries)}
+                                        rows={rows.slice(0, shown)}
+                                        visibleRows={wide ? (alignment?.rows ?? STACKED_ROWS) : undefined}
+                                        games={scoped}
+                                        onOpenGame={openGame}
+                                        previewDetail={rowDetail}
+                                        {...selection}
+                                      />
+                                    )}
+                                  </Fold>
+                                </div>
+                              )
+                            })}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </Section>
-                </div>
-
-                <div ref={rightColumnRef} className="flex flex-col gap-8 lg:col-span-2">
-                  <Section title="Scores">
-                    <ScoreHistogram bins={bins} average={average} {...selection} />
-                  </Section>
-
-                  {age.median != null && (
-                    <Section title="Played after release">
-                      <p className="text-xs text-ink-muted">Usually played {formatYears(age.median)} after release.</p>
-                      {/* A scale rather than a ranking: every band shows, in
-                          order, rather than the top few. */}
-                      <div>
-                        <div ref={ageStartRef} style={{ height: alignment?.ageOffset }} aria-hidden="true" />
-                        <BarList
-                          rows={age.bands}
-                          games={scoped}
-                          onOpenGame={openGame}
-                          previewDetail={timeAfterRelease}
-                          previewOrder={byTimeAfterRelease}
-                          {...selection}
-                        />
-                      </div>
                     </Section>
-                  )}
+                  </div>
+
+                  <div ref={rightColumnRef} className="flex flex-col gap-8 lg:col-span-2">
+                    <Section title="Scores">
+                      <ScoreHistogram bins={bins} average={average} {...selection} />
+                    </Section>
+
+                    {age.median != null && (
+                      <Section title="Played after release">
+                        <p className="text-xs text-ink-muted">Usually played {formatYears(age.median)} after release.</p>
+                        {/* A scale rather than a ranking: every band shows, in
+                            order, rather than the top few. */}
+                        <div>
+                          <div ref={ageStartRef} style={{ height: alignment?.ageOffset }} aria-hidden="true" />
+                          <BarList
+                            rows={age.bands}
+                            games={scoped}
+                            onOpenGame={openGame}
+                            previewDetail={timeAfterRelease}
+                            previewOrder={byTimeAfterRelease}
+                            {...selection}
+                          />
+                        </div>
+                      </Section>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-        </>
+            )}
+          </>
+        )}
+      </div>
+      {mapShown && (
+        <div
+          role={phone ? undefined : 'tabpanel'}
+          id={`${viewId}-panel-1`}
+          aria-labelledby={phone ? undefined : `${viewId}-1`}
+          className={phone ? undefined : 'relative min-h-64 flex-1'}
+        >
+          <GenreMap games={scoped} onOpenGame={openGame} into={island.value} onEnter={island.set} onLeave={island.clear} />
+        </div>
       )}
     </div>
-  )
-}
-
-/** PROTOTYPE ONLY. */
-function SwapIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4 text-ink-faint">
-      <path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4" />
-    </svg>
   )
 }
 
