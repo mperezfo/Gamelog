@@ -34,6 +34,7 @@ interface Helpers {
   report: () => string
   games: () => Game[]
   ping: () => Promise<void>
+  check: () => Promise<void>
   perf: () => Promise<void>
   refresh: () => Promise<void>
   storage: () => Promise<void>
@@ -61,6 +62,12 @@ const DEVELOPMENT_ROWS: [string, string][] = [
 ]
 
 export function installConsoleHelpers(queryClient: QueryClient) {
+  function loadedLibrary(): Game[] | undefined {
+    const games = queryClient.getQueryData<Game[]>(queryKeys.library)
+    if (!games) warn('The library is not loaded', { hint: 'It loads after signing in.' })
+    return games
+  }
+
   const helpers: Helpers = {
     help() {
       printRows(
@@ -75,6 +82,7 @@ export function installConsoleHelpers(queryClient: QueryClient) {
           ['gamelog.verbose()', 'Starts or stops logging every request to the server, not only the slow and failed ones'],
           ['gamelog.report()', 'Returns a report on this browser and the latest errors, to paste into an issue: copy(gamelog.report())'],
           ['gamelog.games()', 'Returns a copy of the library, to explore it with JavaScript'],
+          ['gamelog.check()', 'Looks for covers that are missing from the server, and for games logged before their release'],
           ['gamelog.ping()', 'Measures the response time of the server, and checks its database and its clock'],
           ['gamelog.perf()', 'Shows how long the app took to load, and how many clicks and key presses have been slow since then'],
           ['gamelog.refresh()', 'Fetches the data from the server again, and says what changed'],
@@ -121,9 +129,14 @@ export function installConsoleHelpers(queryClient: QueryClient) {
     },
 
     games() {
-      const games = queryClient.getQueryData<Game[]>(queryKeys.library)
-      if (!games) warn('The library is not loaded', { hint: 'It loads after signing in.' })
-      return structuredClone(games ?? [])
+      return structuredClone(loadedLibrary() ?? [])
+    },
+
+    async check() {
+      const games = loadedLibrary()
+      if (!games) return
+      const { checkLibrary } = await import('./check')
+      await checkLibrary(games)
     },
 
     ping,

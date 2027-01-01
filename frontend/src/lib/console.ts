@@ -169,19 +169,29 @@ export function printRows(rows: [label: string, value: string][], width?: number
   printParts(rows.map(([label, value]) => row(label, value, width)))
 }
 
-/** An info line that opens to show rows, each with a label and one or more
- * elements of the page. It starts closed, because there can be many rows. When
- * the pointer is over an element in the console, the browser highlights that
- * element on the page. */
-export function infoWithElements(message: string, fields: Fields, rows: [label: string, ...elements: Element[]][]) {
-  if (rows.length === 0) {
-    info(message, fields)
-    return
-  }
-  const [format, ...styles] = line('INFO', message, fields)
-  // Chromium writes the line that opens a group in bold.
+/** A label followed by text or by elements of the page. When the pointer is over
+ * an element in the console, the browser highlights it on the page. */
+type Row = [label: string, ...values: (Element | string)[]]
+
+/** An info line that opens to show rows. */
+export function infoWithRows(message: string, fields: Fields, rows: Row[]) {
+  if (rows.length === 0) info(message, fields)
+  else printGroup(line('INFO', message, fields), rows)
+}
+
+/** A title that opens to show rows, to go under a line that cannot be opened,
+ * such as a warning: browsers do not count a group as a warning, so a warning
+ * has to be a line of its own. */
+export function printRowsUnder(title: string, rows: Row[]) {
+  printGroup([`%c${title}`, `color: ${STRONG}`], rows)
+}
+
+/** The group starts closed, because there can be many rows. */
+function printGroup([format, ...styles]: string[], rows: Row[]) {
+  // Chromium shows the header of a group in bold.
   console.groupCollapsed(format, ...styles.map((style) => `font-weight: 400; ${style}`))
-  for (const [label, ...elements] of rows) console.log(`%c${label}`, `color: ${MUTED}`, ...elements)
+  // With %s, a label such as "100% Orange Juice" is not taken for a format.
+  for (const [label, ...values] of rows) console.log('%c%s', `color: ${MUTED}`, label, ...values)
   console.groupEnd()
 }
 
