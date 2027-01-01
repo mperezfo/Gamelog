@@ -133,7 +133,7 @@ export function GuideGroup() {
               zoom, use the slider or the mouse wheel, or pinch the image. Right-click the cover (touch and hold it on a
               phone) to open it in a new tab or save it. If a game has no image, Gamelog makes a cover with its title.
               That cover has the icon and the colour of the game's main genre, which is the first one picked. If the
-              game has a second genre, its colour is at the bottom.
+              game has a second genre, its colour is at the bottom. Genres without an icon are left out.
             </li>
             <li>
               <B>Notes</B>: anything else worth keeping about the game. Web addresses in the notes become links.

@@ -255,11 +255,13 @@ export function Stats() {
   const openGenre =
     mapShown && island.value ? scoped.flatMap(({ genres = [] }) => genres).find(({ slug }) => slug === island.value) : undefined
   // An island that is not on the map: no played game has its genre, or the link
-  // is wrong.
+  // is wrong. It is closed, but not while a game is open over the map: closing
+  // the island goes back in the history, and that would close the game instead.
   const isLost = games.data !== undefined && island.value !== null && !openGenre
+  const isCovered = Boolean(modal.game || modal.creating)
   useEffect(() => {
-    if (isLost) island.clear()
-  }, [isLost, island])
+    if (isLost && !isCovered) island.clear()
+  }, [isLost, isCovered, island])
   const [viewsOpen, setViewsOpen] = useState(false)
   // The list of views is a sheet, which has no anchor.
   const noAnchor = useRef(null)

@@ -25,9 +25,9 @@ const MIDDLE = 'inset-[14%] group-has-[~[role=img]]/cover:inset-[34%_8%_8%_34%]'
 /**
  * The cover of a game that has none, drawn by the app: its title over the
  * colour of its main genre, which turns to the second's towards the bottom,
- * and the main one's icon running off a corner. With no genre it is a pale
- * grey and the title alone, so that it reads as a game with something
- * missing.
+ * and the main one's icon running off a corner. Genres without an icon are
+ * left out (see genreArt). With no genre left it is a pale grey and the title
+ * alone, so that it reads as a game with something missing.
  *
  * A thumbnail shows the icon alone, or the title's initial without one. So
  * does a card on the Dashboard's board with no genre and its title right
