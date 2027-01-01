@@ -74,13 +74,14 @@ export function widthLike(islands: Island[], gap: number, screen: { width: numbe
 }
 
 /** What pushes the islands in `p` apart where they, or their names, are too
- * close. The one with the index `held` stays where it is. */
-function pusher(islands: Island[], p: Circle[], gap: number, held?: number) {
+ * close. Those before `held` stay where they are. */
+function pusher(islands: Island[], p: Circle[], gap: number, held = 0) {
   const half = islands.map(({ r, label }) => Math.max(r, label / 2) + 1)
   // Moves two islands apart by (dx, dy) in total. The smaller one moves
-  // further, and the one that is held does not move.
+  // further.
   const push = (i: number, j: number, dx: number, dy: number) => {
-    const share = i === held ? 0 : j === held ? 1 : (p[j].r + 8) / (p[i].r + p[j].r + 16)
+    if (i < held && j < held) return
+    const share = i < held ? 0 : j < held ? 1 : (p[j].r + 8) / (p[i].r + p[j].r + 16)
     p[i].x -= dx * share
     p[i].y -= dy * share
     p[j].x += dx * (1 - share)
@@ -274,7 +275,8 @@ export function around(circles: Circle[], islands: Island[]): Omit<Scene, 'circl
  *
  * `islands` has the size of each while they are together, and `circles`
  * where it is on the map. `room` gives the proportions of the result, whose
- * middle is the middle of that one island. The others stay where they are.
+ * middle is the middle of that one island. The others go behind, in a part of
+ * the map as large as `view`.
  */
 export function gatherIslands(
   islands: Island[],
@@ -282,6 +284,7 @@ export function gatherIslands(
   middle: number,
   related: Map<number, number>,
   room: { width: number; height: number },
+  view: { width: number; height: number },
   gap: number,
 ): Scene {
   const from = circles[middle]
@@ -323,17 +326,41 @@ export function gatherIslands(
   shown.forEach((index, rank) => {
     next[index] = { x: from.x + laid[rank].x - laid[0].x, y: from.y + laid[rank].y - laid[0].y, r: islands[index].r }
   })
-  return { circles: next, ...around(shown.map((index) => next[index]), own) }
+  const front = shown.map((index) => next[index])
+  const others = circles.map((_, index) => index).filter((index) => index !== middle && !related.has(index))
+  const behind = placeBehind(own, front, others.map((index) => circles[index]), from, view, gap)
+  others.forEach((index, rank) => {
+    next[index] = behind[rank]
+  })
+  return { circles: next, ...around(front, own) }
 }
 
-/** Makes one island larger where it is, which pushes away the ones around
- * it. */
-export function growIsland(islands: Island[], circles: Circle[], index: number, r: number, gap: number): Scene {
-  const p = circles.map((circle, i) => ({ ...circle, r: i === index ? r : circle.r }))
-  const sized = islands.map((island, i) => ({ ...island, r: p[i].r }))
-  const { pushAllApart } = pusher(sized, p, gap, index)
-  for (let step = 0; step < 200; step++) pushAllApart()
-  return { circles: p, ...around(p, sized) }
+/** How large the islands in the background are, next to their size on the
+ * map. */
+const BEHIND = 0.8
+
+/** Places the other islands behind those in front, from the side of the map
+ * that each is on, in a part of the map as large as `room`. */
+function placeBehind(front: Island[], placed: Circle[], others: Circle[], from: Circle, room: { width: number; height: number }, gap: number): Circle[] {
+  const { left, top, right, bottom } = around(placed, front)
+  const [x, y] = [(left + right) / 2, (top + bottom) / 2]
+  const far = Math.max(1, ...others.map((circle) => Math.hypot(circle.x - from.x, circle.y - from.y)))
+  const behind = others.map((circle): Circle => {
+    const [dx, dy] = [circle.x - from.x, circle.y - from.y]
+    const distance = Math.hypot(dx, dy) || 1
+    const out = (0.55 + (0.45 * distance) / far) / distance
+    return { x: x + dx * out * room.width * 0.5, y: y + dy * out * room.height * 0.5, r: circle.r * BEHIND }
+  })
+  const p = [...placed.map((circle) => ({ ...circle })), ...behind]
+  const { pushAllApart } = pusher([...front, ...behind.map(({ r }) => ({ r, label: 0 }))], p, gap, front.length)
+  for (let step = 0; step < 90; step++) {
+    pushAllApart()
+    for (const circle of behind) {
+      circle.x = Math.max(x - room.width / 2, Math.min(x + room.width / 2, circle.x))
+      circle.y = Math.max(y - room.height / 2, Math.min(y + room.height / 2, circle.y))
+    }
+  }
+  return behind
 }
 
 /** A cover to place on an island: a number of its own, and the direction of

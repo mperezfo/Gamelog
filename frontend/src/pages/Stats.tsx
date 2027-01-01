@@ -525,7 +525,7 @@ export function Stats() {
           aria-labelledby={phone ? undefined : `${viewId}-1`}
           className={phone ? undefined : 'relative min-h-64 flex-1'}
         >
-          <GenreMap games={scoped} onOpenGame={openGame} into={island.value} onEnter={island.set} onLeave={island.clear} />
+          <GenreMap games={scoped} year={year} onOpenGame={openGame} into={island.value} onEnter={island.set} onLeave={island.clear} />
         </div>
       )}
     </div>

@@ -48,6 +48,13 @@ const WHEEL_PINCH = 0.01
 const LINE_PX = 32
 /** How long the map takes to do most of what the wheel asked for. */
 const WHEEL_MS = 60
+/** How long after the wheel stops the next turn is another one. */
+const WHEEL_PAUSE_MS = 220
+
+/** How much smaller than its least scale the map has to be asked to get for
+ * that to be a way out, and how long it takes to go back if it was not. */
+const WAY_OUT = 0.75
+const BACK_MS = 200
 
 interface Sample extends Point {
   at: number
@@ -63,10 +70,15 @@ const clamp = (value: number, least: number, most: number) => Math.min(most, Mat
  * `onDraw` is called with each view, to draw it by hand rather than through
  * a render, so that it keeps up with the finger. `onRest` is called once it
  * stops.
+ *
+ * With `onOut`, making the map smaller than it can be is a way out. It yields
+ * a little, and goes back if that was all. Only a pinch or a turn of the wheel
+ * that starts with all of it in view counts, so as not to leave by going too
+ * far on the way back from a closer look.
  */
 export function useMapCamera(
   boxRef: RefObject<HTMLElement | null>,
-  handlers: { onDraw: (view: View) => void; onRest: (view: View) => void },
+  handlers: { onDraw: (view: View) => void; onRest: (view: View) => void; onOut?: () => void },
 ): RefObject<Camera | null> {
   const cameraRef = useRef<Camera>(null)
   const viewRef = useRef<View>({ x: 0, y: 0, scale: 1 })
@@ -81,6 +93,10 @@ export function useMapCamera(
     let view = viewRef.current
     let limits = limitsRef.current
     let frame = 0
+    // Whether it goes on by itself after a flick.
+    let flicked = false
+    // What the wheel asked for, which the map follows.
+    let asked: View | null = null
 
     const scaleWithin = (scale: number) => clamp(scale, limits.least, limits.most)
 
@@ -98,9 +114,14 @@ export function useMapCamera(
       }
     }
 
+    const isWhole = (scale: number) => scale <= limits.least * 1.02
+
+    /** The scale on the way out, which yields less and less. */
+    const yielding = (scale: number) => (scale < limits.least ? limits.least * (scale / limits.least) ** 0.4 : scaleWithin(scale))
+
     /** With another scale, and the same point of the map at `point`. */
-    function scaledAt(from: View, point: Point, scale: number): View {
-      const by = scaleWithin(scale) / from.scale
+    function scaledAt(from: View, point: Point, scale: number, hold = scaleWithin): View {
+      const by = hold(scale) / from.scale
       return within({ x: point.x - (point.x - from.x) * by, y: point.y - (point.y - from.y) * by, scale: from.scale * by })
     }
 
@@ -114,6 +135,8 @@ export function useMapCamera(
     function stop() {
       cancelAnimationFrame(frame)
       frame = 0
+      flicked = false
+      asked = null
     }
 
     /** Draws what `step` returns in each frame, until it returns null. */
@@ -125,7 +148,7 @@ export function useMapCamera(
           draw(to)
           frame = requestAnimationFrame(next)
         } else {
-          frame = 0
+          stop()
           handlersRef.current.onRest(view)
         }
       }
@@ -135,7 +158,8 @@ export function useMapCamera(
     function go(goal: View, nextLimits: Limits, ms = 0) {
       limits = limitsRef.current = nextLimits
       const to = within({ ...goal, scale: scaleWithin(goal.scale) })
-      if (ms === 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const same = to.x === view.x && to.y === view.y && to.scale === view.scale
+      if (ms === 0 || same || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         stop()
         draw(to)
         handlersRef.current.onRest(view)
@@ -155,14 +179,24 @@ export function useMapCamera(
       })
     }
 
+    /** After a try at the way out: takes it, or goes back. `by` is how much
+     * of its least scale the map was asked to have. */
+    function leaveOrReturn(by: number) {
+      if (by < WAY_OUT && handlersRef.current.onOut) handlersRef.current.onOut()
+      else if (by < 1) go(view, limits, BACK_MS)
+      else handlersRef.current.onRest(view)
+    }
+
     // Any of its own moves, from a finger on.
     let samples: Sample[] = []
     let dragging = false
     let stopped = false
 
+    /** Only what a flick left moving stops: on its way to an island, the
+     * camera goes on unless it is dragged. */
     function press() {
-      stopped = frame !== 0
-      stop()
+      stopped = flicked
+      if (flicked) stop()
       dragging = false
       samples = []
     }
@@ -172,7 +206,10 @@ export function useMapCamera(
       const last = samples.at(-1)
       if (!dragging) {
         if (last && apart(last, next) < SLOP_PX) return false
-        if (last) dragging = true
+        if (last) {
+          dragging = true
+          stop()
+        }
         samples = []
       } else if (last) draw(within({ ...view, x: view.x + next.x - last.x, y: view.y + next.y - last.y }))
       samples = [...samples.filter(({ at }) => next.at - at < SPEED_MS), next]
@@ -203,6 +240,7 @@ export function useMapCamera(
         // but stop it.
         return way > 0 && next.x === view.x && next.y === view.y ? null : next
       })
+      flicked = true
     }
 
     const at = ({ clientX, clientY }: { clientX: number; clientY: number }): Point => {
@@ -210,14 +248,21 @@ export function useMapCamera(
       return { x: clientX - left, y: clientY - top }
     }
 
-    // Two fingers: where they were, and the view then.
-    let pinch: { spread: number; middle: Point; view: View } | null = null
+    // Two fingers: where they were, and the view then. `by` is how much of the
+    // least scale they ask for, if that can be a way out.
+    let pinch: { spread: number; middle: Point; view: View; by: number | null } | null = null
+    // Whether a pinch went out or back: until all fingers are off the screen,
+    // what they do is no longer about the map.
+    let spent = false
 
     function startTouch(event: TouchEvent) {
+      if (event.touches.length === 1) spent = false
+      if (spent) return
       if (event.touches.length === 2) {
         const [a, b] = [at(event.touches[0]), at(event.touches[1])]
         stop()
-        pinch = { spread: apart(a, b), middle: between(a, b), view }
+        const canLeave = handlersRef.current.onOut !== undefined && isWhole(view.scale)
+        pinch = { spread: apart(a, b), middle: between(a, b), view, by: canLeave ? 1 : null }
         dragging = true
         samples = []
       } else if (event.touches.length === 1) {
@@ -228,11 +273,14 @@ export function useMapCamera(
     }
 
     function moveTouch(event: TouchEvent) {
-      if (pinch && event.touches.length >= 2) {
+      if (spent) event.preventDefault()
+      else if (pinch && event.touches.length >= 2) {
         event.preventDefault()
         const [a, b] = [at(event.touches[0]), at(event.touches[1])]
         const middle = between(a, b)
-        const { x, y, scale } = scaledAt(pinch.view, pinch.middle, pinch.view.scale * (apart(a, b) / pinch.spread))
+        const asked = pinch.view.scale * (apart(a, b) / pinch.spread)
+        if (pinch.by !== null) pinch.by = asked / limits.least
+        const { x, y, scale } = scaledAt(pinch.view, pinch.middle, asked, pinch.by === null ? scaleWithin : yielding)
         draw(within({ x: x + middle.x - pinch.middle.x, y: y + middle.y - pinch.middle.y, scale }))
       } else if (event.touches.length === 1 && (samples.length > 0 || dragging)) {
         if (drag({ ...at(event.touches[0]), at: event.timeStamp })) event.preventDefault()
@@ -240,6 +288,19 @@ export function useMapCamera(
     }
 
     function endTouch(event: TouchEvent) {
+      if (pinch && pinch.by !== null && pinch.by < 1) {
+        const { by } = pinch
+        pinch = null
+        samples = []
+        spent = true
+        if (event.cancelable) event.preventDefault()
+        leaveOrReturn(by)
+        return
+      }
+      if (spent) {
+        if (event.touches.length === 0) dragging = false
+        return
+      }
       if (event.touches.length > 0) {
         // The finger that stays goes on dragging, from where it is.
         pinch = null
@@ -274,17 +335,42 @@ export function useMapCamera(
       letGo(event.timeStamp)
     }
 
-    // What the wheel asked for, which the map follows.
-    let asked: View | null = null
+    // The last time the wheel turned. It is the same turn until it pauses, with
+    // the same `by` as a pinch and nothing left to do once it is `over`.
+    let turned = -Infinity
+    let wheelBy: number | null = null
+    let over = false
+    let pause = 0
 
     function turnWheel(event: WheelEvent) {
       event.preventDefault()
       if (dragging) return
+      if (event.timeStamp - turned > WHEEL_PAUSE_MS) {
+        wheelBy = handlersRef.current.onOut && isWhole(view.scale) ? 1 : null
+        over = false
+      }
+      turned = event.timeStamp
+      if (over) return
       const turn = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * LINE_PX : event.deltaY
       const by = Math.exp(-clamp(turn, -240, 240) * (event.ctrlKey ? WHEEL_PINCH : WHEEL))
-      const from = frame !== 0 && asked ? asked : view
-      const goal = scaledAt(from, at(event), from.scale * by)
-      asked = goal
+      const from = asked ?? view
+      if (wheelBy !== null && (by < 1 || wheelBy < 1)) {
+        wheelBy *= by
+        clearTimeout(pause)
+        if (wheelBy < WAY_OUT) {
+          over = true
+          leaveOrReturn(wheelBy)
+          return
+        }
+        pause = window.setTimeout(() => {
+          if (wheelBy !== null && wheelBy < 1) leaveOrReturn(wheelBy)
+          wheelBy = null
+        }, WHEEL_PAUSE_MS)
+      }
+      const goal =
+        wheelBy !== null && wheelBy < 1
+          ? scaledAt(from, at(event), limits.least * wheelBy, yielding)
+          : scaledAt(from, at(event), from.scale * by)
       let last = performance.now()
       run(() => {
         const now = performance.now()
@@ -295,6 +381,7 @@ export function useMapCamera(
         const along = (key: keyof View) => view[key] + (goal[key] - view[key]) * share
         return { x: along('x'), y: along('y'), scale: along('scale') }
       })
+      asked = goal
     }
 
     cameraRef.current = { view: () => view, go }
@@ -306,6 +393,7 @@ export function useMapCamera(
     box.addEventListener('wheel', turnWheel, { passive: false })
     return () => {
       stop()
+      clearTimeout(pause)
       cameraRef.current = null
       box.removeEventListener('touchstart', startTouch)
       box.removeEventListener('touchmove', moveTouch)

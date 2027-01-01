@@ -256,6 +256,15 @@
   mask-composite: intersect;
 }
 
+/* A line of the genre map, drawn from the game on. */
+@utility genre-map-line {
+  stroke-dasharray: 1;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: gl-draw 350ms var(--ease-move) backwards;
+  }
+}
+
 @utility tint-glaze {
   background-color: oklch(from var(--tint) min(l, 0.78) c h / 22%);
 
@@ -478,6 +487,13 @@
   syntax: '<color>';
   inherits: true;
   initial-value: transparent;
+}
+
+@keyframes gl-draw {
+  from {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
 }
 
 @keyframes gl-appear {

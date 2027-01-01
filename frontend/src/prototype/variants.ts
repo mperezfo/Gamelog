@@ -2,17 +2,17 @@ import { useSyncExternalStore } from 'react'
 
 /** What the panel can switch between. TEMPORARY: it goes once they are chosen. */
 export const VARIANTS = {
-  open: {
-    label: 'An open island',
+  lines: {
+    label: 'Lines of an open island',
     where: 'both',
-    options: { gather: 'They gather', camera: 'Camera moves closer', grow: 'Grows in place' },
-    start: 'gather',
+    options: { always: 'Always, faint', pointing: 'Only when pointing' },
+    start: 'always',
   },
-  names: {
-    label: 'Names',
+  titles: {
+    label: 'Titles when close',
     where: 'both',
-    options: { near: 'As on a map', all: 'Always all' },
-    start: 'near',
+    options: { no: 'No', yes: 'Yes' },
+    start: 'no',
   },
 } as const
 
@@ -20,7 +20,7 @@ export type VariantGroup = keyof typeof VARIANTS
 export type Variant<G extends VariantGroup> = keyof (typeof VARIANTS)[G]['options']
 type Choices = { [G in VariantGroup]: Variant<G> }
 
-const KEY = 'gamelog.prototype.genre-map-3'
+const KEY = 'gamelog.prototype.genre-map-4'
 const GROUPS = Object.keys(VARIANTS) as VariantGroup[]
 
 function read(): Choices {

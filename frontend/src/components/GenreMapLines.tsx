@@ -1,0 +1,64 @@
+import { useMemo, useState, type CSSProperties } from 'react'
+
+import { genreColor } from '../lib/genreIcons'
+import type { MapGame, MapGenre } from '../lib/genreMap'
+import type { Circle, Point } from '../lib/genreMapLayout'
+import { pathsOf, type Line } from '../lib/genreMapLines'
+
+interface GenreMapLinesProps {
+  genres: MapGenre[]
+  circles: Circle[]
+  /** Whether an island is in the background, where lines go over it. */
+  isBehind: (index: number) => boolean
+  /** Where the cover of a game is. */
+  coverAt: (placed: MapGame) => Point
+  /** Always there. */
+  quiet: Line[]
+  /** Those of what is pointed at or chosen. */
+  strong: Line[]
+  /** Whether those are of one game. */
+  one: boolean
+  /** That of the map, so that they are as thin at any size. */
+  scale: number
+  /** Waits for the islands to get to their places. */
+  late: boolean
+}
+
+/** The lines that join the games on the genre map with their other genres,
+ * each with the colour of the genre it goes to. */
+export function GenreMapLines({ genres, circles, isBehind, coverAt, quiet, strong, one, scale, late }: GenreMapLinesProps) {
+  const group = { genres, circles, isBehind, coverAt }
+  return (
+    <svg aria-hidden="true" className="pointer-events-none absolute top-0 left-0 z-1 size-px overflow-visible" fill="none" strokeLinecap="round">
+      <Group {...group} lines={quiet} width={1.25 / scale} late={late} className={strong.length > 0 ? 'opacity-10' : 'opacity-45'} />
+      <Group {...group} lines={strong} width={(one ? 2 : 1.5) / scale} late={false} className={one ? 'opacity-90' : 'opacity-65'} />
+    </svg>
+  )
+}
+
+interface GroupProps extends Pick<GenreMapLinesProps, 'genres' | 'circles' | 'isBehind' | 'coverAt' | 'late'> {
+  lines: Line[]
+  width: number
+  className: string
+}
+
+function Group({ genres, circles, isBehind, coverAt, lines, width, late, className }: GroupProps) {
+  const now = useMemo(() => pathsOf(lines, circles, isBehind, coverAt), [lines, circles, isBehind, coverAt])
+  // The last ones stay, to fade out.
+  const [last, setLast] = useState(now)
+  if (now.length > 0 && now !== last) setLast(now)
+  return (
+    <g strokeWidth={width} className={`transition-opacity duration-200 motion-reduce:transition-none ${now.length > 0 ? className : 'opacity-0'}`}>
+      {last.map(({ key, to, d }) => (
+        <path
+          key={key}
+          d={d}
+          pathLength={1}
+          stroke="currentColor"
+          className={`genre-map-line tint-exact ${late ? '[animation-delay:300ms]' : ''}`}
+          style={{ '--tint': genreColor(genres[to].genre) ?? 'var(--gl-ink-faint)' } as CSSProperties}
+        />
+      ))}
+    </g>
+  )
+}
