@@ -357,6 +357,8 @@ func excerpt(notes *string, wanted string) string {
 		return ""
 	}
 	text := oneLine(*notes)
+	// Most notes have no match, and folding a text in one go is much faster
+	// than letter by letter.
 	if !strings.Contains(namematch.Fold(text), wanted) {
 		return ""
 	}
