@@ -49,16 +49,23 @@ function timeOf(date: Date): string {
   return date.toTimeString().slice(0, 8)
 }
 
-function log(level: keyof typeof LEVELS, message: string, fields: Fields = {}, failure?: unknown) {
-  const { method, colour } = LEVELS[level]
+function log(level: keyof typeof LEVELS, message: string, fields?: Fields, failure?: unknown) {
+  const { method } = LEVELS[level]
+  const [format, ...styles] = line(level, message, fields)
+  if (failure === undefined) console[method](format, ...styles)
+  else console[method](`${format}\n`, ...styles, failure)
+}
+
+/** The arguments with which a console method writes a log line. */
+function line(level: keyof typeof LEVELS, message: string, fields: Fields = {}): string[] {
+  const { colour } = LEVELS[level]
   let format = `%c${timeOf(new Date())} %c${level}%c ${message}`
   const styles = [`color: ${FAINT}`, `color: ${colour}; font-weight: 700`, `color: ${STRONG}`]
   for (const [key, value] of Object.entries(fields)) {
     format += `%c ${key}=%c${quoted(value)}`
     styles.push(`color: ${FAINT}`, `color: ${STRONG}`)
   }
-  if (failure === undefined) console[method](format, ...styles)
-  else console[method](`${format}\n`, ...styles, failure)
+  return [format, ...styles]
 }
 
 /** A value as charmbracelet/log writes it: quoted when it has a space, a
@@ -162,11 +169,20 @@ export function printRows(rows: [label: string, value: string][], width?: number
   printParts(rows.map(([label, value]) => row(label, value, width)))
 }
 
-/** Prints rows with a label and one or more elements of the page. When the
- * pointer is over an element in the console, the browser highlights that
+/** An info line that opens to show rows, each with a label and one or more
+ * elements of the page. It starts closed, because there can be many rows. When
+ * the pointer is over an element in the console, the browser highlights that
  * element on the page. */
-export function printElements(rows: [label: string, ...elements: Element[]][]) {
+export function infoWithElements(message: string, fields: Fields, rows: [label: string, ...elements: Element[]][]) {
+  if (rows.length === 0) {
+    info(message, fields)
+    return
+  }
+  const [format, ...styles] = line('INFO', message, fields)
+  // Chromium writes the line that opens a group in bold.
+  console.groupCollapsed(format, ...styles.map((style) => `font-weight: 400; ${style}`))
   for (const [label, ...elements] of rows) console.log(`%c${label}`, `color: ${MUTED}`, ...elements)
+  console.groupEnd()
 }
 
 /** Prints rows with `console.table`, which can sort by any column. The first
