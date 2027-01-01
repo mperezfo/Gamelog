@@ -20,7 +20,7 @@ export interface Island {
 }
 
 /** The height of a name, and the gap between it and the island below it. */
-const LABEL_HEIGHT = 16
+export const LABEL_HEIGHT = 16
 const LABEL_GAP = 3
 
 /** The angle between one seed of a sunflower and the next, which spreads
