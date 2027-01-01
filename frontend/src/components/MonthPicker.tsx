@@ -1,19 +1,20 @@
 import { useRef, useState } from 'react'
 
 import { monthLabel, monthNames } from '../lib/calendar'
+import { now } from '../lib/dates'
 import { Dropdown } from './Dropdown'
 import { ChevronDownIcon, ChevronUpIcon } from './icons'
 import { Popover } from './Popover'
 
 const MIN_YEAR = 1970
-const MAX_YEAR = new Date().getFullYear() + 5
+const maxYear = () => now().getFullYear() + 5
 
 const MONTH_OPTIONS = monthNames().map((name, index) => ({ value: String(index), label: name }))
 
 function isValidYear(value: string): boolean {
   if (!/^\d{4}$/.test(value)) return false
   const year = Number(value)
-  return year >= MIN_YEAR && year <= MAX_YEAR
+  return year >= MIN_YEAR && year <= maxYear()
 }
 
 interface MonthPickerProps {
@@ -42,7 +43,7 @@ export function MonthPicker({ month, onChange }: MonthPickerProps) {
 
   function stepYear(delta: number) {
     const base = isValidYear(yearDraft) ? Number(yearDraft) : month.getFullYear()
-    const year = Math.min(MAX_YEAR, Math.max(MIN_YEAR, base + delta))
+    const year = Math.min(maxYear(), Math.max(MIN_YEAR, base + delta))
     setYearDraft(String(year))
     setYearInvalid(false)
     onChange(new Date(year, month.getMonth(), 1))

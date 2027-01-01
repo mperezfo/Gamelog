@@ -30,14 +30,18 @@ export function setRequestDelay(ms: number | boolean = delay === 0) {
   } catch {
     // Storage is blocked, so a reload turns the delay off.
   }
-  if (delay > 0) logRequestDelay()
+  if (delay > 0) info(...message())
   else if (wasOn) info('Stopped delaying requests')
 }
 
-/** Logs the delay if it is on. The app also calls this function on startup,
- * because the delay is easy to forget after a reload. */
+function message() {
+  return ['Delaying every request', { by: `${delay}ms`, hint: 'Run gamelog.delay(0) to turn it off.' }] as const
+}
+
+/** Logs the delay on startup if it is still on. This is a warning because the
+ * delay is easy to forget after a reload. */
 export function logRequestDelay() {
-  if (delay > 0) warn('Delaying every request', { by: `${delay}ms`, hint: 'Run gamelog.delay(0) to turn it off.' })
+  if (delay > 0) warn(...message())
 }
 
 export async function waitRequestDelay() {

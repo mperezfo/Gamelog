@@ -17,6 +17,8 @@ import { report } from './report'
 import { setRequestDelay } from './requestDelay'
 import { recentRequests, setVerbose } from './requestLog'
 import { clearImageCache, removeServiceWorker } from './serviceWorker'
+import { simulateCrash, type CrashPart } from './simulatedCrash'
+import { emptyLibrary, simulateDay } from './simulation'
 import { forgetStored } from './storage'
 
 /** The helpers with an `on` argument work as a toggle when it is left out. */
@@ -38,6 +40,9 @@ interface Helpers {
   reset: () => Promise<void>
   offline?: (on?: boolean) => void
   delay?: (ms?: number | boolean) => void
+  date?: (day?: string | false) => void
+  empty?: (on?: boolean) => void
+  crash?: (part?: CrashPart) => void
 }
 
 declare global {
@@ -49,6 +54,9 @@ declare global {
 const DEVELOPMENT_ROWS: [string, string][] = [
   ['gamelog.offline()', 'Starts or stops simulating offline mode, in which every request to the server fails'],
   ['gamelog.delay()', 'Starts or stops delaying every request by 2 seconds. gamelog.delay(500) sets another delay, in milliseconds'],
+  ['gamelog.date()', "Simulates another day: gamelog.date('2027-06-01'). Without a day, goes back to the real one"],
+  ['gamelog.empty()', 'Starts or stops simulating an empty library. Nothing is deleted'],
+  ['gamelog.crash()', "Simulates a crash of the current page. gamelog.crash('app') crashes the whole app"],
 ]
 
 export function installConsoleHelpers(queryClient: QueryClient) {
@@ -173,6 +181,9 @@ export function installConsoleHelpers(queryClient: QueryClient) {
       void queryClient.invalidateQueries()
     }
     helpers.delay = setRequestDelay
+    helpers.date = simulateDay
+    helpers.empty = emptyLibrary
+    helpers.crash = simulateCrash
   }
 
   window.gamelog = helpers

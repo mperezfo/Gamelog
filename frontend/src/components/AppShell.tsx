@@ -39,7 +39,6 @@ import { SectionSheet } from './SectionSheet'
 import { Sidebar } from './Sidebar'
 import { ThemeSwitch } from './ThemeSwitch'
 import { UnsavedChangesProvider } from './UnsavedChangesProvider'
-import { CrashProbe } from './SimulateCrash'
 
 interface AppShellProps {
   user: User
@@ -327,7 +326,6 @@ function LibraryShell({ user, children }: AppShellProps) {
       {isInstalled() && <CoverPinch key={pathname} />}
       <CommandPalette pageCovered={panelOpen} />
       <NoticeBar />
-      {import.meta.env.DEV && <CrashProbe />}
     </div>
   )
 }

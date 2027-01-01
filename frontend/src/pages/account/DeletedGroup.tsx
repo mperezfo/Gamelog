@@ -13,7 +13,7 @@ import { useDeleted, useEmptyDeleted, useForgetDeleted, useRestoreDeleted } from
 import { useOffline } from '../../queries/useOffline'
 import { usePreference } from '../../queries/useSession'
 import { coverFocalStyle } from '../../lib/cover'
-import { dayKey, today } from '../../lib/dates'
+import { dayKey } from '../../lib/dates'
 import { ago, formatDate, formatDayOf, formatTime } from '../../lib/format'
 import type { DateFormat } from '../../types/auth'
 import type { DeletedItem, DeletedKind } from '../../types/deleted'
@@ -45,7 +45,7 @@ function timeLeft(iso: string): { text: string; soon: boolean } {
 function when(iso: string, dateFormat: DateFormat): string {
   const at = new Date(iso)
   if (at.getTime() - Date.now() >= 86_400_000) return `on ${formatDate(dayKey(at), dateFormat)}`
-  const day = dayKey(at) === today() ? 'today' : 'tomorrow'
+  const day = dayKey(at) === dayKey(new Date()) ? 'today' : 'tomorrow'
   return `${day} at ${formatTime(at)}`
 }
 

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { createGame, deleteGame, getGame, listGames, updateGame } from '../api/games'
 import { info } from '../lib/console'
 import { showNotice } from '../lib/notice'
+import { isLibraryEmptied } from '../lib/simulation'
 import { queryKeys } from './queryKeys'
 import { restoreAndRefresh } from './useDeleted'
 import type { Game, GameChanges, GameInput } from '../types/game'
@@ -10,8 +11,14 @@ import type { Game, GameChanges, GameInput } from '../types/game'
 
 /** The whole library, which every page filters and sorts for itself. */
 export function useGames() {
-  return useQuery({ queryKey: queryKeys.library, queryFn: listGames })
+  return useQuery({
+    queryKey: queryKeys.library,
+    queryFn: listGames,
+    select: import.meta.env.DEV && isLibraryEmptied() ? none : undefined,
+  })
 }
+
+const none = (): Game[] => []
 
 /** The whole library as it was last fetched, if it has been, without
  * fetching it. */

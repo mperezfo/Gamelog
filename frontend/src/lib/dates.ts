@@ -1,6 +1,8 @@
 /** Calendar days as the app writes them, "YYYY-MM-DD", and the few sums done
  * on them. No date library: these are a handful of integer operations. */
 
+import { simulatedDay } from './simulation'
+
 /** Zero-pads a number to two digits, as a month or a day is written. */
 export function pad2(n: number): string {
   return String(n).padStart(2, '0')
@@ -12,9 +14,20 @@ export function dayKey(date: Date): string {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
 }
 
+/** The current moment, to know which day it is. In development,
+ * `gamelog.date()` can move it to another day, at the same time of day. Code
+ * that measures the time since or until a given moment uses the real current
+ * time instead, from `Date`. */
+export function now(): Date {
+  const date = new Date()
+  const day = import.meta.env.DEV && simulatedDay()
+  if (day) date.setFullYear(...day)
+  return date
+}
+
 /** Today, where the screen is. */
 export function today(): string {
-  return dayKey(new Date())
+  return dayKey(now())
 }
 
 /** The calendar day a date from the API names. A release or logged date

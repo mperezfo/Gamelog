@@ -1,5 +1,5 @@
 import type { ScheduledBackups, StoredBackup } from '../types/backup'
-import { dayKey } from './dates'
+import { dayKey, now } from './dates'
 import { readStored, store } from './storage'
 
 /**
@@ -73,7 +73,7 @@ function year(newest: Date): StoredBackup[] {
   // The same as the server's: a week or a month counts once it is over, and
   // each reason that will last keeps it until its period leaves the ones
   // kept.
-  const today = new Date()
+  const today = now()
   const keptFor = (day: Date): Pick<StoredBackup, 'kept_for' | 'kept_until'> => {
     const reasons = kept.get(dayKey(day))!
     const weekOver = reasons.week && weekOf(day) !== weekOf(today)
@@ -107,8 +107,8 @@ function year(newest: Date): StoredBackup[] {
 /** The answer the server would give in the state simulated, from the one
  * it gave. */
 export function simulateBackups(real: ScheduledBackups, state: SimulatedBackups): ScheduledBackups {
-  const now = new Date()
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const moment = now()
+  const today = new Date(moment.getFullYear(), moment.getMonth(), moment.getDate())
   const on = { enabled: true, retention: RETENTION }
   switch (state) {
     case '':
