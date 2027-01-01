@@ -136,14 +136,13 @@ func (l library) overview(ctx context.Context, _ *mcp.CallToolRequest, _ overvie
 		out.ByStatus[string(status)] = 0
 	}
 	platforms, genres, developers, publishers := counter{}, counter{}, counter{}, counter{}
-	var scored, total float64
+	var scores tally
 	var first, last *time.Time
 	for i := range games {
 		game := &games[i]
 		out.ByStatus[string(game.Status)]++
 		if game.Status == models.StatusPlayed && game.Score != nil {
-			scored++
-			total += *game.Score
+			scores.add(*game.Score)
 		}
 		if at := game.LoggedDate; at != nil {
 			if first == nil || at.Before(*first) {
@@ -166,8 +165,8 @@ func (l library) overview(ctx context.Context, _ *mcp.CallToolRequest, _ overvie
 			publishers.add(p.Name)
 		}
 	}
-	if scored > 0 {
-		average := float64(int(total/scored*10+0.5)) / 10
+	if scores.games > 0 {
+		average := oneDecimal(scores.average())
 		out.AverageScore = &average
 	}
 	out.FirstLogged, out.LastLogged = day(first), day(last)
