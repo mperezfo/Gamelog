@@ -7,7 +7,7 @@ import { Fade } from './Fade'
 import { ChevronRightIcon } from './icons'
 import { LookupIcon } from './LookupIcon'
 
-/** How much of the bottom of the map it covers, in pixels. */
+/** How much of the bottom of the map GenreMapGame covers, in pixels. */
 export const GAME_ROOM = 92
 
 interface GenreMapGameProps {
@@ -17,9 +17,9 @@ interface GenreMapGameProps {
   onOpen: (placed: MapGame) => void
 }
 
-/** The game chosen on the genre map with a finger, which has no pointer to
- * tell one from another: its title and its genres, at the bottom. Pressing it
- * opens the game. */
+/** The title and the genres of the game chosen on the genre map with a finger,
+ * at the bottom. A finger cannot point at the covers to tell the games apart.
+ * Pressing this opens the game. */
 export function GenreMapGame({ placed, genres, onOpen }: GenreMapGameProps) {
   return (
     <Fade className="absolute inset-x-3 bottom-3 mx-auto block max-w-md">

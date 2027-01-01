@@ -67,16 +67,16 @@ export function areaOf(islands: Island[], gap: number): number {
   return islands.reduce((sum, { r, label }) => sum + Math.PI * (r + gap / 2) ** 2 + label * LABEL_HEIGHT, 0) * 1.6
 }
 
-/** The width that gives a map the proportions of a screen. A map that is
- * hardly wider than the screen is as wide as it, so as not to scroll sideways
- * for a few pixels. */
+/** The width that gives a map the proportions of a screen. A map that would be
+ * hardly wider than the screen gets the width of the screen, so as not to
+ * scroll sideways for a few pixels. */
 export function widthLike(islands: Island[], gap: number, screen: { width: number; height: number }): number {
   const width = Math.sqrt((areaOf(islands, gap) * screen.width) / screen.height)
   return width > screen.width * 1.2 ? width : screen.width
 }
 
-/** What pushes the islands in `p` apart where they, or their names, are too
- * close. Those before `held` stay where they are. */
+/** The functions that push the islands in `p` apart where they, or their names,
+ * are too close. The first `held` islands stay where they are. */
 function pusher(islands: Island[], p: Circle[], gap: number, held = 0) {
   const half = islands.map(({ r, label }) => Math.max(r, label / 2) + 1)
   // Moves two islands apart by (dx, dy) in total. The smaller one moves
@@ -174,8 +174,8 @@ function attempt(islands: Island[], pulls: Pull[], width: number, tall: number, 
         point.y -= point.y * 0.003 * heat
       }
     }
-    // Springs leave a round map. It is stretched to the proportions wanted,
-    // before what is left is only to push apart.
+    // Springs leave a round map. It is stretched to the proportions wanted
+    // before the last steps, which only push the islands apart.
     if (step === STEPS - SETTLING_STEPS) stretch(p, half, width / tall)
     pushAllApart()
     p.forEach((point, index) => {
@@ -240,10 +240,10 @@ function separate(p: Circle[], islands: Island[], gap: number) {
   })
 }
 
-/** A part of the map. */
+/** The places of the islands while one of them is open. */
 export interface Scene {
   circles: Circle[]
-  /** What the islands take up, with their names. */
+  /** What the open island and those around it take up, with their names. */
   left: number
   top: number
   right: number
@@ -265,13 +265,13 @@ export function around(circles: Circle[], islands: Island[]): Omit<Scene, 'circl
 }
 
 /**
- * Brings the islands that share games with one around it: the more games
- * they share, the closer. Each comes from the side of the map it is on, as
- * far as the others leave room there.
+ * Brings the islands that share games with one of them around it: the more
+ * games they share, the closer. Each goes on the side where it is on the map,
+ * as far as the others leave room there.
  *
- * `islands` has the size of each while they are together, and `circles`
- * where it is on the map. `room` gives the proportions of the result, whose
- * middle is the middle of that one island. The others go behind, in a part of
+ * `islands` has the size of each while they are together, and `circles` where
+ * it is on the map. `room` gives the proportions of the result. The island in
+ * the middle stays where it is on the map. The others go behind, in a part of
  * the map as large as `view`.
  */
 export function gatherIslands(
@@ -331,8 +331,8 @@ export function gatherIslands(
   return { circles: next, ...around(front, own) }
 }
 
-/** How large the islands behind are at most and at least, next to their size on
- * the map. */
+/** How large the islands behind are at most and at least, relative to their
+ * size on the map. */
 const BEHIND = { most: 0.8, least: 0.35 }
 
 /** Places the other islands around those in front, each on the side of the map
@@ -386,14 +386,15 @@ function isOnName(circle: Circle, island: Circle, label: number): boolean {
   return Math.hypot(dx, dy) < circle.r
 }
 
-/** A cover to place on an island: a number of its own, and the direction of
- * the island of the game's second genre, as an angle, if it has one. */
+/** A cover to place on an island: a number of its own, and the direction of the
+ * island of the first other genre of the game, as an angle, if it has one. */
 export interface Cover {
   seed: number
   toward: number | null
 }
 
-/** How far apart two covers that touch can be, in widths of a cover. */
+/** The largest gap that two covers side by side are made to keep, in widths of
+ * a cover. */
 const LOOSE = 0.14
 /** How much of a circle the covers fill at best. */
 const DENSEST = 0.82
@@ -403,13 +404,13 @@ const PULL_STEPS = 60
 const PULL = 0.05
 
 /**
- * The places of some covers on an island, in units from its middle, where
- * each cover is one unit wide, and the radius of the circle they take.
+ * The places of some covers on an island, in units from its middle, where each
+ * cover is one unit wide, and the radius of the circle they take.
  *
  * They settle like marbles in a bowl, which is as small as it can be. The ones
- * with a second genre start, and so end, on the side of that genre's island.
- * With `toEdge` they also go as near to it as they can, and leave the middle
- * to the others. The same covers always settle in the same way.
+ * with another genre start, and so end, on the side of that genre's island.
+ * With `toEdge` they also go as near to it as they can, and leave the middle to
+ * the others. The same covers always settle in the same way.
  */
 export function settleCovers(covers: Cover[], toEdge = false): { places: Point[]; r: number } {
   if (covers.length < 2) return { places: covers.map(() => ({ x: 0, y: 0 })), r: 0.5 }
@@ -458,8 +459,8 @@ function pullToSides(places: Point[], covers: Cover[]) {
 const NEAR = 1.9
 
 /** The pairs of covers that may come to touch, by their indexes: one after
- * another, as `[a, b, a, b]`. There are far fewer than there are pairs, and
- * they are only looked for again once some cover has moved far enough for
+ * another, as `[a, b, a, b]`. They are far fewer than all the possible pairs,
+ * and are only looked for again once some cover has moved far enough for
  * another one to be near it. */
 function nearPairs(p: Point[]): () => number[] {
   let pairs: number[] = []
@@ -490,8 +491,8 @@ function nearPairs(p: Point[]): () => number[] {
   }
 }
 
-/** One step of the covers away from those they are on, inside a circle. How
- * far they still were on each other, at most. */
+/** One step of the covers away from those they overlap, inside a circle.
+ * Returns the largest overlap that there still was. */
 function pushApart(p: Point[], wide: number[], r: number, near: number[]): number {
   let most = 0
   for (let pair = 0; pair < near.length; pair += 2) {

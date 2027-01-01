@@ -19,14 +19,15 @@ const MOVE = 'duration-[450ms] ease-(--ease-move) motion-reduce:transition-none 
 /** Not at once, or a pointer on its way over the map would make it flash. */
 const DIMMED = 'opacity-20 delay-100'
 
-/** An island that asks for its menu. */
+/** A request to open the menu of an island. */
 export interface IslandMenuRequest extends Pick<ContextMenuState, 'source' | 'point' | 'open'> {
   index: number
   anchor: HTMLElement | null
 }
 
-/** What opens the menu of an island. There is one menu for all of them (see
- * IslandMenu): one for each would slow the map down. */
+/** The props for an element to open the menu of an island. There is one menu
+ * for all the islands (see IslandMenu): one for each would slow the map
+ * down. */
 function useIslandMenu(index: number, onMenu: (request: IslandMenuRequest) => void, hint = true) {
   const { triggerProps } = useContextMenu<HTMLElement>(undefined, {
     hint,
@@ -36,7 +37,7 @@ function useIslandMenu(index: number, onMenu: (request: IslandMenuRequest) => vo
       onClose: () => {},
     },
   })
-  // It is not a menu button: what a click does comes first.
+  // Not announced as a menu button: a click opens the island, not the menu.
   return { ...triggerProps, 'aria-haspopup': undefined, 'aria-expanded': undefined }
 }
 
@@ -82,8 +83,8 @@ interface IslandProps {
   genres: MapGenre[]
   index: number
   onMenu: (request: IslandMenuRequest) => void
-  /** Its radius, and where it is on the map. It is drawn at the size it has
-   * there, until drawIsland moves it. */
+  /** Its radius now, and its place and size on the map when no island is open.
+   * It is rendered with the latter, and drawIsland moves and scales it. */
   r: number
   home: Drawn
   places: Places
@@ -94,11 +95,12 @@ interface IslandProps {
   /** When it grows as the map opens, from 0 for the first one to 1. */
   enterAt: number
   open: boolean
-  /** Whether it shows that it has no games of its own: on the map, where the
-   * others have theirs on them. */
+  /** Whether it shows that no game has it as its main genre, which it only does
+   * while no island is open. */
   empty: boolean
-  /** How much of its colour it has: 0 at rest, 1 for one that shares games
-   * with the one pointed at or open, and 2 for that one. */
+  /** How much of its colour it has: 2 for the island pointed at or open, 1 for
+   * those that share games with it, and 0 for the rest. While a game is
+   * pointed at, 2 for its genres and 0 for the rest. */
   tone: 0 | 1 | 2
   /** Whether another island is open, and shares no game with it: it is pale
    * then, unless it is pointed at. */
@@ -111,12 +113,12 @@ interface IslandProps {
   moves: boolean
   /** Whether there are covers on it, and whether they can be pressed. */
   covers: 'none' | 'seen' | 'pressable'
-  /** Whether there can be any yet. */
+  /** Whether its covers can be rendered yet. */
   withCovers: boolean
   /** The genre that a game has to have for its cover to be there. */
   only: number | null
-  /** Whether other islands stand out, or some of its covers do: those of the
-   * games with a genre, or that of one game. */
+  /** Whether it is dimmed because other islands stand out, and which of its
+   * covers stand out: those of the games with a genre, or that of one game. */
   dimmed: boolean
   genreMarked: number | null
   gameMarked: number | null
@@ -167,7 +169,8 @@ export const Island = memo(function Island({
     return (gameMarked === null ? placed.genres.includes(genreMarked!) : placed.game.id === gameMarked) ? 'marked' : 'dimmed'
   }
   return (
-    // The island and its covers are apart, for the lines to go between them.
+    // The island and its covers are separate elements, for the lines to go
+    // between them.
     <li>
       <div className={`absolute size-0 ${behind ? '-z-1' : overLines ? 'z-2' : ''}`}>
         <button
@@ -178,7 +181,7 @@ export const Island = memo(function Island({
           aria-expanded={open}
           className={[
             'tint-exact absolute flex -translate-1/2 items-center justify-center rounded-full',
-            // On a phone it has its colour at once, as the answer to a tap.
+            // On a phone it gets its colour at once, as feedback for a tap.
             'before:absolute before:inset-0 before:rounded-full before:bg-current pointer-fine:before:transition-opacity before:duration-200 motion-reduce:before:transition-none',
             'focus-visible:ring-[length:calc(var(--island-pixel)*2)] focus-visible:ring-accent/60 focus-visible:outline-none',
             empty ? 'bg-canvas' : 'bg-sunken',
@@ -224,8 +227,8 @@ export const Island = memo(function Island({
           aria-label={genre.name}
           aria-hidden={covers !== 'pressable'}
           // The browser skips hidden covers altogether, and nothing that they
-          // inherit changes as they come and go: all of them would be styled
-          // again.
+          // inherit changes as they come and go: otherwise all of them would be
+          // styled again.
           className={`pointer-events-none absolute z-3 size-0 transition-discrete transition-[opacity,content-visibility] duration-200 motion-reduce:transition-none in-data-still:transition-none ${covers === 'none' ? 'opacity-0 [content-visibility:hidden]' : dimmed ? DIMMED : ''}`}
           style={{ translate: `${home.x}px ${home.y}px`, scale: home.cover / DRAWN, ...ring }}
         >
@@ -255,15 +258,17 @@ interface IslandNameProps {
   goes?: boolean
   strong: boolean
   scale: number
-  /** Its island, if it stays there: drawName moves the others. */
+  /** Where its island is, for a name that does not move: drawName moves the
+   * others. */
   at?: Circle
-  /** As for the island. */
+  /** The same as `enterAt` of the island. */
   enterAt?: number
 }
 
 /** The name of an island, which is a part of it for the pointer. */
 export const IslandName = memo(function IslandName({ entry, index, onMenu, shown, goes = false, strong, scale, at, enterAt = 0 }: IslandNameProps) {
-  // Nothing that scales it: it has a scale of its own.
+  // Without the hint of a long press, which would scale it: it has a scale of
+  // its own.
   const triggerProps = useIslandMenu(index, onMenu, false)
   return (
     <div className={`absolute size-0 ${at ? 'animate-appear' : goes ? '' : `transition-opacity ${MOVE}`} ${shown ? '' : 'opacity-0'}`} style={at && { translate: `${at.x}px ${at.y - at.r}px` }}>
@@ -325,8 +330,8 @@ const Mark = memo(function Mark({ placed, genres, x, y, look, pressable, sharp }
       >
         <Face game={game} large={sharp} />
       </div>
-      {/* Ready for GenreMap to show them while the map gets larger, without a
-          render. */}
+      {/* The title is already there, hidden, for GenreMap to show it while the
+          map gets larger, without a render. */}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute -inset-x-1 bottom-0 hidden animate-appear truncate text-center text-(length:--title) leading-tight font-medium text-ink in-data-titled:block"

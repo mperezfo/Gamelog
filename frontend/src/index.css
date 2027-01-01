@@ -256,10 +256,10 @@
   mask-composite: intersect;
 }
 
-/* The genre map, which has nothing to scroll: the colour of scrollbars stays
- * still in all of it. As it fades where the pointer goes (see `--gl-thumb`),
- * each of the thousands of elements here would be styled again in every
- * frame. */
+/* The genre map, which has nothing to scroll: the colour of scrollbars does
+ * not change in it. Otherwise it would fade where the pointer goes (see
+ * `--gl-thumb`), and each of the thousands of elements here would be styled
+ * again in every frame. */
 @utility genre-map {
   &,
   & * {
@@ -267,8 +267,8 @@
   }
 }
 
-/* The islands of the genre map growing as it opens, from the middle on, and
- * their names. `--enter` goes from 0 to 1. */
+/* The islands of the genre map growing as it opens, from the middle outwards,
+ * and their names. `--enter` goes from 0 to 1. */
 @utility genre-map-enter {
   @media (prefers-reduced-motion: no-preference) {
     animation: gl-grow 260ms var(--ease-move) calc(var(--enter) * 200ms) backwards;
@@ -280,9 +280,9 @@
   }
 }
 
-/* A ring around a cover of the genre map, with the colour of a genre, and a
- * space between both for the covers of a similar colour. `--pixel` is one on
- * the screen. */
+/* A ring around a cover of the genre map, with the colour of a genre. The
+ * space between the cover and the ring makes the ring stand out from a cover
+ * of a similar colour. `--pixel` is one on the screen. */
 @utility genre-map-ring {
   @apply tint-exact;
   box-shadow:
@@ -290,7 +290,7 @@
     0 0 0 calc(var(--pixel) * 4) currentColor;
 }
 
-/* A line of the genre map, drawn from the game on. */
+/* A line of the genre map, drawn starting from the game. */
 @utility genre-map-line {
   stroke-dasharray: 1;
 
@@ -524,9 +524,9 @@
 }
 
 /*
- * One pixel on the screen for an island of the genre map, which is drawn
- * larger or smaller than it is. Registered so as not to be inherited: it
- * changes with the map, and the icons would be styled again each time.
+ * One pixel on the screen for an island of the genre map, which is scaled.
+ * Registered so as not to be inherited: it changes with the map, and the icons
+ * would be styled again each time.
  */
 @property --island-pixel {
   syntax: '<length>';

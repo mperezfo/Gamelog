@@ -166,7 +166,8 @@ export function Stats() {
   // The lists opened past their first rows with "Show all", by what they
   // list.
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
-  /** Changes the address in place, with no island open on the map. */
+  /** Changes the address in place, and closes the island that is open on the
+   * map. */
   function replaceAddress(update: (params: URLSearchParams) => void, added: string[] = []) {
     const params = new URLSearchParams(location.search)
     params.delete('island')
@@ -211,8 +212,8 @@ export function Stats() {
   useCommand(COMMANDS.changePeriod, { run: () => periodRef.current?.click(), enabled: years.length > 0 })
 
   function pickYear(value: string) {
-    // The step in history that the island was, if it was one, becomes the
-    // year's.
+    // If opening the island added a step to the history, that step becomes the
+    // one of the year.
     if (island.value && value !== year) {
       const added = value && !year && location.state?.params?.includes('island') ? ['year'] : []
       replaceAddress((params) => (value ? params.set('year', value) : params.delete('year')), added)
@@ -249,11 +250,12 @@ export function Stats() {
   )
 
   const mapShown = view === 'map' && played.length > 0
-  // The genre whose island is open. A phone has it as its title.
+  // The genre whose island is open. On a phone, its name is the title of the
+  // page.
   const openGenre =
     mapShown && island.value ? scoped.flatMap(({ genres = [] }) => genres).find(({ slug }) => slug === island.value) : undefined
-  // An island that is not there: of a link, or of a genre that the last of its
-  // games no longer has.
+  // An island that is not on the map: no played game has its genre, or the link
+  // is wrong.
   const isLost = games.data !== undefined && island.value !== null && !openGenre
   useEffect(() => {
     if (isLost) island.clear()

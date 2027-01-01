@@ -7,7 +7,8 @@ import type { Circle, Point } from './genreMapLayout'
 export interface Line {
   from: number
   to: number
-  /** The game it is of, which it starts at. */
+  /** The game it belongs to and starts at, or null for a line between
+   * genres. */
   placed: MapGame | null
   /** How many games it stands for. */
   count: number
@@ -56,7 +57,8 @@ export function pathsOf(
       y: starts.reduce((sum, { at }) => sum + at.y, 0) / starts.length,
     }
     const facing = Math.atan2(middle.y - target.y, middle.x - target.x)
-    // How far to the side of the way between both each one starts.
+    // How far each line starts from the straight path to the target, to one
+    // side or the other.
     const aside = ({ x, y }: Point) => (y - target.y) * Math.cos(facing) - (x - target.x) * Math.sin(facing)
     const ends = starts.toSorted((a, b) => aside(a.at) - aside(b.at))
     const fan = Math.min(0.24 * (ends.length - 1), 1.3)
@@ -77,7 +79,8 @@ export function pathsOf(
 
 type Curve = [Point, Point, Point, Point]
 
-/** A curve that arrives straight at the middle of the island it goes to. */
+/** A curve to the edge of an island. Without a bend, it arrives heading
+ * straight for the middle. */
 function curve(from: Point, to: Point & { angle: number }, bend: number): Curve {
   const [dx, dy] = [to.x - from.x, to.y - from.y]
   const length = Math.hypot(dx, dy)

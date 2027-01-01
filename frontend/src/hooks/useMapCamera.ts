@@ -11,7 +11,7 @@ export interface View extends Point {
   scale: number
 }
 
-/** How far the camera can go: the part of the map that it shows, and its
+/** How far the camera can go: the part of the map that it can show, and its
  * least and greatest scales. */
 export interface Limits {
   left: number
@@ -27,7 +27,7 @@ interface Camera {
   /** Takes it as near to a view as the limits allow, at once or in `ms`
    * milliseconds. */
   go: (view: View, limits: Limits, ms?: number) => void
-  /** Keeps to new limits where it is, or on its way to where it goes. */
+  /** Applies new limits to where it is, or to where it is going. */
   stay: (limits: Limits) => void
 }
 
@@ -36,7 +36,8 @@ export const TRAVEL_MS = 450
 
 /** How far a pointer moves before it is a drag rather than a press. */
 const SLOP_PX = 6
-/** How long the last part of a drag is that tells how fast it was. */
+/** How long the last part of a drag is, in milliseconds, from which its speed
+ * is measured. */
 const SPEED_MS = 80
 /** How long a flick takes to lose about two thirds of its speed, and the
  * speed at which it stops, in pixels per millisecond. */
@@ -44,7 +45,7 @@ const SLOWING_MS = 325
 const STILL = 0.04
 
 /** How much larger the map gets for each pixel the wheel turns. A pinch on a
- * touchpad comes as a wheel too, that turns much less. */
+ * touchpad also comes as turns of the wheel, which are much smaller. */
 const WHEEL = 0.0016
 const WHEEL_PINCH = 0.01
 /** The most that one turn counts for, in pixels. A mouse whose wheel turns with
@@ -55,11 +56,11 @@ const WHEEL_PINCH_MOST = 20
 const LINE_PX = 32
 /** How long the map takes to do most of what the wheel asked for. */
 const WHEEL_MS = 60
-/** How long after the wheel stops the next turn is another one. */
+/** How long the wheel has to stop for the next turn to count as a new one. */
 const WHEEL_PAUSE_MS = 220
 
-/** How much smaller than its least scale the map has to be asked to get for
- * that to be a way out, and how long it takes to go back if it was not. */
+/** The fraction of its least scale below which zooming out is a way out, and
+ * how long the map takes to go back if it did not get there. */
 const WAY_OUT = 0.75
 const BACK_MS = 200
 
@@ -73,18 +74,17 @@ export const isWhole = (scale: number, least: number) => scale <= least * 1.02
 const clamp = (value: number, least: number, most: number) => Math.min(most, Math.max(least, value))
 
 /**
- * Moves over a map that fills `boxRef`: a finger or the mouse drags it, a
- * flick carries it on, and two fingers or the wheel make it larger around
- * them.
+ * Moves over a map that fills `boxRef`: a finger or the mouse drags it, a flick
+ * carries it on, and two fingers or the wheel zoom it around them.
  *
- * `onDraw` is called with each view, to draw it by hand rather than through
- * a render, so that it keeps up with the finger. `onRest` is called once it
+ * `onDraw` is called with each view, to draw it by hand rather than through a
+ * render, so that it keeps up with the finger. `onRest` is called once it
  * stops.
  *
- * With `onOut`, making the map smaller than it can be is a way out. It yields
- * a little, and goes back if that was all. Only a pinch or a turn of the wheel
- * that starts with all of it in view counts, so as not to leave by going too
- * far on the way back from a closer look.
+ * With `onOut`, trying to zoom out past the least scale is a way out. The map
+ * yields a little, and goes back if the gesture does not go far enough. Only a
+ * pinch or a turn of the wheel that starts with the whole map in view counts,
+ * so as not to leave by zooming out too far after a closer look.
  */
 export function useMapCamera(
   boxRef: RefObject<HTMLElement | null>,
@@ -109,13 +109,13 @@ export function useMapCamera(
     let flicked = false
     // What the wheel asked for, which the map follows.
     let asked: View | null = null
-    // Where it is on its way to, if it goes somewhere.
+    // Where it is on its way to, if it is going somewhere.
     let goal: View | null = null
 
     const scaleWithin = (scale: number) => clamp(scale, limits.least, limits.most)
 
-    // Where the box is. Measured as a movement starts, rather than each time
-    // it is asked for: that makes the browser work out the page again.
+    // Where the box is. Measured as a movement starts, rather than each time it
+    // is needed, because measuring it forces a reflow.
     let place = box.getBoundingClientRect()
     const measure = () => {
       place = box.getBoundingClientRect()
@@ -146,7 +146,8 @@ export function useMapCamera(
 
     function draw(next: View) {
       view = viewRef.current = next
-      // As a page is that can be scrolled up (see PullToSearch).
+      // Tells PullToSearch that the map is not at its top, as a page does with
+      // its scroll.
       box.toggleAttribute('data-scrolled', view.y < -limits.top * view.scale - 1)
       handlersRef.current.onDraw(view)
     }
@@ -193,7 +194,7 @@ export function useMapCamera(
     function go(next: View, nextLimits: Limits, ms = 0) {
       limits = limitsRef.current = nextLimits
       measure()
-      // The wheel has nothing left to take back.
+      // Cancels the way back that a turn of the wheel may have left pending.
       clearTimeout(pause)
       wheelBy = null
       const to = within({ ...next, scale: scaleWithin(next.scale) })
@@ -218,12 +219,12 @@ export function useMapCamera(
 
     function stay(nextLimits: Limits) {
       const to = goal ?? view
-      // What was all in view still is.
+      // If all of the map was in view, it still is.
       go(isWhole(to.scale, limits.least) ? { ...to, scale: nextLimits.least } : to, nextLimits, goal ? TRAVEL_MS : 0)
     }
 
-    /** After a try at the way out: takes it, or goes back. `by` is how much
-     * of its least scale the map was asked to have. */
+    /** Ends an attempt to zoom out past the least scale: leaves, or goes back.
+     * `by` is the scale that was asked for, as a fraction of the least one. */
     function leaveOrReturn(by: number) {
       catchUp()
       if (by < WAY_OUT && handlersRef.current.onOut) handlersRef.current.onOut()
@@ -231,13 +232,14 @@ export function useMapCamera(
       else handlersRef.current.onRest(view)
     }
 
-    // Any of its own moves, from a finger on.
+    // The finger or the mouse on the map: its latest places, whether it is a
+    // drag, and whether it stopped a flick.
     let samples: Sample[] = []
     let dragging = false
     let stopped = false
 
-    /** Only what a flick left moving stops: on its way to an island, the
-     * camera goes on unless it is dragged. */
+    /** Stops the map only if a flick left it moving: on its way to an island,
+     * the camera goes on unless it is dragged. */
     function press() {
       stopped = flicked
       if (flicked) stop()
@@ -245,12 +247,12 @@ export function useMapCamera(
       samples = []
     }
 
-    /** Follows a finger or the mouse. Whether it is a drag by now. */
+    /** Follows a finger or the mouse. Returns whether it is a drag by now. */
     function drag(next: Sample): boolean {
       const last = samples.at(-1)
       if (!dragging) {
         if (last && apart(last, next) < SLOP_PX) return false
-        // The finger that opened a menu, by staying where it was.
+        // Not for the finger that opened a menu with a long press.
         if (isPageCovered()) return false
         if (last) {
           dragging = true
@@ -271,7 +273,8 @@ export function useMapCamera(
         return
       }
       dragging = false
-      // Held still before it was let go, it stays there.
+      // If the pointer was still before it was let go, the map stays where it
+      // is.
       if (!first || !last || last.at === first.at || now - last.at > SPEED_MS) {
         handlersRef.current.onRest(view)
         return
@@ -286,8 +289,8 @@ export function useMapCamera(
         if (fastest * left < STILL) return null
         const way = SLOWING_MS * (1 - left)
         const next = within({ ...from, x: from.x + speed.x * way, y: from.y + speed.y * way })
-        // At the edges of the map it is over, or the next tap would do nothing
-        // but stop it.
+        // The flick ends at the edges of the map, or the next tap would do
+        // nothing but stop it.
         return way > 0 && next.x === view.x && next.y === view.y ? null : next
       })
       flicked = true
@@ -298,11 +301,12 @@ export function useMapCamera(
       y: clientY - place.top,
     })
 
-    // Two fingers: where they were, and the view then. `by` is how much of the
-    // least scale they ask for, if that can be a way out.
+    // A pinch: where the two fingers were as it started, and the view then.
+    // `by` is the scale they ask for, as a fraction of the least one, or null
+    // if this pinch is not a way out.
     let pinch: { spread: number; middle: Point; view: View; by: number | null } | null = null
-    // Whether a pinch went out or back: until all fingers are off the screen,
-    // what they do is no longer about the map.
+    // Whether a pinch has already left or gone back: what the fingers do is
+    // ignored until all of them are off the screen.
     let spent = false
 
     function startPinch({ touches }: TouchEvent) {
@@ -315,7 +319,7 @@ export function useMapCamera(
     }
 
     function startTouch(event: TouchEvent) {
-      // The first ones on the screen: both may come down at once.
+      // The first fingers on the screen: two may come down at once.
       if (event.touches.length === event.changedTouches.length) spent = false
       if (spent) return
       measure()
@@ -367,7 +371,7 @@ export function useMapCamera(
         samples = []
         return
       }
-      // A tap that stops the map does nothing else, nor does a drag.
+      // No click after a tap that stops the map, nor after a drag.
       if ((stopped || dragging) && event.cancelable) event.preventDefault()
       pinch = null
       letGo(event.timeStamp)
@@ -396,8 +400,9 @@ export function useMapCamera(
       letGo(event.timeStamp)
     }
 
-    // The last time the wheel turned. It is the same turn until it pauses, with
-    // the same `by` as a pinch and nothing left to do once it is `over`.
+    // The last time the wheel turned. Until it pauses, it is the same turn.
+    // `wheelBy` is for a turn what `by` is for a pinch, and the rest of a turn
+    // is ignored once it is `over`.
     let turned = -Infinity
     let wheelBy: number | null = null
     let over = false

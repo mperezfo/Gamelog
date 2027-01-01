@@ -7,8 +7,8 @@ export const EASE_MOVE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
 
 export const wantsLessMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** Something that moves from now on, for `ms` milliseconds: says how far along
- * the curve it is each time, from 0 to 1. */
+/** Starts a movement of `ms` milliseconds. Returns a function that says how far
+ * along the curve it is, from 0 to 1. */
 export function startMove(ms: number): () => number {
   if (wantsLessMotion()) return () => 1
   // An animation of nothing, which goes along the curve as a transition does.

@@ -29,40 +29,41 @@ interface GenreMapProps {
   onLeave: () => void
 }
 
-/** The width of a cover, in pixels, from which the islands show theirs, and
- * the greatest on the map and on an open island. */
+/** The width of a cover, in pixels, from which the islands show their covers,
+ * and the greatest width of a cover on the map and on an open island. */
 const COVERS_FROM = 26
 const MOST = 130
 const MOST_OPEN = 160
-/** How much larger than at first the map is when the small islands show their
- * names. */
+/** On a phone, how many times its initial size the map has to be for the small
+ * islands to show their names. */
 const NAMES_FROM = 1.25
-/** The width from which covers have their titles, and the size of these. They
- * keep it while the map gets larger, in steps too small to be seen: setting it
- * in each frame would slow the map down. */
+/** The width from which covers show their titles, and the font size of the
+ * titles. To keep that size as the map gets larger, they are corrected in
+ * steps too small to be seen: correcting them in each frame would slow the map
+ * down. */
 const TITLES_FROM = 80
 const TITLE = 11
 const TITLE_STEP = 1.05
-/** The least height for a map, in pixels, and how long the page keeps its size
- * before the map takes it. */
+/** The least height for a map, in pixels, and how long the size of the page has
+ * to stay the same, in milliseconds, before the map adapts to it. */
 const LEAST_ROOM = 120
 const RESIZED_MS = 120
 
 /**
  * The played games as a map: an island for each genre, with the games whose
  * main genre it is, and as large as they need. The islands of genres that have
- * games in common are close to each other. Pointing at one shows every game of
- * the genre, also those on the islands of other genres, and a line to each
- * genre it shares games with.
+ * games in common are close to each other. Pointing at an island shows every
+ * game of its genre, including those on other islands, and a line to each genre
+ * it shares games with.
  *
- * The map can be dragged and made larger, and then shows the covers of the
- * games on all the islands. On an open one, pointing at a cover shows the other
- * genres of its game. On a touch screen a tap does that, and another one opens
- * the game.
+ * The map can be dragged and zoomed, and shows the covers of the games on all
+ * the islands once it is large enough. On an open island, pointing at a cover
+ * shows the other genres of its game. On a touch screen a tap does that, and
+ * another tap opens the game.
  *
- * Pressing an island opens it: it shows its games, with the genres they share
- * around it and the rest of the map behind. Escape, Back, a press on the sea
- * or making it smaller closes it.
+ * Pressing an island opens it: it shows all the games of its genre, with the
+ * genres it shares games with around it and the rest of the map behind. Escape,
+ * Back, a press outside the islands or zooming out closes it.
  */
 export function GenreMap({ games, into: slug, ...props }: GenreMapProps) {
   const phone = usePhone()
@@ -71,15 +72,15 @@ export function GenreMap({ games, into: slug, ...props }: GenreMapProps) {
   useLayoutEffect(() => {
     const box = ref.current!
     const measure = () => {
-      // Nothing before the bar at the top of a phone has told its height, nor
-      // in a window where no map fits.
+      // Do nothing until the height of the top bar on a phone is known, or in a
+      // window where no map fits.
       if (box.clientHeight < LEAST_ROOM) return
       const next = { width: box.clientWidth, height: box.clientHeight }
       setRoom((current) => (current?.width === next.width && current.height === next.height ? current : next))
     }
     measure()
-    // Once a window that changes size stops: it may take the islands a while
-    // to find their places.
+    // Wait until the window stops changing size: it may take the islands a
+    // while to find their places.
     let wait = 0
     const observer = new ResizeObserver(() => {
       clearTimeout(wait)
@@ -148,8 +149,8 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
   if (kept.key !== key) setKept({ key, map })
   const plan = kept.key === key ? kept.map : map
 
-  // It stays as it is when the height changes a little: the page makes room
-  // for a notice.
+  // The shape of the map stays the same when the height changes only a little,
+  // as when the page makes room for a notice.
   const [shape, setShape] = useState(room)
   if (shape.width !== room.width || Math.abs(shape.height - room.height) > 80) setShape(room)
   const base = useMemo(() => layOut(plan, shape, phone), [plan, shape, phone])
@@ -161,36 +162,38 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
   const circles = scene?.circles ?? base.circles
   const cover = scene?.cover ?? base.cover
   const homes = useMemo(() => base.circles.map((circle): Drawn => ({ ...circle, cover: base.cover })), [base])
-  // The islands grow as the map opens, but not those of another year or size.
+  // The islands grow as the map opens, but not when the year or the size of the
+  // window changes.
   const [first] = useState(into === null ? base : null)
   const entersAt = (index: number) => {
     const { x, y } = base.circles[index]
     return Math.hypot(x / base.width - 0.5, y / base.height - 0.5) / Math.SQRT1_2
   }
 
-  // The view that was last drawn through a render, and the island that was
-  // open then: at rest, as the islands start or stop showing something, or
-  // as it gets half a screen away with their covers in sight.
+  // The view of the last render, and the island that was open then. It is
+  // updated when the camera stops, when the islands start or stop showing
+  // something, and when the view gets half a screen away with covers in sight.
   const [seen, setSeen] = useState({ x: 0, y: 0, scale: start, into })
   const detailOf = (scale: number) =>
     scale * base.cover >= COVERS_FROM ? 3 : scale >= start * NAMES_FROM ? 2 : scale > start * 0.85 ? 1 : 0
   const detail = detailOf(seen.scale)
   // Where the islands are at the moment.
   const drawnRef = useRef<Drawn[]>([])
-  // Names stay as large while the map gets larger.
+  // Names stay the same size on the screen while the map gets larger.
   const nameScaleAt = (scale: number) => Math.min(phone ? 1.25 : 1, 1 / scale)
   const islandsRef = useRef<HTMLUListElement>(null)
   const camera = useMapCamera(boxRef, {
     onDraw: (view) => {
-      // On each name that can be seen, rather than a variable on all of them:
-      // what is in them would be styled again too.
+      // Set on each name in view, rather than as a variable on all of them,
+      // which would make the browser style their contents again too.
       for (const name of namesRef.current!.querySelectorAll<HTMLElement>('[data-island-name]')) {
         if (isInSight(circles[Number(name.dataset.islandName)], view, room, 100)) name.style.scale = `${nameScaleAt(view.scale)}`
       }
       drawnRef.current.forEach(({ r }, index) => drawIcon(islandsRef.current!.children[index] as HTMLElement, homes[index].r, r, view.scale))
       const width = cover * view.scale
       const titles = Math.round(Math.log(width) / Math.log(TITLE_STEP))
-      // Only where they can be seen: on all of them it takes too long.
+      // Only on the islands in view: updating the titles on all of them takes
+      // too long.
       circles.forEach((circle, index) => {
         const island = islandsRef.current!.children[index] as HTMLElement
         const titled = width >= TITLES_FROM && isInSight(circle, view, room) ? String(titles) : undefined
@@ -209,10 +212,12 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
     onRest: (view) => setSeen({ ...view, into }),
     onOut: into === null ? undefined : leave,
   })
-  // Not that of the way there.
+  // While the camera goes to an open island, the view where it will stop, not
+  // the one it is passing through.
   const at: View = scene && seen.into !== into ? centredOn(scene.middle, scene.scale, room) : seen
 
-  // The game chosen with a finger, until something else opens.
+  // The game chosen with a finger, until a tap elsewhere or until the open
+  // island changes or closes.
   const [chosen, setChosen] = useState<{ game: number; intoId: number | null } | null>(null)
   if (chosen && (chosen.intoId !== intoId || !byId.has(chosen.game))) setChosen(null)
   const selected = chosen && byId.has(chosen.game) ? chosen.game : null
@@ -227,12 +232,14 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
   )
 
   const limits = useMemo((): Limits => {
-    // What the chosen game covers at the bottom can be brought into view.
+    // Makes room to bring into view what the card of the chosen game hides at
+    // the bottom.
     const more = selected === null ? 0 : GAME_ROOM
     if (!scene) return { left: 0, top: 0, right: base.width, bottom: base.height + more / start, least: fit, most: MOST / cover }
     const { scale, middle } = scene
     const view = centredOn(middle, scale, room)
-    // And what the view has around them.
+    // The open island and those around it, and whatever else is on screen when
+    // the camera is centred on them.
     return {
       left: Math.min(scene.left - MARGIN, -view.x / scale),
       top: Math.min(scene.top - MARGIN, -view.y / scale),
@@ -264,7 +271,8 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
       const { scale } = camera.current!.view()
       drawnRef.current.forEach((drawn, index) => {
         drawIsland(islandsRef.current!.children[index] as HTMLElement, homes[index], drawn, opened.includes(index), scale)
-        // One that fades out stays where it is.
+        // The names of the islands behind are hidden, so they stay where they
+        // are.
         if (!related || index === into || related.has(index)) drawName(namesRef.current!.children[index] as HTMLElement, drawn)
       })
       if (share < 1) frame = requestAnimationFrame(draw)
@@ -284,7 +292,7 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
     const { go, stay, view } = camera.current!
     const opened = scene && centredOn(scene.middle, scene.scale, room)
     if (was?.year !== year || was.shape !== shape || was.phone !== phone) {
-      // Another map, whose islands do not come from anywhere.
+      // Another map: its islands appear in their places, without moving there.
       before.current = null
       const list = sceneRef.current!
       list.toggleAttribute('data-still', true)
@@ -302,7 +310,8 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
         go(showing(before.current?.whole ? { ...back, scale: fit } : back, left, room), limits, TRAVEL_MS)
       }
     } else if (was.base !== base) {
-      // The genres of a game changed. The open island stays where it was seen.
+      // The genres of a game changed. The open island stays in the same place
+      // on the screen.
       const { x, y, scale } = view()
       const [from, to] = island && was.island ? [was.island, island] : [{ x: 0, y: 0 }, { x: 0, y: 0 }]
       go({ x: x + (from.x - to.x) * scale, y: y + (from.y - to.y) * scale, scale }, limits)
@@ -363,8 +372,8 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
     return middle === null ? null : relatedTo(map, middle)
   }, [map, into, picked])
 
-  // The island last pointed at on the map. It stays once none is, so that the
-  // same covers fade out, and no other ones with them.
+  // The island last pointed at on the map. It is kept after the pointer leaves,
+  // so that only the covers that were showing fade out.
   const [lit, setLit] = useState<number | null>(null)
   if (into === null && picked !== null && picked !== lit) setLit(picked)
 
@@ -383,8 +392,8 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
   const [menu, setMenu] = useState<IslandMenuRequest | null>(null)
   const held = menu && genres[menu.index]
 
-  // After the first render: there are hundreds of covers, which nothing shows
-  // yet, and which are then there as soon as something does.
+  // The covers wait until after the first render: there are hundreds of them,
+  // still hidden, and they have to be ready when an island shows them.
   const withCovers = useDeferredValue(true, into !== null)
   const allCovers = into === null && detail === 3
   const large = cover * at.scale >= (phone ? 20 : 24)
@@ -396,7 +405,8 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
         onPointerDownCapture={(event) => {
           touched.current = event.pointerType !== 'mouse'
         }}
-        // Not as the pointer enters: an island may come under one that is still.
+        // Not as the pointer enters: an island may have moved under a pointer
+        // that is still.
         onPointerMove={(event) => {
           if (event.pointerType === 'mouse' && event.buttons === 0) point(targetOf(event))
         }}
@@ -405,7 +415,7 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
           const target = targetOf(event)
           if (!target || !event.target.matches(':focus-visible')) return
           point(target)
-          // The keyboard may have gone to one that is off the screen.
+          // The focus may have moved to something that is off the screen.
           const { left, top, width } = event.target.getBoundingClientRect()
           const box = boxRef.current!.getBoundingClientRect()
           const { view, go } = camera.current!
@@ -417,7 +427,7 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
         onClick={(event) => {
           const target = targetOf(event)
           if (target && 'game' in target) {
-            // Not for the Enter key, which has no finger.
+            // Not for the Enter key, which opens the game at once.
             if (touched.current && event.detail > 0 && target.game !== selected) setChosen({ game: target.game, intoId })
             else onOpenGame(byId.get(target.game)!.game)
           } else if (target && target.island !== into) onEnter(genres[target.island].genre.slug)
@@ -433,8 +443,8 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
                 const isLit = lit !== null && games.some(({ genres }) => genres.includes(lit))
                 const isNear = isInSight(circles[index], at, room, Math.max(room.width, room.height) / 2)
                 const shows = withCovers && (into === null ? (allCovers && isNear) || (picked !== null && isLit) : index === into)
-                // Its games with the genre pointed at stand out, if it is not
-                // the island of that genre.
+                // On the islands of other genres, the games that have the genre
+                // pointed at stand out.
                 const marks = picked !== null && picked !== index && games.some(({ genres }) => genres.includes(picked))
                 return (
                   <Island

@@ -12,15 +12,15 @@ interface GenreMapLinesProps {
   isBehind: (index: number) => boolean
   /** Where the cover of a game is. */
   coverAt: (placed: MapGame) => Point
-  /** Always there. */
+  /** The lines that show all the time while an island is open. */
   quiet: Line[]
-  /** Those of what is pointed at or chosen. */
+  /** The lines of the island or the game that is pointed at or chosen. */
   strong: Line[]
-  /** Whether those are of one game. */
+  /** Whether the strong lines are those of one game. */
   one: boolean
-  /** That of the map, so that they are as thin at any size. */
+  /** The scale of the map, so that the lines are equally thin at any scale. */
   scale: number
-  /** Waits for the islands to get to their places. */
+  /** Whether the quiet lines wait for the islands to get to their places. */
   late: boolean
 }
 
@@ -49,8 +49,8 @@ function Group({ genres, circles, isBehind, coverAt, lines, width, late, classNa
     [genres, lines, circles, isBehind, coverAt],
   )
   const shown = now.length > 0
-  // The last ones stay, to fade out: with their colours, as the genres may be
-  // those of another year by then.
+  // The last lines are kept while they fade out, and so are their colours: the
+  // genres may be those of another year by then.
   const [last, setLast] = useState(now)
   if (shown && now !== last) setLast(now)
   // When they come back they are new ones, to be drawn from the start again.

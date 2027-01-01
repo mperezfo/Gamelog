@@ -76,7 +76,8 @@ export function PullToSearch({ pageRef, onOpen }: { pageRef: RefObject<HTMLEleme
       const target = event.target as Element
       if (target.closest(OWN_DRAG)) return
       for (let node: Element | null = target; node && node !== page; node = node.parentElement) {
-        // The genre map says so by itself (see useMapCamera).
+        // The genre map has no scroll, so it sets this attribute (see
+        // useMapCamera).
         if (node.scrollTop > 0 || node.hasAttribute('data-scrolled')) return
       }
       const { clientX: x, clientY: y } = event.touches[0]

@@ -1,8 +1,9 @@
-/** Moves the islands of the genre map, with their names, as one opens or closes.
+/** Moves the islands of the genre map, with their names, as one opens or
+ * closes.
  *
  * By hand in each frame: with transitions the browser draws each part of each
- * island on its own, and a phone cannot keep up with it. What these expect to
- * find in an element is in GenreMapIsland. */
+ * island on its own, and a phone cannot keep up with it. The elements that
+ * these functions expect are those of GenreMapIsland. */
 
 import type { Circle } from './genreMapLayout'
 
@@ -41,7 +42,7 @@ export function drawIcon(island: HTMLElement, home: number, r: number, scale: nu
   if (icon) icon.style.scale = `${(Math.min(iconSize(r), MOST_ICON / scale) / iconSize(home)) * (home / r)}`
 }
 
-/** Draws the name of an island over it, on its way with it. */
+/** Moves the name of an island along with it, just above its edge. */
 export function drawName(name: HTMLElement, { x, y, r }: Circle) {
   name.style.translate = `${x}px ${y - r}px`
 }

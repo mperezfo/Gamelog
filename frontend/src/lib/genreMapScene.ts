@@ -25,12 +25,13 @@ export interface Size {
 const GAP = 9
 export const MARGIN = 16
 
-/** The least scale of the map on a computer: its names, which are all there,
- * are 11 pixels high then. */
+/** The least scale that layOut aims for on a computer: the names of the map,
+ * which are all there, are 11 pixels high then. */
 const LEAST_FIT = 11 / 12
-/** The least at which they can still be read. */
+/** The least scale at which the names can still be read. */
 const LEAST_READ = 9 / 12
-/** The islands get no smaller than this for it. */
+/** The least `size` that layOut gives the islands to keep the names
+ * readable. */
 const LEAST_SIZE = 0.5
 
 /** The places of some games on an island, by their ids: from its middle, in
@@ -69,7 +70,7 @@ export function startOf(base: Base, room: Size, phone: boolean): number {
 
 export function layOut(map: GenreMapData, room: Size, phone: boolean): Base {
   if (phone) return withGames(map, groundAt(map, 1.25, room, phone), 1.25)
-  // On a computer, as large as they can be for the map to fit.
+  // On a computer, the islands are as large as they can be for the map to fit.
   const inner = innerOf(room)
   let size = largest(0.6, 1.5, (size) => areaOf(islandsAt(map, size), GAP) < inner.width * inner.height)
   let ground = groundAt(map, size, room, phone)
@@ -88,7 +89,8 @@ const innerOf = (room: Size): Size => ({ width: room.width - MARGIN * 2, height:
 const COVER = 14
 const SMALLEST = 18
 
-/** About the radius that some games take on an island, in widths of a cover. */
+/** Roughly the radius that some games take on an island, in widths of a
+ * cover. */
 const radiusOf = (games: number) => 0.64 * Math.sqrt(games) + 0.18
 
 /** As large as their games need. */
