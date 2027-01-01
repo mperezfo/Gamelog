@@ -51,8 +51,9 @@ const RESIZED_MS = 120
 /**
  * The played games as a map: an island for each genre, with the games whose
  * main genre it is, and as large as they need. The islands of genres that have
- * games in common are close to each other. Pointing at one shows its games,
- * there and on the other islands they are on, and a line to each of these.
+ * games in common are close to each other. Pointing at one shows every game of
+ * the genre, also those on the islands of other genres, and a line to each
+ * genre it shares games with.
  *
  * The map can be dragged and made larger, and then shows the covers of the
  * games on all the islands. On an open one, pointing at a cover shows the other
