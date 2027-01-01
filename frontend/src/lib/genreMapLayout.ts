@@ -419,10 +419,11 @@ export function settleCovers(covers: Cover[], toEdge = false): { places: Point[]
     const distance = (r - 0.5) * (toward === null ? Math.sqrt(part(seed, 2)) * 0.7 : 0.75 + part(seed, 2) * 0.25)
     return { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance }
   })
+  const near = nearPairs(places)
   for (let step = 0; ; step++) {
     const pulling = toEdge && step < PULL_STEPS
     if (pulling) pullToSides(places, covers)
-    const over = pushApart(places, wide, r)
+    const over = pushApart(places, wide, r, near())
     if (over < 0.03 && !pulling) return centred(places)
     if (step > PULL_STEPS) r *= 1.001
   }
@@ -452,23 +453,58 @@ function pullToSides(places: Point[], covers: Cover[]) {
   })
 }
 
+/** How far apart two covers can be to count as near, in widths of a cover. */
+const NEAR = 1.9
+
+/** The pairs of covers that may come to touch, by their indexes: one after
+ * another, as `[a, b, a, b]`. There are far fewer than there are pairs, and
+ * they are only looked for again once some cover has moved far enough for
+ * another one to be near it. */
+function nearPairs(p: Point[]): () => number[] {
+  let pairs: number[] = []
+  let from: Point[] = []
+  const most = (NEAR - 1 - LOOSE) / 2
+  return () => {
+    if (from.length > 0 && p.every(({ x, y }, index) => Math.hypot(x - from[index].x, y - from[index].y) < most)) return pairs
+    from = p.map(({ x, y }) => ({ x, y }))
+    const cellOf = ({ x, y }: Point, dx = 0, dy = 0) => (Math.floor(x / NEAR) + dx) * 4096 + Math.floor(y / NEAR) + dy
+    const cells = new Map<number, number[]>()
+    p.forEach((point, index) => {
+      const key = cellOf(point)
+      const cell = cells.get(key)
+      if (cell) cell.push(index)
+      else cells.set(key, [index])
+    })
+    pairs = []
+    p.forEach((point, a) => {
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (const b of cells.get(cellOf(point, dx, dy)) ?? []) {
+            if (b > a && Math.hypot(p[b].x - point.x, p[b].y - point.y) < NEAR) pairs.push(a, b)
+          }
+        }
+      }
+    })
+    return pairs
+  }
+}
+
 /** One step of the covers away from those they are on, inside a circle. How
  * far they still were on each other, at most. */
-function pushApart(p: Point[], wide: number[], r: number): number {
+function pushApart(p: Point[], wide: number[], r: number, near: number[]): number {
   let most = 0
-  for (let i = 0; i < p.length; i++) {
-    for (let j = i + 1; j < p.length; j++) {
-      const [dx, dy] = [p[j].x - p[i].x || 0.01, p[j].y - p[i].y || 0.01]
-      const distance = Math.hypot(dx, dy)
-      const over = (wide[i] + wide[j]) / 2 - distance
-      if (over <= 0) continue
-      most = Math.max(most, over)
-      const by = over / distance / 2
-      p[i].x -= dx * by
-      p[i].y -= dy * by
-      p[j].x += dx * by
-      p[j].y += dy * by
-    }
+  for (let pair = 0; pair < near.length; pair += 2) {
+    const [a, b] = [near[pair], near[pair + 1]]
+    const [dx, dy] = [p[b].x - p[a].x || 0.01, p[b].y - p[a].y || 0.01]
+    const distance = Math.hypot(dx, dy)
+    const over = (wide[a] + wide[b]) / 2 - distance
+    if (over <= 0) continue
+    most = Math.max(most, over)
+    const by = over / distance / 2
+    p[a].x -= dx * by
+    p[a].y -= dy * by
+    p[b].x += dx * by
+    p[b].y += dy * by
   }
   for (const point of p) {
     const over = Math.hypot(point.x, point.y) / (r - 0.5)

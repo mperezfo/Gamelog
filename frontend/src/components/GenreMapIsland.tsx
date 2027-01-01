@@ -27,8 +27,9 @@ export interface IslandMenuRequest extends Pick<ContextMenuState, 'source' | 'po
 
 /** What opens the menu of an island. There is one menu for all of them (see
  * IslandMenu): one for each would slow the map down. */
-function useIslandMenu(index: number, onMenu: (request: IslandMenuRequest) => void) {
+function useIslandMenu(index: number, onMenu: (request: IslandMenuRequest) => void, hint = true) {
   const { triggerProps } = useContextMenu<HTMLElement>(undefined, {
+    hint,
     controlled: {
       open: false,
       onOpen: (source, point, anchor) => onMenu({ index, source, point, anchor, open: true }),
@@ -93,6 +94,9 @@ interface IslandProps {
   /** When it grows as the map opens, from 0 for the first one to 1. */
   enterAt: number
   open: boolean
+  /** Whether it shows that it has no games of its own: on the map, where the
+   * others have theirs on them. */
+  empty: boolean
   /** How much of its colour it has: 0 at rest, 1 for one that shares games
    * with the one pointed at or open, and 2 for that one. */
   tone: 0 | 1 | 2
@@ -131,6 +135,7 @@ export const Island = memo(function Island({
   scale,
   enterAt,
   open,
+  empty,
   tone,
   behind,
   overLines,
@@ -145,7 +150,8 @@ export const Island = memo(function Island({
 }: IslandProps) {
   const { genre, games, main } = entry
   const triggerProps = useIslandMenu(index, onMenu)
-  const empty = !open && main.length === 0
+  // One pixel on the screen.
+  const pixel = home.r / r / scale
   // Only where there are rings: for hundreds of covers it takes too long.
   const ring = (genreMarked !== null || gameMarked !== null) && {
     '--tint': genreColor(genres[genreMarked ?? index].genre) ?? 'var(--gl-ink-faint)',
@@ -174,7 +180,7 @@ export const Island = memo(function Island({
             behind
               ? 'bg-sunken opacity-60 hover:opacity-100'
               : empty
-                ? `border-(length:--island-pixel) border-dashed bg-canvas ${tone === 0 ? 'border-line-strong' : 'border-current'}`
+                ? 'bg-canvas'
                 : 'bg-sunken',
             tone === 2 ? 'before:opacity-25' : tone === 1 ? 'before:opacity-15' : 'before:opacity-0',
             'in-data-entering:genre-map-enter',
@@ -184,16 +190,23 @@ export const Island = memo(function Island({
               '--tint': genreColor(genre) ?? 'var(--gl-ink-faint)',
               width: home.r * 2,
               height: home.r * 2,
-              '--island-pixel': `${home.r / r / scale}px`,
+              '--island-pixel': `${pixel}px`,
               '--enter': enterAt,
             } as CSSProperties
           }
         >
+          {empty && (
+            // Not a border, which is at least a pixel wide before the map makes
+            // it larger.
+            <svg aria-hidden="true" className={`absolute inset-0 size-full ${tone === 0 ? 'text-line-strong' : ''}`} fill="none" stroke="currentColor">
+              <circle cx={home.r} cy={home.r} r={home.r - pixel / 2} strokeWidth={pixel} strokeDasharray={pixel * 3} />
+            </svg>
+          )}
           {genre.icon && (
             <span
               aria-hidden="true"
               data-icon
-              className={`relative flex duration-200 pointer-fine:transition-opacity motion-reduce:transition-none ${covers === 'none' ? '' : 'opacity-0'}`}
+              className={`relative flex duration-200 pointer-fine:transition-opacity motion-reduce:transition-none ${covers === 'none' || empty ? '' : 'opacity-0'}`}
               style={{ fontSize: iconSize(home.r) }}
             >
               {/* At once: of all that changes as an island opens, this is what
@@ -249,7 +262,8 @@ interface IslandNameProps {
 
 /** The name of an island, which is a part of it for the pointer. */
 export const IslandName = memo(function IslandName({ entry, index, onMenu, shown, goes = false, strong, scale, at, enterAt = 0 }: IslandNameProps) {
-  const triggerProps = useIslandMenu(index, onMenu)
+  // Nothing that scales it: it has a scale of its own.
+  const triggerProps = useIslandMenu(index, onMenu, false)
   return (
     <div className={`absolute size-0 ${at ? 'animate-appear' : goes ? '' : `transition-opacity ${MOVE}`} ${shown ? '' : 'opacity-0'}`} style={at && { translate: `${at.x}px ${at.y - at.r}px` }}>
       <span

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 
 import { swallowNextClick } from '../lib/longPress'
+import { isPageCovered } from '../lib/keyboard'
 import { startMove, wantsLessMotion } from '../lib/motion'
 import { apart, between, type Point } from './usePinch'
 
@@ -26,6 +27,8 @@ export interface Camera {
   /** Takes it as near to a view as the limits allow, at once or in `ms`
    * milliseconds. */
   go: (view: View, limits: Limits, ms?: number) => void
+  /** Keeps to new limits where it is, or on its way to where it goes. */
+  stay: (limits: Limits) => void
 }
 
 /** How long it takes to get to an island, or back. */
@@ -44,6 +47,10 @@ const STILL = 0.04
  * touchpad comes as a wheel too, that turns much less. */
 const WHEEL = 0.0016
 const WHEEL_PINCH = 0.01
+/** The most that one turn counts for, in pixels. A mouse whose wheel turns with
+ * Ctrl pressed looks like a pinch, but turns as much as ever. */
+const WHEEL_MOST = 240
+const WHEEL_PINCH_MOST = 20
 /** The height of a line, for a wheel that counts in lines. */
 const LINE_PX = 32
 /** How long the map takes to do most of what the wheel asked for. */
@@ -99,6 +106,8 @@ export function useMapCamera(
     let flicked = false
     // What the wheel asked for, which the map follows.
     let asked: View | null = null
+    // Where it is on its way to, if it goes somewhere.
+    let goal: View | null = null
 
     const scaleWithin = (scale: number) => clamp(scale, limits.least, limits.most)
 
@@ -161,6 +170,7 @@ export function useMapCamera(
       frame = 0
       flicked = false
       asked = null
+      goal = null
     }
 
     /** Draws what `step` returns in each frame, until it returns null. */
@@ -179,10 +189,13 @@ export function useMapCamera(
       frame = requestAnimationFrame(next)
     }
 
-    function go(goal: View, nextLimits: Limits, ms = 0) {
+    function go(next: View, nextLimits: Limits, ms = 0) {
       limits = limitsRef.current = nextLimits
       measure()
-      const to = within({ ...goal, scale: scaleWithin(goal.scale) })
+      // The wheel has nothing left to take back.
+      clearTimeout(pause)
+      wheelBy = null
+      const to = within({ ...next, scale: scaleWithin(next.scale) })
       const same = to.x === view.x && to.y === view.y && to.scale === view.scale
       if (ms === 0 || same || wantsLessMotion()) {
         stop()
@@ -199,7 +212,10 @@ export function useMapCamera(
         const along = (key: keyof View) => from[key] + (to[key] - from[key]) * share
         return { x: along('x'), y: along('y'), scale: along('scale') }
       })
+      goal = to
     }
+
+    const stay = (nextLimits: Limits) => (goal ? go(goal, nextLimits, TRAVEL_MS) : go(view, nextLimits))
 
     /** After a try at the way out: takes it, or goes back. `by` is how much
      * of its least scale the map was asked to have. */
@@ -229,6 +245,8 @@ export function useMapCamera(
       const last = samples.at(-1)
       if (!dragging) {
         if (last && apart(last, next) < SLOP_PX) return false
+        // The finger that opened a menu, by staying where it was.
+        if (isPageCovered()) return false
         if (last) {
           dragging = true
           stop()
@@ -243,7 +261,10 @@ export function useMapCamera(
       const [first, last] = [samples[0], samples.at(-1)]
       samples = []
       catchUp()
-      if (!dragging) return
+      if (!dragging) {
+        if (stopped) handlersRef.current.onRest(view)
+        return
+      }
       dragging = false
       // Held still before it was let go, it stays there.
       if (!first || !last || last.at === first.at || now - last.at > SPEED_MS) {
@@ -279,18 +300,22 @@ export function useMapCamera(
     // what they do is no longer about the map.
     let spent = false
 
+    function startPinch({ touches }: TouchEvent) {
+      const [a, b] = [at(touches[0]), at(touches[1])]
+      stop()
+      const canLeave = handlersRef.current.onOut !== undefined && isWhole(view.scale)
+      pinch = { spread: apart(a, b), middle: between(a, b), view, by: canLeave ? 1 : null }
+      dragging = true
+      samples = []
+    }
+
     function startTouch(event: TouchEvent) {
-      if (event.touches.length === 1) spent = false
+      // The first ones on the screen: both may come down at once.
+      if (event.touches.length === event.changedTouches.length) spent = false
       if (spent) return
       measure()
-      if (event.touches.length === 2) {
-        const [a, b] = [at(event.touches[0]), at(event.touches[1])]
-        stop()
-        const canLeave = handlersRef.current.onOut !== undefined && isWhole(view.scale)
-        pinch = { spread: apart(a, b), middle: between(a, b), view, by: canLeave ? 1 : null }
-        dragging = true
-        samples = []
-      } else if (event.touches.length === 1) {
+      if (event.touches.length === 2) startPinch(event)
+      else if (event.touches.length === 1) {
         pinch = null
         press()
         samples = [{ ...at(event.touches[0]), at: event.timeStamp }]
@@ -318,12 +343,17 @@ export function useMapCamera(
         pinch = null
         samples = []
         spent = true
+        dragging = event.touches.length > 0
         if (event.cancelable) event.preventDefault()
         leaveOrReturn(by)
         return
       }
       if (spent) {
         if (event.touches.length === 0) dragging = false
+        return
+      }
+      if (event.touches.length > 1) {
+        startPinch(event)
         return
       }
       if (event.touches.length > 0) {
@@ -379,22 +409,23 @@ export function useMapCamera(
       turned = event.timeStamp
       if (over) return
       const turn = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * LINE_PX : event.deltaY
-      const by = Math.exp(-clamp(turn, -240, 240) * (event.ctrlKey ? WHEEL_PINCH : WHEEL))
+      const most = event.ctrlKey ? WHEEL_PINCH_MOST : WHEEL_MOST
+      const by = Math.exp(-clamp(turn, -most, most) * (event.ctrlKey ? WHEEL_PINCH : WHEEL))
       const from = asked ?? view
-      if (wheelBy !== null && (by < 1 || wheelBy < 1)) {
-        wheelBy *= by
-        clearTimeout(pause)
+      clearTimeout(pause)
+      if (wheelBy !== null) wheelBy = (wheelBy < 1 ? wheelBy : from.scale / limits.least) * by
+      if (wheelBy !== null && wheelBy < 1) {
         if (wheelBy < WAY_OUT) {
           over = true
           leaveOrReturn(wheelBy)
           return
         }
         pause = window.setTimeout(() => {
-          if (wheelBy !== null && wheelBy < 1) leaveOrReturn(wheelBy)
+          if (wheelBy !== null) leaveOrReturn(wheelBy)
           wheelBy = null
         }, WHEEL_PAUSE_MS)
       }
-      const goal =
+      const to =
         wheelBy !== null && wheelBy < 1
           ? scaledAt(from, at(event), limits.least * wheelBy, yielding)
           : scaledAt(from, at(event), from.scale * by)
@@ -403,15 +434,15 @@ export function useMapCamera(
         const now = performance.now()
         const share = 1 - Math.exp((last - now) / WHEEL_MS)
         last = now
-        if (view === goal) return null
-        if (Math.abs(goal.scale / view.scale - 1) < 0.001 && apart(goal, view) < 0.5) return goal
-        const along = (key: keyof View) => view[key] + (goal[key] - view[key]) * share
+        if (view === to) return null
+        if (Math.abs(to.scale / view.scale - 1) < 0.001 && apart(to, view) < 0.5) return to
+        const along = (key: keyof View) => view[key] + (to[key] - view[key]) * share
         return { x: along('x'), y: along('y'), scale: along('scale') }
       })
-      asked = goal
+      asked = to
     }
 
-    cameraRef.current = { view: () => view, go }
+    cameraRef.current = { view: () => view, go, stay }
     box.addEventListener('touchstart', startTouch, { passive: true })
     box.addEventListener('touchmove', moveTouch, { passive: false })
     box.addEventListener('touchend', endTouch, { passive: false })
@@ -423,6 +454,7 @@ export function useMapCamera(
       cancelAnimationFrame(due)
       clearTimeout(pause)
       cameraRef.current = null
+      box.toggleAttribute('data-scrolled', false)
       box.removeEventListener('touchstart', startTouch)
       box.removeEventListener('touchmove', moveTouch)
       box.removeEventListener('touchend', endTouch)

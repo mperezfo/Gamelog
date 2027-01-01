@@ -55,20 +55,20 @@ export interface OpenScene extends Scene {
 }
 
 /** The scale at which all of the map is in view. */
-export const fitOf = (base: Base, room: Size) => Math.min(room.width / base.width, room.height / base.height, 1.5)
+export const fitOf = ({ width, height }: Size, room: Size) => Math.min(room.width / width, room.height / height, 1.5)
 
 export function layOut(map: GenreMapData, room: Size, phone: boolean): Base {
-  if (phone) return layOutAt(map, 1.25, room, phone)
+  if (phone) return withGames(map, groundAt(map, 1.25, room, phone), 1.25)
   // On a computer, as large as they can be for the map to fit.
   const inner = innerOf(room)
   let size = largest(0.6, 1.5, (size) => areaOf(islandsAt(map, size), GAP) < inner.width * inner.height)
-  let base = layOutAt(map, size, room, phone)
+  let ground = groundAt(map, size, room, phone)
   // That is an estimate, and its names may still be too small.
-  for (let more = 3; more > 0 && size > LEAST_SIZE && fitOf(base, room) < LEAST_FIT; more--) {
-    size = Math.max(LEAST_SIZE, size * (fitOf(base, room) / LEAST_FIT) ** 2)
-    base = layOutAt(map, size, room, phone)
+  for (let more = 3; more > 0 && size > LEAST_SIZE && fitOf(ground, room) < LEAST_FIT; more--) {
+    size = Math.max(LEAST_SIZE, size * (fitOf(ground, room) / LEAST_FIT) ** 2)
+    ground = groundAt(map, size, room, phone)
   }
-  return base
+  return withGames(map, ground, size)
 }
 
 const innerOf = (room: Size): Size => ({ width: room.width - MARGIN * 2, height: room.height - MARGIN * 2 })
@@ -78,26 +78,31 @@ const innerOf = (room: Size): Size => ({ width: room.width - MARGIN * 2, height:
 const COVER = 14
 const SMALLEST = 18
 
+/** About the radius that some games take on an island, in widths of a cover. */
+const radiusOf = (games: number) => 0.64 * Math.sqrt(games) + 0.18
+
 /** As large as their games need. */
 const islandsAt = ({ genres }: GenreMapData, size: number): Island[] =>
-  genres.map(({ genre, main }) => ({
-    r: Math.max(SMALLEST, (0.64 * Math.sqrt(main.length) + 0.18) * COVER) * size,
-    label: labelWidth(genre),
-  }))
+  genres.map(({ genre, main }) => ({ r: Math.max(SMALLEST, radiusOf(main.length) * COVER) * size, label: labelWidth(genre) }))
 
-function layOutAt(map: GenreMapData, size: number, room: Size, phone: boolean): Base {
+/** The map without its games. */
+type Ground = Omit<Base, 'places' | 'cover'>
+
+function groundAt(map: GenreMapData, size: number, room: Size, phone: boolean): Ground {
   const inner = innerOf(room)
   const islands = islandsAt(map, size)
   const across = phone ? widthLike(islands, GAP, inner) : Math.sqrt((areaOf(islands, GAP) * inner.width) / inner.height)
   const laid = placeIslands(islands, map.ties, across, GAP)
   const { left, top, right, bottom } = around(laid.circles, islands)
   const circles = laid.circles.map(({ x, y, r }) => ({ x: x - left + MARGIN, y: y - top + MARGIN, r }))
-  const arranged = map.genres.map(({ main }, index) => arrange(main, index, circles))
+  return { islands, circles, width: right - left + MARGIN * 2, height: bottom - top + MARGIN * 2 }
+}
+
+function withGames({ genres }: GenreMapData, ground: Ground, size: number): Base {
+  const { circles } = ground
+  const arranged = genres.map(({ main }, index) => arrange(main, index, circles))
   return {
-    islands,
-    circles,
-    width: right - left + MARGIN * 2,
-    height: bottom - top + MARGIN * 2,
+    ...ground,
     places: arranged.map(({ places }) => places),
     cover: Math.min(COVER * size, ...arranged.map(({ r }, index) => circles[index].r / r)),
   }
@@ -141,7 +146,7 @@ export function openIsland(map: GenreMapData, base: Base, into: number, room: Si
   // Room between them for the lines of the games they share.
   const gap = phone ? 18 : 34
   // The covers are as large as they can be for the islands to fit.
-  const { r } = arrange(games, into, base.circles)
+  const r = radiusOf(games.length)
   const islandsWith = (cover: number) =>
     base.islands.map(({ label }, index) =>
       index === into
@@ -165,6 +170,6 @@ const context = document.createElement('canvas').getContext('2d')!
 
 /** The width of a genre's name. */
 function labelWidth(genre: Lookup): number {
-  context.font = '500 12px Figtree, sans-serif'
+  context.font = "500 12px 'Figtree Variable', sans-serif"
   return context.measureText(genre.name).width + 2
 }

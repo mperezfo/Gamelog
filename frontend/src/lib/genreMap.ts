@@ -37,6 +37,10 @@ export interface GenreMapData {
   ties: GenreTie[]
 }
 
+/** All that the places of the islands and of their games depend on. */
+export const placesKey = ({ genres }: GenreMapData): string =>
+  JSON.stringify(genres.map(({ genre, main }) => [genre.id, genre.name, main.map(({ game, genres }) => [game.id, ...genres])]))
+
 export function genreMapOf(games: Game[]): GenreMapData {
   const counts = new Map<number, { genre: Lookup; count: number }>()
   for (const { genres = [] } of games) {

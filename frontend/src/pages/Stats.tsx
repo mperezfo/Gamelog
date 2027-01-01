@@ -123,7 +123,7 @@ export function Stats() {
   const island = useHistoryParam('island')
   const location = useLocation()
   const navigate = useNavigate()
-  const view: View = island.value || new URLSearchParams(location.search).get('view') === 'map' ? 'map' : 'time'
+  const view: View = new URLSearchParams(location.search).get('view') === 'map' ? 'map' : 'time'
   const viewId = useId()
   const phone = usePhone()
   const [kind, setKind] = useState<BreakdownKind>('platforms')
@@ -211,9 +211,11 @@ export function Stats() {
   useCommand(COMMANDS.changePeriod, { run: () => periodRef.current?.click(), enabled: years.length > 0 })
 
   function pickYear(value: string) {
-    // The step in history that the island was becomes the year's.
+    // The step in history that the island was, if it was one, becomes the
+    // year's.
     if (island.value && value !== year) {
-      replaceAddress((params) => (value ? params.set('year', value) : params.delete('year')), value && !year ? ['year'] : [])
+      const added = value && !year && location.state?.params?.includes('island') ? ['year'] : []
+      replaceAddress((params) => (value ? params.set('year', value) : params.delete('year')), added)
     } else if (value) yearParam.set(value)
     else yearParam.clear()
   }
@@ -247,19 +249,26 @@ export function Stats() {
   )
 
   const mapShown = view === 'map' && played.length > 0
-  // The genre whose island is open, which a phone has as its title.
+  // The genre whose island is open. A phone has it as its title.
   const openGenre =
-    phone && island.value ? scoped.flatMap(({ genres = [] }) => genres).find(({ slug }) => slug === island.value) : undefined
+    mapShown && island.value ? scoped.flatMap(({ genres = [] }) => genres).find(({ slug }) => slug === island.value) : undefined
+  // An island that is not there: of a link, or of a genre that the last of its
+  // games no longer has.
+  const isLost = games.data !== undefined && island.value !== null && !openGenre
+  useEffect(() => {
+    if (isLost) island.clear()
+  }, [isLost, island])
   const titleRef = useRef<HTMLDivElement>(null)
   const [viewsOpen, setViewsOpen] = useState(false)
+  if (viewsOpen && !phone) setViewsOpen(false)
 
   return (
     // The map takes the height that the rest of the page leaves.
     <div className={mapShown ? 'flex h-full flex-col' : undefined}>
       <div className={`mx-auto flex w-full max-w-5xl flex-col gap-8 px-(--page-pad) py-5 sm:py-6 ${mapShown ? 'sm:pb-2' : ''}`}>
         <PageHeader
-          title={openGenre?.name ?? (phone && mapShown ? 'Genre map' : 'Stats')}
-          onBack={openGenre && island.clear}
+          title={phone && mapShown ? (openGenre?.name ?? 'Genre map') : 'Stats'}
+          onBack={phone && openGenre ? island.clear : undefined}
           menu={phone && played.length > 0 && !openGenre ? { open: viewsOpen, onOpen: () => setViewsOpen(true) } : undefined}
         >
           {years.length > 0 && (
@@ -274,7 +283,7 @@ export function Stats() {
             />
           )}
         </PageHeader>
-        <Popover anchorRef={titleRef} open={viewsOpen && phone} onClose={() => setViewsOpen(false)} aria-label="View" className="p-1 pb-2">
+        <Popover anchorRef={titleRef} open={viewsOpen} onClose={() => setViewsOpen(false)} aria-label="View" className="p-1 pb-2">
           {PHONE_VIEWS.map(({ value, label, icon }) => (
             <SheetRow
               key={value}
@@ -308,7 +317,7 @@ export function Stats() {
 
         {games.data && (
           <>
-            {!(phone && mapShown) && (
+            {!mapShown && (
               <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
                 <Figure
                   label={year ? `Played in ${year}` : 'Played'}
