@@ -101,6 +101,13 @@ function LibraryShell({ user, children }: AppShellProps) {
   const renamed = modal.missing ? games.data?.find((game) => game.id === shownPanel?.game?.id) : undefined
   const panelGame = modal.game ?? renamed
   const panelOpen = Boolean(panelGame || modal.creating)
+  // Turned on its side, a phone can be too wide for the search screen and the
+  // list of sections. Both are closed here: otherwise they would open again by
+  // themselves once the phone is upright.
+  if (!phone && (searchOpen || sectionsOpen)) {
+    setSearchBy(null)
+    setSectionsOpen(false)
+  }
   const openSearch = useCallback(() => setSearchBy('tap'), [])
   const pullSearch = useCallback(() => setSearchBy('pull'), [])
   const closeSearch = useCallback(() => setSearchBy(null), [])
@@ -186,15 +193,16 @@ function LibraryShell({ user, children }: AppShellProps) {
 
   // `?focus=search`, the address of the installed app's Search shortcut
   // (see manifest.webmanifest): the search box, focused, or a phone's search
-  // screen. Taken out of the address at once, so that a reload or Back does
-  // not focus it again.
+  // screen. The parameter is taken out of the address first, so that a reload
+  // or Back does not open the search again. The search screen adds a step to
+  // the history, so it opens only once the address no longer has the parameter.
   const [searchParams, setSearchParams] = useSearchParams()
   const focusSearch = searchParams.get(FOCUS_PARAM) === 'search'
   const [searchFocusRequest, setSearchFocusRequest] = useState(0)
   const [focusSearchSeen, setFocusSearchSeen] = useState(false)
   if (focusSearch !== focusSearchSeen) {
     setFocusSearchSeen(focusSearch)
-    if (focusSearch) {
+    if (!focusSearch) {
       if (phone) openSearch()
       else setSearchFocusRequest((count) => count + 1)
     }
@@ -302,9 +310,9 @@ function LibraryShell({ user, children }: AppShellProps) {
           {phone && !keyboardUp && <BottomBar user={user} />}
         </div>
 
-        <SectionSheet anchorRef={barRef} open={phone && sectionsOpen} onClose={() => setSectionsOpen(false)} />
+        <SectionSheet anchorRef={barRef} open={sectionsOpen} onClose={() => setSectionsOpen(false)} />
         <SearchScreen
-          open={phone && searchOpen}
+          open={searchOpen}
           pulled={searchBy === 'pull'}
           covered={panelOpen}
           onClose={closeSearch}
