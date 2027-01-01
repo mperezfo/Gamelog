@@ -33,6 +33,7 @@ checks='gofmt|backend|test -z "$(gofmt -l . | tee /dev/stderr)"
 go vet|backend|go vet ./...
 go test|backend|go test ./...
 lint|frontend|npm run lint
+npm test|frontend|npm test
 build|frontend|npm run build
 docs|.|scripts/format-docs.sh --check'
 

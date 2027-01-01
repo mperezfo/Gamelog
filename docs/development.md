@@ -165,13 +165,13 @@ These commands only change the database in Docker on the same computer, even if 
 
 ## Tests
 
-`./dev check` runs every check that CI runs, except the one for the [image](#building-the-image), all at once: `gofmt`, `go vet`, the backend tests, the frontend linter and build, and the format of the documentation. It only shows the output of the checks that fail.
+`./dev check` runs every check that CI runs, except the one for the [image](#building-the-image), all at once: `gofmt`, `go vet`, the backend tests, the frontend linter, tests and build, and the format of the documentation. It only shows the output of the checks that fail.
 
 When you are working on only the backend or only the frontend, it is quicker to run the commands for that part:
 
 ```sh
 cd backend && go test ./...
-cd frontend && npm run lint && npm run build
+cd frontend && npm run lint && npm test && npm run build
 ```
 
 The backend tests need Docker, but no container has to be running beforehand. Each test package uses testcontainers to start a temporary MariaDB container, which keeps its data in memory. Each test gets an empty database of its own there, with every migration applied. Once the tests are compiled, a full run takes a few seconds.
@@ -181,6 +181,8 @@ To skip the tests that need Docker:
 ```sh
 cd backend && go test -short ./...
 ```
+
+The frontend only has tests for the layout of the genre map, which draws each genre as an island with covers of games on it. The tests check that no island, name or cover is drawn over another, and that the same games always give the same map. Each test file is next to the code it tests, and its name ends in `.test.ts`. The tests use the test runner built into Node.js, which runs the code directly, without Vite. That code cannot use the DOM, and the path of everything it imports, except types, needs the file extension.
 
 ## Documentation
 
