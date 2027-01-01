@@ -48,6 +48,9 @@ func valueOr(value *float64, other float64) float64 {
 // cover image. The crop stays inside the image, so its middle may not be the
 // point asked for: at zoom 1, for example, the crop of a wide cover cannot move
 // up or down.
+//
+// The largest crop, in the middle of the image, is what a cover without a crop
+// shows. As in the app, nothing is stored for it.
 func (c crop) apply(game *models.Game, width, height int) {
 	w, h := cropSize(width, height, c.zoom)
 	moved := func(at, shown float64) *float64 {
@@ -60,8 +63,14 @@ func (c crop) apply(game *models.Game, width, height int) {
 	game.CoverFocalX, game.CoverFocalY, game.CoverZoom = moved(c.x, w), moved(c.y, h), nil
 	if c.zoom > 1 {
 		game.CoverZoom = &c.zoom
+	} else if isMiddle(*game.CoverFocalX) && isMiddle(*game.CoverFocalY) {
+		game.CoverFocalX, game.CoverFocalY = nil, nil
 	}
 }
+
+// isMiddle reports whether a stored position is in the middle, to the three
+// decimals that an assistant reads.
+func isMiddle(at float64) bool { return math.Abs(at-0.5) < 0.0005 }
 
 // box returns the rectangle that the crop covers in an image with the given
 // bounds.

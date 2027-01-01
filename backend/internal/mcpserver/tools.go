@@ -462,23 +462,30 @@ func (l library) findGame(ctx context.Context, ref string) (*models.Game, error)
 	}
 }
 
-// gamesCalled is the game with that slug, or else those with that title.
+// gamesCalled returns the game with that slug, or else the games with that
+// title.
 func (l library) gamesCalled(ctx context.Context, ref string) ([]models.Game, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
 		return nil, errors.New("say which game: its slug or its title")
 	}
 	repo := l.games()
-	game, err := repo.GetBySlug(ctx, ref)
-	if err == nil {
-		return []models.Game{*game}, nil
-	}
-	if !errors.Is(err, repository.ErrNotFound) {
+	bySlug, err := repo.GetBySlug(ctx, ref)
+	if err != nil && !errors.Is(err, repository.ErrNotFound) {
 		return nil, unreadable(err)
+	}
+	// The database ignores case, so the title "Prey" also matches the slug
+	// "prey". Another game can have that title too, so a slug that differs only
+	// in case counts only when no game has that title.
+	if bySlug != nil && bySlug.Slug == ref {
+		return []models.Game{*bySlug}, nil
 	}
 	matches, err := repo.FindByTitle(ctx, ref)
 	if err != nil {
 		return nil, unreadable(err)
+	}
+	if len(matches) == 0 && bySlug != nil {
+		return []models.Game{*bySlug}, nil
 	}
 	return matches, nil
 }

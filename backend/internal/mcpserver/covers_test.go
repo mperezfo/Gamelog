@@ -251,11 +251,10 @@ func TestGivingAGameACover(t *testing.T) {
 		x, y float64
 		zoom *float64
 	}{
-		"in the middle": {"https://images.igdb.com/art", map[string]any{"x": 0.5, "y": 0.5}, 0.5, 0.5, nil},
-		"to one side":   {"https://images.igdb.com/art", map[string]any{"x": 0.25, "y": 0.1}, (0.25*1600 - 337.5) / 925, 0.5, nil},
-		"at the edge":   {"https://images.igdb.com/art", map[string]any{"x": 1, "y": 0.5, "zoom": 1}, 1, 0.5, nil},
-		"near the top":  {"https://images.igdb.com/tall", map[string]any{"x": 0.5, "y": 0.4}, 0.5, (0.4*1200 - 400) / 400, nil},
-		"closer":        {"https://images.igdb.com/art", map[string]any{"x": 0.25, "y": 0.4, "zoom": 2}, (0.25*1600 - 168.75) / 1262.5, (0.4*900 - 225) / 450, score(2)},
+		"to one side":  {"https://images.igdb.com/art", map[string]any{"x": 0.25, "y": 0.1}, (0.25*1600 - 337.5) / 925, 0.5, nil},
+		"at the edge":  {"https://images.igdb.com/art", map[string]any{"x": 1, "y": 0.5, "zoom": 1}, 1, 0.5, nil},
+		"near the top": {"https://images.igdb.com/tall", map[string]any{"x": 0.5, "y": 0.4}, 0.5, (0.4*1200 - 400) / 400, nil},
+		"closer":       {"https://images.igdb.com/art", map[string]any{"x": 0.25, "y": 0.4, "zoom": 2}, (0.25*1600 - 168.75) / 1262.5, (0.4*900 - 225) / 450, score(2)},
 	} {
 		args := map[string]any{"title": title, "status": "pending", "cover_url": test.url, "cover_crop": test.crop}
 		if msg := call(t, session, "add_game", args, &added{}); msg != "" {
@@ -271,6 +270,14 @@ func TestGivingAGameACover(t *testing.T) {
 		if (game.CoverZoom == nil) != (test.zoom == nil) || test.zoom != nil && *game.CoverZoom != *test.zoom {
 			t.Errorf("%s: zoomed in %v, want %v", title, game.CoverZoom, test.zoom)
 		}
+	}
+
+	// As in the app, nothing is stored for the largest crop in the middle.
+	if msg := call(t, session, "add_game", map[string]any{"title": "in the middle", "status": "pending", "cover_url": "https://images.igdb.com/art", "cover_crop": map[string]any{"x": 0.5, "y": 0.5}}, &added{}); msg != "" {
+		t.Fatal(msg)
+	}
+	if game := gameCalled(t, db, player, "in the middle"); game.CoverImageURL == nil || game.CoverFocalX != nil || game.CoverFocalY != nil || game.CoverZoom != nil {
+		t.Errorf("in the middle: the cover is %v, cropped at %v, %v, %v, want a cover without a crop", game.CoverImageURL, game.CoverFocalX, game.CoverFocalY, game.CoverZoom)
 	}
 
 	// A game that is there gets one too, but never in place of its own.
@@ -323,6 +330,10 @@ func TestCorrectingTheCropOfACover(t *testing.T) {
 	}
 	if changes, msg := crop(map[string]any{"x": 0.5}); msg != "" || len(changes) != 0 {
 		t.Errorf("cropping it as it is changed %v (%s), want nothing", changes, msg)
+	}
+	// Back to how the cover started: without a crop.
+	if game := gameCalled(t, db, player, "Celeste"); game.CoverFocalX != nil || game.CoverFocalY != nil || game.CoverZoom != nil {
+		t.Errorf("cropped at %v, %v, %v, want no crop", game.CoverFocalX, game.CoverFocalY, game.CoverZoom)
 	}
 
 	for want, in := range map[string]map[string]any{

@@ -80,3 +80,40 @@ func TestDeletingAGameAndRestoringIt(t *testing.T) {
 		t.Errorf("restoring an expired game answered %q", msg)
 	}
 }
+
+// "Prey" is also the slug of the first game, except for the case of a letter.
+func TestTwoGamesWithTheSameTitleHaveToBeToldApart(t *testing.T) {
+	db, player, session := assistant(t, models.TokenPermissions{CanEdit: true, CanDelete: true})
+	for range 2 {
+		addGame(t, db, player, models.Game{Title: "Prey", Status: models.StatusPlayed}, "")
+	}
+
+	for tool, args := range map[string]map[string]any{
+		"edit_game":   {"game": "Prey", "score": 9},
+		"delete_game": {"game": "Prey"},
+	} {
+		if msg := call(t, session, tool, args, &struct{}{}); !strings.Contains(msg, `2 games are called "Prey"`) || !strings.Contains(msg, "prey, prey-2") {
+			t.Errorf("%s answered %q, want the slugs of both games", tool, msg)
+		}
+	}
+	games := repository.NewGameRepository(db, player)
+	if left, err := games.FindByTitle(context.Background(), "Prey"); err != nil || len(left) != 2 || left[0].Score != nil || left[1].Score != nil {
+		t.Errorf("left %+v (%v), want both games as they were", left, err)
+	}
+
+	if msg := call(t, session, "delete_game", map[string]any{"game": "prey-2"}, &deleted{}); msg != "" {
+		t.Fatal(msg)
+	}
+	if left := gameCalled(t, db, player, "Prey"); left.Slug != "prey" {
+		t.Errorf("left %q, want prey", left.Slug)
+	}
+	// With one game left, the title is enough. A slug with capital letters is
+	// enough too, if no game has it as its title.
+	if msg := call(t, session, "edit_game", map[string]any{"game": "Prey", "score": 9}, &edited{}); msg != "" {
+		t.Error(msg)
+	}
+	addGame(t, db, player, models.Game{Title: "Hollow Knight", Status: models.StatusPlayed}, "")
+	if msg := call(t, session, "edit_game", map[string]any{"game": "Hollow-Knight", "score": 9}, &edited{}); msg != "" {
+		t.Error(msg)
+	}
+}

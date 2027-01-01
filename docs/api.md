@@ -139,7 +139,7 @@ Restoring from Deleted never replaces anything. A game is not restored while the
 
 Deleted games and items are deleted for good after `GAMELOG_DELETED_DAYS` days (30 by default). With `0`, they stay until they are deleted by hand. `GET /api/deleted` answers with that number as `keep_days`, and with the `expires_at` of each item.
 
-The **Deleted** list is not part of an export or a backup, and restoring a backup does not change it. Restoring a backup, or importing with `mode=replace`, does not put the old library in **Deleted**. The server removes the images that nothing uses. The cover of a deleted game counts as in use, so it is kept.
+The **Deleted** list is not part of an export or a backup, and restoring a backup does not change it. Restoring a backup, or importing with `mode=replace`, does not put the old library in **Deleted**. The cover of a deleted game counts as in use, so [deleting the unused images](self-hosting.md#unused-images) keeps it.
 
 `GET /api/metadata/games` searches IGDB by title. It answers with the games found, and their release date, platforms, developers and publishers.
 
@@ -241,7 +241,7 @@ The others need a permission. An assistant without it does not see the tool:
 `add_game` and `edit_game` also accept a `cover_url`: the address of an image returned by `search_covers`. The assistant has to be able to see images, to choose one that looks like the covers of the library:
 
 - `search_covers` answers with up to 6 covers of the library as examples, taken at even intervals from the first game added to the last. It also answers with up to 16 images of the game. The images are small copies, and those closest in shape to the examples come first.
-- The images of the game have the most common shape among the examples: landscape, portrait or square. If the library has no covers, they can have any shape.
+- The images of the game are all landscape, all portrait or all square. To choose the shape, Gamelog sorts the examples of the library from the narrowest to the widest, and uses the shape of the one in the middle. If the library has no covers, the images can have any shape.
 - `cover_crop` says which part of the image the lists show. That part is a portrait crop: `x` and `y` are the coordinates of its centre, from 0 to 1, and `zoom` goes from 1 to 3. A new cover without `x` and `y` is refused.
 - An assistant that cannot see images, or finds none that fits, is told to leave the game without a cover and say so. The server cannot check whether it does.
 
@@ -252,7 +252,7 @@ An assistant asked to fill in the missing data of many games, for example with "
 Some rules keep a misunderstanding from doing harm:
 
 - Each call changes one game.
-- The game has to be named by its exact title or its slug. Otherwise nothing changes.
+- The game has to be named by its exact title or its slug. Otherwise nothing changes. If several games have that title, nothing changes either, and the answer gives the slug of each one.
 - A platform, genre, developer or publisher that the library does not have is refused, and the answer names the closest one there is. To create a new one, the assistant has to say so with `create_missing`.
 - The assistant cannot change the manual order of the games. It also cannot replace the cover image or the link to IGDB that a game already has.
 - Two games cannot be linked to the same IGDB game.

@@ -1,10 +1,10 @@
 // Package namematch guesses which of a library's developers or publishers a
 // company name from IGDB stands for.
 //
-// It only ever suggests: the game form shows the guess and lets the user take
-// it, pick another record or create a new one. That is why it can afford a
-// generous rule like a shared prefix ("Square Enix" suggests "Square"), which
-// would be wrong to apply on its own.
+// A match can be wrong. The least certain ones come from a shared prefix:
+// "Square Enix" suggests "Square". The game form shows each match as a
+// suggestion, so the user can pick another record or create a new one. The MCP
+// server uses matches without asking, except those found by a prefix.
 package namematch
 
 import (
