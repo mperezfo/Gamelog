@@ -27,7 +27,7 @@ type Preferences struct {
 	// GamesSort and GamesSortDir are the order the Games page opens in when
 	// its URL carries no `sort` of its own: a field, and which way.
 	GamesSort    string `gorm:"column:games_sort" json:"games_sort" doc:"Which field the Games page is sorted by when its URL carries no sort of its own."`
-	GamesSortDir string `gorm:"column:games_sort_dir" json:"games_sort_dir" doc:"Which way that default order runs: ascending or descending."`
+	GamesSortDir string `gorm:"column:games_sort_dir" json:"games_sort_dir" doc:"Which way the Games page is sorted when its URL carries no sort of its own: ascending or descending."`
 	// CalendarView is which dates the dashboard calendar opens on.
 	CalendarView string `gorm:"column:calendar_view" json:"calendar_view" doc:"Which dates the dashboard calendar opens on: release dates or logged dates."`
 	// SearchHidden is the kinds of record the global search leaves out: the

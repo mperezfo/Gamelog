@@ -7,9 +7,9 @@
 - Docker with the Compose plugin (for the database and the tests)
 - `air`: `go install github.com/air-verse/air@latest`. The binary goes to `$(go env GOPATH)/bin`, which must be on your `PATH`
 
-With [Nix](https://nixos.org/download) installed, you only need Docker. `./dev` gets everything else by itself, in the versions pinned in `flake.nix`. `nix develop` opens a shell with the same tools.
+With [Nix](https://nixos.org/download) installed, you only need Docker. The [`./dev` script](#the-dev-script) gets everything else by itself, in the versions pinned in `flake.nix`. `nix develop` opens a shell with the same tools.
 
-Without Nix, `./dev` uses the tools you have installed. The menu of `./dev`, and the commands that ask before they start, also need [`gum`](https://github.com/charmbracelet/gum).
+Without Nix, `./dev` uses the tools you have installed. The menu of `./dev`, and the commands that ask for confirmation, also need [`gum`](https://github.com/charmbracelet/gum).
 
 ## The `./dev` script
 
@@ -20,15 +20,15 @@ Without Nix, `./dev` uses the tools you have installed. The menu of `./dev`, and
 | `./dev backend` | Starts the backend, and the database if it is off |
 | `./dev frontend` | Starts the frontend. With `--host`, other devices on the network can open it |
 | `./dev setup` | Prepares a new clone |
-| `./dev check` | Runs every check GitHub runs, all at once |
+| `./dev check` | Runs every check that CI runs, except the one for the image, all at once |
 | `./dev format` | Formats the Go code and the documentation |
 | `./dev db console` | Opens the database console |
 | `./dev db save` | Saves a copy of the database |
 | `./dev db restore [copy]` | Replaces the database with a saved copy |
 | `./dev db empty` | Empties the database |
-| `./dev screenshots [name...]` | Takes the [screenshots](#screenshots) of the documentation |
-| `./dev screenshots edit` | Edits the library of the screenshots |
-| `./dev notes [version]` | Previews the [notes of the next release](#ci-and-releases) |
+| `./dev screenshots [name...]` | Takes the [screenshots](#screenshots) for the documentation |
+| `./dev screenshots edit` | Opens the game library shown in the screenshots, to edit it |
+| `./dev notes [version]` | Previews the [release notes](#ci-and-releases) of the next version |
 
 `./dev` runs on Linux and macOS, and on Windows inside WSL.
 
@@ -50,7 +50,7 @@ Only the database runs in Docker. The backend and the frontend run directly on y
 ./dev backend
 ```
 
-This command starts MariaDB on `127.0.0.1:3306` and Adminer on <http://localhost:8081>, unless they are already running. Adminer is a web page to look at the database. Then it starts the API on <http://localhost:8080> with `air`, which rebuilds and restarts it whenever a `.go` file is saved.
+This command starts MariaDB on `127.0.0.1:3306` and Adminer, a web page for looking at the database, on <http://localhost:8081>, unless they are already running. The command then starts the API on <http://localhost:8080> with `air`, which rebuilds and restarts it whenever a `.go` file is saved.
 
 <kbd>Ctrl</kbd> + <kbd>C</kbd> stops the backend, but not the database. To stop the database, run `docker compose stop`.
 
@@ -73,7 +73,7 @@ The first time you open <http://localhost:5173>, the database has no accounts. T
 
 ### Testing from a phone
 
-Every view is designed for a phone first, so try each change on a real phone early. The Vite dev server only listens on `localhost`. To open it to the local network (or your tailnet):
+Every view is designed for a phone first, so try each change on a real phone early. The Vite dev server only listens on `localhost`. To open it to the local network (or to your Tailscale network):
 
 ```sh
 ./dev frontend --host
@@ -81,16 +81,16 @@ Every view is designed for a phone first, so try each change on a real phone ear
 
 Vite prints the address to open on the phone. The API calls go through Vite too, so the backend does not need to be open to the network.
 
-### Trying the offline mode
+### Trying offline mode
 
-The [offline mode](self-hosting.md#offline-mode) has two parts. One is the copy of the data in IndexedDB, which the app shows in read-only mode. The other is the service worker, which lets the app open without the server. Development builds do not register the service worker, so there you can only try the first part.
+[Offline mode](self-hosting.md#offline-mode) has two parts. One is the copy of the data in IndexedDB, which the app shows in read-only mode. The other is the service worker, which lets the app open without the server. Development builds do not register the service worker, so there you can only try the first part.
 
 There are two ways to go offline in development:
 
-- Stop the backend. The Vite proxy then answers 502, as Caddy does in production, and the app goes offline. When the backend is back, the app notices within a few seconds.
-- Tick **Simulate offline mode** in Account → About, which only exists in development builds. Every request then fails, as if the server were gone. The setting stays on after a reload, so you can also see the app start from its copy.
+- Stop the backend. The Vite proxy then answers 502, as Caddy (the web server in the published image) does in production, and the app goes offline. When the backend is back, the app notices within a few seconds.
+- Turn on **Simulate offline mode** in Account → About. This switch only exists in development builds. While it is on, every request fails, as if the server were gone. The switch stays on after a reload, so you can also see the app start from its copy of the data.
 
-To try the service worker too, use a production build. `vite preview` also proxies `/api` to the backend:
+To try the service worker too, use a production build. These commands build the frontend and serve it with `vite preview`, which also proxies `/api` to the backend:
 
 ```sh
 cd frontend
@@ -109,24 +109,28 @@ The app writes a line to the browser console for each event, in development and 
 
 When the server fails (500), the line ends with a code, such as `code=k3f9x2`. The console does not show the cause. It is in the server's log, on the line with the same code. In production: `docker compose logs gamelog | grep k3f9x2`.
 
-The console never shows passwords, tokens, recovery codes or invite links. The source code is in [`frontend/src/lib/console.ts`](../frontend/src/lib/console.ts).
+The console never shows passwords, tokens, recovery codes or invite links. The code that writes these lines is in [`frontend/src/lib/console.ts`](../frontend/src/lib/console.ts).
 
-`gamelog.help()` lists a few helpers:
+The console also has functions that help to inspect the app. `gamelog.help()` lists them:
 
 - `gamelog.hitboxes()` shows the click area of each control, including any part that extends beyond the visible control. An area is red when it is too small (under 44 px for touch, or 24 px for a mouse) or when another one covers part of it. The console lists the red areas. Phones have no console, so development builds also have the switch **Show the click areas** in Account → About, which does the same.
 - `gamelog.overflow()` highlights and lists the elements that overflow the page to the right. These elements either make the page scroll sideways or are cut off.
+- `gamelog.covers()` shows, on each cover, the dimensions and the size of the image file, and whether the file is stored on the device. A cover is marked in red when it looks blurry, which means that it is drawn more than 10% larger than the dimensions of its file. The console logs each blurry cover once, as a warning, including those that appear later while you use the app. Small covers, such as those in the table, have no room for the text, so it is not shown on them. Development builds do not store covers, so in them the text does not say whether the file is stored.
+- `gamelog.focus()` numbers the elements that the Tab key stops at, in order, and draws a thicker outline around the one that has the focus. Firefox also stops at areas that scroll, which get no number.
 - `gamelog.freeze(3)` pauses the page after 3 seconds, to inspect a menu or a notice that closes on its own. The developer tools have to be open, and you resume the page from there.
 - `gamelog.requests()` lists the last 100 requests to the API, including those sent before the console was opened. The table shows the time, the status and the duration of each request and, for a server error, its code. Click the name of a column to sort by it. Requests for images are not listed.
+- `gamelog.verbose()` logs every request to the API, not only those that are slow or fail. Each action of the app then appears next to the requests it sent. A line looks like this: `INFO Sent a request request="PATCH /api/games/12" status=200 duration=35ms`. The app checks the health of the server regularly, and those checks are only logged when their status changes. Requests for images and those of `gamelog.ping()` are not logged. The lines have the `INFO` level, so Chromium shows them even when its **Verbose** level is off.
 - `gamelog.report()` returns a report on the version, the browser, the screen, the connection and the latest errors, to paste into an issue. `copy(gamelog.report())` copies it. The report leaves out titles, user names and the address of the server. Read the report before you paste it, because an unusual error message can still contain something private.
 - `gamelog.games()` returns a copy of the library, to explore it with JavaScript: `gamelog.games().filter((game) => game.score > 9)`.
 - `gamelog.ping()` measures the response time of the server over five requests. It also shows whether the server can reach its database, the difference between its clock and this device's, and its version. If something fails, it says whether the server, its database or a proxy in front of it is the cause.
 - `gamelog.refresh()` fetches the data from the server again without reloading the page, and says which lists changed, for example `changed=games`, or `changed=nothing` if none did. A game that is open for editing does not update until you close it and open it again.
 - `gamelog.storage()` lists what the app stores on the device: the number of items, their size and when the last one was saved. It also says how many covers are not stored. The total size comes from the browser, and can be larger than the sum of the rows. Covers are only stored by the production build, and only when it is served over HTTPS or from `localhost`.
 - `gamelog.clearCache()` deletes the copy of the library on the device, covers included, and reloads the page. The app then starts as on a first visit.
-- `gamelog.reset()` deletes everything the app stores on the device, and reloads the page. That includes what `clearCache()` deletes, the app's own files and the settings stored on the device, such as the size of the covers. The account stays signed in. If the server does not respond, nothing is deleted, because the app would not load again without it.
+- `gamelog.reset()` deletes everything the app stores on the device, and reloads the page. That means the app's own files, the settings stored on the device (such as the size of the covers) and everything that `clearCache()` deletes. The account stays signed in. If the server does not respond, nothing is deleted, because the app would not load again without it.
 - `gamelog.offline()` starts or stops simulating offline mode, like the switch **Simulate offline mode** in Account → About. Both only exist in development builds.
+- `gamelog.delay()` starts or stops delaying every request to the API by 2 seconds, to see the loading states. `gamelog.delay(500)` sets another delay, in milliseconds, and `gamelog.delay(0)` turns it off. The duration of a request does not include the delay. Images and `gamelog.ping()` are not delayed. After a reload, the app still shows its copy of the library at once. To see it load everything from the server, run `gamelog.delay()` and then `gamelog.clearCache()`. `gamelog.delay()` only exists in development builds.
 
-`hitboxes()`, `overflow()` and `offline()` turn on with the first call and off with the next one. You can also pass `true` or `false`. For example, `gamelog.hitboxes(true)` keeps the areas on, and lists the red ones of the current page again. A reload turns off the first two, but not `offline()`.
+`hitboxes()`, `overflow()`, `covers()`, `focus()`, `verbose()`, `offline()` and `delay()` turn on with the first call and off with the next one. You can also pass `true` or `false`. For example, if the click areas are already shown, `gamelog.hitboxes(true)` keeps them on and lists the red ones on the current page again. A reload turns them all off, except `offline()` and `delay()`. `delay()` stays on only in the same tab, until you close it.
 
 Chromium also writes `[Violation]` lines at the Verbose level, for example about a handler that took 150 ms. They come from React's development build and from the developer tools, so they are not a fault of the app. To hide them, type `-Violation` in the console's filter.
 
@@ -138,18 +142,18 @@ The backend only serves `/api/*`, never a static file. The frontend always calls
 
 The goose migrations in [`backend/migrations`](../backend/migrations) define the database schema. They are embedded into the binary. GORM's `AutoMigrate` is not used, so a change to a struct in `internal/models` never changes the schema.
 
-Pending migrations run at startup, unless `GAMELOG_MIGRATE=false`. To change the schema, add a file named `<version>_<description>.sql` to `backend/migrations`, with the number after the last one:
+Pending migrations run at startup, unless `GAMELOG_MIGRATE=false`. To change the schema, add a file named `<version>_<description>.sql` to `backend/migrations`. Its version is one more than the version of the last migration:
 
 ```sql
 -- +goose Up
 ALTER TABLE games ADD COLUMN notes TEXT NULL;
 ```
 
-Migrations only go forward: a database is never migrated back, so a new migration needs no `Down` section. Give each new migration a number higher than any number used before. Numbers used in a branch that was never merged count too. Goose refuses to start when a database has skipped a migration.
+Migrations only go forward: a database is never migrated back, so a new migration needs no `Down` section. Give each new migration a version higher than any version used before. Versions used in a branch that was never merged count too. If a database has already run a migration with a higher version, goose reports the new one as missing and the backend does not start.
 
 To look at the data by hand, open Adminer (<http://localhost:8081>). `./dev db console` opens the MariaDB console.
 
-These commands save the database and bring it back:
+These commands save, restore and empty the database:
 
 - `./dev db save` saves a copy in `backend/data/database/`, which Git ignores.
 - `./dev db restore` replaces the database with a saved copy.
@@ -161,16 +165,16 @@ These commands only change the database in Docker on the same computer, even if 
 
 ## Tests
 
-`./dev check` runs every check that CI runs, except the one of the [image](#building-the-image), all at once: `gofmt`, `go vet`, the backend tests, the frontend linter and build, and the format of the documentation. It only shows the output of the checks that fail.
+`./dev check` runs every check that CI runs, except the one for the [image](#building-the-image), all at once: `gofmt`, `go vet`, the backend tests, the frontend linter, tests and build, and the format of the documentation. It only shows the output of the checks that fail.
 
-While working on one part, its own commands are quicker:
+When you are working on only the backend or only the frontend, it is quicker to run the commands for that part:
 
 ```sh
 cd backend && go test ./...
-cd frontend && npm run lint && npm run build
+cd frontend && npm run lint && npm test && npm run build
 ```
 
-The backend tests need Docker, but nothing has to be running beforehand. Each test package starts a temporary MariaDB container with testcontainers, kept in memory. Each test gets an empty database of its own there, with every migration applied. Once compiled, a full run takes a few seconds.
+The backend tests need Docker, but no container has to be running beforehand. Each test package uses testcontainers to start a temporary MariaDB container, which keeps its data in memory. Each test gets an empty database of its own there, with every migration applied. Once the tests are compiled, a full run takes a few seconds.
 
 To skip the tests that need Docker:
 
@@ -178,9 +182,11 @@ To skip the tests that need Docker:
 cd backend && go test -short ./...
 ```
 
+The frontend only has tests for the layout of the genre map, which draws each genre as an island with covers of games on it. The tests check that no island, name or cover is drawn over another, and that the same games always give the same map. Each test file is next to the code it tests, and its name ends in `.test.ts`. The tests use the test runner built into Node.js, which runs the code directly, without Vite. That code cannot use the DOM, and the path of everything it imports, except types, needs the file extension.
+
 ## Documentation
 
-`README.md` and everything under `docs/` follow one Markdown style, enforced with [Prettier](https://prettier.io). Each paragraph is a single line, which the editor or GitHub wraps. That way, an edit only changes the lines it is about.
+`README.md` and everything under `docs/` follow one Markdown style, enforced with [Prettier](https://prettier.io). Each paragraph is a single line, which the editor or GitHub wraps. That way, the diff of an edit only shows the paragraphs that changed.
 
 After editing any of these files, run `./dev format`. It also formats the Go code. The version of Prettier is pinned in `scripts/format-docs.sh`, and the rules are in [`.prettierrc.json`](../.prettierrc.json). An editor that formats with Prettier uses the same rules (Zed, or VS Code with its extension).
 
@@ -190,10 +196,10 @@ Text in the app, the guide included, has to be easy to read on the first pass:
 
 - Start from what the reader wants to do, not from how the code works.
 - Write short sentences, with one idea each. Two separate ideas get two sentences.
-- Say in every sentence what it is about. Avoid a row of sentences that start with "It", "Each one" or "The two": the reader has to go back to find what they mean.
+- Say in every sentence what it is about. Avoid several sentences in a row that start with "It", "Each one" or "The two": the reader has to go back to find what they mean.
 - Use common words, in their usual order. Leave no noun out, and avoid words that can be read two ways.
-- Explain a name of the app, such as "logged date", the first time it appears.
-- Use one parenthesis per sentence at most, for a side note.
+- Explain a term that is specific to the app, such as "logged date", the first time it appears.
+- Use at most one pair of parentheses per sentence, for a side note.
 - Avoid "you" and "your": the text is impersonal. Imperatives are fine ("Drag a game to another column").
 - Be professional, not chatty.
 - Write the names of buttons and labels exactly as the app shows them.
@@ -206,7 +212,7 @@ The **Tips** group of the Account page (`frontend/src/pages/account/TipsGroup.ts
 
 ### Screenshots
 
-This command takes every image in `docs/screenshots/`, in a light and a dark version. The image at the top of the README is one of them:
+The images in `docs/screenshots/` include the one at the top of the README. This command takes all of them, each in a light and a dark version:
 
 ```sh
 ./dev screenshots
@@ -218,11 +224,11 @@ To take only some of the images, add their names: `./dev screenshots desktop/sta
 
 Without Nix, set `GAMELOG_BROWSER` to the path of any Chromium. The images may then differ slightly.
 
-The files are in `scripts/screenshots/`:
+The files that the command uses are in `scripts/screenshots/`:
 
 - `scenes.mjs` lists the screenshots, with the page of each one and what to press there. On the desktop, the sidebar is collapsed in all of them except the dashboard. A new screenshot also needs a place in [`screenshots.md`](screenshots.md) and [`screenshots-all.md`](screenshots-all.md).
 - `library.json` is the library, in the [export format](import-export.md). The first time, its covers are downloaded from SteamGridDB and IGDB, and kept in `.covers/`.
-- `mockups.mjs` draws the phone around the mobile screenshots, with its clock and the other marks of the system, and makes the image at the top of the README.
+- `mockups.mjs` draws the phone around the mobile screenshots, including its status bar, and makes the image at the top of the README.
 
 To change the library of the screenshots, open it in the app itself:
 
@@ -264,9 +270,9 @@ fix(calendar): keep the last week inside the month
 docs: describe the commit conventions
 ```
 
-The scope is optional. It names an area of the app rather than a layer, since most changes touch both backend and frontend: `games`, `calendar`, `lookups` (genres, developers, publishers and platforms), `auth`, `import`, `api`.
+The scope is optional. It names an area of the app rather than a layer, since most changes touch both the backend and the frontend. Some examples are `games`, `calendar`, `lookups` (genres, developers, publishers and platforms), `auth`, `import` and `api`.
 
-A breaking change (`feat!:`, or a `BREAKING CHANGE:` footer) is one that makes people who host Gamelog change something in their server or their data. Some examples:
+A breaking change (`feat!:`, or a `BREAKING CHANGE:` footer) is one that makes people who host Gamelog change something on their server or in their data. Some examples:
 
 - renaming or removing a `GAMELOG_*` variable
 - changing the port or the `/data` volume
@@ -282,7 +288,7 @@ A new migration is not a breaking change, since it runs on its own at startup.
 
 - A pull request only runs the checks for the areas it changes (`backend/`, `frontend/` or the documentation). A skipped check counts as passing.
 - A pull request that changes the image (`Dockerfile`, `entrypoint.sh`, `Caddyfile` or `.dockerignore`) also builds it for amd64 and arm64, and starts both. Nothing is published.
-- A push to `main` always runs all of them, and builds the image to publish it.
+- A push to `main` always runs every check, and builds the image to publish it.
 - A new push to a pull request cancels the earlier run.
 - A branch without a pull request gets no CI run. To get one while the work is still in progress, open a draft pull request.
 
@@ -354,5 +360,5 @@ docs/                this documentation
 - **Mobile-first**: every view is designed for a small screen first and scaled up with Tailwind breakpoints.
 - **Go**: standard library plus chi, Huma for the API, GORM for data access and goose for migrations. No global state: configuration is passed explicitly. `gofmt`, `go vet` and `go test ./...` stay clean.
 - **Frontend**: server state goes through TanStack Query. Styling uses Tailwind utilities.
-- **Commands and keys**: `frontend/src/commands/catalogue.ts` declares every command and every key, with its label, its icon and where it applies. No other file does, so a new command or a changed key starts there. The palette, the tooltips, the guide and the tips all read the catalogue. A component runs a command with `useCommand(COMMANDS.x, { run })`. Text that names a key draws it with `<Keys of={COMMANDS.x} />`.
+- **Commands and keys**: `frontend/src/commands/catalogue.ts` declares every command and every key, with its label, its icon and where it applies. No other file does, so a new command or a changed key starts there. The command palette, the tooltips, the guide and the tips all read the catalogue. A component sets what a command does with `useCommand(COMMANDS.x, { run })`, and the command works while the component is on the page. To show a key in a text, use `<Keys of={COMMANDS.x} />`.
 - **Wording**: text in the app follows the rules under Documentation.

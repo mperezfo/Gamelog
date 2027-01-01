@@ -42,7 +42,7 @@ type recoverInput struct {
 	Body struct {
 		Username string `json:"username" minLength:"1" maxLength:"64" doc:"The username. Compared ignoring case and accents." example:"martin"`
 		Code     string `json:"code" minLength:"1" maxLength:"64" doc:"One of the account's recovery codes. Case, spaces and dashes do not matter." example:"k7m2-q9xd-4p8w"`
-		Password string `json:"password" minLength:"8" maxLength:"72" doc:"The account's new password. At least 8 characters, or the minimum the deployment sets (password_min_length in GET /api/setup), and at most 72."`
+		Password string `json:"password" minLength:"8" maxLength:"72" doc:"The account's new password. At least 8 characters, or the minimum the deployment sets (password_min_length in GET /api/setup), and at most 72 bytes: an accented letter takes two."`
 	}
 	// address is the client's, which failed attempts are counted against,
 	// together with the failed logins.
@@ -66,7 +66,8 @@ func registerRecovery(api huma.API, service *auth.Service) {
 		Path:        "/api/auth/recovery-codes",
 		Summary:     "Count your recovery codes",
 		Description: "Returns how many unused recovery codes the account has. The codes themselves are " +
-			"only shown when they are made.\n\nNot with an API token.",
+			"only shown when they are made.\n\n" +
+			"An API token cannot be used for this request.",
 		Tags:     []string{authTag},
 		Metadata: auth.RequireSession(auth.AccessAny),
 		Errors:   []int{http.StatusUnauthorized, http.StatusForbidden},
@@ -89,9 +90,11 @@ func registerRecovery(api huma.API, service *auth.Service) {
 		Method:      http.MethodDelete,
 		Path:        "/api/auth/recovery-codes",
 		Summary:     "Delete your recovery codes",
-		Description: "Deletes every recovery code of the account. They no longer work afterwards. Asks " +
-			"for the password, as making them does: the codes are a way back in without the admin, " +
-			"which a session left open should not be able to take away.\n\nNot with an API token.",
+		Description: "Deletes every recovery code of the account. They no longer work afterwards. This " +
+			"request needs the account's password: otherwise, somebody who finds a session left " +
+			"open could delete the codes, which are the only way to get back into the account " +
+			"without the admin's help.\n\n" +
+			"An API token cannot be used for this request.",
 		Tags:          []string{authTag},
 		Metadata:      auth.RequireSession(auth.AccessAny),
 		DefaultStatus: http.StatusNoContent,
@@ -117,9 +120,10 @@ func registerRecovery(api huma.API, service *auth.Service) {
 		Method:      http.MethodPost,
 		Path:        "/api/auth/recovery-codes",
 		Summary:     "Make new recovery codes",
-		Description: "Makes ten recovery codes. Each one sets a new password once (see `recover-account`). " +
-			"The old codes stop working. The new ones are only shown this once. Asks for the " +
-			"password.\n\nNot with an API token.",
+		Description: "Makes ten recovery codes. Each one can be used once to set a new password (see " +
+			"`recover-account`). The old codes stop working. The new ones are only shown this " +
+			"once. This request needs the account's password.\n\n" +
+			"An API token cannot be used for this request.",
 		Tags:     []string{authTag},
 		Metadata: auth.RequireSession(auth.AccessAny),
 		Errors:   []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity, http.StatusTooManyRequests},
@@ -147,9 +151,9 @@ func registerRecovery(api huma.API, service *auth.Service) {
 		Summary:     "Get back in with a recovery code",
 		Description: "Uses up one recovery code to set a new password. Every session of the account ends. " +
 			"Then a new session opens, as logging in does.\n\n" +
-			"An unknown username gets the same answer as a wrong, used or replaced code. These " +
-			"count as failed logins, under the same limits. A new password that is refused is " +
-			"answered first, and does not count.",
+			"An unknown username gets the same response as a wrong, used or replaced code. These " +
+			"count as failed logins, under the same limits. The new password is checked before " +
+			"the code: if it is refused, the attempt does not count as a failed login.",
 		Tags:     []string{authTag},
 		Metadata: auth.Require(auth.AccessPublic),
 		Errors:   []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusTooManyRequests},

@@ -40,17 +40,21 @@ func main() {
 		"Read a new password for the admin account from stdin, set it, and exit. "+
 			"The way back into a deployment whose admin password was lost.")
 	flag.BoolVar(&tasks.normalizeImages, "normalize-images", false,
-		"Bring every stored image to what an upload is stored as today: convert one the backend cannot "+
-			"read (AVIF, typically) to JPEG or PNG, scale one larger than GAMELOG_IMAGE_MAX_SIDE down to that, turn a "+
-			"PNG with no visible transparency over 1 MiB into a JPEG (each only when it comes out lighter), move the games and accounts that use it to "+
-			"the new file, and exit.")
+		"Convert the stored images to the format and size of a new upload, and exit. An image "+
+			"in a format that the backend cannot process directly (typically AVIF) becomes a JPEG "+
+			"or a PNG. One larger than GAMELOG_IMAGE_MAX_SIDE is scaled down to that size, and a "+
+			"PNG over 1 MiB with no visible transparency becomes a JPEG, in both cases only if "+
+			"the file gets smaller. The games and accounts that use an image are updated to use "+
+			"its new file.")
 	flag.BoolVar(&tasks.pruneImages, "prune-images", false,
-		"Delete every stored image no game cover or account picture uses, with its thumbnails, "+
-			"and exit. Images from the last hour are kept, as they may be about to be used.")
+		"Delete every stored image that no game cover or account picture uses, along with its "+
+			"thumbnails, and exit. Images from the last hour are kept, as they may be about to be "+
+			"used.")
 	flag.BoolVar(&tasks.dryRun, "dry-run", false,
 		"With -normalize-images or -prune-images: list what would change, and change nothing.")
 	flag.BoolVar(&tasks.menu, "menu", false,
-		"Open a menu with the tasks above, which asks before changing anything. In the Docker image, manage opens it.")
+		"Open a menu with the tasks above, which asks before changing anything. In the Docker "+
+			"image, the command manage opens it.")
 	flag.Parse()
 
 	level := slog.LevelInfo
@@ -83,7 +87,8 @@ func run(tasks maintenance) error {
 		}
 	}
 	if picked > 1 {
-		return errors.New("-reset-admin-password, -normalize-images, -prune-images and -menu are separate runs: pick one")
+		return errors.New("-reset-admin-password, -normalize-images, -prune-images and -menu cannot be used " +
+			"together: pick one")
 	}
 	if tasks.dryRun && !tasks.normalizeImages && !tasks.pruneImages {
 		return errors.New("-dry-run only applies to -normalize-images and -prune-images")
@@ -130,9 +135,9 @@ func run(tasks maintenance) error {
 	// nothing.
 	if !tasks.dryRun {
 		if purged, err := service.PurgeDeleted(ctx, db, cfg.DeletedDays, time.Now()); err != nil {
-			slog.Error("deleting expired deleted items", "error", err)
+			slog.Error("could not delete expired items from Deleted", "error", err)
 		} else if purged > 0 {
-			slog.Info("deleted expired deleted items", "count", purged, "kept_days", cfg.DeletedDays)
+			slog.Info("deleted expired items from Deleted", "count", purged, "kept_days", cfg.DeletedDays)
 		}
 	}
 
@@ -185,7 +190,7 @@ func run(tasks maintenance) error {
 	if retention := cfg.BackupRetention; retention.Enabled() {
 		// Stops with the server, through ctx. A backup it cuts short is left
 		// under a temporary name, which the next run clears.
-		slog.Info("scheduled backups on", "dir", cfg.BackupDir,
+		slog.Info("scheduled backups enabled", "dir", cfg.BackupDir,
 			"daily", retention.Daily, "weekly", retention.Weekly, "monthly", retention.Monthly)
 		go backups.New(db, cfg.ImagesDir, cfg.BackupDir, retention, time.Now).Run(ctx)
 	}

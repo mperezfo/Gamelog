@@ -22,23 +22,23 @@ type SteamGridDB interface {
 }
 
 type searchGameImagesInput struct {
-	Source string `query:"source" required:"true" enum:"igdb,steamgriddb" doc:"Where to search, one of the capabilities' image_sources." example:"igdb"`
-	Title  string `query:"title" maxLength:"255" doc:"Title to look the game up by. Its matches are listed, for a client to offer the others, and the first one's images are returned unless game_id says otherwise. Required without game_id." example:"Resident Evil 4"`
-	GameID uint64 `query:"game_id" doc:"The source's id for the game whose images to return, such as a game's igdb_id or one of the matches of an earlier search. Left out, the first match for the title." example:"26192"`
+	Source string `query:"source" required:"true" enum:"igdb,steamgriddb" doc:"Where to search: one of the image_sources in the response of GET /api/metadata/capabilities." example:"igdb"`
+	Title  string `query:"title" maxLength:"255" doc:"Title to look the game up by. The response lists all the matches, so that a client can offer them, and has the images of the first one unless game_id is given. Required without game_id." example:"Resident Evil 4"`
+	GameID uint64 `query:"game_id" doc:"The source's id for the game whose images to return, such as a game's igdb_id or the id of a match from an earlier search. If omitted, the first match for the title is used." example:"26192"`
 }
 
 type imageSearchGame struct {
-	ID          uint64     `json:"id" doc:"The source's id for the game, to search again with as game_id." example:"26192"`
+	ID          uint64     `json:"id" doc:"The source's id for the game. Send it as game_id to search again for this game's images." example:"26192"`
 	Name        string     `json:"name" doc:"Its title on the source." example:"Resident Evil 4"`
 	ReleaseDate *time.Time `json:"release_date" doc:"Its release date on the source, RFC 3339 at midnight UTC, to tell remakes apart. Null when the source does not know it." example:"2023-03-24T00:00:00Z"`
 }
 
 type gameImage struct {
-	URL      string `json:"url" doc:"The image at full size, hosted by the source. Not meant to be stored as it is: import-image copies it into the library." example:"https://images.igdb.com/igdb/image/upload/t_original/co6bo0.jpg"`
-	ThumbURL string `json:"thumb_url" doc:"A smaller copy, hosted by the source, to choose from." example:"https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co6bo0.jpg"`
+	URL      string `json:"url" doc:"URL of the full-size image, hosted by the source. The URL is not meant to be stored: import-image copies the image into the library." example:"https://images.igdb.com/igdb/image/upload/t_original/co6bo0.jpg"`
+	ThumbURL string `json:"thumb_url" doc:"A smaller copy of the image, hosted by the source, to show in a list to choose from." example:"https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co6bo0.jpg"`
 	Width    int    `json:"width" doc:"Width of the full-size image in pixels, 0 when the source does not say." example:"1200"`
 	Height   int    `json:"height" doc:"Its height in pixels, 0 when the source does not say." example:"1600"`
-	Kind     string `json:"kind" enum:"cover,artwork,grid,hero" doc:"What the image is: IGDB's box art (cover) or other official art (artwork), or SteamGridDB's library art (grid, portrait or landscape) or page banner (hero)." example:"cover"`
+	Kind     string `json:"kind" enum:"cover,artwork,grid,hero" doc:"What the image is. From IGDB: cover (box art) or artwork (other official art). From SteamGridDB: grid (library art, either portrait or landscape) or hero (page banner)." example:"cover"`
 }
 
 type searchGameImagesOutput struct {
@@ -125,10 +125,11 @@ func registerImageSearch(api huma.API, sources []imageSearchSource) {
 		OperationID: "search-game-images",
 		Method:      http.MethodGet,
 		Path:        "/api/metadata/images",
-		Summary:     "Search a game's images",
-		Description: "Looks a game up on IGDB or SteamGridDB and returns its covers and other art, " +
-			"with the other games the title may refer to so that a client can switch to one of them. " +
-			"See the capabilities' image_sources for which of the two this deployment is configured for.",
+		Summary:     "Search for images of a game",
+		Description: "Looks a game up on IGDB or SteamGridDB and returns its covers and other art. It also " +
+			"returns the other games the title may refer to, so that a client can switch to one " +
+			"of them. To know which of the two sources this deployment is configured for, see " +
+			"`image_sources` in the response of GET /api/metadata/capabilities.",
 		Tags: []string{"Metadata"},
 		Errors: []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusUnprocessableEntity,
 			http.StatusFailedDependency, http.StatusNotImplemented},

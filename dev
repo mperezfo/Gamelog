@@ -16,7 +16,7 @@ frontend|Start the frontend
 frontend --host|The same, open to other devices on the network
 setup|Prepare a new clone: .env and the npm packages
 CODE
-check|Run every check GitHub runs
+check|Run every check that CI runs, except the one for the image
 format|Format the Go code and the documentation
 DATABASE
 db console|Open the database console
@@ -24,15 +24,16 @@ db save|Save a copy of the database
 db restore|Replace the database with a saved copy
 db empty|Empty the database
 RELEASE
-screenshots|Take the screenshots of the documentation
-screenshots edit|Edit the library of the screenshots
-notes|Preview the notes of the next release'
+screenshots|Take the screenshots for the documentation
+screenshots edit|Open the game library shown in the screenshots, to edit it
+notes|Preview the release notes of the next version'
 
 # What `check` runs: its name, the folder and the command.
 checks='gofmt|backend|test -z "$(gofmt -l . | tee /dev/stderr)"
 go vet|backend|go vet ./...
 go test|backend|go test ./...
 lint|frontend|npm run lint
+npm test|frontend|npm test
 build|frontend|npm run build
 docs|.|scripts/format-docs.sh --check'
 

@@ -52,6 +52,7 @@ export function CoverSheet({ url, aspect, size, fileName, children, crop }: Cove
           {...pinchProps}
           ref={setMenuAnchor}
           type="button"
+          data-cover={fileName}
           aria-label="View the whole cover"
           onClick={() => setViewing('tapped')}
           // As tall as leaves room for every action.

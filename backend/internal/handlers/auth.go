@@ -26,7 +26,7 @@ const authTag = "Authentication"
 // bounds are auth's: below the minimum nothing is worth hashing, and past the
 // maximum bcrypt would silently ignore the rest.
 type passwordBody struct {
-	Password string `json:"password" minLength:"8" maxLength:"72" doc:"The new password. At least 8 characters, or the minimum the deployment sets (password_min_length in GET /api/setup), and at most 72."`
+	Password string `json:"password" minLength:"8" maxLength:"72" doc:"The new password. At least 8 characters, or the minimum the deployment sets (password_min_length in GET /api/setup), and at most 72 bytes: an accented letter takes two."`
 }
 
 type loginInput struct {
@@ -103,7 +103,7 @@ type clearedSessionOutput struct {
 type changePasswordInput struct {
 	Body struct {
 		CurrentPassword string `json:"current_password" minLength:"1" maxLength:"72" doc:"The password being replaced."`
-		NewPassword     string `json:"new_password" minLength:"8" maxLength:"72" doc:"The new password. At least 8 characters, or the minimum the deployment sets (password_min_length in GET /api/setup), and at most 72."`
+		NewPassword     string `json:"new_password" minLength:"8" maxLength:"72" doc:"The new password. At least 8 characters, or the minimum the deployment sets (password_min_length in GET /api/setup), and at most 72 bytes: an accented letter takes two."`
 	}
 	clientAddress
 }
@@ -194,14 +194,14 @@ func registerAuth(api huma.API, service *auth.Service, imagesDir string) {
 		Path:        "/api/auth/login",
 		Summary:     "Log in",
 		Description: "Verifies a username and a password and opens a session.\n\n" +
-			"The session travels in an `HttpOnly` cookie, so a browser needs to do nothing " +
-			"with the answer but read the account it describes. Sessions are long-lived on " +
-			"purpose and renew themselves while they are used.\n\n" +
-			"An unknown username and a wrong password give the same answer, and take the " +
-			"same time.\n\n" +
+			"The session is kept in an `HttpOnly` cookie, so all a browser has to do with the " +
+			"response is read the account in it. Sessions are long-lived on purpose and renew " +
+			"themselves while they are used.\n\n" +
+			"An unknown username and a wrong password give the same response, and take the same " +
+			"time.\n\n" +
 			"After a few failed attempts for the same username from the same address, further " +
-			"ones are refused with 429 for a while, longer with every further failure, and " +
-			"`Retry-After` says for how many seconds. A successful login clears the count.",
+			"attempts are refused with 429 for a while. The wait gets longer with every further " +
+			"failure, and `Retry-After` gives it in seconds. A successful login clears the count.",
 		Tags:     []string{authTag},
 		Metadata: auth.Require(auth.AccessPublic),
 		Errors:   []int{http.StatusUnauthorized, http.StatusTooManyRequests},
@@ -245,8 +245,9 @@ func registerAuth(api huma.API, service *auth.Service, imagesDir string) {
 		Method:      http.MethodGet,
 		Path:        "/api/auth/me",
 		Summary:     "Who am I",
-		Description: "Returns the account the session belongs to, or 401 when there is no session. " +
-			"It is what a frontend asks first, to decide between the login screen and the application.",
+		Description: "Returns the account the session belongs to, or 401 when there is no session. A " +
+			"frontend calls it first, to decide whether to show the login screen or the " +
+			"application.",
 		Tags:     []string{authTag},
 		Metadata: auth.Require(auth.AccessAny),
 		Errors:   []int{http.StatusUnauthorized},
@@ -263,12 +264,13 @@ func registerAuth(api huma.API, service *auth.Service, imagesDir string) {
 		Method:      http.MethodPut,
 		Path:        "/api/auth/password",
 		Summary:     "Change your own password",
-		Description: "Replaces your password, which ends every other session the account had. " +
-			"The session making the request is replaced by a fresh one, so the browser doing " +
-			"the change stays logged in and the others do not. The API tokens keep working.\n\n" +
-			"Wrong current passwords count against the same limit as failed logins, and past " +
-			"it the change is refused with 429 for a while.\n\n" +
-			"Not with an API token: only a signed-in browser can change the password.",
+		Description: "Replaces your password and ends every other session of the account. The session " +
+			"making the request is replaced by a new one, so the browser that makes the change " +
+			"stays logged in and the others do not. API tokens keep working.\n\n" +
+			"Wrong current passwords count against the same limit as failed logins. Past that " +
+			"limit, the change is refused with 429 for a while.\n\n" +
+			"An API token cannot be used for this: only a signed-in browser can change the " +
+			"password.",
 		Tags:     []string{authTag},
 		Metadata: auth.RequireSession(auth.AccessAny),
 		Errors:   []int{http.StatusUnauthorized, http.StatusUnprocessableEntity, http.StatusTooManyRequests},
@@ -331,9 +333,9 @@ func registerAuth(api huma.API, service *auth.Service, imagesDir string) {
 		Method:      http.MethodPut,
 		Path:        "/api/auth/preferences",
 		Summary:     "Update your own display preferences",
-		Description: "Changes the display preferences the application renders with: only the ones " +
-			"the body carries, the rest stay as they are. They travel with the account rather than the browser, so " +
-			"they are also part of its backup.",
+		Description: "Changes the display preferences included in the request body. The others stay as " +
+			"they are. Preferences are stored with the account rather than in the browser, so the " +
+			"account's backup includes them too.",
 		Tags:     []string{authTag},
 		Metadata: auth.Require(auth.AccessAny),
 		Errors:   []int{http.StatusUnauthorized, http.StatusUnprocessableEntity},
@@ -363,7 +365,7 @@ func registerSetup(api huma.API, service *auth.Service) {
 		OperationID: "get-setup-status",
 		Method:      http.MethodGet,
 		Path:        "/api/setup",
-		Summary:     "Is the first run still pending",
+		Summary:     "Check whether the first-run setup is still pending",
 		Description: "Reports whether the deployment has no accounts yet. While that is the case, " +
 			"the admin account can be created without authenticating; once any account exists " +
 			"the window is closed for good.",

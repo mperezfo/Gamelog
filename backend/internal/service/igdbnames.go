@@ -68,7 +68,7 @@ func fillIGDBNames[R any](
 		}
 		found, err := lookup(ctx, batch)
 		if err != nil {
-			return named, fmt.Errorf("naming IGDB %ss: %w", kind, err)
+			return named, fmt.Errorf("getting the names of IGDB %ss: %w", kind, err)
 		}
 		names := make([]models.IGDBName, 0, len(found))
 		for _, record := range found {

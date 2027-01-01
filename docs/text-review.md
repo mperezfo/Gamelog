@@ -7,7 +7,7 @@ Instructions for an agent that reviews texts written by another agent. The texts
 - **Texts without their code**: UI copy, console and log messages, API errors, tool descriptions for AI assistants, documentation, issues, pull requests and commits. They come in groups, and a line at the start of each group says who reads its texts. The code is left out on purpose, because the reader does not have it either.
 - **Comments in their source files**: the reader has the code next to them, and so do you.
 
-Read only what you are given, and do not change it. Do not look for more context, and do not use anything else you know about these texts, such as messages from the user. If a text cannot be understood without more context, report that.
+Read only what you are given, and do not change it. Do not look for more context, and do not use anything else you know about these texts, such as messages from the user. If a text cannot be understood without more context, its verdict is `unclear`.
 
 ## What to do with each text
 
