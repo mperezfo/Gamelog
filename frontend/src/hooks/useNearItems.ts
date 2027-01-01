@@ -1,13 +1,14 @@
 import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 
-/** How far past the screen, each way, items are drawn whole ahead of being
- * scrolled to, and how little of that can be left before going on. In
- * screens, like the one below. */
+/** AHEAD is how far beyond the screen, above and below, items are drawn whole
+ * before they are scrolled to. LEAST is how little of that can be left before
+ * more items are drawn. Both are in screen heights, like EDGE below. */
 const AHEAD = 1.5
 const LEAST = 0.75
 
-/** The same for what cannot wait, as the list shows or the page jumps. */
+/** How far beyond the screen items are drawn when they cannot wait: when the
+ * list appears, or when the page jumps to items that are not drawn whole yet. */
 const EDGE = 0.25
 
 /** The items from `from` up to `to`, which is not one of them. */
@@ -25,15 +26,15 @@ const NONE: Range = { from: 0, to: 0 }
  * browser's own search finds it, the arrow keys go to it, and the scrollbar
  * knows how long the list is.
  *
- * `listRef` is the element whose children are the items, one under another
- * or in rows. What scrolls it is the page (see `data-page-scroll`), or the
- * list itself with `data-list-scroll`.
+ * `listRef` is the element whose children are the items, one under another or
+ * in rows. What scrolls it is the page (see `data-page-scroll`), or the list
+ * itself with `data-list-scroll`.
  *
  * What is on the screen is there from the first frame, also after a jump to
- * the other end. The rest is drawn while nothing else needs doing. With
- * `first`, that many are taken to be on the screen as the list appears (see
- * useOpening), rather than looking for them, which has the browser lay the
- * page out twice.
+ * the other end. The items near the screen are drawn when nothing more urgent
+ * needs doing. With `first`, the list starts with that many items drawn whole
+ * (see useOpening). Without it, none are drawn whole until the items have been
+ * measured, so the browser lays the page out twice.
  */
 export function useNearItems(listRef: RefObject<HTMLElement | null>, items: readonly unknown[], first = 0) {
   const [near, setNear] = useState<Range>(first > 0 && first < Infinity ? { from: 0, to: first } : NONE)
@@ -43,7 +44,8 @@ export function useNearItems(listRef: RefObject<HTMLElement | null>, items: read
   const drawAhead = useCallback(() => {
     if (!listRef.current) return
     const next = itemsWithin(listRef.current, AHEAD)
-    // One of several lists on the page, left behind.
+    // The page has several lists, and this one is no longer near the screen:
+    // none of its items need to be drawn whole.
     const left = next === NONE && asked.current !== NONE
     if (!left && covers(asked.current, itemsWithin(listRef.current, LEAST))) return
     asked.current = next
@@ -55,14 +57,16 @@ export function useNearItems(listRef: RefObject<HTMLElement | null>, items: read
     if (!list) return
     let drawn = near
 
-    /** Draws what is on the screen, if any of it is not. */
+    /** Draws the items on the screen whole, if any of them is not drawn whole
+     * yet. */
     function drawScreen(draw: (update: () => void) => void) {
       if (covers(drawn, itemsWithin(list!, 0))) return
       drawn = joined(drawn, itemsWithin(list!, EDGE), itemsWithin(list!, AHEAD))
       asked.current = drawn
       draw(() => setNear(drawn))
     }
-    // Before anything is painted, as React does with what an effect sets.
+    // Before anything is painted: React applies the state set in a layout
+    // effect before the browser paints.
     drawScreen((update) => update())
 
     function handleMove() {
@@ -71,7 +75,7 @@ export function useNearItems(listRef: RefObject<HTMLElement | null>, items: read
     }
     const scroller = scrollerOf(list)
     scroller.addEventListener('scroll', handleMove, { passive: true })
-    // Another width, or another size of cover, puts other items there.
+    // A different width or cover size changes which items are on the screen.
     const observer = new ResizeObserver(handleMove)
     observer.observe(list)
     observer.observe(scroller)
@@ -90,7 +94,8 @@ function covers(range: Range, wanted: Range): boolean {
   return wanted.from === wanted.to || (range.from <= wanted.from && range.to >= wanted.to)
 }
 
-/** `wanted`, with what is drawn next to it already, as far as `limit`. */
+/** `wanted`, extended with the range already drawn if the two touch or
+ * overlap, but never beyond `limit`. */
 function joined(drawn: Range, wanted: Range, limit: Range): Range {
   if (drawn.to < wanted.from || drawn.from > wanted.to) return wanted
   return {
@@ -116,8 +121,9 @@ function itemsWithin(list: HTMLElement, reach: number): Range {
   }
 }
 
-/** The place of the first item that `is` true of, as of all those after it,
- * or how many there are. */
+/** The index of the first item for which `is` returns true, or the number of
+ * items if there is none. It is a binary search, so `is` must also return true
+ * for every item after that one. */
 function firstItem(list: HTMLElement, is: (item: DOMRect) => boolean): number {
   let from = 0
   let to = list.children.length

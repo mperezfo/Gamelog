@@ -67,7 +67,7 @@ type APIToken struct {
 	Assistant bool `gorm:"column:assistant" json:"assistant" doc:"Whether the token is for an AI assistant: it only works with the MCP server."`
 	TokenPermissions
 	CreatedAt  time.Time  `gorm:"column:created_at" json:"created_at" doc:"When the token was created." example:"2026-12-14T18:00:00Z"`
-	LastUsedAt *time.Time `gorm:"column:last_used_at" json:"last_used_at" doc:"When the token was last used, to within a few minutes. Null while it never has been." example:"2026-12-14T18:05:00Z"`
+	LastUsedAt *time.Time `gorm:"column:last_used_at" json:"last_used_at" doc:"When the token was last used, to within a few minutes. Null if it has never been used." example:"2026-12-14T18:05:00Z"`
 }
 
 // TokenPermissions are what a token without full access may do besides

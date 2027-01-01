@@ -9,7 +9,7 @@ A self-hosted web app to keep track of the games I've played, and the ones I wan
 
 [![Latest version](https://img.shields.io/github/v/release/mperezfo/gamelog?label=version&color=2383e2)](https://github.com/mperezfo/gamelog/releases/latest) [![Last commit](https://img.shields.io/github/last-commit/mperezfo/gamelog)](https://github.com/mperezfo/gamelog/commits/main)
 
-[Features](#features) · [Install](#running-it) · [Screenshots](docs/screenshots.md) · [Documentation](docs/README.md)
+[Features](#features) · [Install](#install) · [Screenshots](docs/screenshots.md) · [Documentation](docs/README.md)
 
 </div>
 
@@ -26,13 +26,13 @@ Gamelog is a personal project. I built it to track my own games exactly the way 
 
 - **Board**: Games in four columns: Wishlist, Pending, Playing and Played. Drag a game to another column to change its status.
 - **Upcoming releases**: A countdown to the next games, and a calendar with every release date.
-- **Stats**: Games played per year and their average score, also by platform, genre, developer, publisher and country.
+- **Stats**: Games played per year and their average score, with breakdowns by platform, genre, developer, publisher and country.
 - **Game details and covers**: Fill in a game's details from [IGDB](https://www.igdb.com), and pick its cover from either IGDB or [SteamGridDB](https://www.steamgriddb.com). Both are [optional](docs/self-hosting.md#game-metadata-igdb).
-- **On the phone**: Install the website as an app. Without a connection it still opens, but in read-only mode.
-- **Backups**: Download the whole library as a .zip file and restore it later. The server can also schedule backups.
+- **On a phone**: Install Gamelog as an app. Without a connection it still opens, but in read-only mode.
+- **Backups**: Download the whole library as a .zip file and restore it later. The server can also make backups on a schedule.
 - **Self-hosted**: Runs as one Docker image next to a MariaDB database. Each account has its own private library. There is also a documented REST API.
 
-On a computer, press <kbd>Ctrl</kbd> + <kbd>K</kbd> to search and run commands. A guide inside the app explains how everything works.
+On a computer, press <kbd>Ctrl</kbd> + <kbd>K</kbd> to find a command and run it. A guide inside the app explains how everything works.
 
 <table>
   <tr>
@@ -53,9 +53,9 @@ On a computer, press <kbd>Ctrl</kbd> + <kbd>K</kbd> to search and run commands. 
 
 There are [more screenshots](docs/screenshots.md), on desktop and on a phone.
 
-## Running it
+## Install
 
-Save the file below as `compose.yaml`, and replace both `change-me` with the same password:
+Save the file below as `compose.yaml`, and replace both `change-me` values with the same password:
 
 <details>
 <summary><code>compose.yaml</code></summary>
@@ -70,8 +70,8 @@ services:
       GAMELOG_DB_HOST: db
       GAMELOG_DB_PASSWORD: change-me
       # GAMELOG_SECURE_COOKIE: 'true' # if served over HTTPS
-      # Optional: look games up on IGDB and search cover images on IGDB and
-      # SteamGridDB. See docs/self-hosting.md for how to get these.
+      # Optional: to look up games on IGDB, and to search for cover images on
+      # IGDB and SteamGridDB. See docs/self-hosting.md for how to get these keys.
       # GAMELOG_IGDB_CLIENT_ID: your-twitch-client-id
       # GAMELOG_IGDB_CLIENT_SECRET: your-twitch-client-secret
       # GAMELOG_STEAMGRIDDB_API_KEY: your-steamgriddb-api-key

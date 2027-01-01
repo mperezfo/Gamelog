@@ -23,6 +23,8 @@ interface Helpers {
   help: () => void
   hitboxes: (on?: boolean) => void
   overflow: (on?: boolean) => void
+  covers: (on?: boolean) => void
+  focus: (on?: boolean) => void
   freeze: (seconds?: number) => void
   requests: () => void
   report: () => string
@@ -54,6 +56,8 @@ export function installConsoleHelpers(queryClient: QueryClient) {
           ['gamelog.help()', 'Lists these helpers'],
           ['gamelog.hitboxes()', 'Shows or hides the click areas, in red if they are too small or partly covered'],
           ['gamelog.overflow()', 'Highlights the elements that overflow the page to the right, or stops highlighting them'],
+          ['gamelog.covers()', 'Shows or hides the dimensions and file size of each cover, and marks the blurry ones in red'],
+          ['gamelog.focus()', 'Shows or hides the tab order, and marks the element that has the focus'],
           ['gamelog.freeze(3)', 'Pauses the page after 3 seconds, to inspect menus and notices that close on their own'],
           ['gamelog.requests()', 'Lists the latest requests to the server, including those sent before the console was opened'],
           ['gamelog.report()', 'Returns a report on this browser and the latest errors, to paste into an issue: copy(gamelog.report())'],
@@ -75,6 +79,14 @@ export function installConsoleHelpers(queryClient: QueryClient) {
 
     overflow(on) {
       void setMarks('overflow', on)
+    },
+
+    covers(on) {
+      void setMarks('covers', on)
+    },
+
+    focus(on) {
+      void setMarks('focus', on)
     },
 
     freeze(seconds = 3) {

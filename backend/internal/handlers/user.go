@@ -22,7 +22,7 @@ const usersTag = "Users"
 type createUserInput struct {
 	Body struct {
 		Username string `json:"username" minLength:"1" maxLength:"64" pattern:"\\S" patternDescription:"more than blank space" doc:"Username. Unique, and compared ignoring case and accents." example:"martin"`
-		Password string `json:"password,omitempty" required:"false" maxLength:"72" doc:"Initial password. At least 8 characters, or the minimum the deployment sets (password_min_length in GET /api/setup), and at most 72. The owner can change it afterwards. Without it, the response holds an invite link, and the owner chooses the password with it."`
+		Password string `json:"password,omitempty" required:"false" maxLength:"72" doc:"Initial password. At least 8 characters, or the minimum the deployment sets (password_min_length in GET /api/setup), and at most 72 bytes: an accented letter takes two. The owner can change it afterwards. If it is omitted, the response contains an invite link, which the owner uses to choose a password."`
 	}
 }
 
@@ -40,8 +40,8 @@ type inviteOutput struct {
 // one.
 type createdAccount struct {
 	models.User
-	InviteExpiresAt *time.Time  `json:"invite_expires_at,omitempty" doc:"When the account's invite link stops working, when it was created without a password." example:"2026-12-29T18:00:00Z"`
-	Invite          *inviteBody `json:"invite,omitempty" doc:"The account's invite link, when it was created without a password."`
+	InviteExpiresAt *time.Time  `json:"invite_expires_at,omitempty" doc:"When the account's invite link stops working. Only for an account created without a password." example:"2026-12-29T18:00:00Z"`
+	Invite          *inviteBody `json:"invite,omitempty" doc:"The account's invite link. Only for an account created without a password."`
 }
 
 type createdAccountOutput struct {
@@ -68,7 +68,7 @@ type resetPasswordInput struct {
 // failed logins put on it, if any.
 type account struct {
 	models.User
-	LockedUntil     *time.Time `json:"locked_until,omitempty" doc:"Until when logins to the account are refused after too many failed attempts, from at least one address. Left out when they are not." example:"2026-11-13T18:42:00Z"`
+	LockedUntil     *time.Time `json:"locked_until,omitempty" doc:"The time until which logins to the account are refused, from at least one address, because of too many failed attempts. Left out when no logins are being refused." example:"2026-11-13T18:42:00Z"`
 	InviteExpiresAt *time.Time `json:"invite_expires_at,omitempty" doc:"For an account whose owner has not chosen a password yet: when its invite link stops working, or stopped. Left out for any other." example:"2026-12-29T18:00:00Z"`
 }
 
@@ -100,8 +100,8 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		Method:      http.MethodGet,
 		Path:        "/api/users",
 		Summary:     "List accounts",
-		Description: "Returns every account, the admin first, with the lock too many failed logins " +
-			"put on it, if any. Password hashes are never part of the answer.",
+		Description: "Returns every account, the admin first. If an account is locked because of too many " +
+			"failed logins, the lock is included. Password hashes are never part of the response.",
 		Tags:     []string{usersTag},
 		Metadata: auth.Require(auth.AccessAdmin),
 		Errors:   []int{http.StatusUnauthorized, http.StatusForbidden},
@@ -132,12 +132,13 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		Method:      http.MethodPost,
 		Path:        "/api/users",
 		Summary:     "Create an account",
-		Description: "Creates a regular account with an initial password, which its owner can " +
-			"change afterwards. Without one, the account is created with an invite link " +
-			"instead, which lets its owner choose a password once: see `accept-invite`. The " +
-			"link works for a week, and its username is taken from the start.\n\n" +
-			"The new account starts with an empty library. It sees none of the games of any " +
-			"other account, and none of its own are visible to them.",
+		Description: "Creates a regular account with an initial password, which its owner can change " +
+			"afterwards. Without a password, the account is created with an invite link instead, " +
+			"which lets its owner choose a password once: see `accept-invite`. The link works for " +
+			"a week. The account's username is reserved from the moment it is created, even if " +
+			"the link has not been used.\n\n" +
+			"The new account starts with an empty library. It sees none of the games of any other " +
+			"account, and no other account can see its games.",
 		Tags:          []string{usersTag},
 		Metadata:      auth.Require(auth.AccessAdmin),
 		DefaultStatus: http.StatusCreated,
@@ -199,7 +200,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		if err != nil {
 			return nil, apiError(err, "no account with that id")
 		}
-		slog.Info("invite link made", "id", user.ID)
+		slog.Info("invite link created", "id", user.ID)
 		return &inviteOutput{Body: inviteBody{Token: token, ExpiresAt: expiry}}, nil
 	})
 
@@ -208,10 +209,11 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		Method:      http.MethodDelete,
 		Path:        "/api/users/{id}",
 		Summary:     "Delete an account",
-		Description: "Removes an account together with everything that was only ever theirs: its " +
-			"games, its genres, developers, publishers and platforms, and its sessions.\n\n" +
-			"This cannot be undone. The admin cannot delete itself. The account's scheduled " +
-			"backups stay on the server, in its own folder under the backup directory.",
+		Description: "Deletes an account and everything that belongs to it: its games, genres, developers, " +
+			"publishers and platforms, its deleted items (see GET /api/deleted), its sessions, " +
+			"its API tokens and its recovery codes.\n\n" +
+			"This cannot be undone. The admin cannot delete their own account. The account's " +
+			"backups stay on the server, in the account's own folder under the backup directory.",
 		Tags:          []string{usersTag},
 		Metadata:      auth.Require(auth.AccessAdmin),
 		DefaultStatus: http.StatusNoContent,
@@ -240,11 +242,12 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{id}/username",
 		Summary:     "Rename an account",
-		Description: "Changes the username an account signs in with. Its sessions stay open, its " +
-			"scheduled backups move to the directory the new name gives, and the failed logins " +
-			"counted against the old name, a lock included, carry over to the new one.\n\n" +
-			"The name it is shown with throughout the application is its own to change, and " +
-			"the admin account keeps its name.",
+		Description: "Changes the username an account signs in with. Its sessions stay open, and its " +
+			"scheduled backups move to the directory for the new username. The failed logins " +
+			"counted against the old username, and any lock they caused, carry over to the new " +
+			"one.\n\n" +
+			"The display name, which is shown throughout the application, does not change: only " +
+			"the account itself can change it. The admin account cannot be renamed.",
 		Tags:     []string{usersTag},
 		Metadata: auth.Require(auth.AccessAdmin),
 		Errors: []int{
@@ -258,7 +261,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		}
 		if old.IsAdmin {
 			// Setup and the documentation both name it.
-			return nil, huma.Error409Conflict("the admin account keeps its name")
+			return nil, huma.Error409Conflict("the admin account cannot be renamed")
 		}
 		username := repository.NormaliseUsername(input.Body.Username)
 		if username == old.Username {
@@ -275,7 +278,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		if err != nil {
 			if moved {
 				if _, back := backups.RenameAccount(backupDir, &renamed, old); back != nil {
-					slog.Error("the scheduled backups of an account were left under its new name",
+					slog.Error("could not move the scheduled backups of an account back after a failed rename",
 						"id", old.ID, "error", back)
 				}
 			}
@@ -295,10 +298,10 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		Method:      http.MethodPut,
 		Path:        "/api/users/{id}/password",
 		Summary:     "Reset an account's password",
-		Description: "Sets a new password for an account without knowing the old one, ends " +
-			"every session it had, revokes its API tokens, and lifts the lock failed logins put " +
-			"on it, if any. This is the recovery path for somebody who forgot theirs, or lost " +
-			"control of the account.",
+		Description: "Sets a new password for an account without needing the old one, ends all its " +
+			"sessions and revokes its API tokens. If the account is locked because of failed " +
+			"logins, it is unlocked. This is the recovery path for somebody who forgot their " +
+			"password, or lost control of the account.",
 		Tags:          []string{usersTag},
 		Metadata:      auth.Require(auth.AccessAdmin),
 		DefaultStatus: http.StatusNoContent,
@@ -320,7 +323,7 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		// resetting too, which is correct but worth saying out loud in the
 		// log rather than leaving as a surprise.
 		if admin.ID == input.ID {
-			slog.Info("the admin reset its own password and will have to sign in again")
+			slog.Info("the admin reset their own password and will have to sign in again")
 		} else {
 			slog.Info("account password reset", "id", input.ID)
 		}
@@ -332,9 +335,9 @@ func registerUsers(api huma.API, service *auth.Service, backupDir string) {
 		Method:      http.MethodDelete,
 		Path:        "/api/users/{id}/lock",
 		Summary:     "Unlock an account",
-		Description: "Lifts the lock that too many failed logins put on an account, from every " +
-			"address, and forgets the failures counted so far. Unlocking an account that is " +
-			"not locked is not an error.",
+		Description: "Unlocks an account that was locked because of too many failed logins. The lock is " +
+			"lifted for every address, and the failures counted so far are forgotten. Unlocking " +
+			"an account that is not locked is not an error.",
 		Tags:          []string{usersTag},
 		Metadata:      auth.Require(auth.AccessAdmin),
 		DefaultStatus: http.StatusNoContent,

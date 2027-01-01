@@ -1,5 +1,6 @@
-import { info, printElements } from './console'
-import type { Mark, PageMarks, Rect } from './marksCanvas'
+import { infoWithElements } from './console'
+import { clipOf, height, intersection, isEmpty, layerOf, screenRect, toRect, width, type Rect } from './geometry'
+import type { Mark, PageMarks } from './marksCanvas'
 import { TARGETS } from './tapFeedback'
 
 /** Everything that responds to a press. */
@@ -48,13 +49,14 @@ export const hitboxes: PageMarks = {
   report() {
     const found = [...findHitboxes()].filter((hitbox) => hitbox !== null)
     const wrong = found.filter((hitbox) => hitbox.problem)
-    info('Showing the click areas', {
-      areas: found.length,
-      small: found.filter((hitbox) => hitbox.small).length,
-      covered: found.filter((hitbox) => hitbox.coveredBy.length > 0).length,
-      minimum: `${smallestSide()}px`,
-    })
-    printElements(
+    infoWithElements(
+      'Showing the click areas',
+      {
+        areas: found.length,
+        small: found.filter((hitbox) => hitbox.small).length,
+        covered: found.filter((hitbox) => hitbox.coveredBy.length > 0).length,
+        minimum: `${smallestSide()}px`,
+      },
       wrong.map(({ element, small, area, coveredBy }) => [
         [
           small ? `Too small: ${size(area)} px, the minimum is ${smallestSide()}` : '',
@@ -106,7 +108,7 @@ function* findHitboxes(): Generator<Hitbox | null> {
 }
 
 function findTargets(): Target[] {
-  const screen: Rect = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
+  const screen = screenRect()
   const targets: Target[] = []
   for (const element of document.querySelectorAll(PRESSABLE)) {
     if (element.matches(DISABLED) || getComputedStyle(element).pointerEvents === 'none') continue
@@ -141,36 +143,6 @@ function pressArea(element: Element, box: Rect): Rect {
     })
   }
   return area
-}
-
-/** The part of the page where an element can be visible, given the ancestors
- * that scroll or clip their content. */
-function clipOf(element: Element): Rect {
-  let clip: Rect = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity }
-  let inner = element
-  for (;;) {
-    // The ancestors of a fixed element do not cut it off.
-    if (getComputedStyle(inner).position === 'fixed') return clip
-    const parent = inner.parentElement
-    if (!parent) return clip
-    if (getComputedStyle(parent).overflowX !== 'visible') {
-      clip = intersection(clip, toRect(parent.getBoundingClientRect()))
-    }
-    inner = parent
-  }
-}
-
-/** The closest ancestor that scrolls or is stacked above the rest of the page,
- * or null if the element has none. An overlap is only a mistake between
- * elements in the same layer: a menu covers the page on purpose, and so does a
- * bar that the page scrolls under. */
-function layerOf(element: Element): Element | null {
-  for (let around = element.parentElement; around; around = around.parentElement) {
-    const { zIndex, position, overflowY } = getComputedStyle(around)
-    if (zIndex !== 'auto' || position === 'fixed') return around
-    if (/auto|scroll/.test(overflowY) && around.scrollHeight > around.clientHeight) return around
-  }
-  return null
 }
 
 /** Whether `thief` receives the presses on a visible part of the box of
@@ -244,37 +216,12 @@ function isInSentence(element: Element): boolean {
   return around.some((node) => node.nodeType === Node.TEXT_NODE && /\p{L}/u.test(node.textContent ?? ''))
 }
 
-function toRect({ left, top, right, bottom }: DOMRect): Rect {
-  return { left, top, right, bottom }
-}
-
-function width({ left, right }: Rect): number {
-  return right - left
-}
-
-function height({ top, bottom }: Rect): number {
-  return bottom - top
-}
-
 function size(rect: Rect): string {
   return `${Math.round(width(rect))} × ${Math.round(height(rect))}`
 }
 
-function isEmpty(rect: Rect): boolean {
-  return width(rect) <= 0 || height(rect) <= 0
-}
-
 function grown({ left, top, right, bottom }: Rect, by: number): Rect {
   return { left: left - by, top: top - by, right: right + by, bottom: bottom + by }
-}
-
-function intersection(a: Rect, b: Rect): Rect {
-  return {
-    left: Math.max(a.left, b.left),
-    top: Math.max(a.top, b.top),
-    right: Math.min(a.right, b.right),
-    bottom: Math.min(a.bottom, b.bottom),
-  }
 }
 
 function union(a: Rect, b: Rect): Rect {

@@ -237,7 +237,7 @@ func RenameAccount(dir string, from, to *models.User) (moved bool, err error) {
 		return false, err
 	}
 	if _, err := os.Stat(newPath); err == nil {
-		return false, fmt.Errorf("%s is there already", newPath)
+		return false, fmt.Errorf("%s already exists", newPath)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return false, err
 	}

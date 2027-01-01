@@ -12,7 +12,7 @@ body:
   - type: textarea
     id: steps
     attributes:
-      label: How can it be repeated?
+      label: What steps make it happen?
       placeholder: |
         1. Open a game
         2. Press ...
@@ -20,7 +20,7 @@ body:
     id: version
     attributes:
       label: Gamelog version
-      description: It is at the top of the sidebar, next to the name.
+      description: It is at the top of the sidebar, next to the name of the app. On a phone, it is in Account.
       placeholder: 1.6.0
     validations:
       required: true

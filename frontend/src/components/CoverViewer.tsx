@@ -538,6 +538,7 @@ export function CoverViewer({ url, aspect, size, fileName, fromRef, pinched, fin
       />
       <div
         {...triggerProps}
+        data-cover={fileName}
         className="relative"
         style={{ aspectRatio: aspect, width: `min(100%, 100dvh * ${aspect})` }}
       >
