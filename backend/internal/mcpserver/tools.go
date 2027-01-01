@@ -231,7 +231,7 @@ type listGamesInput struct {
 	Developer  string `json:"developer,omitempty" jsonschema:"Only the games by this developer, by name."`
 	Publisher  string `json:"publisher,omitempty" jsonschema:"Only the games by this publisher, by name."`
 	Title      string `json:"title,omitempty" jsonschema:"Only the games whose title contains this."`
-	Notes      string `json:"notes,omitempty" jsonschema:"Only the games whose notes contain this text, word for word. The notes_excerpt column then shows the part of the notes around it."`
+	Notes      string `json:"notes,omitempty" jsonschema:"Only the games whose notes contain this text. Case and accents are ignored, but a synonym does not match. The notes_excerpt column then shows the part of the notes around it."`
 	Missing    string `json:"missing,omitempty" jsonschema:"Only the games without this: cover, or igdb for the games not linked to IGDB."`
 	Sort       string `json:"sort,omitempty" jsonschema:"title (the default), status, score, release_date, logged_date, created_at or updated_at."`
 	Descending bool   `json:"descending,omitempty" jsonschema:"Sort the other way round."`
@@ -345,8 +345,8 @@ func lacking(what string) (func(*models.Game) bool, error) {
 	}
 }
 
-// excerptRoom is how many characters an excerpt shows at most on each side of
-// the text that was searched for.
+// excerptRoom is the maximum number of characters an excerpt shows on each side
+// of the text that was searched for.
 const excerptRoom = 70
 
 // excerpt returns the part of a game's notes around the first match of
@@ -363,8 +363,9 @@ func excerpt(notes *string, wanted string) string {
 		return ""
 	}
 
-	// Folded letter by letter, to know which letter of the text each byte
-	// comes from: "é" gets shorter, and "æ" becomes two letters.
+	// Folded letter by letter, to know which letter of the original text each
+	// byte of the folded text comes from. The positions differ, because "é"
+	// takes fewer bytes once folded, and "æ" becomes two letters.
 	letters := []rune(text)
 	var folded strings.Builder
 	var origin []int
