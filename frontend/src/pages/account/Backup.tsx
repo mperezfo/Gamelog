@@ -52,11 +52,12 @@ function recentDay(date: string): string | null {
 
 /**
  * The backups the server takes on its own, which its configuration turns on
- * for every account at once: what it keeps, a warning when the newest is
- * late, and the account's own, newest first, each one a download.
+ * for every account at once: what it keeps, a warning when the newest is late,
+ * and the account's own, grouped by day, week and month and newest first in
+ * each group, each one a download.
  *
- * Restoring one stays a separate step (download it, then restore it below):
- * a click on the list never replaces anything.
+ * Restoring one stays a separate step (download it, then restore it below): a
+ * click on the list never replaces anything.
  */
 export function ScheduledBackupsSection() {
   const scheduled = useScheduledBackups()
@@ -65,7 +66,7 @@ export function ScheduledBackupsSection() {
   const [showAll, setShowAll] = useState(false)
 
   if (scheduled.isPending) return null
-  // A failed refresh still leaves the list it had to show.
+  // If a refresh fails, the list loaded before it is still shown.
   if (!scheduled.data) {
     return <Section title="Scheduled">{!offline && <ErrorNotice error={scheduled.error} />}</Section>
   }
@@ -75,8 +76,8 @@ export function ScheduledBackupsSection() {
     return (
       <Section
         title="Scheduled"
-        // How to turn them on is for whoever runs the server, and the
-        // guide's to explain.
+        // Only whoever runs the server can turn them on, and the guide
+        // explains how.
         description={
           <>
             Scheduled backups are off on this server.{' '}
@@ -168,8 +169,9 @@ export function ScheduledBackupsSection() {
   )
 }
 
-/** The backups the admin made of the account by hand, apart from the
- * scheduled ones and shown with those off too. Nothing until there is one. */
+/** The backups of the account that the admin made by hand. They are separate
+ * from the scheduled ones, and are shown even when scheduled backups are off.
+ * Nothing until there is one. */
 export function AdminBackupsSection() {
   const backups = useScheduledBackups().data?.by_admin
   const dateFormat = usePreference('date_format')
@@ -266,10 +268,11 @@ export function ExportBackup() {
 }
 
 /**
- * Restores the account from a backup made by ExportBackup.
+ * Restores the account from a backup: one made by ExportBackup, or one of
+ * those the server keeps.
  *
  * Restoring is a replace, not a merge (it is meant for moving to a new
- * deployment or recovering from one lost, not for combining two libraries),
+ * deployment or recovering after losing one, not for combining two libraries),
  * so a file picked here is held back for a confirmation before anything is
  * written.
  */

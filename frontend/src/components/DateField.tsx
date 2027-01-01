@@ -15,9 +15,9 @@ interface DateFieldProps {
   /** yyyy-mm-dd, or empty for no date. */
   value: string
   onChange: (value: string) => void
-  /** More about the field, behind an info icon beside its label: in a
-   * tooltip rather than a line under the field, so that it coming and going
-   * never moves what is below. */
+  /** More about the field, behind an info icon beside its label: in a tooltip
+   * rather than a line under the field, so that nothing below moves when it
+   * appears or disappears. */
   info?: string
   /** Offers today's date as a one-tap "Today" chip while the field is
    * empty. Only ever a suggestion: nothing is set until it is tapped. */
@@ -32,9 +32,9 @@ interface DateFieldProps {
 type SegmentKind = 'd' | 'm' | 'y'
 
 /** Which order day/month/year are typed in, and what separates them,
- * matching how the account's date format reads: "31 Dec 2023" is day,
- * month, year, space-separated; the three numeric formats are slash-
- * separated in whichever order they name. */
+ * matching how the account's date format reads: "31 Dec 2023" is day, month,
+ * year, with nothing but the gap between segments; the three numeric formats
+ * are separated by slashes, in the order each one names. */
 const SEGMENT_ORDER: Record<DateFormat, SegmentKind[]> = {
   long: ['d', 'm', 'y'],
   ymd: ['y', 'm', 'd'],
@@ -50,26 +50,25 @@ const SEGMENT_MAX: Record<SegmentKind, number> = { d: 31, m: 12, y: 9999 }
 const MONTH_OPTIONS = MONTH_ABBREVIATIONS.map((abbr, index) => ({ value: pad2(index + 1), label: abbr }))
 
 /**
- * A date field built from three plain number inputs (day, month, year,
- * ordered to match the account's date format) rather than one
+ * A date field built from three plain text inputs that only take digits (day,
+ * month, year, ordered to match the account's date format) rather than one
  * `<input type="date">`.
  *
  * A native date input was tried first, its own text hidden behind a span
- * showing the date in the chosen format instead: the browser always
- * renders a date input's text in the OS locale, format setting or not, so
- * hiding it was the only way to show anything else. But hiding it took the
- * browser's own highlight of the segment currently being typed with it,
- * which made editing hard to follow, and the segment a click landed on
- * still followed the browser's own (locale) order, not this field's, so a
- * click on what displayed as the day could start editing the month. Three
- * real inputs fix both at once: each carries the normal text selection
- * highlight on focus, and their left-to-right order is simply whichever
- * order they were rendered in.
+ * showing the date in the chosen format instead: the browser always renders a
+ * date input's text in the OS locale, format setting or not, so hiding it was
+ * the only way to show anything else. But hiding it also hid the browser's own
+ * highlight of the segment being typed, which made editing hard to follow. A
+ * click also still followed the browser's own (locale) order of segments, not
+ * this field's, so a click on what was shown as the day could start editing
+ * the month. Three real inputs fix both at once: each carries the normal text
+ * selection highlight on focus, and their left-to-right order is simply
+ * whichever order they were rendered in.
  *
  * 'long' writes its month as a name ("Dec"), not a number, so its month
- * segment is a Dropdown of the same twelve abbreviations formatDate uses
- * (see MONTH_ABBREVIATIONS) instead of a text box: the only place this
- * field's three segments aren't all the same shape.
+ * segment is a Dropdown of the same twelve abbreviations formatDate uses (see
+ * MONTH_ABBREVIATIONS) instead of a text box: the only place this field's
+ * three segments aren't all the same shape.
  *
  * The calendar icon opens DatePicker, the app's own month calendar, rather
  * than the browser's: a pick from it lands in the segments through `value`,
@@ -85,9 +84,9 @@ export function DateField({
   onUndatedChange,
 }: DateFieldProps) {
   const id = useId()
-  // The last note there was, so that the icon can fade out still saying it
-  // rather than vanish the moment `info` goes. Never set for a field that has
-  // never had one, which so never renders the icon at all.
+  // The last `info` there was, so that the icon can fade out with its text
+  // rather than vanish the moment `info` goes. A field that has never had any
+  // never renders the icon at all.
   const [lastInfo, setLastInfo] = useState(info)
   if (info && info !== lastInfo) setLastInfo(info)
   // The same for the Today button: mounted from the first time it is
@@ -106,18 +105,17 @@ export function DateField({
   const [month, setMonth] = useState(initialMonth)
   const [year, setYear] = useState(initialYear)
 
-  // Re-splits the segments whenever `value` changes for a reason other than
-  // our own typing: switching to another game, the calendar picker, a
-  // discard. `syncedFrom` is what tells the two apart: commit() (below)
-  // advances it to match the value it just sent up, so the props round-trip
-  // back here without re-splitting over a segment mid-keystroke; anything
-  // else changing `value` leaves it stale and this fires. The initial split
-  // above already covers the very first render, so this only ever fires for
-  // a later change.
+  // Re-splits the segments whenever `value` changes: switching to another
+  // game, the calendar picker, a discard. `syncedFrom` is the last value that
+  // was split. A typed date comes back here through `value` too, but splitting
+  // it gives the segments already shown: commit() (below) sends a value only
+  // when all three are complete or all three are empty, never in the middle of
+  // one. The initial split above already covers the very first render, so this
+  // only ever fires for a later change.
   //
-  // Done during render rather than in an effect (React's own documented
-  // way to adjust state for a prop change), so the segments never paint a
-  // stale value for a frame first.
+  // Done during render rather than in an effect (React's own documented way to
+  // adjust state for a prop change), so the segments never paint a stale value
+  // for a frame first.
   const [syncedFrom, setSyncedFrom] = useState(value)
   if (value !== syncedFrom) {
     setSyncedFrom(value)
@@ -190,22 +188,22 @@ export function DateField({
     if (nextKind) focusSegment(nextKind)
   }
 
-  /** Zero-pads a segment left with a single digit in it once it loses focus:
-   * typing "3" and tabbing or clicking away without a second digit left
-   * it as "3" forever, which never satisfies commit()'s two-digit check
-   * (see above), so the date silently never saved. Only day/month need
-   * this: year commits at four digits and isn't padded.
+  /** Zero-pads a segment that has a single digit when it loses focus. Without
+   * this, typing "3" and then tabbing or clicking away would leave it as "3",
+   * which never satisfies commit()'s two-digit check (see above), so the date
+   * would silently not be saved. Only day/month need this: year commits at
+   * four digits and isn't padded.
    *
    * Reads the segment's value off the blur event itself rather than off
    * `VALUES[kind]`/component state: typing a segment's second digit calls
    * focusSegment() to auto-advance in the same tick, and that focus() call
    * fires this segment's blur *synchronously*, before React has re-rendered
-   * with the just-typed digit, so the closure here still has the state
-   * from before that keystroke, one digit short, and would wrongly treat a
-   * completed two-digit segment ("12") as a lone "1" and pad it down to
-   * "01". The DOM input's own value is never stale like that: the browser
-   * already wrote the second keystroke into it before either the change or
-   * the blur handler ran. */
+   * with the just-typed digit, so the closure here still has the state from
+   * before that keystroke, one digit short, and would wrongly treat a
+   * completed two-digit segment ("12") as a lone "1" and pad it down to "01".
+   * The DOM input's own value is never stale like that: the browser already
+   * wrote the second keystroke into it before either the change or the blur
+   * handler ran. */
   function handleSegmentBlur(kind: SegmentKind, event: FocusEvent<HTMLInputElement>) {
     if (kind === 'y') return
     const raw = event.currentTarget.value
@@ -238,8 +236,9 @@ export function DateField({
     m: 'w-6 pointer-coarse:w-7',
     y: 'w-10 pointer-coarse:w-12',
   }
-  // Each part names itself, after the field's label: a screen reader read
-  // out only the placeholder ("DD").
+  // The accessible name of each part is the field's label followed by the name
+  // of the part. Without it, a screen reader would read out only the
+  // placeholder ("DD").
   const SEGMENT_NAME: Record<SegmentKind, string> = { d: 'day', m: 'month', y: 'year' }
   // The TBD pill's tooltip says how it is pressed.
   const touch = useMediaQuery('(pointer: coarse)')
@@ -274,11 +273,11 @@ export function DateField({
         </div>
         {/* Beside the label rather than inside the field: two date fields
             share a row from 400px wide, where the segments and the calendar
-            icon already fill the field. Written like NewMark, and padded
-            out with a negative margin so that it is easier to tap without
-            making the row any taller than the label, which would put this
-            field out of line with its neighbour. It fades like the info
-            icon beside the label. */}
+            icon already fill the field. Styled like NewMark. Its padding makes
+            it easier to tap, and a negative margin of the same size keeps the
+            row from getting any taller than the label, which would put this
+            field out of line with its neighbour. It fades like the info icon
+            beside the label. */}
         {todayOffered && (
           <button
             type="button"
@@ -300,8 +299,8 @@ export function DateField({
         className="relative flex h-9 items-center gap-1 rounded-control bg-field shadow-field pr-7 pl-2.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/40"
       >
         {undated ? (
-          // A pill like a developer's in its field, and its own way back in
-          // place: the date the field had comes back, ready to be typed over.
+          // A pill like those in the developer field. Pressing it removes TBD:
+          // the date the field had comes back, ready to be typed over.
           <button
             type="button"
             onClick={() => {

@@ -10,6 +10,7 @@ import { installErrorReports, reportRenderError } from './lib/errorReports'
 import { installInlineValidation } from './lib/inlineValidation'
 import { installInputModality } from './lib/inputModality'
 import { keepIdleTouches } from './lib/keepTouch'
+import { logRequestDelay } from './lib/requestDelay'
 import { installScrollbarFade } from './lib/scrollbarFade'
 import { registerServiceWorker } from './lib/serviceWorker'
 import { installTapFeedback } from './lib/tapFeedback'
@@ -32,6 +33,7 @@ void import('@fontsource-variable/noto-sans-sc/wght.css')
 void import('@fontsource-variable/noto-sans-tc/wght.css')
 
 welcome()
+if (import.meta.env.DEV) logRequestDelay()
 installErrorReports()
 leaveLeftoverLayer()
 lockZoomWhenInstalled()

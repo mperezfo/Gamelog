@@ -37,7 +37,7 @@ func resetAdminPassword(ctx context.Context, authentication *auth.Service) error
 	if err := setAdminPassword(ctx, authentication, strings.TrimRight(line, "\r\n")); err != nil {
 		return err
 	}
-	slog.Info("admin password reset", "sessions", "every session and API token the account had has ended")
+	slog.Info("admin password reset", "sessions", "all the sessions and API tokens of the account have been revoked")
 	return nil
 }
 
@@ -91,7 +91,7 @@ func normalizeImages(ctx context.Context, db *gorm.DB, dir string, maxSide int, 
 			"games", conversion.Games, "accounts", conversion.Users)
 	}
 	for _, failure := range report.Failed {
-		slog.Warn("could not read", "image", failure.Name, "error", failure.Err)
+		slog.Warn("could not read an image", "image", failure.Name, "error", failure.Err)
 	}
 	slog.Info("images checked", "checked", report.Checked, "converted", len(report.Converted),
 		"unreadable", len(report.Failed), "saved_mib", fmt.Sprintf("%.1f", float64(saved)/(1<<20)),

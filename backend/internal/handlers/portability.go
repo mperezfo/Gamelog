@@ -42,8 +42,8 @@ type exportOutput struct {
 // The mode values must stay in sync with service.Modes(), which a test in this
 // package checks.
 type importInput struct {
-	Mode   string `query:"mode" enum:"merge,replace" default:"merge" doc:"How to treat the library that is already there. merge writes the document over it and leaves the rest alone; replace empties it first, which is how a backup is restored."`
-	DryRun bool   `query:"dry_run" doc:"Run the import and roll it back, answering with the report it would have produced. The way to see what a file does before it does it."`
+	Mode   string `query:"mode" enum:"merge,replace" default:"merge" doc:"What to do with the library that is already there. merge adds what is in the document, overwriting the items that the library already has, and leaves the rest of the library alone. replace deletes all the games first, and keeps the platforms, genres, developers and publishers."`
+	DryRun bool   `query:"dry_run" doc:"Run the import and roll it back, answering with the report it would have produced. Use it to see what importing a file would change."`
 
 	Body service.ImportDocument
 }
@@ -77,13 +77,13 @@ func registerPortability(
 		Method:      http.MethodGet,
 		Path:        "/api/export",
 		Summary:     "Export the library",
-		Description: "Returns your games, plus every genre, developer, publisher and platform of " +
-			"yours, as a single JSON document.\n\n" +
-			"Everything in it is yours alone; a name none of your games uses is still written, " +
-			"costing nothing in a file whose point is to be importable elsewhere.\n\n" +
-			"Relations are written by name rather than by id, so the file survives being " +
-			"imported into another copy of Gamelog, edited by hand, or kept as a backup of a " +
-			"database that no longer exists. It is the same shape POST /api/import reads.",
+		Description: "Returns your games and all your genres, developers, publishers and platforms as a " +
+			"single JSON document.\n\n" +
+			"It contains only your own data. The genres, developers, publishers and platforms " +
+			"that none of your games use are included too.\n\n" +
+			"Relations are written by name rather than by id, so the file can be imported into " +
+			"another copy of Gamelog, edited by hand, or kept as a backup of a database that no " +
+			"longer exists. It has the same format that POST /api/import reads.",
 		Tags:   []string{portabilityTag},
 		Errors: []int{http.StatusUnauthorized},
 	}, func(ctx context.Context, _ *struct{}) (*exportOutput, error) {
@@ -109,35 +109,34 @@ func registerPortability(
 		Path:        "/api/import",
 		Summary:     "Import a library",
 		Description: "Loads a JSON document into your library.\n\n" +
-			"The reader is deliberately forgiving, because the files worth importing come from " +
-			"somewhere else. A document may carry every section or just one; the games section " +
-			"alone is enough, since the platforms, genres, developers and publishers a game " +
-			"names are created as they come up. The body may even be nothing but an array of " +
-			"games.\n\n" +
+			"The importer is deliberately forgiving, because the files worth importing come from " +
+			"somewhere else. A document may have every section or just one. The games section " +
+			"alone is enough, since the platforms, genres, developers and publishers that a game " +
+			"names are created as they come up. The body may even be just an array of games.\n\n" +
 			"Field names are matched ignoring case, spaces and punctuation, and common " +
-			"alternatives are understood: `name` for `title`, `rating` for `score`, " +
-			"`cover` or `image` for `cover_image_url`, `tags` for `genres`, and their Spanish " +
-			"equivalents. Fields the format knows nothing about are ignored rather than " +
-			"rejected. Statuses are read the same way: `backlog`, `in progress`, `finished` " +
-			"and the like land on one of the four the application has.\n\n" +
+			"alternatives are understood: `name` for `title`, `rating` for `score`, `cover` or " +
+			"`image` for `cover_image_url`, `tags` for `genres`, and their Spanish equivalents. " +
+			"Unknown fields are ignored rather than rejected. Statuses are read the same way: " +
+			"`backlog`, `in progress`, `finished` and similar values are converted to one of the " +
+			"four statuses the application has.\n\n" +
 			"Records are matched by name (by title, for a game), ignoring case and accents, so " +
-			"importing the same file twice updates the same records instead of duplicating " +
-			"them. With `merge`, an entry is skipped when nothing says which game it means: the " +
+			"importing the same file twice updates the same records instead of duplicating them. " +
+			"With `merge`, an entry is skipped when it is not clear which game it refers to: the " +
 			"library has several games with its title, or it has one and the document has " +
 			"several. When the library has none, every entry with that title is a new game, " +
-			"except one identical to an earlier entry in every field, which is skipped. " +
-			"Within a game, a field the document leaves out keeps the value the library " +
-			"holds, while a field sent empty clears it.\n\n" +
-			"Entries that cannot be imported do not fail the import: they are skipped and " +
+			"except one identical to an earlier entry in every field, which is skipped. Within a " +
+			"game, a field the document leaves out keeps the value it has in the library, while a " +
+			"field sent empty is cleared.\n\n" +
+			"Entries that cannot be imported do not make the import fail: they are skipped and " +
 			"listed in the report, together with everything the importer had to interpret. A " +
-			"value longer than the application takes (a title over 255 characters, a name over " +
-			"100) is left out the same way. " +
-			"Nothing is written unless the whole document is applied, and `dry_run=true` " +
-			"answers with the report without writing at all. The document can be up to 64 MiB.\n\n" +
-			"`replace` empties your games and nobody else's. The platforms, genres, developers " +
-			"and publishers stay: a document made by hand or by another app may carry only " +
-			"games, and replacing the records with it would lose their icons, colours and " +
-			"countries. Restoring a backup (POST /api/backup) replaces them too.",
+			"value longer than the application accepts (a title over 255 characters, a name over " +
+			"100) is left out and listed in the same way. The rest is written all at once: if the " +
+			"import fails, nothing is written. With `dry_run=true`, the response is the report " +
+			"and nothing is written. The document can be up to 64 MiB.\n\n" +
+			"`replace` first deletes all your games, and nobody else's. Your platforms, genres, " +
+			"developers and publishers stay: a document made by hand or by another app may " +
+			"contain only games, and replacing those records with it would lose their icons, " +
+			"colours and countries. Restoring a backup (POST /api/backup) replaces them too.",
 		Tags:   []string{portabilityTag},
 		Errors: []int{http.StatusUnauthorized, http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity},
 		// Time enough to send that much over a slow connection.
@@ -218,16 +217,16 @@ func registerPortability(
 		Method:      http.MethodPost,
 		Path:        "/api/backup",
 		Summary:     "Restore a full backup",
-		Description: "Loads a .zip produced by GET /api/backup: replaces your games, platforms, " +
-			"genres, developers and publishers with the backup's, and your name, picture and " +
-			"preferences, and restores every image the archive carries. Nothing that is replaced " +
-			"goes to Deleted, and what is already in Deleted stays. The password, the recovery " +
-			"codes and the API tokens stay as they are: a backup carries none.\n\n" +
-			"First, the account as it is is kept as a backup of its own, which GET " +
-			"/api/backup/before-restore downloads, in case the file was not the one meant. Only " +
-			"the last one is kept.\n\n" +
-			"Not with an API token, since it replaces the whole library: only a signed-in browser " +
-			"can restore a backup.",
+		Description: "Loads a .zip produced by GET /api/backup. It replaces your games, platforms, genres, " +
+			"developers and publishers, and your name, picture and preferences, with those in the " +
+			"backup, and restores every image in the file. Nothing that is replaced goes to " +
+			"Deleted, and what is already in Deleted stays. The password, the recovery codes and " +
+			"the API tokens stay as they are, because a backup does not contain them.\n\n" +
+			"Before anything is replaced, the current state of the account is saved as a separate " +
+			"backup, in case the wrong file was sent. GET /api/backup/before-restore downloads " +
+			"it. Only the most recent of these backups is kept.\n\n" +
+			"An API token cannot be used for this, since it replaces the whole library: only a " +
+			"signed-in browser can restore a backup.",
 		Tags:     []string{portabilityTag},
 		Metadata: auth.RequireSession(auth.AccessUser),
 		Errors: []int{
@@ -270,7 +269,7 @@ func registerPortability(
 		// has gone through: a restore that fails leaves it as it was.
 		copied, err := backups.SaveBeforeRestore(ctx, db, user, imagesDir, backupDir)
 		if err != nil {
-			return nil, apiError(fmt.Errorf("keeping a copy of the account before a restore: %w", err), "")
+			return nil, apiError(fmt.Errorf("saving a copy of the account before a restore: %w", err), "")
 		}
 		report, err := service.RestoreBackup(ctx, db, user.ID, backup)
 		if err != nil {
@@ -279,7 +278,7 @@ func registerPortability(
 		}
 		if err := copied.Keep(); err != nil {
 			// The restore went through, and saying it failed would be wrong.
-			slog.Error("keeping the copy taken before a restore", "account", user.Username, "error", err)
+			slog.Error("could not save the copy taken before a restore", "account", user.Username, "error", err)
 		}
 
 		// A backup made before uploads were normalised can carry images the

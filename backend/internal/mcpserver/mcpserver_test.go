@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -247,6 +248,52 @@ func TestTheMCPServerReadsTheTokensLibrary(t *testing.T) {
 	}
 	if msg := call(t, session, "get_game", map[string]any{"game": "hades-ii"}, &game); msg == "" {
 		t.Errorf("get_game found the other account's game: %+v", game)
+	}
+}
+
+func TestSearchingTheNotes(t *testing.T) {
+	db, player, session := assistantOf(t, mcpserver.Options{}, models.TokenPermissions{})
+	long := strings.Repeat("Many hours of combat. ", 10) + "The music\nof the Pokémon center\tis æthereal, " + strings.Repeat("and the end is slow ", 10)
+	short := "The MUSIC is great."
+	japanese := strings.Repeat("音", 200) + "楽" + strings.Repeat("声", 200)
+	addGame(t, db, player, models.Game{Title: "Pokémon", Status: models.StatusPlayed, Notes: &long}, "")
+	addGame(t, db, player, models.Game{Title: "Celeste", Status: models.StatusPlayed, Notes: &short}, "")
+	addGame(t, db, player, models.Game{Title: "Okami", Status: models.StatusPlayed, Notes: &japanese}, "")
+	addGame(t, db, player, models.Game{Title: "Music Racer", Status: models.StatusPending}, "")
+
+	for _, test := range []struct {
+		args map[string]any
+		want map[string]string
+	}{
+		{map[string]any{"notes": "music"}, map[string]string{
+			"Celeste": short,
+			"Pokémon": "…hours of combat. Many hours of combat. Many hours of combat. The music of the Pokémon center is æthereal, and the end is slow and the end is…",
+		}},
+		// Ignoring case and accents, and across a line break.
+		{map[string]any{"notes": " Músic  of the POKEMON "}, map[string]string{
+			"Pokémon": "…hours of combat. Many hours of combat. Many hours of combat. The music of the Pokémon center is æthereal, and the end is slow and the end is slow and the…",
+		}},
+		{map[string]any{"notes": "aethereal, and", "title": "poke"}, map[string]string{
+			"Pokémon": "…of combat. Many hours of combat. The music of the Pokémon center is æthereal, and the end is slow and the end is slow and the end is slow and the end…",
+		}},
+		{map[string]any{"notes": "music", "status": "pending"}, nil},
+		{map[string]any{"notes": "nothing like it"}, nil},
+		// With no spaces to cut at.
+		{map[string]any{"notes": "楽"}, map[string]string{"Okami": "…" + strings.Repeat("音", 70) + "楽" + strings.Repeat("声", 70) + "…"}},
+	} {
+		games, msg := listGames(t, session, test.args)
+		got := map[string]string{}
+		for _, game := range games {
+			got[game["title"]] = game["notes_excerpt"]
+		}
+		if msg != "" || !maps.Equal(got, test.want) {
+			t.Errorf("listing with %v = %q (%s), want %q", test.args, got, msg, test.want)
+		}
+	}
+
+	games, _ := listGames(t, session, map[string]any{"title": "celeste", "notes": " "})
+	if _, there := games[0]["notes_excerpt"]; len(games) != 1 || there {
+		t.Errorf("listing with blank notes = %v, want Celeste without an excerpt", games)
 	}
 }
 

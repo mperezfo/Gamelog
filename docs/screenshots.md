@@ -15,7 +15,7 @@ The home page. "Coming up" counts down to the next release and lists the ones af
 
 ### Stats
 
-How many games were played each year, with the average score underneath. The breakdown is by platform, genre, developer or publisher. Two more charts show the scores and how long after release the games were played. Here, the chart at the top highlights the games of one genre.
+How many games were played each year, with the average score underneath. The games can be broken down by platform, genre, developer or publisher, or by the country of the developers or publishers. Two more charts show the scores and how long after release the games were played. Here, the chart at the top highlights the games of one genre.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/stats-dark.webp">
@@ -24,7 +24,7 @@ How many games were played each year, with the average score underneath. The bre
 
 ### Games as a cover grid
 
-The games list as covers, here sorted by score. Each cover has its score and platform underneath. The footer sums up the games: how many there are, their average score, and the range of their release and logged dates.
+The games list as covers, here sorted by score. Each cover has its score and platform underneath. The footer sums up the games: how many there are, their average score, and the span of their release dates and of their logged dates. The logged date is usually the day the game was finished.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/games-grid-dark.webp">
@@ -33,7 +33,7 @@ The games list as covers, here sorted by score. Each cover has its score and pla
 
 ### Games in sections
 
-The same covers in groups, which depend on how the list is sorted. Here, each group is a genre. A list sorted by title has a group per letter, and one sorted by date has a group per year.
+The same covers in sections, which depend on how the list is sorted. Here, each section is a genre. A list sorted by title has a section per letter, and one sorted by date has a section per year.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/games-sections-dark.webp">
@@ -42,7 +42,7 @@ The same covers in groups, which depend on how the list is sorted. Here, each gr
 
 ### Games as a table
 
-The same list as a table. Here, it only shows the games developed in Japan, with the most recently played first. Each row has the game's status, score, platform, genres, developers, publishers, release date and logged date (usually the day the game was finished).
+The same list as a table. Here, it only shows the games developed in Japan, with the most recently played first. Each row has the game's status, score, platform, genres, developers, publishers, release date and logged date.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/games-table-dark.webp">
@@ -60,7 +60,7 @@ A game opens in a panel over the current page. The panel shows the cover, status
 
 ### Command palette
 
-<kbd>Ctrl</kbd> + <kbd>K</kbd> opens a list of what can be done on the page, with the key of each command. Typing searches every command.
+<kbd>Ctrl</kbd> + <kbd>K</kbd> opens a list of what can be done on the page, with the keyboard shortcut for each command. Typing searches all the commands, not only the ones for that page.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/command-palette-dark.webp">
@@ -69,11 +69,11 @@ A game opens in a panel over the current page. The panel shows the cover, status
 
 ### Genres
 
-Genres, developers, publishers and platforms have a page each. Each page lists its items by name, or by how many games use them. Items can be created, renamed and deleted there. Here, a genre is being edited, with its icon and colour to choose.
+Genres, developers, publishers and platforms have a page each. Each page lists its items, sorted by name or by how many games use them. Items can be created, renamed and deleted there. Here, a genre is being edited, and its icon and colour can be chosen.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop/genres-dark.webp">
-  <img src="screenshots/desktop/genres-light.webp" alt="The genres page, with the icons and colours for a genre open">
+  <img src="screenshots/desktop/genres-light.webp" alt="The genres page, with the icon and colour picker open for a genre">
 </picture>
 
 ## Mobile

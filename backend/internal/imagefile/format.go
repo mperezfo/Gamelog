@@ -168,8 +168,9 @@ func Normalize(ctx context.Context, budget *Budget, data []byte, maxSide int) ([
 	// pixels would take decoded.
 	config, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
-		// A type every browser shows that the backend cannot measure is kept
-		// as it is: there is nothing better to make of it.
+		// If the backend cannot read the size of an image, but every browser shows
+		// images of its type, the image is kept as it is: nothing better can be done
+		// with it.
 		if kept {
 			return data, s.ext, nil
 		}
@@ -200,9 +201,10 @@ func Normalize(ctx context.Context, budget *Budget, data []byte, maxSide int) ([
 		}
 		return nil, "", err
 	}
-	// A heavy PNG with transparency stays a PNG, which re-encoding would
-	// only lose its own compression settings for. So does one drawn in a
-	// palette: flat colours and hard edges, which a JPEG blurs.
+	// A heavy PNG with transparency is kept as it is: it would have to stay a
+	// PNG, and re-encoding it would only lose its own compression settings. One
+	// drawn in a palette is kept too: it has flat colours and hard edges, which a
+	// JPEG blurs.
 	if _, paletted := img.(*image.Paletted); format == PNG && !tooLarge && (!Opaque(img) || paletted) {
 		return data, s.ext, nil
 	}
@@ -217,9 +219,9 @@ func Normalize(ctx context.Context, budget *Budget, data []byte, maxSide int) ([
 	if err != nil {
 		return nil, "", err
 	}
-	// Never heavier than what was given: a JPEG saved at a low quality can
-	// come out larger at this one, even with fewer pixels. The views are
-	// shown thumbnails either way.
+	// Never heavier than what was given: a JPEG saved at a low quality can come
+	// out larger at this one, even with fewer pixels. The views show thumbnails
+	// either way.
 	if kept && len(encoded) >= len(data) {
 		return data, s.ext, nil
 	}

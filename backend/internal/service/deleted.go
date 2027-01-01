@@ -276,7 +276,7 @@ func importRestored(ctx context.Context, tx *gorm.DB, userID uint64, document Do
 	// A copy is the importer's own output, so nothing in it is ever skipped;
 	// if something were, the restore would be incomplete.
 	if len(report.Skipped) > 0 {
-		return fmt.Errorf("restoring left out %s: %s", report.Skipped[0].Entry, report.Skipped[0].Message)
+		return fmt.Errorf("the restore left out %s: %s", report.Skipped[0].Entry, report.Skipped[0].Message)
 	}
 	return nil
 }

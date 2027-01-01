@@ -30,11 +30,11 @@ type Config struct {
 	// API, it does not grant access to it.
 	DocsEnabled bool
 
-	// SessionLifetime is how long a logged-in browser stays logged in without
-	// being used. It is a year by default, and a session in regular use
-	// renews itself, so in practice nobody is ever signed out. This is a
-	// private game library: being asked to log in again every fortnight would
-	// cost more than it buys.
+	// SessionLifetime is how long a session lasts. It is a year by default. A
+	// visit renews the session when less than half of that time is left, so a
+	// browser in regular use is never signed out. This is a private game
+	// library: being asked to log in again every fortnight would cost more
+	// than it buys.
 	SessionLifetime time.Duration
 
 	// SecureCookie marks the session cookie Secure, which stops a browser

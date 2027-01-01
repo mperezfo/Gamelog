@@ -117,7 +117,7 @@ export function LibraryTabs({ byStatus, onOpenGame }: LibraryTabsProps) {
               ].join(' ')}
             >
               <span className="truncate">{STATUS_LABELS[status]}</span>
-              <span className={`tabular-nums ${selected ? 'text-ink-muted' : ''}`}>{byStatus[status].length}</span>
+              <span className={selected ? 'text-ink-muted' : ''}>{byStatus[status].length}</span>
             </button>
           )
         })}

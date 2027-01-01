@@ -46,6 +46,16 @@ export async function cacheImages(urls: string[]) {
   registration.active?.postMessage({ type: 'cache-images', urls })
 }
 
+/** The copy of an image that is stored on this device, or null if there is
+ * none. It is read without requesting the image, because the service worker
+ * stores every image that is requested. Undefined when the page has no service
+ * worker: in development, for example. */
+export async function readStoredImage(url: string): Promise<Blob | null | undefined> {
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return undefined
+  const stored = await caches.match(url, { cacheName: IMAGES_CACHE })
+  return stored ? stored.blob() : null
+}
+
 /** Drops the cached images, so the next account to sign in on this device
  * does not get the previous one's covers served from it. */
 export async function clearImageCache() {
