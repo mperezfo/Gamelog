@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import type { NotLoaded } from './notLoaded'
 import type { Bound } from './range'
 
 export interface FilterOption {
@@ -19,6 +20,8 @@ export interface FilterField {
    * lib/range for how it is written). */
   kind: 'single' | 'multi' | 'range'
   options: FilterOption[]
+  /** Why the options are not there yet, if so. */
+  notLoaded?: NotLoaded
   /** For a `multi`, the key of whether a game needs every value picked
    * (`all`) or any of them (empty). Without one, any of them does. */
   matchKey?: string

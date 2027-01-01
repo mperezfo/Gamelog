@@ -1,5 +1,6 @@
 import { useId, type HTMLAttributes } from 'react'
 
+import type { NotLoaded } from '../lib/notLoaded'
 import { Dropdown, type DropdownOption, type SecondChoice } from './Dropdown'
 
 interface SelectProps<T extends string, S extends string> {
@@ -16,6 +17,8 @@ interface SelectProps<T extends string, S extends string> {
   /** See Dropdown. */
   onCreate?: (name: string) => void
   /** See Dropdown. */
+  notLoaded?: NotLoaded
+  /** See Dropdown. */
   triggerProps?: HTMLAttributes<HTMLButtonElement> & { ref?: (node: HTMLButtonElement | null) => void }
 }
 
@@ -30,6 +33,7 @@ export function Select<T extends string, S extends string = T>({
   className = '',
   align,
   onCreate,
+  notLoaded,
   triggerProps,
 }: SelectProps<T, S>) {
   const id = useId()
@@ -48,6 +52,7 @@ export function Select<T extends string, S extends string = T>({
           second={second}
           align={align}
           onCreate={onCreate}
+          notLoaded={notLoaded}
           title={label}
           triggerProps={triggerProps}
           ref={triggerProps?.ref}

@@ -107,7 +107,7 @@ function Search({
   const inputRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const text = query.trim()
-  const results = useLibrarySearch(query)
+  const { results, notLoaded } = useLibrarySearch(query)
   const { data: games } = useGames()
   const playing = useMemo(
     () =>
@@ -148,7 +148,9 @@ function Search({
         <div className="pad-bottom-safe py-1.5">
           {text && results.length === 0 && (
             <div className="px-4">
-              <Empty search centred>Nothing matches &ldquo;{query}&rdquo;.</Empty>
+              <Empty search centred notLoaded={notLoaded}>
+                Nothing matches &ldquo;{query}&rdquo;.
+              </Empty>
             </div>
           )}
           {!text && playing.length > 0 && <p className="px-4 pt-2 pb-1 text-xs font-medium text-ink-faint">Playing now</p>}

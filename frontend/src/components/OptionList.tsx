@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react'
 
 import { useMediaQuery } from '../hooks/useMediaQuery'
+import type { NotLoaded } from '../lib/notLoaded'
 import { CheckIcon, PlusIcon } from './icons'
 import { Emoji } from './Emoji'
 import { Empty } from './Empty'
@@ -85,11 +86,14 @@ export function OptionSearch({
   )
 }
 
-/** In place of the rows, when the search leaves none. */
-export function NoMatches() {
+/** In place of the rows, when the search leaves none or the list is not there
+ * yet. */
+export function NoMatches({ notLoaded }: { notLoaded?: NotLoaded }) {
   return (
     <div className="px-2">
-      <Empty search>No matches.</Empty>
+      <Empty search notLoaded={notLoaded}>
+        No matches.
+      </Empty>
     </div>
   )
 }

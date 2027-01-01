@@ -17,6 +17,7 @@ import { foldCase } from '../lib/fuzzy'
 import type { IdentifyCurrent, IdentifyResult } from '../lib/identify'
 import { changedFields, sameValue } from '../lib/gameChanges'
 import { idsOf, namesOf, newOf } from '../lib/lookupChoice'
+import { notLoaded } from '../lib/notLoaded'
 import type { Lookup } from '../types/lookup'
 import type { CompanyChoice, CompanyLink, Game, GameStatus, GenreChoice, NewPlatform, PlatformLink } from '../types/game'
 import { GAME_STATUSES, MAX_NOTES, MAX_TITLE, STATUS_LABELS } from '../types/game'
@@ -620,6 +621,7 @@ export function GameForm({
               edit({ platformId: PENDING_PLATFORM })
               setPlatformLink(null)
             }}
+            notLoaded={notLoaded(platforms)}
             options={[
               { value: '', label: '—' },
               ...(platforms.data ?? []).map((platform) => ({ value: String(platform.id), label: platform.name })),
@@ -655,12 +657,18 @@ export function GameForm({
         <div className="flex flex-col gap-3">
           {/* Last on a phone, where they take up the most room. */}
           <div className="max-sm:order-last max-sm:mt-2">
-            <GenrePicker options={genres.data ?? NO_GENRES} chosen={chosenGenres} onChange={setGenres} />
+            <GenrePicker
+              options={genres.data ?? NO_GENRES}
+              notLoaded={notLoaded(genres)}
+              chosen={chosenGenres}
+              onChange={setGenres}
+            />
           </div>
           <MultiSelectDropdown
             kind="developers"
             label="Developers"
             options={developers.data ?? []}
+            notLoaded={notLoaded(developers)}
             chosen={chosenDevelopers}
             onChange={(developers) => edit({ developers })}
             placeholder="Select developers…"
@@ -670,6 +678,7 @@ export function GameForm({
             kind="publishers"
             label="Publishers"
             options={publishers.data ?? []}
+            notLoaded={notLoaded(publishers)}
             chosen={chosenPublishers}
             onChange={(publishers) => edit({ publishers })}
             placeholder="Select publishers…"
