@@ -274,7 +274,8 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
 
   // Where the camera goes as an island opens or closes.
   const last = useRef<{ year: string; shape: Size; phone: boolean; base: Base; island: Point | null; intoId: number | null; selected: number | null } | null>(null)
-  const before = useRef<View | null>(null)
+  // The view to go back to, and whether all of the map was in it.
+  const before = useRef<(View & { whole: boolean }) | null>(null)
   useLayoutEffect(() => {
     const was = last.current
     const island = into === null ? null : circles[into]
@@ -291,11 +292,13 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
       go(opened ?? centredOn({ x: base.width / 2, y: base.height / 2 }, start, room), limits)
     } else if (was.intoId !== intoId) {
       if (opened) {
-        if (was.intoId === null) before.current = view()
+        if (was.intoId === null) before.current = { ...view(), whole: view().scale <= fit * 1.02 }
         go(opened, limits, TRAVEL_MS)
       } else {
         const left = base.circles[genres.findIndex(({ genre }) => genre.id === was.intoId)] ?? { x: base.width / 2, y: base.height / 2, r: 0 }
-        go(showing(before.current ?? centredOn(left, start, room), left, room), limits, TRAVEL_MS)
+        const back = before.current ?? centredOn(left, start, room)
+        // The window may have changed a little since then.
+        go(showing(before.current?.whole ? { ...back, scale: fit } : back, left, room), limits, TRAVEL_MS)
       }
     } else if (was.base !== base) {
       // The genres of a game changed. The open island stays where it was seen.
@@ -307,7 +310,7 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
       const visible = { width: room.width, height: room.height - GAME_ROOM }
       go(placed ? showing(view(), { ...coverAt(placed), r: 0 }, visible, 44) : view(), limits, TRAVEL_MS)
     } else stay(limits)
-  }, [camera, year, shape, phone, genres, base, scene, circles, into, intoId, limits, start, room, selected, byId, coverAt])
+  }, [camera, year, shape, phone, genres, base, scene, circles, into, intoId, limits, fit, start, room, selected, byId, coverAt])
 
   function leave() {
     if (into === null) return

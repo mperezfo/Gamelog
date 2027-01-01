@@ -215,7 +215,11 @@ export function useMapCamera(
       goal = to
     }
 
-    const stay = (nextLimits: Limits) => (goal ? go(goal, nextLimits, TRAVEL_MS) : go(view, nextLimits))
+    function stay(nextLimits: Limits) {
+      const to = goal ?? view
+      // What was all in view still is.
+      go(isWhole(to.scale) ? { ...to, scale: nextLimits.least } : to, nextLimits, goal ? TRAVEL_MS : 0)
+    }
 
     /** After a try at the way out: takes it, or goes back. `by` is how much
      * of its least scale the map was asked to have. */
