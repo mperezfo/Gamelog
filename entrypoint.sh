@@ -19,6 +19,9 @@
 # The container starts as root, which only hands the folders of the data over
 # to the user `gamelog` and starts this script again as that user. One started
 # as another user already (`user:` in the compose file) skips it.
+#
+# With `cap_drop: ALL`, root has no special access to the folders of other
+# users. Once a folder belongs to `gamelog`, only `gamelog` can write to it.
 
 fail() {
 	echo "gamelog: $1" >&2
@@ -32,14 +35,16 @@ writable() {
 
 if [ "$(id -u)" = 0 ]; then
 	su-exec gamelog true ||
-		fail 'cannot switch to the user gamelog. Allow the capabilities SETUID and SETGID, or start the container with user: "1000:1000".'
+		fail 'cannot switch to the user gamelog. With cap_drop: ALL, allow the capabilities SETUID, SETGID, CHOWN and KILL (cap_add in the compose file).'
 
 	for dir in /data "$GAMELOG_IMAGES_DIR" "$GAMELOG_BACKUP_DIR"; do
 		[ -n "$dir" ] || continue
-		mkdir -p "$dir"
+		su-exec gamelog mkdir -p "$dir" 2>/dev/null || mkdir -p "$dir"
 		# What an older version wrote as root. Anything of another user stays
 		# as it is, such as the files of a database kept in the same folder.
-		find "$dir/" -user root -exec chown -h gamelog: {} + 2>/dev/null
+		# The contents of a folder change owner before the folder itself:
+		# afterwards, root may not be able to open it.
+		find "$dir/" -depth -user root -exec chown -h gamelog: {} + 2>/dev/null
 		writable "$dir" || chown gamelog: "$dir" 2>/dev/null
 		writable "$dir" ||
 			fail "cannot write to $dir. It has to belong to the user 1000: change its owner with chown -R 1000:1000 on the host or, if it is a network folder, on the server that shares it."

@@ -66,10 +66,21 @@ The `db` healthcheck is not only for monitoring: Gamelog needs it to start. Mari
 
 The `gamelog-data` volume holds the covers, the profile pictures and the [backups](#backups) made by the server. Back it up along with the database.
 
-In the container, Gamelog runs as the user `gamelog` (UID 1000), not as root. When the container starts, it makes this user the owner of the files in `/data` that belong to root, such as those from an older version. There are two cases to take into account:
+In the container, Gamelog runs as the user `gamelog` (UID 1000), not as root. When the container starts, it makes this user the owner of the files that belong to root in `/data`, such as those from an older version. It does the same in `GAMELOG_IMAGES_DIR` and `GAMELOG_BACKUP_DIR`, if they are other folders. There are three cases to take into account:
 
-- **Files copied in by hand** may belong to another user, and Gamelog leaves those as they are. If it cannot read them, change their owner: `docker compose exec gamelog chown -R gamelog: /data/images`.
+- **Files copied in by hand** may belong to another user. The container does not change their owner, and Gamelog may not be able to read or replace them. Change it yourself: `docker compose exec gamelog chown -R gamelog: /data/images`.
 - **A network folder** may not allow the container to change the owner of its files. Mount an SMB folder with `uid=1000,gid=1000`. For an NFS folder, change the owner of the files to `1000:1000` on the NFS server. If Gamelog cannot write to a folder, the container stops, and its log names the folder.
+- **With `cap_drop: ALL`** in the compose file, the container needs four capabilities to change the owner of the files, switch to the user `gamelog` and stop cleanly:
+
+  ```yaml
+  cap_drop:
+    - ALL
+  cap_add:
+    - CHOWN
+    - KILL
+    - SETGID
+    - SETUID
+  ```
 
 To update a deployment:
 
