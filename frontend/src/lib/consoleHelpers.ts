@@ -14,7 +14,8 @@ import { clearOfflineCache } from './offlineCache'
 import { setMarks } from './pageMarks'
 import { ping } from './ping'
 import { report } from './report'
-import { recentRequests } from './requestLog'
+import { setRequestDelay } from './requestDelay'
+import { recentRequests, setVerbose } from './requestLog'
 import { clearImageCache, removeServiceWorker } from './serviceWorker'
 import { forgetStored } from './storage'
 
@@ -27,6 +28,7 @@ interface Helpers {
   focus: (on?: boolean) => void
   freeze: (seconds?: number) => void
   requests: () => void
+  verbose: (on?: boolean) => void
   report: () => string
   games: () => Game[]
   ping: () => Promise<void>
@@ -35,6 +37,7 @@ interface Helpers {
   clearCache: () => Promise<void>
   reset: () => Promise<void>
   offline?: (on?: boolean) => void
+  delay?: (ms?: number | boolean) => void
 }
 
 declare global {
@@ -43,9 +46,9 @@ declare global {
   }
 }
 
-const OFFLINE_ROW: [string, string] = [
-  'gamelog.offline()',
-  'Starts or stops simulating offline mode, in which every request to the server fails',
+const DEVELOPMENT_ROWS: [string, string][] = [
+  ['gamelog.offline()', 'Starts or stops simulating offline mode, in which every request to the server fails'],
+  ['gamelog.delay()', 'Starts or stops delaying every request by 2 seconds. gamelog.delay(500) sets another delay, in milliseconds'],
 ]
 
 export function installConsoleHelpers(queryClient: QueryClient) {
@@ -60,6 +63,7 @@ export function installConsoleHelpers(queryClient: QueryClient) {
           ['gamelog.focus()', 'Shows or hides the tab order, and marks the element that has the focus'],
           ['gamelog.freeze(3)', 'Pauses the page after 3 seconds, to inspect menus and notices that close on their own'],
           ['gamelog.requests()', 'Lists the latest requests to the server, including those sent before the console was opened'],
+          ['gamelog.verbose()', 'Starts or stops logging every request to the server, not only the slow and failed ones'],
           ['gamelog.report()', 'Returns a report on this browser and the latest errors, to paste into an issue: copy(gamelog.report())'],
           ['gamelog.games()', 'Returns a copy of the library, to explore it with JavaScript'],
           ['gamelog.ping()', 'Measures the response time of the server, and checks its database and its clock'],
@@ -67,7 +71,7 @@ export function installConsoleHelpers(queryClient: QueryClient) {
           ['gamelog.storage()', 'Lists what the app stores on this device, with its size and age'],
           ['gamelog.clearCache()', 'Deletes the copy of the library on this device, covers included, then reloads the page'],
           ['gamelog.reset()', 'Deletes everything the app stores on this device, settings included, then reloads the page'],
-          ...(import.meta.env.DEV ? [OFFLINE_ROW] : []),
+          ...(import.meta.env.DEV ? DEVELOPMENT_ROWS : []),
         ],
         22,
       )
@@ -98,6 +102,8 @@ export function installConsoleHelpers(queryClient: QueryClient) {
     requests() {
       printRequests(recentRequests())
     },
+
+    verbose: setVerbose,
 
     // Not async, because copy() would copy the promise instead of the text.
     report() {
@@ -166,6 +172,7 @@ export function installConsoleHelpers(queryClient: QueryClient) {
       setOfflineSimulated(on)
       void queryClient.invalidateQueries()
     }
+    helpers.delay = setRequestDelay
   }
 
   window.gamelog = helpers
