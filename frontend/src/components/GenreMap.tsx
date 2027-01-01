@@ -5,10 +5,9 @@ import { usePhone } from '../hooks/usePhone'
 import { genreMapOf, type GenreMapData, type MapGame } from '../lib/genreMap'
 import type { Circle, Point } from '../lib/genreMapLayout'
 import { linesOfGames, linesOfGenre } from '../lib/genreMapLines'
-import { fitOf, layOut, MARGIN, openIsland, relatedTo, shownOn, type Base, type Size } from '../lib/genreMapScene'
+import { fitOf, layOut, MARGIN, openIsland, relatedTo, type Base, type Size } from '../lib/genreMapScene'
 import { isPageCovered, isTypingTarget } from '../lib/keyboard'
 import { gamesHref } from '../lib/stats'
-import { useVariant } from '../prototype/variants'
 import type { Game } from '../types/game'
 import { LOOKUP_FILTER_PARAM } from '../types/lookup'
 import { Empty } from './Empty'
@@ -119,9 +118,6 @@ const isSame = (a: Target | null, b: Target | null) =>
   a === b || (a !== null && b !== null && ('game' in a ? 'game' in b && a.game === b.game : 'island' in b && a.island === b.island))
 
 function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLeave }: StageProps) {
-  const once = useVariant('games') === 'once'
-  const mark = useVariant('mark')
-  const rest = useVariant('rest')
   const sceneRef = useRef<HTMLDivElement>(null)
   const namesRef = useRef<HTMLDivElement>(null)
   const { genres } = map
@@ -131,7 +127,7 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
   // for a notice.
   const [shape, setShape] = useState(room)
   if (shape.width !== room.width || Math.abs(shape.height - room.height) > 80) setShape(room)
-  const base = useMemo(() => layOut(map, shape, phone, once), [map, shape, phone, once])
+  const base = useMemo(() => layOut(map, shape, phone), [map, shape, phone])
   const fit = fitOf(base, room)
   const start = phone ? Math.max(1, fit) : fit
 
@@ -356,7 +352,7 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
             <ul ref={islandsRef} aria-label="Genres">
               {genres.map((entry, index) => {
                 const circle = circles[index]
-                const games = index === into ? entry.games : shownOn(entry, index, once)
+                const games = index === into ? entry.games : entry.main
                 const isLit = lit !== null && games.some(({ genres }) => genres.includes(lit))
                 const shows = withCovers && (into === null ? allCovers || (picked !== null && isLit) : index === into)
                 // Its games with the genre pointed at stand out, if it is not
@@ -377,16 +373,14 @@ function Stage({ map, year, room, phone, boxRef, onOpenGame, into, onEnter, onLe
                     enterAt={entersAt(index)}
                     open={index === into}
                     tone={toneOf(index)}
-                    behind={isBehind(index) ? rest : null}
+                    behind={isBehind(index)}
                     overLines={into === null && toneOf(index) === 0}
                     covers={!shows ? 'none' : index === into && large ? 'pressable' : 'seen'}
                     withCovers={withCovers}
                     only={allCovers || index === into || !isLit ? null : lit}
-                    once={once}
                     dimmed={into === null && picked !== null && picked !== index && !marks}
                     genreMarked={marks ? picked : null}
                     gameMarked={index === into ? gameId : null}
-                    mark={mark}
                     sharp={cover * at.scale * window.devicePixelRatio > 200 && isInSight(circle, at, room)}
                   />
                 )

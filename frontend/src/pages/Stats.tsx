@@ -47,7 +47,6 @@ import {
   type BreakdownKind,
   type Highlight,
 } from '../lib/stats'
-import { PrototypePanel } from '../prototype/PrototypePanel'
 import type { Game } from '../types/game'
 import { isCompanyKind } from '../types/lookup'
 
@@ -290,7 +289,6 @@ export function Stats() {
           ))}
         </Popover>
 
-        <PrototypePanel />
         {!phone && (
           <SegmentedControl
             aria-label="View"

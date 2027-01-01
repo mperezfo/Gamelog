@@ -6,7 +6,6 @@ import { genreColor } from '../lib/genreIcons'
 import type { MapGame, MapGenre } from '../lib/genreMap'
 import type { Circle, Point } from '../lib/genreMapLayout'
 import type { Places } from '../lib/genreMapScene'
-import type { Variant } from '../prototype/variants'
 import type { Game } from '../types/game'
 import { CoverImage } from './CoverImage'
 import { Emoji } from './Emoji'
@@ -18,14 +17,6 @@ const MOVE = 'duration-[450ms] ease-(--ease-move) motion-reduce:transition-none 
 
 /** Not at once, or a pointer on its way over the map would make it flash. */
 const DIMMED = 'opacity-20 delay-100'
-
-/** An island behind an open one. */
-const BEHIND: Record<Variant<'rest'>, string> = {
-  pale: 'bg-sunken opacity-60 hover:opacity-100',
-  outline: 'border-(length:--line) border-line-strong opacity-70 hover:opacity-100',
-  icons: 'opacity-80 hover:opacity-100',
-  hidden: 'opacity-0',
-}
 
 /** The greatest size of an icon on screen, in pixels: beyond that, making the
  * map larger does not make it larger. */
@@ -109,8 +100,8 @@ interface IslandProps {
   /** How much of its colour it has: 0 at rest, 1 for one that shares games
    * with the one pointed at or open, and 2 for that one. */
   tone: 0 | 1 | 2
-  /** How it looks behind an open one, for those that share no game with it. */
-  behind: Variant<'rest'> | null
+  /** Whether another island is open, and shares no game with it. */
+  behind: boolean
   /** Whether the lines of the games go under it. */
   overLines: boolean
   /** Whether there are covers on it, and whether they can be pressed. */
@@ -119,14 +110,11 @@ interface IslandProps {
   withCovers: boolean
   /** The genre that a game has to have for its cover to be there. */
   only: number | null
-  /** Whether that is also its main genre, unless the island is open. */
-  once: boolean
   /** Whether other islands stand out, or some of its covers do: those of the
    * games with a genre, or that of one game. */
   dimmed: boolean
   genreMarked: number | null
   gameMarked: number | null
-  mark: Variant<'mark'>
   /** Whether its covers need more detail. */
   sharp: boolean
 }
@@ -150,19 +138,17 @@ export const Island = memo(function Island({
   covers,
   withCovers,
   only,
-  once,
   dimmed,
   genreMarked,
   gameMarked,
-  mark,
   sharp,
 }: IslandProps) {
-  const { genre, games } = entry
+  const { genre, games, main } = entry
   const triggerProps = useIslandMenu(index, onMenu)
   const grown = circle.r / size
   const at = { translate: `${circle.x}px ${circle.y}px` }
-  const isHere = ({ genres }: MapGame) => open || !once || genres[0] === index
-  const empty = !games.some(isHere)
+  const isHere = ({ genres }: MapGame) => open || genres[0] === index
+  const empty = !open && main.length === 0
   // Only where there are rings: for hundreds of covers it takes too long.
   const ring = (genreMarked !== null || gameMarked !== null) && {
     '--tint': genreColor(genres[genreMarked ?? index].genre) ?? 'var(--gl-ink-faint)',
@@ -171,15 +157,12 @@ export const Island = memo(function Island({
   const lookOf = (placed: MapGame): Look => {
     if (!isHere(placed) || (only !== null && !placed.genres.includes(only))) return 'none'
     if (genreMarked === null && gameMarked === null) return 'plain'
-    if (gameMarked === null ? placed.genres.includes(genreMarked!) : placed.game.id === gameMarked) return mark
-    if (mark === 'larger') return 'smaller'
-    // The games next to the one pointed at stay, to go from one to another.
-    return mark === 'only' && gameMarked === null ? 'none' : 'dimmed'
+    return (gameMarked === null ? placed.genres.includes(genreMarked!) : placed.game.id === gameMarked) ? 'marked' : 'dimmed'
   }
   return (
     // The island and its covers are apart, for the lines to go between them.
     <li>
-      <div inert={behind === 'hidden'} className={`absolute size-0 transition-[translate,scale] ${MOVE} ${behind !== null ? '-z-1' : overLines ? 'z-2' : ''}`} style={{ ...at, scale: grown }}>
+      <div className={`absolute size-0 transition-[translate,scale] ${MOVE} ${behind ? '-z-1' : overLines ? 'z-2' : ''}`} style={{ ...at, scale: grown }}>
         <button
           {...triggerProps}
           type="button"
@@ -190,11 +173,11 @@ export const Island = memo(function Island({
             `group/island tint-exact absolute flex -translate-1/2 items-center justify-center rounded-full transition-opacity ${MOVE}`,
             'before:absolute before:inset-0 before:rounded-full before:bg-current before:transition-opacity before:duration-200 motion-reduce:before:transition-none',
             'focus-visible:ring-[length:calc(var(--line)*2)] focus-visible:ring-accent/60 focus-visible:outline-none',
-            behind === null
-              ? empty
+            behind
+              ? 'bg-sunken opacity-60 hover:opacity-100'
+              : empty
                 ? `border-(length:--line) border-dashed bg-canvas ${tone === 0 ? 'border-line-strong' : 'border-current'}`
-                : 'bg-sunken'
-              : BEHIND[behind],
+                : 'bg-sunken',
             tone === 2 ? 'before:opacity-25' : tone === 1 ? 'before:opacity-15' : 'before:opacity-0',
             'in-data-entering:genre-map-enter',
           ].join(' ')}
@@ -211,7 +194,7 @@ export const Island = memo(function Island({
           {genre.icon && (
             <span
               aria-hidden="true"
-              className={`relative flex transition-[opacity,scale,filter] ${MOVE} ${covers === 'none' ? (behind === null ? '' : 'opacity-70 grayscale pointer-fine:group-hover/island:opacity-100 pointer-fine:group-hover/island:grayscale-0') : 'opacity-0'}`}
+              className={`relative flex transition-[opacity,scale,filter] ${MOVE} ${covers !== 'none' ? 'opacity-0' : behind ? 'opacity-70 grayscale pointer-fine:group-hover/island:opacity-100 pointer-fine:group-hover/island:grayscale-0' : ''}`}
               style={{ fontSize: iconSize(size), scale: Math.min(iconSize(circle.r), MOST_ICON / scale) / iconSize(size) / grown }}
             >
               <LookupIcon value={genre.icon} color={genreColor(genre)} />
@@ -291,24 +274,16 @@ interface MarkProps extends Point {
   sharp: boolean
 }
 
-type Look = 'none' | 'plain' | 'dimmed' | 'smaller' | Variant<'mark'>
+type Look = 'none' | 'plain' | 'marked' | 'dimmed'
 
-const LOOKS: Record<Look, string> = {
-  none: 'opacity-0',
-  plain: '',
-  only: '',
-  ring: 'z-1',
-  larger: 'z-1 scale-[1.16]',
-  dimmed: DIMMED,
-  smaller: `${DIMMED} scale-75`,
-}
+const LOOKS: Record<Look, string> = { none: 'opacity-0', plain: '', marked: 'z-1', dimmed: DIMMED }
 
 /** The cover of a game, which can be pressed only on an open island. */
 const Mark = memo(function Mark({ placed, genres, x, y, look, pressable, sharp }: MarkProps) {
   const { game } = placed
   return (
     <li
-      className={`absolute transition-[opacity,translate,scale] ${MOVE} hover:z-1 ${LOOKS[look]}`}
+      className={`absolute transition-[opacity,translate] ${MOVE} hover:z-1 ${LOOKS[look]}`}
       style={{ translate: `${x * DRAWN - SIDE / 2}px ${y * DRAWN - SIDE / 2}px`, width: SIDE, height: SIDE }}
     >
       {pressable && (
@@ -327,7 +302,7 @@ const Mark = memo(function Mark({ placed, genres, x, y, look, pressable, sharp }
         </GameMenuTrigger>
       )}
       <div
-        className={`size-full overflow-hidden rounded-full transition-[scale,translate] ${MOVE} pointer-fine:peer-hover:scale-[1.06] in-data-titled:-translate-y-[10%] in-data-titled:scale-[0.78] in-data-titled:peer-hover:scale-[0.82] ${look === 'ring' ? 'genre-map-ring' : ''}`}
+        className={`size-full overflow-hidden rounded-full transition-[scale,translate] ${MOVE} pointer-fine:peer-hover:scale-[1.06] in-data-titled:-translate-y-[10%] in-data-titled:scale-[0.78] in-data-titled:peer-hover:scale-[0.82] ${look === 'marked' ? 'genre-map-ring' : ''}`}
       >
         <Face game={game} large={sharp} />
       </div>

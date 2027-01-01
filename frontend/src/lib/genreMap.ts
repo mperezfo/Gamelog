@@ -11,6 +11,8 @@ export interface MapGenre {
   genre: Lookup
   /** Those that have it, in the order they were played. */
   games: MapGame[]
+  /** Those of them that are on its island: it is their main genre. */
+  main: MapGame[]
 }
 
 /** A game, with its genres as indexes into the `genres` of the map, the main
@@ -42,14 +44,17 @@ export function genreMapOf(games: Game[]): GenreMapData {
   }
   const genres = [...counts.values()]
     .sort((a, b) => b.count - a.count || compareNames(a.genre.name, b.genre.name))
-    .map(({ genre }): MapGenre => ({ genre, games: [] }))
-  const place = new Map(genres.map(({ genre }, index) => [genre.id, index]))
+    .map(({ genre }): MapGenre => ({ genre, games: [], main: [] }))
+  const indexes = new Map(genres.map(({ genre }, index) => [genre.id, index]))
 
   const ties = new Map<string, GenreTie>()
   // In the order they were played, as in the other lists of games in Stats.
   for (const game of games.toSorted((a, b) => byLoggedDate(a, b) || a.id - b.id)) {
-    const placed = { game, genres: (game.genres ?? []).map(({ id }) => place.get(id)!) }
-    for (const index of placed.genres) genres[index].games.push(placed)
+    const placed = { game, genres: (game.genres ?? []).map(({ id }) => indexes.get(id)!) }
+    placed.genres.forEach((index, place) => {
+      genres[index].games.push(placed)
+      if (place === 0) genres[index].main.push(placed)
+    })
     const sorted = placed.genres.toSorted((a, b) => a - b)
     sorted.forEach((a, index) => {
       for (const b of sorted.slice(index + 1)) {

@@ -2,7 +2,7 @@
  * the genres it shares games with around it. */
 
 import type { Lookup } from '../types/lookup'
-import type { GenreMapData, MapGame, MapGenre } from './genreMap'
+import type { GenreMapData, MapGame } from './genreMap'
 import {
   areaOf,
   around,
@@ -57,21 +57,16 @@ export interface OpenScene extends Scene {
 /** The scale at which all of the map is in view. */
 export const fitOf = (base: Base, room: Size) => Math.min(room.width / base.width, room.height / base.height, 1.5)
 
-/** The games that an island shows on the map. With `once`, each game is only on
- * the island of its main genre. */
-export const shownOn = ({ games }: MapGenre, index: number, once: boolean): MapGame[] =>
-  once ? games.filter(({ genres }) => genres[0] === index) : games
-
-export function layOut(map: GenreMapData, room: Size, phone: boolean, once: boolean): Base {
-  if (phone) return layOutAt(map, 1.25, room, phone, once)
+export function layOut(map: GenreMapData, room: Size, phone: boolean): Base {
+  if (phone) return layOutAt(map, 1.25, room, phone)
   // On a computer, as large as they can be for the map to fit.
   const inner = innerOf(room)
-  let size = largest(0.6, 1.5, (size) => areaOf(islandsAt(map, size, once), GAP) < inner.width * inner.height)
-  let base = layOutAt(map, size, room, phone, once)
+  let size = largest(0.6, 1.5, (size) => areaOf(islandsAt(map, size), GAP) < inner.width * inner.height)
+  let base = layOutAt(map, size, room, phone)
   // That is an estimate, and its names may still be too small.
   for (let more = 3; more > 0 && size > LEAST_SIZE && fitOf(base, room) < LEAST_FIT; more--) {
     size = Math.max(LEAST_SIZE, size * (fitOf(base, room) / LEAST_FIT) ** 2)
-    base = layOutAt(map, size, room, phone, once)
+    base = layOutAt(map, size, room, phone)
   }
   return base
 }
@@ -84,20 +79,20 @@ const COVER = 14
 const SMALLEST = 18
 
 /** As large as their games need. */
-const islandsAt = ({ genres }: GenreMapData, size: number, once: boolean): Island[] =>
-  genres.map((entry, index) => ({
-    r: Math.max(SMALLEST, (0.64 * Math.sqrt(shownOn(entry, index, once).length) + 0.18) * COVER) * size,
-    label: labelWidth(entry.genre),
+const islandsAt = ({ genres }: GenreMapData, size: number): Island[] =>
+  genres.map(({ genre, main }) => ({
+    r: Math.max(SMALLEST, (0.64 * Math.sqrt(main.length) + 0.18) * COVER) * size,
+    label: labelWidth(genre),
   }))
 
-function layOutAt(map: GenreMapData, size: number, room: Size, phone: boolean, once: boolean): Base {
+function layOutAt(map: GenreMapData, size: number, room: Size, phone: boolean): Base {
   const inner = innerOf(room)
-  const islands = islandsAt(map, size, once)
+  const islands = islandsAt(map, size)
   const across = phone ? widthLike(islands, GAP, inner) : Math.sqrt((areaOf(islands, GAP) * inner.width) / inner.height)
   const laid = placeIslands(islands, map.ties, across, GAP)
   const { left, top, right, bottom } = around(laid.circles, islands)
   const circles = laid.circles.map(({ x, y, r }) => ({ x: x - left + MARGIN, y: y - top + MARGIN, r }))
-  const arranged = map.genres.map((entry, index) => arrange(shownOn(entry, index, once), index, circles))
+  const arranged = map.genres.map(({ main }, index) => arrange(main, index, circles))
   return {
     islands,
     circles,
